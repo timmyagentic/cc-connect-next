@@ -208,6 +208,7 @@ func (e *Engine) sendRecoverableTurn(as AgentSession, input TurnRecoveryInput, r
 		if resume && len(native) > 0 {
 			return backend.ResumeInterruptedTurn(native, savedInput, r.saveNative)
 		}
+		input.FreshUserInput = !resume
 		native, err := backend.PrepareTurnRecovery(input)
 		if err != nil {
 			return err

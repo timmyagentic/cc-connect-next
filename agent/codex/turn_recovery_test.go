@@ -87,6 +87,75 @@ func beginRecoveryTurn(t *testing.T, f *recoveryRPCFixture, input core.TurnRecov
 	return raw, s
 }
 
+func TestTurnRecovery_FollowupAfterSystemErrorStartsOnceOnSameThread(t *testing.T) {
+	f := newRecoveryFixture(t)
+	f.turns = []recoveryTurn{{ID: "earlier-turn", Status: "completed"}}
+	_, s := beginRecoveryTurn(t, f, restartRecoveryTestInput())
+	failed := &f.turns[len(f.turns)-1]
+	failed.Status = "failed"
+	f.status = "systemError"
+
+	next := core.TurnRecoveryInput{Prompt: "Continue in this conversation", FreshUserInput: true}
+	raw, err := s.PrepareTurnRecovery(next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cp codexTurnCheckpoint
+	if err := json.Unmarshal(raw, &cp); err != nil {
+		t.Fatal(err)
+	}
+	if cp.BoundaryID != failed.ID || cp.ClientID == "" || cp.ClientID == f.starts[0]["clientUserMessageId"] {
+		t.Fatalf("follow-up did not get its own checkpoint after the failed turn: %+v", cp)
+	}
+	// A restart between checkpointing and sending still requires an idle thread.
+	restarted, _ := f.session()
+	if err := restarted.ResumeInterruptedTurn(raw, next, nil); err == nil || len(f.starts) != 1 {
+		t.Fatalf("restart dispatched the unsent follow-up on systemError: err=%v starts=%d", err, len(f.starts))
+	}
+	if err := s.Send(next.Prompt, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.starts) != 2 {
+		t.Fatalf("got %d turn/start requests, want one per user message", len(f.starts))
+	}
+	start := f.starts[1]
+	if start["threadId"] != f.threadID || start["clientUserMessageId"] != cp.ClientID {
+		t.Fatalf("follow-up used the wrong thread or submission ID: %v", start)
+	}
+	if got := start["input"].([]any)[0].(map[string]any)["text"]; got != next.Prompt {
+		t.Fatalf("follow-up sent %q, want %q", got, next.Prompt)
+	}
+}
+
+func TestTurnRecovery_SystemErrorRequiresFreshInputAndTerminalHistory(t *testing.T) {
+	for _, tc := range []struct {
+		name, state string
+		fresh       bool
+		statuses    []string
+	}{
+		{"restored input without a checkpoint", "systemError", false, []string{"failed"}},
+		{"active thread", "active", true, []string{"failed"}},
+		{"unloaded thread", "notLoaded", true, []string{"failed"}},
+		{"empty history", "systemError", true, nil},
+		{"latest turn completed", "systemError", true, []string{"failed", "completed"}},
+		{"unfinished earlier turn", "systemError", true, []string{"inProgress", "failed"}},
+		{"unknown earlier turn", "systemError", true, []string{"unknown", "failed"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newRecoveryFixture(t)
+			f.status = tc.state
+			for i, status := range tc.statuses {
+				f.turns = append(f.turns, recoveryTurn{ID: fmt.Sprint(i), Status: status})
+			}
+			s, _ := f.session()
+			input := core.TurnRecoveryInput{Prompt: "Continue", FreshUserInput: tc.fresh}
+			if _, err := s.PrepareTurnRecovery(input); err == nil || len(f.starts) != 0 {
+				t.Fatalf("unexpected preparation: err=%v starts=%d", err, len(f.starts))
+			}
+		})
+	}
+}
+
 func TestRestartRecovery_CompletedNativeTurnReplaysOnlyFinalWithoutExecuting(t *testing.T) {
 	f := newRecoveryFixture(t)
 	input := restartRecoveryTestInput()

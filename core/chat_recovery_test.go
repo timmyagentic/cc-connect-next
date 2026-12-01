@@ -20,6 +20,7 @@ type recoveryNativeLedger struct {
 	mu           sync.Mutex
 	starts       []string
 	sends        []string
+	freshInputs  []string
 	recoveries   []string
 	sessions     []*recoveryNativeSession
 	answer       string
@@ -82,7 +83,12 @@ func (s *recoveryNativeSession) Send(prompt string, _ []ImageAttachment, _ []Fil
 func (s *recoveryNativeSession) SendWithTurnOptions(prompt string, images []ImageAttachment, files []FileAttachment, _ TurnOptions) error {
 	return s.Send(prompt, images, files)
 }
-func (s *recoveryNativeSession) PrepareTurnRecovery(TurnRecoveryInput) (json.RawMessage, error) {
+func (s *recoveryNativeSession) PrepareTurnRecovery(input TurnRecoveryInput) (json.RawMessage, error) {
+	if input.FreshUserInput {
+		s.ledger.mu.Lock()
+		s.ledger.freshInputs = append(s.ledger.freshInputs, input.Prompt)
+		s.ledger.mu.Unlock()
+	}
 	return json.Marshal(s.id)
 }
 func (s *recoveryNativeSession) ResumeInterruptedTurn(checkpoint json.RawMessage, input TurnRecoveryInput, _ func(json.RawMessage) error) error {
@@ -335,7 +341,11 @@ func TestCUJ_R1_RestartContinuesOriginalThenQueuedRequests(t *testing.T) {
 	})
 	ledger.mu.Lock()
 	prompts := append([]string(nil), ledger.sends...)
+	freshInputs := append([]string(nil), ledger.freshInputs...)
 	ledger.mu.Unlock()
+	if len(freshInputs) != 1 || !strings.Contains(freshInputs[0], "first request") {
+		t.Fatalf("only the live message should be marked fresh; got %v", freshInputs)
+	}
 	if len(prompts) != 3 || !strings.Contains(prompts[1], "second request") || !strings.Contains(prompts[2], "third request") {
 		t.Fatalf("accepted queue order changed: %v", prompts)
 	}

@@ -11,6 +11,10 @@ type TurnRecoveryInput struct {
 	Files      []FileAttachment  `json:"files,omitempty"`
 	Options    TurnOptions       `json:"options"`
 	UseOptions bool              `json:"use_options"`
+
+	// FreshUserInput is set only when preparing a live user message.
+	// Restoring an unsent message from disk must not inherit this flag.
+	FreshUserInput bool `json:"-"`
 }
 
 type TurnRecoverySupporter interface{ SupportsTurnRecovery() bool }
