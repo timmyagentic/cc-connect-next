@@ -78,7 +78,7 @@ func recoveryClientID() (string, error) {
 	return "cc-next-" + hex.EncodeToString(value[:]), nil
 }
 
-func (s *appServerSession) readRecoveryThread() (recoveryThread, error) {
+func (s *appServerSession) readRecoveryThread(freshUserInput bool) (recoveryThread, error) {
 	var response struct {
 		Thread recoveryThread `json:"thread"`
 	}
@@ -95,12 +95,29 @@ func (s *appServerSession) readRecoveryThread() (recoveryThread, error) {
 	if response.Thread.Turns == nil {
 		return response.Thread, fmt.Errorf("codex recovery requires an explicit complete turn list")
 	}
-	// A loaded active thread might still execute tools or await permission.
-	// Never turn recovery into steering or approve an outstanding request.
+	// Codex can keep systemError until the next turn starts. Only a new
+	// user message can advance past it, after all known work has ended.
+	if freshUserInput && response.Thread.Status.Type == "systemError" && endsWithFailedTurn(response.Thread.Turns) {
+		return response.Thread, nil
+	}
 	if response.Thread.Status.Type != "idle" {
 		return response.Thread, fmt.Errorf("codex recovery thread is not idle (%s)", response.Thread.Status.Type)
 	}
 	return response.Thread, nil
+}
+
+func endsWithFailedTurn(turns []recoveryTurn) bool {
+	if len(turns) == 0 || turns[len(turns)-1].Status != "failed" {
+		return false
+	}
+	for _, turn := range turns[:len(turns)-1] {
+		switch turn.Status {
+		case "completed", "interrupted", "failed":
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 func (s *appServerSession) PrepareTurnRecovery(input core.TurnRecoveryInput) (json.RawMessage, error) {
@@ -109,7 +126,7 @@ func (s *appServerSession) PrepareTurnRecovery(input core.TurnRecoveryInput) (js
 	s.recoveryMu.Unlock()
 	var boundary string
 	if !fresh {
-		thread, err := s.readRecoveryThread()
+		thread, err := s.readRecoveryThread(input.FreshUserInput)
 		if err != nil {
 			return nil, err
 		}
@@ -157,7 +174,7 @@ func (s *appServerSession) ResumeInterruptedTurn(raw json.RawMessage, input core
 		cp.InputHash != recoveryInputHash(input.Prompt, input.Images, input.Files) {
 		return fmt.Errorf("codex recovery checkpoint does not match the thread, input, or execution policy")
 	}
-	thread, err := s.readRecoveryThread()
+	thread, err := s.readRecoveryThread(false)
 	if err != nil {
 		return err
 	}
@@ -248,7 +265,7 @@ func (s *appServerSession) signatureTurnCheckpoint(previousID, failedTurnID stri
 	if cp.ThreadID != previousID || cp.ClientID == "" {
 		return nil, "", fmt.Errorf("signature recovery checkpoint does not match the original conversation")
 	}
-	thread, err := s.readRecoveryThread()
+	thread, err := s.readRecoveryThread(false)
 	if err != nil {
 		return nil, "", err
 	}
