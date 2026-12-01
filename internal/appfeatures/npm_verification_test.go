@@ -3,6 +3,8 @@ package appfeatures
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -30,7 +32,10 @@ func TestNPMUpdateReportsCompletedInstallWhenVerificationFails(t *testing.T) {
 			service, err := NewUpdateService(UpdateConfig{
 				CurrentVersion: "v1.0.0", ExecutablePath: executable,
 				Source: &memoryUpdateSource{release: featureupdater.Release{Tag: "v1.2.3"}},
-				Runner: func(context.Context, string, ...string) error {
+				Runner: func(_ context.Context, out io.Writer, _ string, args ...string) error {
+					if stubNPMSettings(out, args) {
+						return nil
+					}
 					installed = true
 					if failure == "binary" {
 						writePackageMetadata(t, packageJSON, "1.2.3")
@@ -64,4 +69,16 @@ func TestNPMUpdateReportsCompletedInstallWhenVerificationFails(t *testing.T) {
 			}
 		})
 	}
+}
+
+func stubNPMSettings(out io.Writer, args []string) bool {
+	switch args[0] {
+	case "config":
+		fmt.Fprintln(out, "false")
+	case "--version":
+		fmt.Fprintln(out, "11.6.1")
+	default:
+		return false
+	}
+	return true
 }

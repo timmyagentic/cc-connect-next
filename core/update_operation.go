@@ -344,6 +344,9 @@ func (e *Engine) installReviewedUpdate(p Platform, msg *Message, token string, p
 		if touched {
 			detail = e.i18n.T(MsgUpdateUncertainFailure)
 		}
+		if errors.Is(err, appfeatures.ErrNPMPostinstallBlocked) {
+			detail = e.i18n.T(MsgUpdateNPMScripts)
+		}
 		if errors.Is(err, ErrUpdateInstalledUnverified) {
 			detail = e.i18n.Tf(MsgUpgradeInstalledUnverified, appfeatures.RedactFeedbackText(err.Error()))
 		}

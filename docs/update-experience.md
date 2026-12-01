@@ -38,6 +38,13 @@ is reported as potentially changing installed files; it never claims cancellatio
 or an unchanged installation, and does not restart automatically. A retry of the
 same plan is offered only for a recoverable failure before installation starts.
 
+For npm installations, the update needs the package's `postinstall` to install
+the native executable. If `ignore-scripts` is enabled, the updater stops before
+installing. On npm 12 and later it also requests npm's strict script preflight.
+If npm reports `ESTRICTALLOWSCRIPTS` for `cc-connect-next`, add
+`allow-scripts[]=cc-connect-next` to the effective global npmrc for that prefix and retry.
+Locate the file with `npm config get globalconfig --global --prefix <prefix>`.
+
 ## Restart and recovery
 
 Before installation and restart, the service atomically saves the operation,

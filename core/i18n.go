@@ -841,6 +841,7 @@ const (
 	MsgUpdateStillWaiting     MsgKey = "update_flow_stillwaiting"
 	MsgUpdateRecoveryHint     MsgKey = "update_flow_recoveryhint"
 	MsgUpdateAdmissionClosed  MsgKey = "update_flow_admissionclosed"
+	MsgUpdateNPMScripts       MsgKey = "update_npm_scripts_blocked"
 	MsgUpdateSafeFailure      MsgKey = "update_flow_safefailure"
 	MsgUpdateUncertainFailure MsgKey = "update_flow_uncertainfailure"
 	MsgUpdateMismatch         MsgKey = "update_flow_mismatch"
@@ -1035,6 +1036,13 @@ var messages = map[MsgKey]map[Language]string{
 		LangTraditionalChinese: "服務正在準備更新，本則請求尚未開始。請更新結束後重傳，或取消等待中的更新。",
 		LangJapanese:           "更新の準備中です。このリクエストは未開始です。更新後に再送するか待機中の更新をキャンセルしてください。",
 		LangSpanish:            "El servicio prepara una actualización. Esta petición no ha empezado; reenvíala al terminar o cancela la actualización pendiente.",
+	},
+	MsgUpdateNPMScripts: {
+		LangEnglish:            "npm blocked the required install script. Before retrying, check that ignore-scripts is off and allow-scripts includes cc-connect-next for this installation prefix.",
+		LangChinese:            "npm 阻止了更新所需的安装脚本。请检查此安装目录的 npm 配置，确认 ignore-scripts 已关闭、allow-scripts 已包含 cc-connect-next，然后重试。",
+		LangTraditionalChinese: "npm 阻擋了更新所需的安裝指令碼。請檢查此安裝目錄的 npm 設定，確認 ignore-scripts 已關閉、allow-scripts 已包含 cc-connect-next，然後重試。",
+		LangJapanese:           "更新に必要なインストールスクリプトが npm によってブロックされました。このインストール先の npm 設定で ignore-scripts が無効で、allow-scripts に cc-connect-next が含まれていることを確認してから、もう一度お試しください。",
+		LangSpanish:            "npm bloqueó el script de instalación necesario. Antes de reintentar, comprueba que ignore-scripts esté desactivado y que allow-scripts incluya cc-connect-next para este prefijo de instalación.",
 	},
 	MsgUpdateSafeFailure: {
 		LangEnglish:            "The update was not installed. The current service is still running.",
