@@ -300,7 +300,10 @@ func TestUpdateServiceDetectsAndAppliesExactNPMVersion(t *testing.T) {
 		CurrentVersion: "v1.0.0",
 		ExecutablePath: executable,
 		Source:         source,
-		Runner: func(_ context.Context, name string, args ...string) error {
+		Runner: func(_ context.Context, out io.Writer, name string, args ...string) error {
+			if stubNPMSettings(out, args) {
+				return nil
+			}
 			command = name
 			arguments = append([]string(nil), args...)
 			writePackageMetadata(t, packageJSON, "1.2.3")
@@ -354,7 +357,10 @@ func TestUpdateServiceBetaChannelAppliesExactPrereleaseNPMVersion(t *testing.T) 
 		Channel:        updatechannel.Beta,
 		ExecutablePath: executable,
 		Source:         source,
-		Runner: func(_ context.Context, _ string, args ...string) error {
+		Runner: func(_ context.Context, out io.Writer, _ string, args ...string) error {
+			if stubNPMSettings(out, args) {
+				return nil
+			}
 			arguments = append([]string(nil), args...)
 			writePackageMetadata(t, packageJSON, "0.3.0-beta.2")
 			return os.WriteFile(executable, versionScript("v0.3.0-beta.2"), 0o755)
