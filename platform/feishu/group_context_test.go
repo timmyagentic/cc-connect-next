@@ -538,3 +538,35 @@ func TestGroupContextExplicitReferenceFallsBackToListedSource(t *testing.T) {
 		t.Fatalf("recovered old image was not downloadable: %+v %v", hydrated, err)
 	}
 }
+
+func TestGroupContextRefreshesInvalidTenantToken(t *testing.T) {
+	now := time.Now().UTC()
+	message := contextAPIMessage("om_history", "oc_group", "", "ou_a", "Alice", "earlier message", now.Add(-time.Minute))
+	var tokens atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/open-apis/auth/v3/tenant_access_token/internal":
+			token := fmt.Sprintf("token-%d", tokens.Add(1))
+			writeJSON(t, w, map[string]any{"code": 0, "expire": 7200, "tenant_access_token": token})
+		case "/open-apis/im/v1/messages":
+			if r.Header.Get("Authorization") != "Bearer token-2" {
+				writeJSON(t, w, map[string]any{"code": 99991663, "msg": "Invalid access token for authorization"})
+				return
+			}
+			writeJSON(t, w, map[string]any{"code": 0, "data": map[string]any{"items": []any{message}}})
+		default:
+			t.Errorf("unexpected request to %s", r.URL.Path)
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	cfg, _ := parseGroupContextConfig(map[string]any{"group_context": true})
+	p := &Platform{platformName: "feishu", appID: "cli_context_retry", appSecret: "test-secret", domain: server.URL, groupContext: cfg}
+	p.client = lark.NewClient(p.appID, p.appSecret, lark.WithOpenBaseUrl(server.URL), lark.WithHttpClient(server.Client()))
+	rctx := replyContext{chatID: "oc_group", messageID: "om_current", contextEligible: true, contextTimeMs: now.UnixMilli()}
+	got, err := p.LoadMessageContext(context.Background(), rctx, time.Time{})
+	if err != nil || len(got.Messages) != 1 || got.Messages[0].ID != "om_history" || tokens.Load() != 2 {
+		t.Fatalf("history = %+v, err = %v, token requests = %d", got, err, tokens.Load())
+	}
+}
