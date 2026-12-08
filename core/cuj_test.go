@@ -2718,6 +2718,26 @@ func TestCUJ_J2_UpdateReviewAppliesExactPlanOnce(t *testing.T) {
 
 	t.Run("shared tasks and same card across restart", testCUJUpdateDrainAndRecovery)
 
+	t.Run("npm script policy blocks installation", func(t *testing.T) {
+		blocked := newCUJEnv(t)
+		blocked.engine.SetAdminFrom("updater")
+		service := &stubCoreUpdateService{
+			plan:     PreparedUpdate{Release: ReleaseInfo{TagName: "v1.1.0"}, Available: true, token: "exact"},
+			applyErr: appfeatures.ErrNPMPostinstallBlocked,
+		}
+		blocked.engine.SetUpdateService(service)
+		blocked.userSends("updater", "/upgrade")
+		blocked.userSends("updater", "/upgrade confirm")
+		if !blocked.sentContains("allow-scripts") || !blocked.sentContains("ignore-scripts") {
+			t.Fatalf("missing actionable npm policy guidance: %v", blocked.plat.getSent())
+		}
+		select {
+		case <-RestartCh:
+			t.Fatal("blocked install requested a restart")
+		default:
+		}
+	})
+
 	t.Run("installed but verification failed", func(t *testing.T) {
 		previousInfo := VersionInfo
 		VersionInfo = "cc-connect-next v1.0.0"

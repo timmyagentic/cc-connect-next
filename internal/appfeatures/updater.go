@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -29,6 +30,9 @@ const releaseRepository = "timmyagentic/cc-connect-next"
 // ErrUpdateInstalledUnverified means the installer finished, but its output
 // did not pass verification. Callers must not report success or restart.
 var ErrUpdateInstalledUnverified = errors.New("installed update could not be verified")
+
+// ErrNPMPostinstallBlocked is returned before changing the installed package.
+var ErrNPMPostinstallBlocked = errors.New("npm policy blocks postinstall")
 
 type UpdateRelease = featureupdater.Release
 type UpdateAsset = featureupdater.Asset
@@ -60,7 +64,7 @@ type Installation struct {
 	NPMPrefix      string
 }
 
-type CommandRunner func(context.Context, string, ...string) error
+type CommandRunner func(context.Context, io.Writer, string, ...string) error
 
 type UpdateConfig struct {
 	CurrentVersion string
@@ -381,8 +385,12 @@ func (service *UpdateService) applyNPM(ctx context.Context, tag string) error {
 	}
 	targetVersion := strings.TrimPrefix(tag, "v")
 	packageSpec := ProductName + "@" + targetVersion
+	args, err := service.npmInstallArgs(ctx, installation.NPMPrefix, packageSpec)
+	if err != nil {
+		return err
+	}
 	service.emit(featureupdater.Event{Stage: featureupdater.StageInstalling, TargetVersion: tag, Asset: packageSpec})
-	if err := service.runner(ctx, npmExecutableName(), "install", "--global", "--prefix", installation.NPMPrefix, packageSpec); err != nil {
+	if err := service.runner(ctx, os.Stdout, npmExecutableName(), args...); err != nil {
 		return fmt.Errorf("npm install %s: %w", packageSpec, err)
 	}
 	verificationFailed := func(err error) error {
@@ -402,6 +410,51 @@ func (service *UpdateService) applyNPM(ctx context.Context, tag string) error {
 	}
 	service.emit(featureupdater.Event{Stage: featureupdater.StageInstalledVerified, TargetVersion: tag, Asset: packageSpec})
 	return nil
+}
+
+func (service *UpdateService) npmInstallArgs(ctx context.Context, prefix, packageSpec string) ([]string, error) {
+	// npm can replace the package and exit successfully without running the
+	// postinstall that supplies our executable. Read the effective global
+	// settings for this prefix before giving npm the live installation.
+	npm := npmExecutableName()
+	var setting strings.Builder
+	if err := service.runner(ctx, &setting, npm, "config", "get", "--global", "--prefix", prefix, "ignore-scripts"); err != nil {
+		return nil, fmt.Errorf("read npm ignore-scripts: %w", err)
+	}
+	switch strings.TrimSpace(setting.String()) {
+	case "false":
+	case "true":
+		return nil, fmt.Errorf("%w: ignore-scripts is enabled for this prefix", ErrNPMPostinstallBlocked)
+	default:
+		return nil, fmt.Errorf("unexpected value for npm ignore-scripts")
+	}
+	setting.Reset()
+	if err := service.runner(ctx, &setting, npm, "--version"); err != nil {
+		return nil, fmt.Errorf("read npm version: %w", err)
+	}
+	major, _, _ := strings.Cut(strings.TrimSpace(setting.String()), ".")
+	npmMajor, err := strconv.Atoi(major)
+	if err != nil || npmMajor < 1 {
+		return nil, fmt.Errorf("unexpected npm version")
+	}
+	args := []string{"install", "--global", "--prefix", prefix}
+	// npm 12 blocks unapproved scripts by default. Strict mode asks npm to
+	// reject the install before it replaces the old package. Earlier npm
+	// releases retain their configured lifecycle behavior.
+	if npmMajor >= 12 {
+		args = append(args, "--strict-allow-scripts")
+		// A dry run gives chat callers npm's structured rejection while the
+		// plan is still safe to retry. Keep strict mode on the real install too.
+		var report strings.Builder
+		if err := service.runner(ctx, &report, npm, append(args, "--dry-run", "--json", packageSpec)...); err != nil {
+			var result struct{ Error struct{ Code string } }
+			if json.Unmarshal([]byte(report.String()), &result) == nil && result.Error.Code == "ESTRICTALLOWSCRIPTS" {
+				return nil, fmt.Errorf("%w: check allow-scripts for %s in this prefix and retry", ErrNPMPostinstallBlocked, packageSpec)
+			}
+			return nil, fmt.Errorf("npm install preflight: %w", err)
+		}
+	}
+	return append(args, packageSpec), nil
 }
 
 const (
@@ -932,12 +985,12 @@ func readPackageMetadata(path string) (packageMetadata, error) {
 	return metadata, nil
 }
 
-func runUpdateCommand(ctx context.Context, name string, args ...string) error {
+func runUpdateCommand(ctx context.Context, stdout io.Writer, name string, args ...string) error {
 	command := exec.CommandContext(ctx, name, args...)
 	processgroup.Prepare(command)
 	command.Cancel = func() error { return processgroup.Kill(command) }
 	command.Stdin = os.Stdin
-	command.Stdout = os.Stdout
+	command.Stdout = stdout
 	command.Stderr = os.Stderr
 	return command.Run()
 }
