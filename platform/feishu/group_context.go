@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	lark "github.com/larksuite/oapi-sdk-go/v3"
+	larkcore "github.com/larksuite/oapi-sdk-go/v3/core"
 	larkim "github.com/larksuite/oapi-sdk-go/v3/service/im/v1"
 	"github.com/timmyagentic/cc-connect-next/core"
 )
@@ -233,23 +235,12 @@ func (p *Platform) LoadMessageContext(ctx context.Context, target any, after tim
 		if containerType == "chat" {
 			builder.StartTime(strconv.FormatInt(start.Unix(), 10)).EndTime(strconv.FormatInt(cutoff.Unix()+1, 10))
 		}
-		resp, err := p.client.Im.Message.List(ctx, builder.Build())
+		data, err := p.listRecentMessages(ctx, builder.Build())
 		if err != nil {
-			// The SDK can flatten an HTTP cancellation or deadline into text.
-			if cause := ctx.Err(); cause != nil && !errors.Is(err, cause) {
-				err = errors.Join(err, cause)
-			}
-			return result, fmt.Errorf("%s: list recent messages: %w", p.tag(), err)
-		}
-		if resp == nil || !resp.Success() || resp.Data == nil {
-			code := -1
-			if resp != nil {
-				code = resp.Code
-			}
-			return result, fmt.Errorf("%s: list recent messages failed (code %d)", p.tag(), code)
+			return result, err
 		}
 		pastWindow := false
-		for _, item := range resp.Data.Items {
+		for _, item := range data.Items {
 			entry, usable, unreadable := p.contextMessage(item, rctx, start, cutoff)
 			if !usable && unreadable {
 				result.Unreadable = true
@@ -266,7 +257,7 @@ func (p *Platform) LoadMessageContext(ctx context.Context, target any, after tim
 			forwardIDs[entry.ID] = stringValue(item.MsgType) == "merge_forward"
 			result.Messages = append(result.Messages, entry)
 		}
-		hasMore := resp.Data.HasMore != nil && *resp.Data.HasMore
+		hasMore := data.HasMore != nil && *data.HasMore
 		if pastWindow || !hasMore {
 			break
 		}
@@ -274,7 +265,7 @@ func (p *Platform) LoadMessageContext(ctx context.Context, target any, after tim
 			result.Incomplete = true
 			break
 		}
-		nextToken := stringValue(resp.Data.PageToken)
+		nextToken := stringValue(data.PageToken)
 		if nextToken == "" || seenPageTokens[nextToken] {
 			return result, fmt.Errorf("%s: list recent messages returned a missing or repeated next page token", p.tag())
 		}
@@ -282,6 +273,30 @@ func (p *Platform) LoadMessageContext(ctx context.Context, target any, after tim
 		pageToken = nextToken
 	}
 	return result, nil
+}
+
+func (p *Platform) listRecentMessages(ctx context.Context, req *larkim.ListMessageReq) (*larkim.ListMessageRespData, error) {
+	var data *larkim.ListMessageRespData
+	err := p.withFreshTenantAccessTokenRetry(ctx, "list recent messages", func(client *lark.Client, options ...larkcore.RequestOptionFunc) error {
+		resp, err := client.Im.Message.List(ctx, req, options...)
+		if err != nil {
+			// The SDK can flatten an HTTP cancellation or deadline into text.
+			if cause := ctx.Err(); cause != nil && !errors.Is(err, cause) {
+				err = errors.Join(err, cause)
+			}
+			return fmt.Errorf("%s: list recent messages: %w", p.tag(), err)
+		}
+		if resp == nil || !resp.Success() || resp.Data == nil {
+			code := -1
+			if resp != nil {
+				code = resp.Code
+			}
+			return fmt.Errorf("%s: list recent messages failed (code %d)", p.tag(), code)
+		}
+		data = resp.Data
+		return nil
+	})
+	return data, err
 }
 
 func finishGroupContext(result *core.MessageContext, maxMessages int) {
