@@ -33,8 +33,8 @@ func TestNPMUpdateReportsCompletedInstallWhenVerificationFails(t *testing.T) {
 				CurrentVersion: "v1.0.0", ExecutablePath: executable,
 				Source: &memoryUpdateSource{release: featureupdater.Release{Tag: "v1.2.3"}},
 				Runner: func(_ context.Context, out io.Writer, _ string, args ...string) error {
-					if stubNPMSettings(out, args) {
-						return nil
+					if handled, err := stubNPMSettings(out, args); handled {
+						return err
 					}
 					installed = true
 					if failure == "binary" {
@@ -71,14 +71,18 @@ func TestNPMUpdateReportsCompletedInstallWhenVerificationFails(t *testing.T) {
 	}
 }
 
-func stubNPMSettings(out io.Writer, args []string) bool {
+func stubNPMSettings(out io.Writer, args []string) (bool, error) {
+	if len(args) == 0 {
+		return false, nil
+	}
 	switch args[0] {
 	case "config":
-		fmt.Fprintln(out, "false")
+		_, err := fmt.Fprintln(out, "false")
+		return true, err
 	case "--version":
-		fmt.Fprintln(out, "11.6.1")
+		_, err := fmt.Fprintln(out, "11.6.1")
+		return true, err
 	default:
-		return false
+		return false, nil
 	}
-	return true
 }
