@@ -7,6 +7,12 @@
 - Restore the original website and preserve language switching and keyboard navigation in the conversation demo.
 
 
+## v0.3.7 (2026-12-18)
+
+- Promote v0.3.7-beta.10 to stable; fix CI lint and update the Web and Feedback Relay development tooling to patched Vite versions.
+- Includes isolated Cron Codex backends, scheduled progress hooks, Feishu history and forwarded attachment fixes, Codex session recovery, and safer npm self-updates.
+- See [release notes](changelogs/v0.3.7.md).
+
 ## v0.3.7-beta.3 (2026-11-17)
 
 - Add an opt-in, non-blocking scheduled progress hook for Cron and Timer jobs (#244).
