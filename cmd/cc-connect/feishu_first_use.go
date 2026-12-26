@@ -12,6 +12,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 	"github.com/timmyagentic/cc-connect-next/config"
+	"github.com/timmyagentic/cc-connect-next/core"
 )
 
 type feishuSetupTarget struct {
@@ -26,11 +27,12 @@ type feishuSetupTarget struct {
 }
 
 type setupBot struct {
-	openID string
-	name   string
+	openID          string
+	name            string
+	soleVisibleUser string
 }
 
-type setupBotLookup func(appID, appSecret, platformType string) setupBot
+type setupBotLookup func(appID, appSecret, platformType string, checkVisibility bool) setupBot
 
 var (
 	feishuProjectNameChars = regexp.MustCompile(`[^a-zA-Z0-9_-]+`)
@@ -176,6 +178,13 @@ func verifiedRegistrationOwner(result registrationFlowResult, info setupBot) str
 	return owner
 }
 
+func webQRSoleUser(req core.FeishuSetupSaveRequest, platform string) string {
+	if req.AgentType != config.StarterAgentType || !config.IsFeishuOwner(req.OwnerOpenID) {
+		return ""
+	}
+	return fetchSetupBot(req.AppID, req.AppSecret, platform, true).soleVisibleUser
+}
+
 func sanitizeBotName(raw string) string {
 	cleaned := strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
@@ -222,6 +231,8 @@ func printFeishuSetupReceipt(out io.Writer, configPath, project, appID, platform
 		fmt.Fprintf(out, "   Edit %s and replace allow_from = %q with your Feishu/Lark open_id (ou_...) so this bot accepts your private messages.\n", configPath, config.PlaceholderFeishuAllowFrom)
 	case rebound && allowFrom != "":
 		fmt.Fprintln(out, "ℹ️  Feishu open_id values are scoped per app. Verify allow_from matches your open_id for this bot before restarting.")
+	case allowFrom == "*" && bot.soleVisibleUser != "" && !existing && !rebound:
+		fmt.Fprintln(out, "Group members can @ the bot. Private access follows the app’s Feishu/Lark availability.")
 	case config.IsFeishuOwner(allowFrom):
 		fmt.Fprintf(out, "🔒 Private chat access is limited to %s.\n", allowFrom)
 	}

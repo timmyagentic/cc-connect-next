@@ -39,7 +39,9 @@ cc-connect-next feishu bind --project my-project --app cli_xxx:sec_xxx
 补充：
 
 - 在目标项目目录直接运行 `cc-connect-next feishu setup` 即可完成首次配置（配置尚不存在或仍是未编辑的 starter 模板时会自动创建项目并写入当前目录为 `work_dir`，不会误写入项目目录里的无关 `config.toml`）。
-- 若扫码返回可验证的个人 `open_id`（且与机器人自身 `open_id` 不同），会自动写入 `allow_from` 仅允许本人私聊；否则默认写入 fail-closed 占位值 `your-feishu-open-id`（拒绝所有真实用户消息，且不会阻断同一配置里其他已配置项目的启动），并提示手工替换为 `ou_...` 后再向该机器人发消息。`group_only = true` 且无法自动确认 owner 时会在保存前直接报错拒绝。
+- 新建 Codex 项目扫码后，会核对一次飞书当前的应用可用范围。仅当完整名单只有扫码人、没有部门或用户组，且该机器人未绑定其他项目时，才写入 `allow_from = "*"`、`group_reply_all = false` 和 `group_context = true`。群成员 @ 机器人即可发起任务，模型会收到当前群或话题的近期讨论。请只把机器人加入可信的群。
+- 此时私聊由飞书的应用可用范围控制。**以后如果扩大可用范围，新增用户也能私聊使用。** 本地不会持续查询。管理命令仍受原有 `admin_from` 限制。
+- 查询失败、结果不完整或范围更大时，保留扫码人的限制。无法确认人类身份时，CLI 写入拒绝所有真实用户的占位值 `your-feishu-open-id`。`group_only = true` 且没有有效使用者时拒绝保存。手动绑定、换绑和已有项目不会自动放宽范围。
 - 已配置的项目重跑 `feishu setup` 不会重新扫码，只打印机器人私聊链接与启动指引，不会覆盖已有机器人，也不会自动安装或重启后台服务；需要换绑时显式使用 `feishu bind` 或 `feishu new`，多机器人项目可用 `--platform-index` 指定目标平台。
 - 未配置项目首次执行 `setup --app ...` 会直接绑定凭证；若项目已配置机器人，`setup --app` 会拒绝误覆盖，需显式使用 `bind --app ...` 换绑。
 - 首次 `setup`（未提供凭证时）或 `new` 会在终端打印二维码和 URL，使用飞书/Lark 手机 App 扫码完成创建。

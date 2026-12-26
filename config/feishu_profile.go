@@ -167,7 +167,17 @@ func ApplyRecommendedFeishuProfile(opts RecommendedFeishuProfileOptions) (*Recom
 	if err != nil {
 		return nil, fmt.Errorf("read config: %w", err)
 	}
-	cfg := &Config{}
+	// Decode the editable tables as maps to distinguish absent keys from
+	// explicit false, empty strings and empty lists.
+	cfg := &struct {
+		Display  map[string]any
+		Projects []struct {
+			Name                string
+			Agent               AgentConfig
+			Platforms           []PlatformConfig
+			Display, References map[string]any
+		}
+	}{}
 	if err := toml.Unmarshal(data, cfg); err != nil {
 		return nil, fmt.Errorf("parse config: %w", err)
 	}
@@ -204,22 +214,36 @@ func ApplyRecommendedFeishuProfile(opts RecommendedFeishuProfileOptions) (*Recom
 	}
 	platformIdx := candidates[targetPos]
 
-	settings := RecommendedFeishuProfile(proj.Agent.Type)
+	existing := map[string]map[string]any{
+		feishuProfileTableDisplay:    proj.Display,
+		feishuProfileTableReferences: proj.References,
+		feishuProfileTablePlatform:   proj.Platforms[platformIdx].Options,
+	}
+	applied := 0
 	lines, hadTrailing := splitConfigLines(string(data))
-	for _, setting := range settings {
+	for _, setting := range RecommendedFeishuProfile(proj.Agent.Type) {
+		if _, ok := existing[setting.Table][setting.Key]; ok {
+			continue
+		}
+		if setting.Table == feishuProfileTableDisplay && cfg.Display[setting.Key] != nil {
+			continue
+		}
+		applied++
 		lines, err = applyRecommendedFeishuSetting(lines, projectIdx, platformIdx, setting)
 		if err != nil {
 			return nil, err
 		}
 	}
-	if err := writeRawConfig(joinConfigLines(lines, hadTrailing)); err != nil {
-		return nil, err
+	if applied > 0 {
+		if err := writeRawConfig(joinConfigLines(lines, hadTrailing)); err != nil {
+			return nil, err
+		}
 	}
 
 	return &RecommendedFeishuProfileResult{
 		ProjectName:  projectName,
 		PlatformType: strings.ToLower(strings.TrimSpace(proj.Platforms[platformIdx].Type)),
-		Applied:      len(settings),
+		Applied:      applied,
 	}, nil
 }
 

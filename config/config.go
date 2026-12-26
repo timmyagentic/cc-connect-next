@@ -2511,6 +2511,7 @@ type EnsureProjectWithFeishuOptions struct {
 	CloneFromProject string // optional source project name to clone agent config from
 	WorkDir          string // optional default work_dir when creating project
 	AgentType        string // optional default agent type when no source project exists, default "codex"
+	QRSoleUserID     string // sole user returned by the app visibility API for a new QR registration
 }
 
 // EnsureProjectWithFeishuResult describes whether project provisioning created a new project.
@@ -2551,14 +2552,17 @@ func ConfigureFeishuProject(project EnsureProjectWithFeishuOptions, credentials 
 		}
 	}
 	var draft []byte
-	_, err := prepareFeishuProject(project, func(text string) error {
+	result, err := prepareFeishuProject(project, func(text string) error {
 		draft = []byte(text)
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	return saveFeishuCredentials(credentials, draft)
+	if !result.Created {
+		project.QRSoleUserID = ""
+	}
+	return saveFeishuCredentials(credentials, draft, project.QRSoleUserID)
 }
 
 func prepareFeishuProject(opts EnsureProjectWithFeishuOptions, write func(string) error) (*EnsureProjectWithFeishuResult, error) {
@@ -2695,10 +2699,10 @@ func prepareFeishuProject(opts EnsureProjectWithFeishuOptions, write func(string
 func SaveFeishuPlatformCredentials(opts FeishuCredentialUpdateOptions) (*FeishuCredentialUpdateResult, error) {
 	configMu.Lock()
 	defer configMu.Unlock()
-	return saveFeishuCredentials(opts, nil)
+	return saveFeishuCredentials(opts, nil, "")
 }
 
-func saveFeishuCredentials(opts FeishuCredentialUpdateOptions, data []byte) (*FeishuCredentialUpdateResult, error) {
+func saveFeishuCredentials(opts FeishuCredentialUpdateOptions, data []byte, qrSoleUserID string) (*FeishuCredentialUpdateResult, error) {
 	if ConfigPath == "" {
 		return nil, fmt.Errorf("config path not set")
 	}
@@ -2780,10 +2784,16 @@ func saveFeishuCredentials(opts FeishuCredentialUpdateOptions, data []byte) (*Fe
 
 	allowFrom := strings.TrimSpace(stringOption(platform.Options["allow_from"]))
 	writeAllowFrom := false
+	groupMentions := false
 	owner := strings.TrimSpace(opts.OwnerOpenID)
 	if opts.FailClosedOwner && (allowFrom == "" || allowFrom == PlaceholderFeishuAllowFrom) {
 		if IsFeishuOwner(owner) {
 			allowFrom = owner
+			// A shared bot fans out to multiple projects, so keep per-owner routing there.
+			groupMentions = owner == qrSoleUserID && proj.Agent.Type == StarterAgentType && !hasOtherFeishuBinding(cfg, projectIdx, opts.AppID)
+			if groupMentions {
+				allowFrom = "*"
+			}
 			writeAllowFrom = true
 		} else {
 			if groupOnly, _ := platform.Options["group_only"].(bool); groupOnly {
@@ -2846,7 +2856,12 @@ func saveFeishuCredentials(opts FeishuCredentialUpdateOptions, data []byte) (*Fe
 	span = reloadSpan()
 	if writeAllowFrom {
 		lines = upsertTomlStringKey(lines, span.optionsStart+1, span.optionsEnd, "allow_from", allowFrom)
-		span = reloadSpan()
+		if groupMentions {
+			span = reloadSpan()
+			lines = upsertTomlRawKey(lines, span.optionsStart+1, span.optionsEnd, "group_reply_all", "false")
+			span = reloadSpan()
+			lines = upsertTomlRawKey(lines, span.optionsStart+1, span.optionsEnd, "group_context", "true")
+		}
 	}
 	if opts.WorkDir != "" && stringOption(proj.Agent.Options["work_dir"]) == PlaceholderWorkDir {
 		agent := buildRawProjectSpans(lines)[projectIdx]
@@ -2867,6 +2882,20 @@ func saveFeishuCredentials(opts FeishuCredentialUpdateOptions, data []byte) (*Fe
 		PlatformType:     platform.Type,
 		AllowFrom:        allowFrom,
 	}, nil
+}
+
+func hasOtherFeishuBinding(cfg *Config, current int, appID string) bool {
+	for i, p := range cfg.Projects {
+		if i == current {
+			continue
+		}
+		for _, platform := range p.Platforms {
+			if (platform.Type == "feishu" || platform.Type == "lark") && platform.Options["app_id"] == appID {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func stringOption(v any) string {

@@ -1302,22 +1302,19 @@ func main() {
 			if platType == "" {
 				platType = "feishu"
 			}
-			_, err := config.EnsureProjectWithFeishuPlatform(config.EnsureProjectWithFeishuOptions{
+			_, err := config.ConfigureFeishuProject(config.EnsureProjectWithFeishuOptions{
 				ProjectName:  req.ProjectName,
 				PlatformType: platType,
+				QRSoleUserID: webQRSoleUser(req, platType),
 				WorkDir:      req.WorkDir,
 				AgentType:    req.AgentType,
-			})
-			if err != nil {
-				return fmt.Errorf("ensure project: %w", err)
-			}
-			_, err = config.SaveFeishuPlatformCredentials(config.FeishuCredentialUpdateOptions{
-				ProjectName:       req.ProjectName,
-				PlatformType:      platType,
-				AppID:             req.AppID,
-				AppSecret:         req.AppSecret,
-				OwnerOpenID:       req.OwnerOpenID,
-				SetAllowFromEmpty: true,
+			}, config.FeishuCredentialUpdateOptions{
+				ProjectName:     req.ProjectName,
+				PlatformType:    platType,
+				AppID:           req.AppID,
+				AppSecret:       req.AppSecret,
+				OwnerOpenID:     req.OwnerOpenID,
+				FailClosedOwner: true,
 			})
 			return err
 		})
