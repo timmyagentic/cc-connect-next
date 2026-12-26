@@ -2,10 +2,10 @@
   <a href="https://cc-connect-next.timmyagentic.si/?lang=en"><img src="docs/images/cc-connect-next.png" width="100%" alt="CC Connect Next"></a>
 </p>
 
-<h1 align="center">Use Codex in Lark</h1>
+<h1 align="center">Coding agents in chat</h1>
 
 <p align="center">
-  Follow progress and steer Codex in a Lark or Feishu thread while it works on your computer.
+  CC Connect Next connects local coding agents such as Codex and Claude Code to Feishu, Lark, Telegram and other chat platforms.
 </p>
 
 <p align="center">
@@ -16,55 +16,24 @@
 
 <p align="center">
   <strong><a href="#quick-start">Start</a></strong> ·
-  <a href="https://cc-connect-next.timmyagentic.si/?lang=en">Site</a> ·
+  <a href="#demos">Demos</a> ·
   <a href="docs/usage.md">Guide</a> ·
   <a href="#migrate-from-cc-connect">Migrate</a> ·
   <a href="README.md">中文</a>
 </p>
 
-## How do other reading apps sum up a year in books?
+## Features
 
-> We're meeting the design team this afternoon. Could you find a few examples from last year and explain what we could borrow?
-
-A teammate asks in Feishu. You pass the request to Codex on your computer and add one detail. “Put the screenshots and sources in a Feishu Doc and send it just to me.”
-
-<p align="center">
-  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-complete.mp4"><img src="docs/images/feishu-report.gif" width="450" alt="From a Feishu request through live progress to the finished brief"></a>
-</p>
-
-[Open the research brief (PDF, Chinese) ↗](https://cc-connect-next.timmyagentic.si/assets/reading-report.pdf) · [Watch the full recording](https://cc-connect-next.timmyagentic.si/assets/feishu-annual-complete.mp4)
-
-The brief includes four examples from Goodreads, Douban and WeRead. Douban’s wall of book covers raises a question.
-
-### How many covers fit before it feels crowded?
-
-Through 101 tool calls, one Feishu card keeps you up to date. When the document arrives, ask the question in the same thread. Codex suggests three covers at most.
-
-<p align="center">
-  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-reply.mp4"><img src="docs/images/feishu-reply.gif" width="332" alt="One card tracks progress and links to the brief"></a>
-  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-topic.mp4"><img src="docs/images/feishu-topic.gif" width="308" alt="A follow-up in the same thread gets a three-book limit"></a>
-</p>
-
-<p align="center"><a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-reply.mp4">Live card</a> · <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-topic.mp4">Follow-up in context</a></p>
-
-### “What if I only finished one book?”
-
-Codex is working out the dimensions for three books when you remember the single-book case. [Add it to the running task](docs/usage.md#busy-messages-queue-vs-steer). The same reply now includes both layouts, three covers in a row or one centered cover.
-
-A teammate suggests “A year of stopping for roses.” Quote their message and ask Codex to switch to first person. The title becomes “This year, **I** stopped for roses.”
-
-<p align="center">
-  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-steer.mp4"><img src="docs/images/feishu-steer.gif" width="332" alt="A mid-task addition gets layouts for both one and three books"></a>
-  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-group.mp4"><img src="docs/images/feishu-group.gif" width="294" alt="A quoted group message becomes a first-person title"></a>
-</p>
-
-<p align="center"><a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-steer.mp4">Mid-task update</a> · <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-group.mp4">Quoted message</a> · <a href="docs/feishu.md#回复前补读近期讨论可选">Group context</a></p>
-
-The agent in the recording has tools and permission to search the web and write Feishu Docs. Basic chat only needs a local agent and a bot. The outbound connection works without a public IP.
+- **Chat integrations** include Feishu, Lark, [Telegram](docs/telegram.md), [Slack](docs/slack.md), [Discord](docs/discord.md) and [WeCom](docs/wecom.md). Feishu and Lark use an outbound connection with no public IP required.
+- **Session isolation** keeps each Feishu thread independent. In [multi-workspace mode](docs/usage.md#multi-workspace-mode), one bot can bind different channels to different project directories.
+- **Live cards** update status, tool counts and streaming answers in a single Feishu message. The final result stays in the card.
+- **Mid-task steering** lets Codex app-server incorporate new instructions into an active turn. [Queue mode](docs/usage.md#busy-messages-queue-vs-steer) processes messages in order.
+- **Access controls** restrict users, chats and administrator commands. Supported agents can request approval directly in chat.
+- **Automation** includes [scheduled tasks](docs/usage.md#scheduled-tasks-cron) and one-time reminders. Optional [completion notifications](docs/completion-notifications.md) link back to the original Feishu conversation.
 
 ## Quick start
 
-Sign in to the Codex CLI on the computer that holds your project. These commands use Node.js, npm and macOS/Linux paths. On Windows, use an absolute config path. [More installation options](INSTALL.md) · [Already using CC Connect?](#migrate-from-cc-connect)
+This example uses **Codex CLI with Lark or Feishu**. Install Node.js and npm, then install and sign in to Codex CLI on the host machine. Supported systems include macOS, Linux and Windows. [Standalone binaries and source builds](INSTALL.md) · [Migrate from CC Connect](#migrate-from-cc-connect)
 
 <a id="first-installation-let-your-agent-do-it"></a>
 <details>
@@ -80,44 +49,84 @@ restrict access to me. Stop if you cannot confirm this.
 Help me test /version, /whoami and a project question in a DM. Ask before installing a daemon.
 Report the version, config path and test results. Mark any unconfirmed replies UNVERIFIED.
 ```
-
 </details>
 
-### 1. Install and create a configuration
+### 1. Install and bind a project
+
+Run these commands from the project directory and scan the QR code with Lark or Feishu. First-time setup sets `work_dir` to the current directory and prints the configuration path and a direct chat link. `--no-lark-cli` skips the optional Lark CLI.
 
 ```bash
 npm install -g cc-connect-next@latest
-cc-connect-next --config ~/.cc-connect-next/config.toml
+cc-connect-next feishu setup --no-lark-cli
 ```
 
-The first run creates `~/.cc-connect-next/config.toml`. Under `[projects.agent.options]`, set `work_dir` to your project's absolute path. Start with `mode = "suggest"` and keep `app_server` and `stdio`. If the template uses `yolo`, that mode skips approvals and sandbox restrictions.
+### 2. Check permissions and start
 
-### 2. Scan the QR code to create a bot
+New Codex projects default to `yolo` (Full Access). For a first test, set `mode = "suggest"` under `[projects.agent.options]`. For personal access, set `allow_from` under `[projects.platforms.options]` to your own `open_id` for this app. See the [Feishu setup guide](docs/feishu.md).
 
-```bash
-cc-connect-next feishu setup --config ~/.cc-connect-next/config.toml --recommended --no-lark-cli --set-allow-from-empty
-```
-
-Scan with Lark or Feishu. **Before starting**, check who can use the app. Under `[projects.platforms.options]`, restrict `allow_from` to your own `open_id` for this app. If missing, check your identity and permissions in the [Feishu guide](docs/feishu.md). Test in a private chat first.
-
-### 3. Verify a real reply
+Use the configuration path printed during setup. These examples use the macOS/Linux default.
 
 ```bash
 cc-connect-next doctor --config ~/.cc-connect-next/config.toml
 cc-connect-next --config ~/.cc-connect-next/config.toml
 ```
 
-Keep the terminal open. Send `/version` and `/whoami` separately to the bot, then ask a question.
+Send `/version` and `/whoami` in a private chat to check connectivity and identity. Ask a project-specific question to verify agent execution. [Run as a background service](docs/usage.md#daemon-mode)
 
-> Read this project's README and tell me how to run the tests locally. Leave the files unchanged.
+### Common chat commands
 
-The commands check the version and your identity. A project-specific answer confirms that the request reached Codex. To keep it running, press Ctrl+C, [install the background service](docs/usage.md#daemon-mode) and try again.
+| Command | Action |
+| --- | --- |
+| `/new` | Start a session |
+| `/list`, `/switch <id>` | List or resume sessions |
+| `/model`, `/mode` | Inspect or change the model and permission mode |
+| `/stop` | Stop the current task |
+
+## Demos
+
+### Task execution and results
+
+The bot forwards a message to the local agent and returns the result in the same conversation. This recording uses separately authorized web search and Feishu Docs tools.
+
+<p align="center">
+  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-complete.mp4"><img src="docs/images/feishu-report.gif" width="450" alt="Submitting a task in Feishu, tracking execution and opening the result"></a>
+</p>
+
+<p align="center">
+  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-complete.mp4">Full recording</a> · <a href="https://cc-connect-next.timmyagentic.si/assets/reading-report.pdf">Sample output (PDF)</a>
+</p>
+
+### Live cards and thread isolation
+
+**Live cards** display execution status and answers while hiding intermediate reasoning and tool arguments. **Thread isolation** preserves context for follow-ups and keeps separate conversations independent.
+
+<p align="center">
+  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-reply.mp4"><img src="docs/images/feishu-reply.gif" width="332" alt="Live progress in a native Feishu card"></a>
+  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-topic.mp4"><img src="docs/images/feishu-topic.gif" width="308" alt="Multi-turn conversation in one thread"></a>
+</p>
+
+<p align="center">
+  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-reply.mp4">Live progress</a> · <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-topic.mp4">Threaded conversations</a>
+</p>
+
+### Mid-task instructions and message quotes
+
+**Steering** moves progress and the final response to the latest message. **Quoting** gives the agent a specific group message as input. Optional [group context](docs/feishu.md#回复前补读近期讨论可选) adds recent discussion from that thread or group.
+
+<p align="center">
+  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-steer.mp4"><img src="docs/images/feishu-steer.gif" width="332" alt="Adding an instruction to an active turn"></a>
+  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-group.mp4"><img src="docs/images/feishu-group.gif" width="294" alt="Quoting a group message as task input"></a>
+</p>
+
+<p align="center">
+  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-steer.mp4">Mid-task instructions</a> · <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-group.mp4">Quoted messages</a>
+</p>
 
 <a id="-supported-agents--platforms"></a>
 
 ## Other agents and chat platforms
 
-Connect local agents such as Claude Code, Gemini CLI, Cursor or OpenCode. See the guides for [Feishu / Lark](docs/feishu.md), [Telegram](docs/telegram.md), [Slack](docs/slack.md), [Discord](docs/discord.md), [WeCom](docs/wecom.md) and [other platforms](docs/).
+Local agents include Codex, Claude Code, Gemini CLI, Cursor and OpenCode. See [adapter configuration](docs/configuration.md) and [platform guides](docs/).
 
 Card support, approvals and mid-task steering depend on the combination. Backends without native steering, including Codex `exec`, [queue new messages](docs/usage.md#busy-messages-queue-vs-steer) during a turn.
 
@@ -133,7 +142,7 @@ cc-connect-next migrate --dry-run
 
 ## Access and privacy
 
-Before adding the bot to a group, check who can send tasks (`allow_from`), whether a mention is required (`group_reply_all`) and whether recent messages go to the model (`group_context`). Defaults vary by version. With `allow_from = "*"`, keep the bot in trusted groups only. [Feishu setup and group access](docs/feishu.md)
+Before adding the bot to a group, check who can send tasks (`allow_from`), whether a mention is required (`group_reply_all`) and whether recent messages go to the model (`group_context`). New Codex projects require group mentions and include recent context by default. With `allow_from = "*"`, keep the bot in trusted groups only. [Feishu setup and group access](docs/feishu.md)
 
 Codex runs in your local workspace. Model requests go to your configured provider. Lark or Feishu receives messages and final replies, including quoted code. Native answer cards show progress counts and hide intermediate reasoning and tool arguments. [Permission modes](docs/usage.md#permission-modes) · [Card privacy](docs/feishu-card-contract.md#privacy-boundary)
 
