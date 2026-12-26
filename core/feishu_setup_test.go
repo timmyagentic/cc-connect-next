@@ -25,37 +25,6 @@ func TestWebFeishuSetupKeepsPairingTransient(t *testing.T) {
 	}
 }
 
-func TestPairingRecoveryRequiresAuthenticatedConsole(t *testing.T) {
-	m := NewManagementServer(0, "local-test", nil)
-	count := 0
-	m.SetSetupFeishuPairing(func(project string) (FeishuSetupResult, error) {
-		count++
-		if project != "shop" {
-			return FeishuSetupResult{}, errors.New("already paired")
-		}
-		return FeishuSetupResult{PairingCode: "fixture"}, nil
-	})
-	handler := m.buildHandler(http.NewServeMux())
-	for _, tc := range []struct {
-		project, auth string
-		status        int
-	}{{"shop", "", 401}, {"shop", "Bearer wrong", 401}, {"", "Bearer local-test", 400}, {"closed", "Bearer local-test", 409}, {"shop", "Bearer local-test", 200}} {
-		req := httptest.NewRequest(http.MethodPost, "/api/v1/setup/feishu/pairing", strings.NewReader(`{"project":"`+tc.project+`"}`))
-		req.Header.Set("Authorization", tc.auth)
-		w := httptest.NewRecorder()
-		handler.ServeHTTP(w, req)
-		if w.Code != tc.status || (tc.status == 200) != (strings.Contains(w.Body.String(), "fixture")) {
-			t.Fatalf("pairing status %d expected %d", w.Code, tc.status)
-		}
-		if tc.status == 200 && w.Header().Get("Cache-Control") != "no-store" {
-			t.Fatal("challenge may be cached")
-		}
-	}
-	if count != 2 {
-		t.Fatal("unexpected recovery")
-	}
-}
-
 func TestWebPreflightStopsBeforeRegistration(t *testing.T) {
 	m := &ManagementServer{}
 	m.SetSetupFeishuPreflight(func(agent, dir string) error {
@@ -68,5 +37,17 @@ func TestWebPreflightStopsBeforeRegistration(t *testing.T) {
 	m.handleSetupFeishuBegin(w, httptest.NewRequest("POST", "/setup/feishu/begin", strings.NewReader(`{"agent_type":"codex","work_dir":"/demo"}`)))
 	if w.Code != 400 || !strings.Contains(w.Body.String(), "unsupported runtime") {
 		t.Fatal("preflight did not reject incompatible CLI")
+	}
+}
+
+func TestWebManagement_NoPairingRecoveryEndpoint(t *testing.T) {
+	m := NewManagementServer(0, "local-test", nil)
+	handler := m.buildHandler(http.NewServeMux())
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/setup/feishu/pairing", strings.NewReader(`{"project":"shop"}`))
+	req.Header.Set("Authorization", "Bearer local-test")
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("expected /api/v1/setup/feishu/pairing to be removed (404), got %d", w.Code)
 	}
 }

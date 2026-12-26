@@ -12,8 +12,8 @@ import { getHeartbeat, pauseHeartbeat, resumeHeartbeat, triggerHeartbeat, setHea
 import { restartSystem } from '@/api/status';
 import { formatTime, cn } from '@/lib/utils';
 import PlatformSetupQR from './PlatformSetupQR';
-import FeishuFirstTask from './FeishuFirstTask';
 import PlatformManualForm from './PlatformManualForm';
+import { pendingFeishuCLICommands } from './projectSetup';
 import { platformMeta } from '@/lib/platformMeta';
 
 const PLATFORM_OPTIONS: { key: string; label: string; color: string; abbr: string; qr?: boolean }[] = [
@@ -222,6 +222,7 @@ export default function ProjectDetail() {
   // Adding a platform must not replace an existing Feishu or Lark bot.
   const hasFeishu = [...(project?.platforms ?? []), ...(project?.platform_configs ?? [])]
     .some(p => p.type === 'feishu' || p.type === 'lark');
+  const pendingPairingCommands = project ? pendingFeishuCLICommands(project.name, project.platform_configs) : [];
 
   return (
     <div className="space-y-6 animate-fade-in ">
@@ -256,8 +257,15 @@ export default function ProjectDetail() {
       {/* Tab content */}
       {tab === 'overview' && project && (
         <div className="space-y-4">
-          {project.platform_configs?.some(pc => pc.pairing_pending && (pc.type === 'feishu' || pc.type === 'lark')) && (
-            <FeishuFirstTask key={project.name} project={project.name} />
+          {pendingPairingCommands.length > 0 && (
+            <section className="w-full rounded-xl bg-gray-100 dark:bg-white/5 p-3 text-sm text-gray-700 dark:text-gray-200 space-y-2">
+              <p>{t('setup.pairingPendingCli')}</p>
+              {pendingPairingCommands.map((cmd) => (
+                <div key={cmd} className="select-all break-words rounded-lg bg-white dark:bg-gray-900 p-2 font-mono text-xs" dir="ltr">
+                  {cmd}
+                </div>
+              ))}
+            </section>
           )}
           <Card>
             <div className="flex items-center justify-between mb-3">

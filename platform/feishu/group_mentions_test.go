@@ -88,3 +88,94 @@ func TestFirstGroupMentionFromAnyMember(t *testing.T) {
 		t.Fatal("unexpected network calls or expanded private access")
 	}
 }
+
+func TestSharedAppID_GroupMentionsNeverBroadcastsAcrossProjects(t *testing.T) {
+	api, _ := contextAPIPlatform(t, func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(t, w, map[string]any{"code": 0, "data": map[string]any{}})
+	}, "/open-apis/im/v1/messages/om_dm_alice/reply", "/open-apis/im/v1/messages/om_grp_legacy/reply")
+	newSharedPlatform := func(project, allowFrom, allowChat string) (*Platform, chan *core.Message) {
+		t.Helper()
+		v, err := New(map[string]any{
+			"app_id":      "cli_shared_bot",
+			"app_secret":  "fixture",
+			"allow_from":  allowFrom,
+			"allow_chat":  allowChat,
+			"cc_project":  project,
+			"cc_data_dir": t.TempDir(),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := v.(*interactivePlatform).Platform
+		p.BindProject(project)
+		p.botOpenID = "ou_bot"
+		p.client = api.client
+		for _, u := range []string{"ou_alice", "ou_bob", "ou_charlie"} {
+			p.userNameCache.Store(u, u)
+		}
+		for _, c := range []string{"oc_team", "oc_team_b", "oc_p2p_alice"} {
+			p.chatNameCache.Store(c, c)
+		}
+		ch := make(chan *core.Message, 4)
+		p.handler = func(_ core.Platform, m *core.Message) { ch <- m }
+		return p, ch
+	}
+
+	t.Run("two projects both allow_chat=mentions never double-execute group mention", func(t *testing.T) {
+		a, chA := newSharedPlatform("proj-a", "ou_alice", "mentions")
+		b, chB := newSharedPlatform("proj-b", "ou_bob", "mentions")
+		group := &sharedWSGroup{platforms: []*Platform{a, b}}
+		a.sharedGroup, b.sharedGroup = group, group
+
+		if err := a.onSharedMessage(context.Background(), mentionTrigger("om_grp_both", "oc_team", "ou_charlie")); err != nil {
+			t.Fatal(err)
+		}
+		waitNoMessage(t, chA, 30*time.Millisecond, "proj-a must fail closed for shared allow_chat=mentions")
+		waitNoMessage(t, chB, 30*time.Millisecond, "proj-b must fail closed for shared allow_chat=mentions")
+
+		// Private DMs still route unambiguously to their respective owner's project.
+		dm := mentionTrigger("om_dm_alice", "oc_p2p_alice", "ou_alice")
+		dm.Event.Message.ChatType = stringPtr("p2p")
+		dm.Event.Message.Mentions = nil
+		if err := a.onSharedMessage(context.Background(), dm); err != nil {
+			t.Fatal(err)
+		}
+		got := waitAnyMessage(t, chA, time.Second, "proj-a DM")
+		if got.UserID != "ou_alice" {
+			t.Fatalf("unexpected DM sender: %q", got.UserID)
+		}
+		waitNoMessage(t, chB, 30*time.Millisecond, "proj-b must not receive alice DM")
+	})
+
+	t.Run("mentions sibling fails closed while explicit sibling routes normally", func(t *testing.T) {
+		a, chA := newSharedPlatform("proj-a", "ou_alice", "mentions")
+		b, chB := newSharedPlatform("proj-b", "ou_bob", "oc_team_b")
+		group := &sharedWSGroup{platforms: []*Platform{a, b}}
+		a.sharedGroup, b.sharedGroup = group, group
+
+		if err := a.onSharedMessage(context.Background(), mentionTrigger("om_grp_mixed", "oc_team_b", "ou_bob")); err != nil {
+			t.Fatal(err)
+		}
+		got := waitAnyMessage(t, chB, time.Second, "explicit proj-b must still receive its group mention")
+		if got.UserID != "ou_bob" || got.GroupID != "oc_team_b" {
+			t.Fatalf("unexpected explicit dispatch: %+v", got)
+		}
+		waitNoMessage(t, chA, 30*time.Millisecond, "mentions proj-a must not broadcast on shared app_id")
+	})
+
+	t.Run("legacy explicit per-owner routing without mentions keeps working", func(t *testing.T) {
+		a, chA := newSharedPlatform("proj-a", "ou_alice", "")
+		b, chB := newSharedPlatform("proj-b", "ou_bob", "")
+		group := &sharedWSGroup{platforms: []*Platform{a, b}}
+		a.sharedGroup, b.sharedGroup = group, group
+
+		if err := a.onSharedMessage(context.Background(), mentionTrigger("om_grp_legacy", "oc_team", "ou_bob")); err != nil {
+			t.Fatal(err)
+		}
+		got := waitAnyMessage(t, chB, time.Second, "legacy proj-b")
+		if got.UserID != "ou_bob" {
+			t.Fatalf("unexpected sender: %q", got.UserID)
+		}
+		waitNoMessage(t, chA, 30*time.Millisecond, "legacy proj-a must not receive bob's message")
+	})
+}

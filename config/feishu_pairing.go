@@ -81,7 +81,10 @@ func updateFeishuPairing(project, appID, user, code string) (string, error) {
 			}
 			pending := stringOption(pc.Options["allow_from"])
 			if !PendingFeishuOwner(pending) {
-				break
+				continue
+			}
+			if groupOnly, _ := pc.Options["group_only"].(bool); groupOnly {
+				return "", fmt.Errorf("private pairing is unavailable when group_only = true; set an explicit allow_from or disable group_only")
 			}
 			secret := stringOption(pc.Options["app_secret"])
 			if secret == "" {

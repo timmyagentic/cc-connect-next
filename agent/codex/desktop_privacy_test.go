@@ -60,7 +60,10 @@ func TestDesktopLauncherUsesSameSignedExecutable(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("symlinks")
 	}
-	root := t.TempDir()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	app := filepath.Join(root, "ChatGPT.app")
 	apps := []string{app}
 	expected := desktopExecutableFixture(t, filepath.Join(app, modernCodexLayout))

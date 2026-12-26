@@ -242,36 +242,6 @@ type FeishuSetupResult struct {
 	BotURL          string `json:"bot_url,omitempty"`
 }
 
-func (m *ManagementServer) handleSetupFeishuPairing(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "no-store")
-	if r.Method != http.MethodPost {
-		mgmtError(w, http.StatusMethodNotAllowed, "POST only")
-		return
-	}
-	// A public or query-token console cannot retrieve a pending owner code.
-	if m.token == "" || !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") || !m.authenticate(r) {
-		mgmtError(w, http.StatusUnauthorized, "authenticated console required")
-		return
-	}
-	var req struct {
-		Project string `json:"project"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Project) == "" {
-		mgmtError(w, http.StatusBadRequest, "project required")
-		return
-	}
-	if m.setupFeishuPairing == nil {
-		mgmtError(w, http.StatusServiceUnavailable, "pairing unavailable")
-		return
-	}
-	result, err := m.setupFeishuPairing(req.Project)
-	if err != nil {
-		mgmtError(w, http.StatusConflict, "no pending pairing for this project")
-		return
-	}
-	mgmtJSON(w, http.StatusOK, result)
-}
-
 func feishuRegistrationCall(client *http.Client, baseURL, action string, params map[string]string) (map[string]any, error) {
 	form := url.Values{}
 	form.Set("action", action)

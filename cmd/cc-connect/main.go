@@ -1326,7 +1326,6 @@ func main() {
 			}
 			return checkFirstCodex(dir)
 		})
-		mgmtSrv.SetSetupFeishuPairing(webFeishuPairing)
 		mgmtSrv.SetSetupFeishuSave(func(req core.FeishuSetupSaveRequest) (core.FeishuSetupResult, error) {
 			return saveWebFeishuSetup(req, fetchSetupBot)
 		})

@@ -3170,7 +3170,7 @@ enabled = true`
 
 ### `projects.platforms.options.allow_chat` — `feishu, lark`
 
-逗号分隔的群 ID 列表。留空或 * 允许所有群，仍按人员名单过滤。mentions 模式下任何群成员 @ 机器人均可发起任务，私聊仍受 allow_from 限制。
+逗号分隔的群 ID 列表。留空或 * 允许所有群，仍按人员名单过滤。mentions 模式仅适用于单项目独立机器人（不可与同 app_id 的多项目共用），任何群成员 @ 机器人均可发起任务，私聊仍受 allow_from 限制。
 
 - 来源：`toml`
 - 配置位置：`[projects.platforms.options] (inside one [[projects.platforms]])`
@@ -3920,7 +3920,7 @@ Agent 会话首次参与时向前补读的分钟数。后续输入从上次已�
 
 ### `projects.platforms.options.group_only` — `feishu, lark`
 
-仅接受飞书群聊消息。
+仅接受飞书群聊消息。 不能与待私聊配对（allow_from = "pair" / "pair:..."）同时使用。
 
 - 来源：`toml`
 - 配置位置：`[projects.platforms.options] (inside one [[projects.platforms]])`

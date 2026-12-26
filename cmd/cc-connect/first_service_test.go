@@ -91,10 +91,16 @@ func TestFirstServiceInstallAndRetry(t *testing.T) {
 	if err := service.start(path, "shop"); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("first install should report its readiness timeout, got %v", err)
 	}
-	for i := 0; i < 2; i++ {
-		if err := service.start(path, "shop"); err != nil {
-			t.Fatal(err)
-		}
+	// Once the service is already running, a subsequent setup run must not
+	// disturb it or falsely claim it matches the current config without restart.
+	if err := service.start(path, "shop"); err == nil {
+		t.Fatal("must not report an already-running service ready without restarting it")
+	}
+	// When the service is stopped, retrying starts it cleanly and verifies readiness.
+	manager.status.Running = false
+	manager.status.PID = 0
+	if err := service.start(path, "shop"); err != nil {
+		t.Fatal(err)
 	}
 	if !manager.installed.NoCaptureSecrets || manager.installed.ConfigPath != path || manager.installed.WorkDir != filepath.Dir(path) {
 		t.Fatal("install must use the intended config and opt out of secret capture")
@@ -112,7 +118,7 @@ func TestFirstServiceInstallAndRetry(t *testing.T) {
 		t.Fatalf("missing or incorrect metadata: %v", err)
 	}
 	events := strings.Join(*manager.events, " ")
-	if strings.Count(events, "next-install") != 1 || strings.Contains(events, "next-start") || strings.Contains(events, "next-stop") || strings.Contains(events, "next-restart") {
+	if strings.Count(events, "next-install") != 1 || strings.Count(events, "next-start") != 1 || strings.Contains(events, "next-stop") || strings.Contains(events, "next-restart") {
 		t.Fatalf("unexpected mutations: %s", events)
 	}
 }
@@ -172,7 +178,7 @@ func TestFirstServiceRequiresTargetRuntime(t *testing.T) {
 	for _, tc := range []string{"wrong project", "wrong platform", "platform not ready", "different pid", "runtime timeout"} {
 		t.Run(tc, func(t *testing.T) {
 			service, manager, path := firstServiceFixture(t)
-			manager.status = daemon.Status{Installed: true, Running: true}
+			manager.status = daemon.Status{Installed: true, Running: false}
 			if err := daemon.SaveMeta(&daemon.Meta{WorkDir: filepath.Dir(path), ConfigPath: path}); err != nil {
 				t.Fatal(err)
 			}
@@ -196,10 +202,8 @@ func TestFirstServiceRequiresTargetRuntime(t *testing.T) {
 			if err := service.start(path, "shop"); err == nil {
 				t.Fatal("reported ready without the requested runtime")
 			}
-			for _, event := range *manager.events {
-				if event != "next-status" {
-					t.Fatalf("existing service was touched: %s", event)
-				}
+			if got := strings.Join(*manager.events, " "); got != "next-status next-start next-status" {
+				t.Fatalf("expected only safe start of stopped service, got %s", got)
 			}
 		})
 	}
@@ -217,5 +221,34 @@ func TestFirstServiceResumesOnlyMatchingRegistration(t *testing.T) {
 	}
 	if got := strings.Join(*manager.events, " "); got != "next-status next-start next-status" {
 		t.Fatalf("wanted one safe start, got %s", got)
+	}
+}
+
+func TestFirstService_RunningProcessNeverReportedReadyAfterAppIDChange(t *testing.T) {
+	service, manager, path := firstServiceFixture(t)
+	manager.status = daemon.Status{Installed: true, Running: true, PID: 4242}
+	if err := daemon.SaveMeta(&daemon.Meta{WorkDir: filepath.Dir(path), ConfigPath: path}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(filepath.Dir(path), ".app.toml.lock"), []byte("4242"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	// Simulate rebinding/editing config.toml from old bot A ("test-app") to new bot B ("cli_new_bot")
+	// while the old daemon process is still running and reporting project/platform ready.
+	updated, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(strings.ReplaceAll(string(updated), "test-app", "cli_new_bot")), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := service.start(path, "shop"); err == nil {
+		t.Fatal("must not report an already-running daemon as ready for changed bot credentials")
+	}
+	for _, event := range *manager.events {
+		if event != "next-status" {
+			t.Fatalf("existing running service must not be touched, got action %q", event)
+		}
 	}
 }

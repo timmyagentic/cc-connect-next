@@ -51,7 +51,6 @@ type ManagementServer struct {
 
 	setupFeishuSave      func(FeishuSetupSaveRequest) (FeishuSetupResult, error)
 	setupFeishuPreflight func(string, string) error
-	setupFeishuPairing   func(string) (FeishuSetupResult, error)
 	setupWeixinSave      func(req WeixinSetupSaveRequest) error
 	addPlatformToProject func(projectName, platType string, opts map[string]any, workDir, agentType string) error
 	removeProject        func(projectName string) error
@@ -97,9 +96,6 @@ func (m *ManagementServer) SetHeartbeatScheduler(hs *HeartbeatScheduler) { m.hea
 func (m *ManagementServer) SetBridgeServer(bs *BridgeServer)             { m.bridgeServer = bs }
 func (m *ManagementServer) SetSetupFeishuPreflight(fn func(string, string) error) {
 	m.setupFeishuPreflight = fn
-}
-func (m *ManagementServer) SetSetupFeishuPairing(fn func(string) (FeishuSetupResult, error)) {
-	m.setupFeishuPairing = fn
 }
 func (m *ManagementServer) SetSetupFeishuSave(fn func(FeishuSetupSaveRequest) (FeishuSetupResult, error)) {
 	m.setupFeishuSave = fn
@@ -244,7 +240,6 @@ func (m *ManagementServer) buildHandler(mux *http.ServeMux) http.Handler {
 	mux.HandleFunc(prefix+"/setup/feishu/begin", m.wrap(m.handleSetupFeishuBegin))
 	mux.HandleFunc(prefix+"/setup/feishu/poll", m.wrap(m.handleSetupFeishuPoll))
 	mux.HandleFunc(prefix+"/setup/feishu/save", m.wrap(m.handleSetupFeishuSave))
-	mux.HandleFunc(prefix+"/setup/feishu/pairing", m.wrap(m.handleSetupFeishuPairing))
 	mux.HandleFunc(prefix+"/setup/weixin/begin", m.wrap(m.handleSetupWeixinBegin))
 	mux.HandleFunc(prefix+"/setup/weixin/poll", m.wrap(m.handleSetupWeixinPoll))
 	mux.HandleFunc(prefix+"/setup/weixin/save", m.wrap(m.handleSetupWeixinSave))

@@ -118,9 +118,9 @@ func TestFeishuWebAndCLIShareNewProjectDefaults(t *testing.T) {
 	if receipt.BotName != "Shop Assistant" || receipt.BotURL != "https://applink.larksuite.com/client/bot/open?appId=cli_shop" {
 		t.Fatal("missing Lark chat target")
 	}
-	reopened, err := webFeishuPairing("shop")
-	if err != nil || reopened.BotURL != receipt.BotURL || reopened.PairingCode != receipt.PairingCode {
-		t.Fatal("reopening pending pairing changed the challenge or target")
+	reopened, err := config.RenewFeishuPairing("shop", "cli_shop")
+	if err != nil || reopened != receipt.PairingCode {
+		t.Fatal("reopening pending pairing changed the challenge")
 	}
 	raw, err := os.ReadFile(path)
 	if err != nil || bytes.Contains(raw, []byte(receipt.PairingCode)) {
@@ -328,8 +328,8 @@ func TestFirstUseSettingsCannotRestoreAnOldPairing(t *testing.T) {
 	if err := config.ClaimFeishuPairing("shop", "cli_test", "ou_bound", receipt.PairingCode); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := webFeishuPairing("shop"); err == nil {
-		t.Fatal("web reopened a paired project")
+	if _, err := config.RenewFeishuPairing("shop", "cli_test"); err == nil {
+		t.Fatal("reopened a paired project")
 	}
 	if err := config.SaveProjectSettings("shop", config.ProjectSettingsUpdate{PlatformAllowFrom: map[string]string{"feishu": stale}}); err != nil {
 		t.Fatal(err)
@@ -374,7 +374,7 @@ func TestRefreshExpiredPairingIsOneTimeAndScoped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := webFeishuPairing("other"); err == nil {
+	if _, err := config.RenewFeishuPairing("other", req.AppID); err == nil {
 		t.Fatal("returned a code to another project")
 	}
 	data, err := os.ReadFile(path)
@@ -388,17 +388,17 @@ func TestRefreshExpiredPairingIsOneTimeAndScoped(t *testing.T) {
 	if err := os.WriteFile(path, expired, 0600); err != nil {
 		t.Fatal(err)
 	}
-	renewed, err := webFeishuPairing(req.ProjectName)
-	if err != nil || renewed.PairingCode == first.PairingCode || renewed.PairingCode == "" {
+	renewed, err := config.RenewFeishuPairing(req.ProjectName, req.AppID)
+	if err != nil || renewed == first.PairingCode || renewed == "" {
 		t.Fatal("could not recover expired code")
 	}
 	if config.ClaimFeishuPairing(req.ProjectName, req.AppID, "ou_owner", first.PairingCode) == nil {
 		t.Fatal("old code accepted")
 	}
-	if err := config.ClaimFeishuPairing(req.ProjectName, req.AppID, "ou_owner", renewed.PairingCode); err != nil {
+	if err := config.ClaimFeishuPairing(req.ProjectName, req.AppID, "ou_owner", renewed); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := webFeishuPairing(req.ProjectName); err == nil {
+	if _, err := config.RenewFeishuPairing(req.ProjectName, req.AppID); err == nil {
 		t.Fatal("paired project reopened")
 	}
 }
@@ -419,5 +419,104 @@ func TestFirstUseUnsupportedRuntimeStopsBeforeScan(t *testing.T) {
 	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatal("registration touched config")
+	}
+}
+
+func TestFeishuFirstSetup_StartFailureStillPrintsPairingCodeAndBotLink(t *testing.T) {
+	_, _ = firstSetupDirectory(t)
+	startErr := errors.New("systemd unavailable")
+	deps := feishuSetupDeps{
+		check: func(string) error { return nil },
+		register: func(registrationFlowOptions) (*registrationFlowResult, error) {
+			return &registrationFlowResult{AppID: "cli_shop", AppSecret: "test-secret", Platform: "feishu"}, nil
+		},
+		botInfo: testSetupBot,
+		start:   func(_, _ string) error { return startErr },
+	}
+
+	var firstOut bytes.Buffer
+	err := executeFeishuSetup(nil, feishuSetupModeAuto, &firstOut, deps)
+	if !errors.Is(err, startErr) {
+		t.Fatalf("expected start failure to be returned, got: %v", err)
+	}
+	if strings.Contains(firstOut.String(), "后台已连接") || strings.Contains(firstOut.String(), "Connected in the background") {
+		t.Fatalf("must not report ready when start failed: %s", firstOut.String())
+	}
+	if !strings.Contains(firstOut.String(), "https://applink.feishu.cn/client/bot/open?appId=cli_shop") {
+		t.Fatalf("missing bot link on failed first start: %s", firstOut.String())
+	}
+	firstCodes := regexp.MustCompile(`CCN-[A-Z2-7]{16}`).FindAllString(firstOut.String(), -1)
+	if len(firstCodes) != 1 {
+		t.Fatalf("missing pairing code on failed first start: %s", firstOut.String())
+	}
+
+	var retryOut bytes.Buffer
+	err = executeFeishuSetup(nil, feishuSetupModeAuto, &retryOut, deps)
+	if !errors.Is(err, startErr) {
+		t.Fatalf("expected retry start failure to be returned, got: %v", err)
+	}
+	if strings.Contains(retryOut.String(), "后台已连接") || strings.Contains(retryOut.String(), "Connected in the background") {
+		t.Fatalf("retry must not report ready when start still fails: %s", retryOut.String())
+	}
+	if !strings.Contains(retryOut.String(), "https://applink.feishu.cn/client/bot/open?appId=cli_shop") {
+		t.Fatalf("missing bot link on failed retry: %s", retryOut.String())
+	}
+	retryCodes := regexp.MustCompile(`CCN-[A-Z2-7]{16}`).FindAllString(retryOut.String(), -1)
+	if len(retryCodes) != 1 || retryCodes[0] != firstCodes[0] {
+		t.Fatalf("retry must recover the same live pairing code even when start fails; first=%v retry=%v", firstCodes, retryCodes)
+	}
+	if err := config.ClaimFeishuPairing("shop-web", "cli_shop", "ou_me", retryCodes[0]); err != nil {
+		t.Fatalf("printed pairing code should claim ownership: %v", err)
+	}
+}
+
+func TestFeishuSetup_SecondPendingPlatformRecoversViaPlatformIndex(t *testing.T) {
+	path, _ := firstSetupDirectory(t)
+	cfg := `[[projects]]
+name = "multi"
+[projects.agent]
+type = "codex"
+[projects.agent.options]
+work_dir = "/tmp/multi"
+[[projects.platforms]]
+type = "feishu"
+[projects.platforms.options]
+app_id = "cli_first"
+app_secret = "sec-first"
+allow_from = "ou_first_owner"
+[[projects.platforms]]
+type = "lark"
+[projects.platforms.options]
+app_id = "cli_second"
+app_secret = "sec-second"
+allow_from = "pair"
+`
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(cfg), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := executeFeishuSetup([]string{"--project", "multi", "--platform-index", "2"}, feishuSetupModeAuto, &out, feishuSetupDeps{}); err != nil {
+		t.Fatalf("expected --platform-index 2 to recover second pending bot: %v", err)
+	}
+	if !strings.Contains(out.String(), "https://applink.larksuite.com/client/bot/open?appId=cli_second") {
+		t.Fatalf("expected second bot link, got: %s", out.String())
+	}
+	codes := regexp.MustCompile(`CCN-[A-Z2-7]{16}`).FindAllString(out.String(), -1)
+	if len(codes) != 1 {
+		t.Fatalf("expected one pairing code for second platform, got: %s", out.String())
+	}
+	if err := config.ClaimFeishuPairing("multi", "cli_second", "ou_second_owner", codes[0]); err != nil {
+		t.Fatalf("code must pair second platform: %v", err)
+	}
+	loaded, err := config.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.Projects[0].Platforms[0].Options["allow_from"] != "ou_first_owner" ||
+		loaded.Projects[0].Platforms[1].Options["allow_from"] != "ou_second_owner" {
+		t.Fatalf("unexpected allow_from values: %+v", loaded.Projects[0].Platforms)
 	}
 }

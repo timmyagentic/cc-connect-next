@@ -48,9 +48,6 @@ export const setupFeishuSave = (body: {
   owner_open_id?: string; work_dir?: string; agent_type?: string; create_only?: boolean;
 }) => api.post<FeishuChat & { message: string; restart_required: boolean }>('/setup/feishu/save', body);
 
-export const getFeishuPairing = (project: string) =>
-  api.post<FeishuChat>('/setup/feishu/pairing', { project });
-
 export const setupWeixinBegin = (apiUrl?: string) =>
   api.post<WeixinBeginResponse>('/setup/weixin/begin', { api_url: apiUrl });
 

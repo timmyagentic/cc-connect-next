@@ -22,3 +22,29 @@ export function botChatUrl(value?: string, appId?: string): string | undefined {
 export function pairingTask(code: string, task: string) {
   return code + ' ' + task;
 }
+
+function formatProjectFlag(project: string): string {
+  if (/^[A-Za-z0-9._-]+$/.test(project)) return project;
+  return "'" + project.replace(/'/g, "'\\''") + "'";
+}
+
+// Compute the exact CLI command(s) for any pending Feishu/Lark platforms.
+// Index is 1-based among feishu/lark entries only, matching --platform-index.
+export function pendingFeishuCLICommands(
+  project: string,
+  platforms?: { type: string; pairing_pending?: boolean }[],
+): string[] {
+  const name = project.trim();
+  if (!name || !platforms?.length) return [];
+  let feishuCount = 0;
+  const pendingIndexes: number[] = [];
+  for (const p of platforms) {
+    if (p.type !== 'feishu' && p.type !== 'lark') continue;
+    feishuCount++;
+    if (p.pairing_pending) pendingIndexes.push(feishuCount);
+  }
+  if (pendingIndexes.length === 0) return [];
+  const base = `cc-connect-next feishu setup --project ${formatProjectFlag(name)}`;
+  if (feishuCount === 1) return [base];
+  return pendingIndexes.map((idx) => `${base} --platform-index ${idx}`);
+}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { projectNameForDirectory, botChatUrl, pairingTask } from '../src/pages/Projects/projectSetup.ts';
+import { projectNameForDirectory, botChatUrl, pairingTask, pendingFeishuCLICommands } from '../src/pages/Projects/projectSetup.ts';
 
 test('a project only needs an absolute directory, including on Windows', () => {
   assert.equal(projectNameForDirectory('/work/checkout-web/', []), 'checkout-web');
@@ -35,4 +35,35 @@ test('a bot shortcut can only open an official Feishu or Lark chat for this bot'
 
 test('the private example separates the code and task with one space', () => {
   assert.equal(pairingTask('SAMPLE', '这个项目怎么启动？'), 'SAMPLE 这个项目怎么启动？');
+});
+
+test('pending Feishu/Lark CLI recovery commands target the exact platform index', () => {
+  assert.deepEqual(pendingFeishuCLICommands('shop', []), []);
+  assert.deepEqual(
+    pendingFeishuCLICommands('shop', [{ type: 'feishu', pairing_pending: false }]),
+    [],
+  );
+  assert.deepEqual(
+    pendingFeishuCLICommands('shop', [{ type: 'feishu', pairing_pending: true }]),
+    ['cc-connect-next feishu setup --project shop'],
+  );
+  // First Feishu paired, second Lark pending (plus an unrelated non-Feishu platform before them)
+  assert.deepEqual(
+    pendingFeishuCLICommands('shop', [
+      { type: 'telegram' },
+      { type: 'feishu', pairing_pending: false },
+      { type: 'lark', pairing_pending: true },
+    ]),
+    ['cc-connect-next feishu setup --project shop --platform-index 2'],
+  );
+  assert.deepEqual(
+    pendingFeishuCLICommands('my shop', [
+      { type: 'feishu', pairing_pending: true },
+      { type: 'lark', pairing_pending: true },
+    ]),
+    [
+      "cc-connect-next feishu setup --project 'my shop' --platform-index 1",
+      "cc-connect-next feishu setup --project 'my shop' --platform-index 2",
+    ],
+  );
 });

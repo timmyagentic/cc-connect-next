@@ -123,6 +123,13 @@ func validatePlatformOptions(name string) core.OptionsValidator {
 				return fmt.Errorf("%s: allow_chat=mentions requires a single private owner", name)
 			}
 		}
+		if groupOnly, _ := opts["group_only"].(bool); groupOnly {
+			owner, _ := opts["allow_from"].(string)
+			owner = strings.TrimSpace(owner)
+			if owner == "pair" || strings.HasPrefix(owner, "pair:") {
+				return fmt.Errorf("%s: group_only = true cannot be combined with pending private pairing; set an explicit allow_from or disable group_only", name)
+			}
+		}
 		if domain, ok := opts["domain"].(string); ok {
 			domain = strings.TrimSpace(domain)
 			if domain != "" {
@@ -578,6 +585,12 @@ func newPlatform(name, domain string, opts map[string]any) (core.Platform, error
 		allowChat = "*"
 	}
 	groupOnly, _ := opts["group_only"].(bool)
+	if groupOnly {
+		trimmedAllowFrom := strings.TrimSpace(allowFrom)
+		if trimmedAllowFrom == "pair" || strings.HasPrefix(trimmedAllowFrom, "pair:") {
+			return nil, fmt.Errorf("%s: group_only = true cannot be combined with pending private pairing; set an explicit allow_from or disable group_only", name)
+		}
+	}
 	groupContext, err := parseGroupContextConfig(opts)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
@@ -1981,6 +1994,10 @@ func (p *Platform) shouldDispatchGroupMessage(msg *larkim.EventMessage, msgType,
 	}
 }
 
+func (p *Platform) isSharedTransport() bool {
+	return p.sharedGroup != nil && len(p.sharedGroup.allPlatforms()) > 1
+}
+
 func (p *Platform) onMessage(ctx context.Context, event *larkim.P2MessageReceiveV1) error {
 	var hint pairingHint
 	defer hint.send()
@@ -2078,7 +2095,14 @@ func (p *Platform) receiveMessage(ctx context.Context, event *larkim.P2MessageRe
 
 	// A verified human mention permits this group request only. Private
 	// messages, callbacks and privileged commands keep their existing checks.
+	// When multiple projects share one app_id connection, allow_chat=mentions
+	// is ambiguous and fails closed on group events so a single @mention never
+	// broadcasts across projects.
 	if p.groupMentions && chatType == "group" {
+		if p.isSharedTransport() {
+			slog.Warn(p.tag() + ": allow_chat=mentions is disabled on a shared app_id connection; use separate bots or explicit allow_chat chat IDs")
+			return nil
+		}
 		bot := p.getBotOpenID()
 		if bot == "" || userID == "" || chatID == "" || messageID == "" || userID == bot ||
 			stringValue(sender.SenderType) != "user" || sender.SenderId == nil || stringValue(sender.SenderId.OpenId) != userID ||

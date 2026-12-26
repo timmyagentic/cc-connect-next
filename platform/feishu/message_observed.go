@@ -34,6 +34,7 @@ func (p *Platform) observeMessage(msg *larkim.EventMessage, sender *larkim.Event
 		return nil
 	}
 	if (chatType != "group" && chatType != "p2p") || (chatType == "group" && !core.AllowList(p.allowChat, chatID)) ||
+		(chatType == "group" && p.groupMentions && p.isSharedTransport()) ||
 		(chatType == "p2p" && p.groupOnly) {
 		return nil
 	}

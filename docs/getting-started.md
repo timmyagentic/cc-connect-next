@@ -31,11 +31,11 @@ Private chats remain limited to the paired user. Once the bot joins a group, any
 ## What requires your decision
 
 - Sign in to local Codex and open the intended directory. If no CLI is on PATH, setup checks for a [compatible bundled Mac CLI](macos-privacy.md) before registration. First setup starts a background service for the current user.
-- If a single-use code appears locally, put it before your first task in a private chat within 15 minutes. Keep the code private. Sending just the code confirms pairing. Missing or invalid codes receive private guidance. Rerun `cc-connect-next feishu setup` locally in the same project or retrieve the code from the pending Web project. Viewing an active code preserves its original expiry. Expired codes are replaced.
+- If a single-use code appears locally, put it before your first task in a private chat within 15 minutes. Keep the code private. Sending just the code confirms pairing. Missing or invalid codes receive private guidance. Rerun `cc-connect-next feishu setup` locally in the same project (or pass `--project` / `--platform-index` when needed) to view or renew the code. Viewing an active code preserves its original expiry. Expired codes are replaced. Private pairing cannot be combined with `group_only = true`.
 - Ordinary group messages do not trigger tasks. Add the bot only to trusted groups because their members can request work against your local project.
 
 ## If the first answer is missing
 
-A ready connection only confirms that the platform is connected. Verify an actual project-specific reply. Repeating `cc-connect-next feishu setup` resumes an interrupted first install without recreating the bot. If another project is busy, wait for it to finish before restarting that service.
+A ready connection only confirms that the platform is connected. Verify an actual project-specific reply. Even if background startup fails, setup still prints the saved bot link and any pairing code so you can start the service manually. If a background service is already running, setup leaves it untouched rather than claiming it loaded new credentials; wait for active tasks to finish, then run `cc-connect-next daemon restart` and check `cc-connect-next daemon status`.
 
 When adding a project from an existing Web console, specify the project directory on the host, scan and follow the restart prompt. Other agents and platforms remain available under advanced options. See the [Feishu guide](feishu.md).

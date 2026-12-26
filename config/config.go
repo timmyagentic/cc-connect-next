@@ -1473,6 +1473,66 @@ func (c *Config) validateInternal(permissive bool) error {
 			return err
 		}
 	}
+	if err := validateSharedFeishuMentions(c.Projects); err != nil {
+		return err
+	}
+	return nil
+}
+
+func feishuPlatformDomainKey(platformType string, opts map[string]any) string {
+	domain := strings.TrimSpace(stringOption(opts["domain"]))
+	if domain == "" {
+		if strings.EqualFold(platformType, "lark") {
+			domain = "https://open.larksuite.com"
+		} else {
+			domain = "https://open.feishu.cn"
+		}
+	}
+	return strings.TrimRight(strings.ToLower(domain), "/")
+}
+
+func validateSharedFeishuMentions(projects []ProjectConfig) error {
+	type sharedEntry struct {
+		appID       string
+		projects    []string
+		count       int
+		hasMentions bool
+	}
+	groups := make(map[string]*sharedEntry)
+	order := make([]string, 0)
+	for _, proj := range projects {
+		for _, p := range proj.Platforms {
+			t := strings.ToLower(strings.TrimSpace(p.Type))
+			if t != "feishu" && t != "lark" {
+				continue
+			}
+			appID := strings.TrimSpace(stringOption(p.Options["app_id"]))
+			if appID == "" || appID == PlaceholderFeishuAppID {
+				continue
+			}
+			key := appID + "|" + feishuPlatformDomainKey(t, p.Options)
+			entry, exists := groups[key]
+			if !exists {
+				entry = &sharedEntry{appID: appID}
+				groups[key] = entry
+				order = append(order, key)
+			}
+			entry.count++
+			entry.projects = append(entry.projects, proj.Name)
+			if strings.TrimSpace(stringOption(p.Options["allow_chat"])) == "mentions" {
+				entry.hasMentions = true
+			}
+		}
+	}
+	for _, key := range order {
+		entry := groups[key]
+		if entry.count > 1 && entry.hasMentions {
+			return fmt.Errorf(
+				"config: feishu/lark app_id %q is shared across multiple platforms (%s); allow_chat=\"mentions\" cannot be used with a shared bot (use separate bots or explicit allow_chat chat IDs)",
+				entry.appID, strings.Join(entry.projects, ", "),
+			)
+		}
+	}
 	return nil
 }
 
@@ -2788,6 +2848,9 @@ func saveFeishuCredentials(opts FeishuCredentialUpdateOptions, data []byte) (*Fe
 
 	platform.Options["app_id"] = strings.TrimSpace(opts.AppID)
 	platform.Options["app_secret"] = strings.TrimSpace(opts.AppSecret)
+	if err := validateSharedFeishuMentions(cfg.Projects); err != nil {
+		return nil, err
+	}
 
 	allowFrom := strings.TrimSpace(stringOption(platform.Options["allow_from"]))
 	var pairingCode string
@@ -2800,6 +2863,9 @@ func saveFeishuCredentials(opts FeishuCredentialUpdateOptions, data []byte) (*Fe
 		writeAccess = true
 		allowFrom = opts.OwnerOpenID
 		if !IsFeishuOwner(allowFrom) {
+			if groupOnly, _ := platform.Options["group_only"].(bool); groupOnly {
+				return nil, fmt.Errorf("project %q: cannot start private owner pairing when group_only = true; set an explicit allow_from owner open_id or disable group_only", proj.Name)
+			}
 			allowFrom, pairingCode = newFeishuPairing(proj.Name, stringOption(platform.Options["app_id"]), stringOption(platform.Options["app_secret"]))
 		}
 	} else if writeAccess {
@@ -4121,6 +4187,9 @@ func AddPlatformToProject(projectName string, platform PlatformConfig, workDir, 
 	for i := range cfg.Projects {
 		if cfg.Projects[i].Name == projectName {
 			cfg.Projects[i].Platforms = append(cfg.Projects[i].Platforms, platform)
+			if err := validateSharedFeishuMentions(cfg.Projects); err != nil {
+				return err
+			}
 			return saveConfig(cfg)
 		}
 	}
@@ -4149,6 +4218,9 @@ func AddPlatformToProject(projectName string, platform PlatformConfig, workDir, 
 			return err
 		}
 		cfg.Projects = append(cfg.Projects, project)
+		if err := validateSharedFeishuMentions(cfg.Projects); err != nil {
+			return err
+		}
 		return saveConfig(cfg)
 	}
 	agentCfg := AgentConfig{Type: "codex", Options: map[string]any{}}

@@ -166,3 +166,25 @@ func TestPairingMarkerNotReintroducedByHistoryOrQuotes(t *testing.T) {
 		t.Fatal("retrieved a pairing message by quote")
 	}
 }
+
+func TestValidatePlatformOptions_RejectsGroupOnlyWithPendingPairing(t *testing.T) {
+	for _, allowFrom := range []string{"pair", "pair:v2:9999999999:nonce"} {
+		err := core.ValidatePlatformOptions("feishu", map[string]any{
+			"app_id":     "cli_group_only",
+			"app_secret": "test-secret",
+			"group_only": true,
+			"allow_from": allowFrom,
+		})
+		if err == nil {
+			t.Fatalf("expected group_only=true with allow_from=%q to be rejected", allowFrom)
+		}
+	}
+	if err := core.ValidatePlatformOptions("feishu", map[string]any{
+		"app_id":     "cli_group_only",
+		"app_secret": "test-secret",
+		"group_only": true,
+		"allow_from": "ou_verified_owner",
+	}); err != nil {
+		t.Fatalf("group_only=true with explicit owner should remain valid: %v", err)
+	}
+}

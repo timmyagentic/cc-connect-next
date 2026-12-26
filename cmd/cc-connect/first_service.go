@@ -97,15 +97,16 @@ func (s firstFeishuService) start(configPath, projectName string) error {
 			cfg.WorkDir = meta.WorkDir
 		}
 	}
+	if status.Running {
+		// Never disturb an active service or claim it loaded the current bot
+		// credentials without restarting it.
+		return fmt.Errorf("a background service is already running; cannot verify it loaded the current bot without restarting it. Check `cc-connect-next daemon status` or run `cc-connect-next daemon restart` after active tasks finish")
+	}
 	dataDir := resolveDaemonDataDir(settings.DataDir, cfg.WorkDir)
-	if !status.Running {
-		if err := s.activate(cfg, dataDir, status.Installed); err != nil {
-			return err
-		}
+	if err := s.activate(cfg, dataDir, status.Installed); err != nil {
+		return err
 	}
 
-	// A healthy process may still have an older project list in memory.
-	// Never interrupt active turns by restarting that process here.
 	st, health, err := s.waitReady(s.manager, dataDir)
 	if err != nil {
 		return fmt.Errorf("wait for background service readiness: %w", err)

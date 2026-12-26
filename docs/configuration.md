@@ -3170,7 +3170,7 @@ Identify the bot application Agent in the platform tenant.
 
 ### `projects.platforms.options.allow_chat` — `feishu, lark`
 
-Restrict access to a comma-separated list of Feishu/Lark chat IDs; empty or '*' allows every chat. In mentions mode any group member can start tasks by mentioning the bot. Private access still follows allow_from.
+Restrict access to a comma-separated list of Feishu/Lark chat IDs; empty or '*' allows every chat. In mentions mode (dedicated single-project bot only, cannot be shared across projects using the same app_id), any group member can start tasks by mentioning the bot. Private access still follows allow_from.
 
 - Source: `toml`
 - Placement: `[projects.platforms.options] (inside one [[projects.platforms]])`
@@ -3920,7 +3920,7 @@ Initial catch-up window before the first trigger in an Agent conversation. Later
 
 ### `projects.platforms.options.group_only` — `feishu, lark`
 
-Accept Feishu messages only from group chats.
+Accept Feishu messages only from group chats. Cannot be combined with pending private pairing (allow_from = "pair" / "pair:...").
 
 - Source: `toml`
 - Placement: `[projects.platforms.options] (inside one [[projects.platforms]])`

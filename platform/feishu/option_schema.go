@@ -64,8 +64,8 @@ func feishuConfigOptions(defaultDomain string) []core.ConfigOption {
 			option.PresetValues = []core.ConfigPresetValue{{Preset: "starter", Value: "pair", Description: "Await owner verification.", DescriptionZH: "等待本人配对。"}}
 		case "allow_chat":
 			option.Default = "empty"
-			option.Description = "Restrict access to a comma-separated list of Feishu/Lark chat IDs; empty or '*' allows every chat. In mentions mode any group member can start tasks by mentioning the bot. Private access still follows allow_from."
-			option.DescriptionZH = "逗号分隔的群 ID 列表。留空或 * 允许所有群，仍按人员名单过滤。mentions 模式下任何群成员 @ 机器人均可发起任务，私聊仍受 allow_from 限制。"
+			option.Description = "Restrict access to a comma-separated list of Feishu/Lark chat IDs; empty or '*' allows every chat. In mentions mode (dedicated single-project bot only, cannot be shared across projects using the same app_id), any group member can start tasks by mentioning the bot. Private access still follows allow_from."
+			option.DescriptionZH = "逗号分隔的群 ID 列表。留空或 * 允许所有群，仍按人员名单过滤。mentions 模式仅适用于单项目独立机器人（不可与同 app_id 的多项目共用），任何群成员 @ 机器人均可发起任务，私聊仍受 allow_from 限制。"
 			option.PresetValues = []core.ConfigPresetValue{{Preset: "starter", Value: "mentions", Description: "Respond to any group member's mention.", DescriptionZH: "响应任何群成员的明确 @。"}}
 			option.Keywords = []string{"any group member", "任何群成员", "群聊提及"}
 		case "app_id":
@@ -104,6 +104,8 @@ func feishuConfigOptions(defaultDomain string) []core.ConfigOption {
 			option.DescriptionZH = "留空时通过 WebSocket 消费事件；设置事件 Encrypt Key 后切换为 Webhook 模式并解密 Webhook 事件。"
 		case "group_only":
 			option.Default = "false"
+			option.Description += " Cannot be combined with pending private pairing (allow_from = \"pair\" / \"pair:...\")."
+			option.DescriptionZH += " 不能与待私聊配对（allow_from = \"pair\" / \"pair:...\"）同时使用。"
 		case "group_reply_all":
 			option.Default = "false"
 			option.Description = "Reply to every group message without an explicit bot mention, unless a non-empty group_reply_all_chats allowlist takes precedence."

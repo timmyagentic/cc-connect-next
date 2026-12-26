@@ -287,30 +287,6 @@ func setupReceipt(t feishuSetupTarget, bot setupBot, code string) core.FeishuSet
 	return result
 }
 
-func webFeishuPairing(project string) (core.FeishuSetupResult, error) {
-	var empty core.FeishuSetupResult
-	if strings.TrimSpace(project) == "" {
-		return empty, errors.New("missing project")
-	}
-	t, err := planFeishuSetup(config.ConfigPath, project, "", 0)
-	if err != nil {
-		return empty, err
-	}
-	if !t.configured || !config.PendingFeishuOwner(t.access) {
-		return empty, errors.New("no pending pairing")
-	}
-	guard, err := lockFeishuSetup()
-	if err != nil {
-		return empty, err
-	}
-	defer guard.Release()
-	code, err := config.RenewFeishuPairing(t.project, t.appID)
-	if err != nil {
-		return empty, err
-	}
-	return setupReceipt(t, setupBot{}, code), nil
-}
-
 func printSetupBot(out io.Writer, i *core.I18n, r core.FeishuSetupResult) {
 	if r.BotName != "" {
 		fmt.Fprintln(out, i.Tf(core.MsgFeishuSetupName, r.BotName))
@@ -322,17 +298,23 @@ func printSetupBot(out io.Writer, i *core.I18n, r core.FeishuSetupResult) {
 
 func finishFeishuSetup(out io.Writer, t feishuSetupTarget, r core.FeishuSetupResult, start func(string, string) error) error {
 	i := core.NewI18n(t.language)
+	var startErr error
 	if t.first {
-		if err := start(config.ConfigPath, t.project); err != nil {
-			return fmt.Errorf("%s: %w", i.T(core.MsgFeishuSetupSaved), err)
+		startErr = start(config.ConfigPath, t.project)
+		if startErr == nil {
+			fmt.Fprintln(out, i.Tf(core.MsgFeishuSetupReady, t.project))
+		} else {
+			fmt.Fprintln(out, i.T(core.MsgFeishuSetupSaved))
 		}
-		fmt.Fprintln(out, i.Tf(core.MsgFeishuSetupReady, t.project))
 	} else {
 		fmt.Fprintln(out, i.T(core.MsgFeishuSetupSaved))
 	}
 	printSetupBot(out, i, r)
 	if r.PairingCode != "" {
 		fmt.Fprintln(out, i.Tf(core.MsgFeishuSetupPair, r.PairingCode))
+	}
+	if startErr != nil {
+		return startErr
 	}
 	return nil
 }
