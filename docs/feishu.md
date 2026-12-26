@@ -1,6 +1,6 @@
 # 飞书 (Feishu/Lark) 接入指南
 
-本文档介绍如何将 **cc-connect-next** 接入飞书，让你可以通过飞书机器人远程调用 Claude Code。
+本文档介绍如何将 **cc-connect-next** 接入飞书，让你可以通过飞书机器人远程调用 Codex、Claude Code 等本机助手。
 
 机器人即时私聊完成通知（附原对话链接，Codex / Claude 通用）：见[完成通知配置](completion-notifications.md)。
 
@@ -8,7 +8,7 @@
 
 - 飞书账号（个人或企业均可）
 - 一台可运行 cc-connect-next 的设备（无需公网 IP）
-- Claude Code 已安装并配置完成
+- 已安装并登录本机 Codex、Claude Code 或其他受支持的助手
 
 > 💡 **优势**：使用长连接模式，无需公网 IP、无需域名、无需反向代理（ngrok/frp）
 
@@ -32,17 +32,17 @@ cc-connect-next feishu bind --project my-project --app cli_xxx:sec_xxx
 
 | 命令 | 作用 | 何时用 |
 |------|------|--------|
-| `setup` | 统一入口：无凭证走 `new`，有凭证走 `bind` | **默认就用这个** |
-| `new` | 强制二维码新建（不接受 `--app`） | 明确要重走扫码新建 |
-| `bind` | 强制关联已有凭证（必须 `app_id/app_secret`） | 明确只做凭证关联 |
+| `setup` | 首次配置入口：未配置项目无凭证走扫码、带 `--app` 走绑定；已配置项目只读回执不覆盖 | **默认就用这个** |
+| `new` | 强制二维码新建（不接受 `--app`，已配置项目也会替换） | 明确要重走扫码新建或换新机器人 |
+| `bind` | 显式绑定或替换已有凭证（必须 `app_id/app_secret`） | 明确关联或换绑已有机器人 |
 
 补充：
 
 - 在目标项目目录直接运行 `cc-connect-next feishu setup` 即可完成首次配置（配置尚不存在或仍是未编辑的 starter 模板时会自动创建项目并写入当前目录为 `work_dir`，不会误写入项目目录里的无关 `config.toml`）。
-- 若扫码返回可验证的个人 `open_id`（且与机器人自身 `open_id` 不同），会自动写入 `allow_from` 仅允许本人私聊；否则默认写入占位值 `your-feishu-open-id`（保持 fail-closed，不会开放给所有人），并提示手工填写 `allow_from` 后再启动。`group_only = true` 且无法自动确认 owner 时会在保存前直接报错拒绝。
-- 已配置的项目重跑 `feishu setup` 只打印机器人私聊链接与启动指引，不会覆盖已有机器人，也不会自动安装或重启后台服务；需要换绑时显式使用 `feishu bind` 或 `feishu new`，多机器人项目可用 `--platform-index` 指定目标平台。
-- `setup --app ...` 与 `bind --app ...` 功能等价。
-- `setup/new` 会在终端打印二维码和 URL，使用飞书/Lark 手机 App 扫码完成创建。
+- 若扫码返回可验证的个人 `open_id`（且与机器人自身 `open_id` 不同），会自动写入 `allow_from` 仅允许本人私聊；否则默认写入 fail-closed 占位值 `your-feishu-open-id`（拒绝所有真实用户消息，且不会阻断同一配置里其他已配置项目的启动），并提示手工替换为 `ou_...` 后再向该机器人发消息。`group_only = true` 且无法自动确认 owner 时会在保存前直接报错拒绝。
+- 已配置的项目重跑 `feishu setup` 不会重新扫码，只打印机器人私聊链接与启动指引，不会覆盖已有机器人，也不会自动安装或重启后台服务；需要换绑时显式使用 `feishu bind` 或 `feishu new`，多机器人项目可用 `--platform-index` 指定目标平台。
+- 未配置项目首次执行 `setup --app ...` 会直接绑定凭证；若项目已配置机器人，`setup --app` 会拒绝误覆盖，需显式使用 `bind --app ...` 换绑。
+- 首次 `setup`（未提供凭证时）或 `new` 会在终端打印二维码和 URL，使用飞书/Lark 手机 App 扫码完成创建。
 - `--project` 不存在时会自动创建该项目；若项目存在但没有 `feishu/lark` 平台，也会自动补一个。
 - 写回配置时仅定点更新目标字段（`app_id`、`app_secret`、`allow_from` 等），尽量保留原有注释与排版。
 - 保存完成后按终端提示手动前台启动（`cc-connect-next --config ...`）或安装后台服务（`cc-connect-next daemon install --config ...`），再打开终端输出的机器人私聊链接发送第一条私聊。

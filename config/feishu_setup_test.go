@@ -73,7 +73,7 @@ func TestConfigureFeishuProject_FirstRunDefaultsAndFailClosedOwner(t *testing.T)
 		}
 	})
 
-	t.Run("unverified owner writes fail-closed placeholder caught by startup preflight", func(t *testing.T) {
+	t.Run("unverified owner writes fail-closed placeholder without blocking global startup preflight", func(t *testing.T) {
 		home := t.TempDir()
 		workDir := filepath.Join(home, "shop-web")
 		if err := os.Mkdir(workDir, 0o700); err != nil {
@@ -87,6 +87,7 @@ func TestConfigureFeishuProject_FirstRunDefaultsAndFailClosedOwner(t *testing.T)
 				PlatformType: "feishu",
 				CreateOnly:   true,
 				WorkDir:      workDir,
+				AgentType:    StarterAgentType,
 			},
 			FeishuCredentialUpdateOptions{
 				ProjectName:     "shop-web",
@@ -102,17 +103,16 @@ func TestConfigureFeishuProject_FirstRunDefaultsAndFailClosedOwner(t *testing.T)
 		if err != nil {
 			t.Fatalf("ConfigureFeishuProject failed: %v", err)
 		}
-		if res.AllowFrom != PlaceholderFeishuAllowFrom {
-			t.Fatalf("AllowFrom = %q, want %q", res.AllowFrom, PlaceholderFeishuAllowFrom)
+		if res.AllowFrom != PlaceholderFeishuAllowFrom || IsFeishuOwner(res.AllowFrom) {
+			t.Fatalf("AllowFrom = %q, want fail-closed sentinel %q", res.AllowFrom, PlaceholderFeishuAllowFrom)
 		}
 
 		cfg, err := Load(ConfigPath)
 		if err != nil {
 			t.Fatalf("Load failed: %v", err)
 		}
-		placeholders := FindStarterPlaceholders(cfg)
-		if len(placeholders) != 1 || placeholders[0].Key != "allow_from" || placeholders[0].Value != PlaceholderFeishuAllowFrom {
-			t.Fatalf("expected allow_from placeholder to block startup preflight, got %+v", placeholders)
+		if placeholders := FindStarterPlaceholders(cfg); len(placeholders) != 0 {
+			t.Fatalf("unverified allow_from sentinel must not trigger global startup refusal for other projects, got %+v", placeholders)
 		}
 	})
 }

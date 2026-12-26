@@ -18,6 +18,11 @@ const (
 	PlaceholderWorkDir         = "/path/to/your/project"
 	PlaceholderFeishuAppID     = "your-feishu-app-id"
 	PlaceholderFeishuAppSecret = "your-feishu-app-secret"
+	// PlaceholderFeishuAllowFrom is a fail-closed sentinel written when setup
+	// cannot verify a human owner open_id. It never matches a real Feishu user
+	// in core.AllowList, and is intentionally omitted from starterPlaceholderFixes
+	// so adding an unbound bot does not prevent already-configured projects from
+	// starting.
 	PlaceholderFeishuAllowFrom = "your-feishu-open-id"
 )
 
@@ -27,7 +32,6 @@ var starterPlaceholderFixes = map[string]string{
 	PlaceholderWorkDir:         "set it to the absolute path of the project the agent should work in",
 	PlaceholderFeishuAppID:     "run `cc-connect-next feishu setup` to create the app and write both credentials, or paste the App ID from https://open.feishu.cn",
 	PlaceholderFeishuAppSecret: "run `cc-connect-next feishu setup` to create the app and write both credentials, or paste the App Secret from https://open.feishu.cn",
-	PlaceholderFeishuAllowFrom: "set allow_from to your Feishu/Lark open_id (ou_...) so only you can message the bot",
 }
 
 var feishuOwnerIDPattern = regexp.MustCompile(`^ou_[A-Za-z0-9_-]+$`)

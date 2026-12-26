@@ -218,8 +218,8 @@ func printFeishuSetupReceipt(out io.Writer, configPath, project, appID, platform
 
 	switch {
 	case allowFrom == config.PlaceholderFeishuAllowFrom:
-		fmt.Fprintln(out, "⚠️  Owner identity could not be verified automatically; access stays closed until you bind your open_id.")
-		fmt.Fprintf(out, "   Edit %s and set allow_from = \"ou_...\" to your Feishu/Lark open_id before starting.\n", configPath)
+		fmt.Fprintln(out, "⚠️  Owner identity could not be verified automatically; this bot is saved with a closed allow_from placeholder and will reject all messages until bound.")
+		fmt.Fprintf(out, "   Edit %s and replace allow_from = %q with your Feishu/Lark open_id (ou_...) so this bot accepts your private messages.\n", configPath, config.PlaceholderFeishuAllowFrom)
 	case rebound && allowFrom != "":
 		fmt.Fprintln(out, "ℹ️  Feishu open_id values are scoped per app. Verify allow_from matches your open_id for this bot before restarting.")
 	case config.IsFeishuOwner(allowFrom):

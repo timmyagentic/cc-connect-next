@@ -280,6 +280,7 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 			PlatformType: provisionType,
 			CreateOnly:   target.newProject,
 			WorkDir:      target.workDir,
+			AgentType:    target.agent,
 		},
 		config.FeishuCredentialUpdateOptions{
 			ProjectName:       target.project,
@@ -457,24 +458,6 @@ func applyRecommendedFeishuProfile(out io.Writer, in io.Reader, projectName stri
 	_, _ = fmt.Fprintln(out)
 }
 
-func printAllowFromGuidance(appID, appSecret, ownerOpenID string, result *config.FeishuCredentialUpdateResult) {
-	botOpenID := fetchBotOpenIDForSetup(appID, appSecret, result.PlatformType)
-
-	if botOpenID != "" && ownerOpenID == botOpenID {
-		fmt.Println("⚠️  注册返回的 open_id 是机器人自身的 ID，不是你的用户 ID。")
-		fmt.Println("   飞书 open_id 是应用级别的标识符，注册流程返回的 ID 无法直接用于 allow_from。")
-		fmt.Println()
-	}
-
-	if result.AllowFrom == "" {
-		fmt.Println("💡 allow_from 未设置（所有用户均可使用）。如需限制访问，请：")
-		fmt.Println("   1. 向机器人发送 /whoami 获取你的 User ID")
-		fmt.Println("   2. 在 config.toml 中设置: allow_from = \"<你的User ID>\"")
-		fmt.Println("   同样，admin_from 也可用 /whoami 获取的 ID 来设置。")
-		fmt.Println()
-	}
-}
-
 func fetchSetupBot(appID, appSecret, platformType string) setupBot {
 	base := openFeishuBaseURL
 	if platformType == "lark" {
@@ -529,63 +512,21 @@ func fetchSetupBot(appID, appSecret, platformType string) setupBot {
 	return setupBot{openID: result.Bot.OpenID, name: result.Bot.AppName}
 }
 
-func fetchBotOpenIDForSetup(appID, appSecret, platformType string) string {
-	return fetchSetupBot(appID, appSecret, platformType).openID
-}
-
-func printBotMenuGuidance(platformType string) {
-	base := "https://open.feishu.cn"
-	if platformType == "lark" {
-		base = "https://open.larksuite.com"
-	}
-
-	fmt.Println("📋 机器人菜单配置（可选）：")
-	fmt.Println("   飞书机器人支持自定义悬浮菜单，可将常用命令固定在输入框上方。")
-	fmt.Println("   菜单需在开发者后台手动配置（暂不支持 API 设置），步骤：")
-	fmt.Printf("   1. 打开开发者后台: %s/app\n", base)
-	fmt.Println("   2. 选择你的应用 → 应用能力 → 机器人")
-	fmt.Println("   3. 开启「机器人自定义菜单」，选择「悬浮菜单」样式")
-	fmt.Println("   4. 添加菜单项，响应动作选择「发送文字消息」")
-	fmt.Println("   5. 创建版本并发布（生效约需 5 分钟）")
-	fmt.Println()
-	fmt.Println("   推荐菜单配置：")
-	fmt.Println("   ┌─────────────────────────────────────────────┐")
-	fmt.Println("   │ 主菜单: cc-connect-next                          │")
-	fmt.Println("   │   ├── /help     帮助                        │")
-	fmt.Println("   │   ├── /status   状态                        │")
-	fmt.Println("   │   ├── /new      新会话                      │")
-	fmt.Println("   │   ├── /list     会话列表                    │")
-	fmt.Println("   │   └── /stop     停止                        │")
-	fmt.Println("   │ 主菜单: 设置                                 │")
-	fmt.Println("   │   ├── /model    切换模型                    │")
-	fmt.Println("   │   ├── /mode     切换模式                    │")
-	fmt.Println("   │   ├── /quiet    静默模式                    │")
-	fmt.Println("   │   ├── /lang     语言                        │")
-	fmt.Println("   │   └── /config   配置                        │")
-	fmt.Println("   │ 主菜单: 工具                                 │")
-	fmt.Println("   │   ├── /compress 压缩上下文                  │")
-	fmt.Println("   │   ├── /memory   记忆                        │")
-	fmt.Println("   │   ├── /cron     定时任务                    │")
-	fmt.Println("   │   ├── /whoami   查看我的ID                  │")
-	fmt.Println("   │   └── /doctor   诊断                        │")
-	fmt.Println("   └─────────────────────────────────────────────┘")
-	fmt.Println()
-}
-
 func printFeishuUsage() {
 	fmt.Println(`Usage: cc-connect-next feishu <command> [options]
 
 Commands:
-  setup   Unified entry: no credentials => NEW flow; with --app/--app-id => BIND flow
-  new     Force NEW flow (QR onboarding). Rejects --app/--app-id.
-  bind    Force BIND flow (requires app_id/app_secret).
+  setup   Configure an unconfigured project (QR if no credentials, or bind with --app);
+          on an already-configured project, print its bot link and next steps without overwriting.
+  new     Force QR onboarding to create a new bot (rejects --app/--app-id; replaces if already configured).
+  bind    Explicitly bind or replace a project's bot using app_id/app_secret.
 
 Options:
   --config <path>             Path to config file
   --project <name>            Target project (auto-created if missing)
   --platform-index <n>        1-based Feishu/Lark platform index in the project (default: first)
   --platform-type <type>      Force platform type: feishu or lark
-  --app <id:secret>           Existing credentials (recommended for bind/setup)
+  --app <id:secret>           Existing credentials (for initial setup or bind)
   --app-id <id>               Existing app_id
   --app-secret <secret>       Existing app_secret
   --timeout <seconds>         QR onboarding timeout (default: 600)
@@ -605,17 +546,17 @@ setup also offers the official lark-cli companion; non-interactive setup only
 enables it with --lark-cli. Existing lark-cli profiles and OAuth logins remain.
 
 Examples:
-  # Recommended: one command for both flows
-  cc-connect-next feishu setup --project my-project
+  # First-time setup from your project directory (QR onboarding or existing credentials)
+  cc-connect-next feishu setup
   cc-connect-next feishu setup --project my-project --app cli_xxx:sec_xxx
 
-  # Equivalent to "setup --app ..."
+  # Explicitly bind or replace an existing project's bot
   cc-connect-next feishu bind --project my-project --app cli_xxx:sec_xxx
 
   # Unattended install with the recommended configuration
   cc-connect-next feishu setup --project my-project --app cli_xxx:sec_xxx --recommended --lark-cli
 
-  # Use only when you must force QR onboarding
+  # Force QR onboarding (including replacing an existing bot)
   cc-connect-next feishu new --project my-project --platform-type lark`)
 }
 

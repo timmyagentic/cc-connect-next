@@ -353,3 +353,88 @@ app_secret = "your-feishu-app-secret"
 		t.Fatalf("expected only second platform in output:\n%s", secondView.String())
 	}
 }
+
+func TestFeishuSetup_SecondProjectDoesNotInheritYoloOrBlockExistingProject(t *testing.T) {
+	path, dirB := firstSetupTestDir(t)
+	dirA := filepath.Join(filepath.Dir(dirB), "existing-yolo")
+	if err := os.Mkdir(dirA, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	existing := `[[projects]]
+name = "proj-a"
+[projects.agent]
+type = "claudecode"
+[projects.agent.options]
+work_dir = "` + dirA + `"
+mode = "yolo"
+[[projects.platforms]]
+type = "feishu"
+[projects.platforms.options]
+app_id = "cli_projA"
+app_secret = "sec_projA"
+allow_from = "ou_owner_a"
+`
+	if err := os.WriteFile(path, []byte(existing), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	deps := feishuSetupDeps{
+		register: func(registrationFlowOptions) (*registrationFlowResult, error) {
+			// Simulate unverified owner on the newly added second project.
+			return &registrationFlowResult{
+				AppID:     "cli_projB",
+				AppSecret: "sec_projB",
+				Platform:  "feishu",
+			}, nil
+		},
+		botInfo:     func(_, _, _ string) setupBot { return setupBot{openID: "ou_bot_b", name: "Bot B"} },
+		interactive: func() bool { return false },
+	}
+
+	var out bytes.Buffer
+	if err := executeFeishuSetup([]string{"--project", "proj-b"}, feishuSetupModeAuto, &out, strings.NewReader(""), deps); err != nil {
+		t.Fatalf("adding proj-b failed: %v", err)
+	}
+	if strings.Contains(out.String(), "后台已连接") || strings.Contains(out.String(), "Connected in the background") {
+		t.Fatalf("must not claim unbound bot is connected:\n%s", out.String())
+	}
+	if !strings.Contains(out.String(), config.PlaceholderFeishuAllowFrom) {
+		t.Fatalf("expected output to warn about fail-closed placeholder:\n%s", out.String())
+	}
+
+	cfg, err := config.Load(path)
+	if err != nil {
+		t.Fatalf("Load failed: %v", err)
+	}
+	if len(cfg.Projects) != 2 {
+		t.Fatalf("projects count = %d, want 2", len(cfg.Projects))
+	}
+	// Existing proj-a must remain untouched with its original claudecode + yolo settings.
+	projA := cfg.Projects[0]
+	if projA.Name != "proj-a" || projA.Agent.Type != "claudecode" || projA.Agent.Options["mode"] != "yolo" || projA.Platforms[0].Options["allow_from"] != "ou_owner_a" {
+		t.Fatalf("existing proj-a was altered: %+v", projA)
+	}
+	// Newly added proj-b must use default StarterAgentType (codex) and must NOT inherit proj-a's claudecode/yolo.
+	projB := cfg.Projects[1]
+	if projB.Name != "proj-b" || projB.Agent.Type != config.StarterAgentType || projB.Agent.Options["mode"] != nil || projB.Agent.Options["work_dir"] != dirB {
+		t.Fatalf("proj-b inherited old project agent/mode or lost work_dir: %+v", projB)
+	}
+	allowB, _ := projB.Platforms[0].Options["allow_from"].(string)
+	if allowB != config.PlaceholderFeishuAllowFrom {
+		t.Fatalf("proj-b allow_from = %q, want %q", allowB, config.PlaceholderFeishuAllowFrom)
+	}
+	// Whole-instance startup preflight must NOT refuse to start proj-a just because proj-b's owner is unbound.
+	if refusal := starterPlaceholderRefusal(path, config.FindStarterPlaceholders(cfg)); refusal != "" {
+		t.Fatalf("unbound proj-b must not block whole-instance startup for proj-a: %s", refusal)
+	}
+	// proj-b stays fail-closed for all real users, while proj-a still allows its owner.
+	if core.AllowList(allowB, "ou_owner_a") || core.AllowList(allowB, "ou_anyone") {
+		t.Fatal("unbound proj-b must reject all real users")
+	}
+	if !core.AllowList(projA.Platforms[0].Options["allow_from"].(string), "ou_owner_a") {
+		t.Fatal("existing proj-a must keep allowing its owner")
+	}
+}
