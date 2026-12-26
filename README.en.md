@@ -22,22 +22,43 @@
   <a href="README.md">中文</a>
 </p>
 
-## From a chat message to a research brief
+## How do other reading apps sum up a year in books?
 
-How do other reading apps lay out a year in books? Ask Codex before the design meeting. A live card tracks the research. Open the reply for screenshots from WeRead, Douban and Goodreads, plus sources and layout ideas.
+> We're meeting the design team this afternoon. Could you find a few examples from last year and explain what we could borrow?
 
-<p align="center">
-  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-complete.mp4"><img src="docs/images/feishu-report.gif" width="460" alt="Feishu recording in Chinese. A research request gets a live progress card and a link to the finished document."></a>
-</p>
+A teammate asks in Feishu. You pass the request to Codex on your computer and add one detail. “Put the screenshots and sources in a Feishu Doc and send it just to me.”
 
 <p align="center">
-  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-complete.mp4">Watch in HD</a> ·
-  <a href="https://cc-connect-next.timmyagentic.si/assets/reading-report.pdf">Read the brief (PDF, Chinese) ↗</a>
+  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-complete.mp4"><img src="docs/images/feishu-report.gif" width="450" alt="From a Feishu request through live progress to the finished brief"></a>
 </p>
 
-- **[Follow up in a thread](https://cc-connect-next.timmyagentic.si/assets/feishu-annual-topic.mp4)** Replies share a session. A separate thread keeps its own context.
-- **[Add a detail mid-task](https://cc-connect-next.timmyagentic.si/assets/feishu-annual-steer.mp4)** “Include readers who finished just one book.” Codex app-server can incorporate the request immediately. Progress and the result move to the latest reply.
-- **[Quote a teammate](https://cc-connect-next.timmyagentic.si/assets/feishu-annual-group.mp4)** Quote a suggestion and ask Codex to revise the title. Optional [group context](docs/feishu.md#回复前补读近期讨论可选) includes recent messages from the same thread.
+[Open the research brief (PDF, Chinese) ↗](https://cc-connect-next.timmyagentic.si/assets/reading-report.pdf) · [Watch the full recording](https://cc-connect-next.timmyagentic.si/assets/feishu-annual-complete.mp4)
+
+The brief includes four examples from Goodreads, Douban and WeRead. Douban’s wall of book covers raises a question.
+
+### How many covers fit before it feels crowded?
+
+Through 101 tool calls, one Feishu card keeps you up to date. When the document arrives, ask the question in the same thread. Codex suggests three covers at most.
+
+<p align="center">
+  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-reply.mp4"><img src="docs/images/feishu-reply.gif" width="332" alt="One card tracks progress and links to the brief"></a>
+  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-topic.mp4"><img src="docs/images/feishu-topic.gif" width="332" alt="A follow-up in the same thread gets a three-book limit"></a>
+</p>
+
+<p align="center"><a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-reply.mp4">Live card</a> · <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-topic.mp4">Follow-up in context</a></p>
+
+### “What if I only finished one book?”
+
+Codex is working out the dimensions for three books when you remember the single-book case. [Add it to the running task](docs/usage.md#busy-messages-queue-vs-steer). The same reply now includes both layouts, three covers in a row or one centered cover.
+
+A teammate suggests “A year of stopping for roses.” Quote their message and ask Codex to switch to first person. The title becomes “This year, **I** stopped for roses.”
+
+<p align="center">
+  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-steer.mp4"><img src="docs/images/feishu-steer.gif" width="332" alt="A mid-task addition gets layouts for both one and three books"></a>
+  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-group.mp4"><img src="docs/images/feishu-group.gif" width="332" alt="A quoted group message becomes a first-person title"></a>
+</p>
+
+<p align="center"><a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-steer.mp4">Mid-task update</a> · <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-group.mp4">Quoted message</a> · <a href="docs/feishu.md#回复前补读近期讨论可选">Group context</a></p>
 
 The agent in the recording has tools and permission to search the web and write Feishu Docs. Basic chat only needs a local agent and a bot. The outbound connection works without a public IP.
 

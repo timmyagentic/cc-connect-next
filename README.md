@@ -5,7 +5,7 @@
 <h1 align="center">在飞书里用 Codex</h1>
 
 <p align="center">
-  从飞书或 Lark 连接本地项目。手机上补一句，电脑上的 Codex 接着做。
+  群里 @ 它，或者直接私聊。电脑上的 Codex 接手任务，进度和结果发回飞书或 Lark。
 </p>
 
 <p align="center">
@@ -22,22 +22,43 @@
   <a href="README.en.md">English</a>
 </p>
 
-## 从一句话到一份调研报告
+## 读书年报的分享图，别家怎么做的？
 
-下午要和设计师讨论读书年报，最后那张分享图还没定。在飞书里请 Codex 找几个去年的例子。卡片随任务进度更新，点开最后的回复，就能看到微信读书、豆瓣和 Goodreads 的截图、原文链接和设计建议。
+> 下午要跟设计过方案。能帮我找几张去年的分享图，看看哪些地方值得借鉴吗？
 
-<p align="center">
-  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-complete.mp4"><img src="docs/images/feishu-report.gif" width="460" alt="飞书实录。发起读书年报调研，卡片更新工具调用次数，Codex 回复文档链接，点开查看案例。"></a>
-</p>
+同事在飞书里问你。你把这件事交给电脑上的 Codex，再加一句「带上截图和原文链接，整理成飞书文档，只发我」。
 
 <p align="center">
-  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-complete.mp4">高清录屏</a> ·
-  <a href="https://cc-connect-next.timmyagentic.si/assets/reading-report.pdf">打开这份调研报告 ↗</a>
+  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-complete.mp4"><img src="docs/images/feishu-report.gif" width="450" alt="飞书私聊里发起调研，查看进度，再点开返回的飞书文档"></a>
 </p>
 
-- **[在原话题追问](https://cc-connect-next.timmyagentic.si/assets/feishu-annual-topic.mp4)** 同一话题沿用原会话。另开话题讨论别的需求，两边的上下文各自保留。
-- **[做到一半补一句](https://cc-connect-next.timmyagentic.si/assets/feishu-annual-steer.mp4)** “也带上只读了一本的情况。”Codex app-server 能把这句话并入当前任务，进度和结果转到新消息下方。
-- **[引用群里的意见](https://cc-connect-next.timmyagentic.si/assets/feishu-annual-group.mp4)** 引用同事的消息让 Codex 改标题。开启[群聊补读](docs/feishu.md#回复前补读近期讨论可选)后，还能带上同一话题的近期讨论。
+[打开 Codex 发回的调研文档 ↗](https://cc-connect-next.timmyagentic.si/assets/reading-report.pdf) · [看完整录屏](https://cc-connect-next.timmyagentic.si/assets/feishu-annual-complete.mp4)
+
+四张分享图，来自 Goodreads、豆瓣和微信读书。翻到豆瓣的书封墙，你有了新的问题。
+
+### 一张图里，放几本书才不挤？
+
+这次调研调用了 101 次工具，进度一直在同一张飞书卡片上更新。文档发回来后，在原话题里接着问「那放几本才不挤？」Codex 建议最多三本。
+
+<p align="center">
+  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-reply.mp4"><img src="docs/images/feishu-reply.gif" width="332" alt="同一张卡片更新进度，最终附上文档"></a>
+  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-topic.mp4"><img src="docs/images/feishu-topic.gif" width="332" alt="在原话题追问，Codex 建议最多放三本"></a>
+</p>
+
+<p align="center"><a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-reply.mp4">看卡片更新</a> · <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-topic.mp4">看话题追问</a></p>
+
+### “也带上只读了一本的情况。”
+
+Codex 正在算三本书横排的尺寸。你想起有些人只读了一本，就在飞书里补了上面这句。[这条消息并入了当前任务](docs/usage.zh-CN.md#忙时消息排队-vs-并入steer)。同一份答复里，三本横排，一本居中。
+
+尺寸定了，群里又有人提了个标题「这一年，为玫瑰停留」。引用那条消息，@ Codex 改成第一人称。它回了「这一年，**我**为玫瑰停留」。
+
+<p align="center">
+  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-steer.mp4"><img src="docs/images/feishu-steer.gif" width="332" alt="任务进行中补充单本需求，Codex 给出两种尺寸"></a>
+  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-group.mp4"><img src="docs/images/feishu-group.gif" width="332" alt="引用群里的标题，改为这一年，我为玫瑰停留"></a>
+</p>
+
+<p align="center"><a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-steer.mp4">看中途补充</a> · <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-group.mp4">看群聊引用</a> · <a href="docs/feishu.md#回复前补读近期讨论可选">配置群聊补读</a></p>
 
 这次录屏用到了已授权的网页检索和飞书文档工具。只想先聊几句，接通本机 Codex 和机器人就行。飞书长连接无需公网 IP。
 
