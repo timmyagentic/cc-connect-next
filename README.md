@@ -42,7 +42,7 @@
 
 <p align="center">
   <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-reply.mp4"><img src="docs/images/feishu-reply.gif" width="332" alt="同一张卡片更新进度，最终附上文档"></a>
-  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-topic.mp4"><img src="docs/images/feishu-topic.gif" width="332" alt="在原话题追问，Codex 建议最多放三本"></a>
+  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-topic.mp4"><img src="docs/images/feishu-topic.gif" width="308" alt="在原话题追问，Codex 建议最多放三本"></a>
 </p>
 
 <p align="center"><a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-reply.mp4">看卡片更新</a> · <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-topic.mp4">看话题追问</a></p>
@@ -55,7 +55,7 @@ Codex 正在算三本书横排的尺寸。你想起有些人只读了一本，�
 
 <p align="center">
   <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-steer.mp4"><img src="docs/images/feishu-steer.gif" width="332" alt="任务进行中补充单本需求，Codex 给出两种尺寸"></a>
-  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-group.mp4"><img src="docs/images/feishu-group.gif" width="332" alt="引用群里的标题，改为这一年，我为玫瑰停留"></a>
+  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-group.mp4"><img src="docs/images/feishu-group.gif" width="294" alt="引用群里的标题，改为这一年，我为玫瑰停留"></a>
 </p>
 
 <p align="center"><a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-steer.mp4">看中途补充</a> · <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-group.mp4">看群聊引用</a> · <a href="docs/feishu.md#回复前补读近期讨论可选">配置群聊补读</a></p>

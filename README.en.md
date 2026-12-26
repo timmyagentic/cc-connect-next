@@ -42,7 +42,7 @@ Through 101 tool calls, one Feishu card keeps you up to date. When the document 
 
 <p align="center">
   <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-reply.mp4"><img src="docs/images/feishu-reply.gif" width="332" alt="One card tracks progress and links to the brief"></a>
-  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-topic.mp4"><img src="docs/images/feishu-topic.gif" width="332" alt="A follow-up in the same thread gets a three-book limit"></a>
+  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-topic.mp4"><img src="docs/images/feishu-topic.gif" width="308" alt="A follow-up in the same thread gets a three-book limit"></a>
 </p>
 
 <p align="center"><a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-reply.mp4">Live card</a> · <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-topic.mp4">Follow-up in context</a></p>
@@ -55,7 +55,7 @@ A teammate suggests “A year of stopping for roses.” Quote their message and 
 
 <p align="center">
   <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-steer.mp4"><img src="docs/images/feishu-steer.gif" width="332" alt="A mid-task addition gets layouts for both one and three books"></a>
-  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-group.mp4"><img src="docs/images/feishu-group.gif" width="332" alt="A quoted group message becomes a first-person title"></a>
+  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-group.mp4"><img src="docs/images/feishu-group.gif" width="294" alt="A quoted group message becomes a first-person title"></a>
 </p>
 
 <p align="center"><a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-steer.mp4">Mid-task update</a> · <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-group.mp4">Quoted message</a> · <a href="docs/feishu.md#回复前补读近期讨论可选">Group context</a></p>
