@@ -2,10 +2,11 @@
   <a href="https://cc-connect-next.timmyagentic.si/?lang=en"><img src="docs/images/cc-connect-next.png" width="100%" alt="CC Connect Next"></a>
 </p>
 
-<h1 align="center">Coding agents in chat</h1>
+<h1 align="center">Codex for Feishu and Lark</h1>
 
 <p align="center">
-  CC Connect Next connects local coding agents such as Codex and Claude Code to Feishu, Lark, Telegram and other chat platforms.
+  CC Connect Next connects your local Codex instance to Feishu and Lark.<br>
+  Start tasks in a thread, track progress in native cards and steer Codex while it works.
 </p>
 
 <p align="center">
@@ -24,16 +25,15 @@
 
 ## Features
 
-- **Chat integrations** include Feishu, Lark, [Telegram](docs/telegram.md), [Slack](docs/slack.md), [Discord](docs/discord.md) and [WeCom](docs/wecom.md). Feishu and Lark use an outbound connection with no public IP required.
-- **Session isolation** keeps each Feishu thread independent. In [multi-workspace mode](docs/usage.md#multi-workspace-mode), one bot can bind different channels to different project directories.
-- **Live cards** update status, tool counts and streaming answers in a single Feishu message. The final result stays in the card.
-- **Mid-task steering** lets Codex app-server incorporate new instructions into an active turn. [Queue mode](docs/usage.md#busy-messages-queue-vs-steer) processes messages in order.
-- **Access controls** restrict users, chats and administrator commands. Supported agents can request approval directly in chat.
-- **Automation** includes [scheduled tasks](docs/usage.md#scheduled-tasks-cron) and one-time reminders. Optional [completion notifications](docs/completion-notifications.md) link back to the original Feishu conversation.
+- **Mid-task steering** uses the Codex app-server `turn/steer` method to add instructions to an active task. The original card stays visible while progress and the result move to the latest reply. [Steering and queue behavior](docs/usage.md#busy-messages-queue-vs-steer)
+- **Native Feishu and Lark cards** show execution status, tool counts and the streaming answer in a single message. Intermediate reasoning and tool arguments stay hidden. [Card behavior](docs/feishu-card-contract.md)
+- **Each thread has its own Codex session.** Follow-ups retain context, and threads can bind to different local project directories in [multi-workspace mode](docs/usage.md#multi-workspace-mode).
+- **Quote a group message** and mention the bot to have Codex respond to the original text. Optional [history retrieval](docs/feishu.md#回复前补读近期讨论可选) includes recent messages from the same group or thread.
+- **Approve or decline Codex requests** directly in chat. Optional [completion messages](docs/completion-notifications.md) send the requester a private summary and a link to the original conversation.
 
 ## Quick start
 
-This example uses **Codex CLI with Lark or Feishu**. Install Node.js and npm, then install and sign in to Codex CLI on the host machine. Supported systems include macOS, Linux and Windows. [Standalone binaries and source builds](INSTALL.md) · [Migrate from CC Connect](#migrate-from-cc-connect)
+Feishu and Lark use an outbound connection with no public IP or reverse proxy required. Install Node.js and npm, then install and sign in to Codex CLI on the host machine. Supported systems include macOS, Linux and Windows. [Installation options](INSTALL.md) · [Migrate from CC Connect](#migrate-from-cc-connect)
 
 <a id="first-installation-let-your-agent-do-it"></a>
 <details>
@@ -86,7 +86,7 @@ Send `/version` and `/whoami` in a private chat to check connectivity and identi
 
 ### Task execution and results
 
-The bot forwards a message to the local agent and returns the result in the same conversation. This recording uses separately authorized web search and Feishu Docs tools.
+The bot forwards a message to Codex on the host machine and returns the result in the same conversation. This recording uses separately authorized web search and Feishu Docs tools.
 
 <p align="center">
   <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-complete.mp4"><img src="docs/images/feishu-report.gif" width="450" alt="Submitting a task in Feishu, tracking execution and opening the result"></a>
@@ -126,7 +126,8 @@ The bot forwards a message to the local agent and returns the result in the same
 
 ## Other agents and chat platforms
 
-Local agents include Codex, Claude Code, Gemini CLI, Cursor and OpenCode. See [adapter configuration](docs/configuration.md) and [platform guides](docs/).
+- **Coding agents** include Claude Code, Gemini CLI, Cursor and OpenCode. [Adapter configuration](docs/configuration.md)
+- **Chat platforms** include [Telegram](docs/telegram.md), [Slack](docs/slack.md), [Discord](docs/discord.md) and [WeCom](docs/wecom.md). [Platform guides](docs/)
 
 Card support, approvals and mid-task steering depend on the combination. Backends without native steering, including Codex `exec`, [queue new messages](docs/usage.md#busy-messages-queue-vs-steer) during a turn.
 
