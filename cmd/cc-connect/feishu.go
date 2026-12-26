@@ -272,7 +272,8 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 	}
 	var bot setupBot
 	if deps.botInfo != nil {
-		bot = deps.botInfo(resolvedAppID, resolvedAppSecret, provisionType)
+		checkVisibility := target.newProject && effectiveMode == feishuSetupModeNew && !*noRecommended && config.IsFeishuOwner(rawResult.OwnerOpenID)
+		bot = deps.botInfo(resolvedAppID, resolvedAppSecret, provisionType, checkVisibility)
 	}
 	verifiedOwner := verifiedRegistrationOwner(rawResult, bot)
 
@@ -281,6 +282,7 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 		config.EnsureProjectWithFeishuOptions{
 			ProjectName:  target.project,
 			PlatformType: provisionType,
+			QRSoleUserID: bot.soleVisibleUser,
 			CreateOnly:   target.newProject,
 			SkipProfile:  *noRecommended,
 			WorkDir:      target.workDir,
@@ -303,6 +305,11 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 		return fmt.Errorf("update config failed: %w", err)
 	}
 
+	// The legacy profile prompt advertises mention-free replies. The new
+	// binding already pins mentions and context in the credential write.
+	if bot.soleVisibleUser != "" && saveResult.AllowFrom == "*" {
+		profileDecided, profileApply = true, true
+	}
 	printFeishuSetupReceipt(out, config.ConfigPath, saveResult.ProjectName, resolvedAppID, saveResult.PlatformType, bot, saveResult.AllowFrom, false, rebound)
 
 	if target.newProject && target.agent == config.StarterAgentType {
@@ -466,7 +473,7 @@ func applyRecommendedFeishuProfile(out io.Writer, in io.Reader, projectName stri
 	_, _ = fmt.Fprintln(out)
 }
 
-func fetchSetupBot(appID, appSecret, platformType string) setupBot {
+func fetchSetupBot(appID, appSecret, platformType string, checkVisibility bool) setupBot {
 	base := openFeishuBaseURL
 	if platformType == "lark" {
 		base = openLarkBaseURL
@@ -517,7 +524,49 @@ func fetchSetupBot(appID, appSecret, platformType string) setupBot {
 	if err := json.Unmarshal(botData, &result); err != nil || result.Code != 0 {
 		return setupBot{}
 	}
-	return setupBot{openID: result.Bot.OpenID, name: result.Bot.AppName}
+	bot := setupBot{openID: result.Bot.OpenID, name: result.Bot.AppName}
+	if checkVisibility && config.IsFeishuOwner(bot.openID) {
+		id := soleVisibleFeishuUser(client, base, appID, tokenResp.TenantAccessToken)
+		if !strings.EqualFold(id, bot.openID) {
+			bot.soleVisibleUser = id
+		}
+	}
+	return bot
+}
+
+// Only an exhaustive, single-user visibility list can stand in for a local
+// sender restriction. Unknown or partial results leave the QR owner in place.
+func soleVisibleFeishuUser(client *http.Client, base, appID, token string) string {
+	req, err := http.NewRequest(http.MethodGet, base+"/open-apis/application/v2/app/visibility?user_page_size=2&app_id="+url.QueryEscape(appID), nil)
+	if err != nil {
+		return ""
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err := client.Do(req)
+	if err != nil {
+		return ""
+	}
+	defer resp.Body.Close()
+	var result struct {
+		Code *int `json:"code"`
+		Data struct {
+			All         *int              `json:"is_visible_to_all"`
+			More        *int              `json:"has_more_users"`
+			Departments []json.RawMessage `json:"departments"`
+			Groups      []json.RawMessage `json:"groups"`
+			Users       []struct {
+				OpenID string `json:"open_id"`
+			} `json:"users"`
+		} `json:"data"`
+	}
+	if resp.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&result) != nil || result.Code == nil || *result.Code != 0 {
+		return ""
+	}
+	d := result.Data
+	if d.All == nil || *d.All != 0 || d.More == nil || *d.More != 0 || len(d.Departments) != 0 || len(d.Groups) != 0 || len(d.Users) != 1 {
+		return ""
+	}
+	return d.Users[0].OpenID
 }
 
 func printFeishuUsage() {

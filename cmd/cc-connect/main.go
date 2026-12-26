@@ -1304,6 +1304,7 @@ func main() {
 			_, err := config.ConfigureFeishuProject(config.EnsureProjectWithFeishuOptions{
 				ProjectName:  req.ProjectName,
 				PlatformType: platType,
+				QRSoleUserID: webQRSoleUser(req, platType),
 				WorkDir:      req.WorkDir,
 				AgentType:    req.AgentType,
 			}, config.FeishuCredentialUpdateOptions{

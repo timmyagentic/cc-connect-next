@@ -83,7 +83,7 @@ func TestFeishuSetup_FirstRunAndRetryPrintBotLinkAndManualStartWithoutAutoDaemon
 						Platform:    "feishu",
 					}, nil
 				},
-				botInfo: func(_, _, _ string) setupBot {
+				botInfo: func(_, _, _ string, _ bool) setupBot {
 					return setupBot{openID: "ou_bot", name: "Shop Bot"}
 				},
 				interactive: func() bool { return tc.seedStarter },
@@ -207,7 +207,7 @@ allow_from = "ou_old_owner"
 		validateApp: func(appID, appSecret, platformType string) (string, error) {
 			return "feishu", nil
 		},
-		botInfo: func(appID, _, _ string) setupBot {
+		botInfo: func(appID, _, _ string, _ bool) setupBot {
 			return setupBot{openID: "ou_bot_b", name: "Bot B"}
 		},
 		interactive: func() bool { return false },
@@ -273,7 +273,7 @@ group_only = true
 		register: func(registrationFlowOptions) (*registrationFlowResult, error) {
 			return &registrationFlowResult{AppID: "cli_grp", AppSecret: "sec_grp", Platform: "feishu"}, nil
 		},
-		botInfo:     func(_, _, _ string) setupBot { return setupBot{openID: "ou_bot", name: "GrpBot"} },
+		botInfo:     func(_, _, _ string, _ bool) setupBot { return setupBot{openID: "ou_bot", name: "GrpBot"} },
 		interactive: func() bool { return false },
 	}
 	var out bytes.Buffer
@@ -322,7 +322,7 @@ app_secret = "your-feishu-app-secret"
 				Platform:    "lark",
 			}, nil
 		},
-		botInfo:     func(_, _, _ string) setupBot { return setupBot{openID: "ou_lark_bot", name: "Lark Two"} },
+		botInfo:     func(_, _, _ string, _ bool) setupBot { return setupBot{openID: "ou_lark_bot", name: "Lark Two"} },
 		interactive: func() bool { return false },
 	}
 
@@ -393,7 +393,7 @@ allow_from = "ou_owner_a"
 				Platform:  "feishu",
 			}, nil
 		},
-		botInfo:     func(_, _, _ string) setupBot { return setupBot{openID: "ou_bot_b", name: "Bot B"} },
+		botInfo:     func(_, _, _ string, _ bool) setupBot { return setupBot{openID: "ou_bot_b", name: "Bot B"} },
 		interactive: func() bool { return false },
 	}
 
@@ -479,7 +479,7 @@ app_secret = "fixture"
 				t.Fatalf("unexpected validateApp call for %s on read-only setup", appID)
 				return "feishu", nil
 			},
-			botInfo: func(_, _, _ string) setupBot {
+			botInfo: func(_, _, _ string, _ bool) setupBot {
 				t.Fatal("unexpected botInfo call on read-only setup")
 				return setupBot{}
 			},
@@ -557,7 +557,7 @@ app_secret = "fixture"
 		var out bytes.Buffer
 		deps := feishuSetupDeps{
 			validateApp: func(appID, appSecret, platformType string) (string, error) { return "feishu", nil },
-			botInfo:     func(_, _, _ string) setupBot { return setupBot{openID: "ou_bot", name: "Legacy Bot"} },
+			botInfo:     func(_, _, _ string, _ bool) setupBot { return setupBot{openID: "ou_bot", name: "Legacy Bot"} },
 			interactive: func() bool { return false },
 		}
 		if err := executeFeishuSetup([]string{"--app", "cli_original:rotated-secret"}, feishuSetupModeBind, &out, strings.NewReader(""), deps); err != nil {
