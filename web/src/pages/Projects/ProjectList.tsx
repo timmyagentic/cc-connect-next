@@ -9,8 +9,8 @@ import PlatformManualForm from './PlatformManualForm';
 import { platformMeta } from '@/lib/platformMeta';
 
 const AGENT_OPTIONS = [
-  { key: 'claudecode', label: 'Claude Code' },
   { key: 'codex', label: 'Codex' },
+  { key: 'claudecode', label: 'Claude Code' },
   { key: 'gemini', label: 'Gemini CLI' },
   { key: 'antigravity', label: 'Antigravity CLI' },
   { key: 'cursor', label: 'Cursor' },
@@ -46,7 +46,7 @@ export default function ProjectList() {
   const [wizStep, setWizStep] = useState<'name' | 'platform' | 'qr' | 'form' | 'done'>('name');
   const [newProjName, setNewProjName] = useState('');
   const [newWorkDir, setNewWorkDir] = useState('');
-  const [newAgentType, setNewAgentType] = useState('claudecode');
+  const [newAgentType, setNewAgentType] = useState(AGENT_OPTIONS[0].key);
   const [selectedPlat, setSelectedPlat] = useState('');
 
   const fetch = useCallback(async () => {
@@ -71,7 +71,7 @@ export default function ProjectList() {
     setWizStep('name');
     setNewProjName('');
     setNewWorkDir('');
-    setNewAgentType('claudecode');
+    setNewAgentType(AGENT_OPTIONS[0].key);
     setSelectedPlat('');
   };
 

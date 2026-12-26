@@ -124,12 +124,12 @@ Run the binary once. It creates `~/.cc-connect-next/config.toml` with directory 
 cc-connect-next
 ```
 
-The generated file already carries the [recommended Feishu configuration](#the-recommended-feishu-configuration) — it is rendered from the same definition `feishu setup` applies, so the two cannot drift apart. What it leaves to you is marked `REPLACE`: the working directory and the Feishu credentials. Do not commit the configuration.
+The generated file already carries the [recommended Feishu configuration](#the-recommended-feishu-configuration) — it is rendered from the same definition `feishu setup` applies, so the two cannot drift apart. Run `cc-connect-next feishu setup` from the project directory to fill in the working directory and Feishu credentials. Do not commit the configuration.
 
-Startup refuses to run while any `REPLACE` value is still in place, and names both the key and the step that resolves it. That refusal is deliberate: with placeholder credentials the process would otherwise print `platform ready`, `engine started` and `cc-connect-next is running`, and only then fail to connect.
+Startup refuses to run while any starter placeholder is still in place, and names both the key and the step that resolves it. That refusal is deliberate: with placeholder credentials the process would otherwise print `platform ready`, `engine started` and `cc-connect-next is running`, and only then fail to connect.
 
-For Feishu, `cc-connect-next feishu setup` fills the credentials for you, offers
-the recommended configuration, and then offers the official `lark-cli`
+For Feishu, `cc-connect-next feishu setup` fills the credentials, applies the
+profile to new Codex projects, and then offers the official `lark-cli`
 companion — see [section 4](#4-configure-feishu). In unattended setup, add
 `--lark-cli` explicitly; otherwise no external CLI is installed or configured.
 
@@ -220,11 +220,11 @@ Connect the bot and let setup offer the recommended configuration:
 cc-connect-next feishu setup --project my-project --app cli_xxx:sec_xxx
 ```
 
-After the credentials are saved, setup prints the recommended Feishu
-configuration and asks whether to apply it. It then offers the official
-`lark-cli` companion. Answer `--recommended` / `--no-recommended` and
-`--lark-cli` / `--no-lark-cli` on the command line to decide in advance; with
-neither pair and a non-interactive stdin, neither optional write is performed.
+New Codex projects use Full Access (`yolo`) and the recommended Feishu profile
+even in unattended setup. Use `--no-recommended` to skip the profile. Existing
+projects keep their execution mode. Applying `--recommended` fills missing
+settings and preserves explicit values. Use `--lark-cli` to enable the companion
+in unattended setup.
 
 ### Reuse the same bot in the official lark-cli
 
@@ -258,7 +258,7 @@ connection can compete for the bot's events.
 
 ### The recommended Feishu configuration
 
-This is the shape the project is operated with day to day, not a theoretical ideal: a quoted answer card that carries the final answer plus a compact status footer, file references rendered so they can be clicked, and a bot that participates in its group without being @mentioned every time.
+New Codex projects quote the triggering message, show a compact status footer and render file references. A group task requires a mention from an allowed sender. Recent messages from that group or topic are included with the request.
 
 ```toml
 [projects.display]
@@ -281,7 +281,8 @@ enable_feishu_card = true        # interactive card client instead of plain mess
 reply_to_trigger = true          # reply in a quote of the triggering message
 thread_isolation = "topics_only" # isolate real Feishu topics; use topic_per_message to auto-topic every group message
 done_emoji = "Done"              # react when a turn finishes, so the chat pushes a notification
-group_reply_all = true           # answer every group message without an @mention
+group_reply_all = false          # require a mention in groups
+group_context = true             # include recent context for Codex
 ```
 
 Most of these already match the built-in defaults. The profile still spells them out, so a configuration you accepted keeps producing the same chat surface when a future release changes what an unset key means.

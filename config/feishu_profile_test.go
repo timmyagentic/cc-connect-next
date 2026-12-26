@@ -38,7 +38,8 @@ func TestRecommendedFeishuProfileCoversTheDeployedShape(t *testing.T) {
 		"platform.share_session_in_channel": "true",
 		"platform.thread_isolation":         `"topics_only"`,
 		"platform.done_emoji":               `"Done"`,
-		"platform.group_reply_all":          "true",
+		"platform.group_reply_all":          "false",
+		"platform.group_context":            "true",
 	}
 	for key, value := range want {
 		setting, ok := byKey[key]
@@ -208,7 +209,7 @@ app_secret = "solo-secret"
 	}
 
 	opts := proj.Platforms[0].Options
-	if opts["group_reply_all"] != true || opts["reply_to_trigger"] != true || opts["enable_feishu_card"] != true {
+	if opts["group_reply_all"] != false || opts["group_context"] != true || opts["reply_to_trigger"] != true || opts["enable_feishu_card"] != true {
 		t.Fatalf("platform options = %#v", opts)
 	}
 	if opts["thread_isolation"] != "topics_only" || opts["share_session_in_channel"] != true || opts["done_emoji"] != "Done" {

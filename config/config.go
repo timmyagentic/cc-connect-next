@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net"
 	"net/url"
 	"os"
@@ -2507,6 +2508,7 @@ type FeishuCredentialUpdateOptions struct {
 type EnsureProjectWithFeishuOptions struct {
 	ProjectName      string // required
 	PlatformType     string // optional: "feishu" or "lark", default "feishu"
+	SkipProfile      bool   // explicit --no-recommended on a new Codex project
 	CreateOnly       bool   // allow creating a new config file / replacing unused starter; refuse existing project name collision
 	CloneFromProject string // optional source project name to clone agent config from
 	WorkDir          string // optional default work_dir when creating project
@@ -2587,7 +2589,8 @@ func prepareFeishuProject(opts EnsureProjectWithFeishuOptions, write func(string
 	}
 	raw := string(data)
 	cfg := &Config{}
-	if err := toml.Unmarshal(data, cfg); err != nil {
+	meta, err := toml.Decode(raw, cfg)
+	if err != nil {
 		return nil, fmt.Errorf("parse config: %w", err)
 	}
 
@@ -2634,45 +2637,30 @@ func prepareFeishuProject(opts EnsureProjectWithFeishuOptions, write func(string
 		}, nil
 	}
 
-	proj := ProjectConfig{
-		Name:      projectName,
-		Agent:     pickAgentTemplateForNewProject(cfg, opts),
-		Platforms: []PlatformConfig{{Type: platformType, Options: map[string]any{}}},
+	if strings.TrimSpace(opts.AgentType) == "" && opts.CloneFromProject == "" {
+		opts.AgentType = StarterAgentType
 	}
-	if proj.Agent.Type == "" {
-		proj.Agent.Type = "codex"
+	agent := pickAgentTemplateForNewProject(cfg, opts)
+	dir := strings.TrimSpace(opts.WorkDir)
+	if dir == "" {
+		dir, _ = agent.Options["work_dir"].(string)
 	}
-	if proj.Agent.Options == nil {
-		proj.Agent.Options = map[string]any{}
+	var block string
+	if agent.Type == StarterAgentType && opts.CloneFromProject == "" {
+		block = codexFeishuProjectTOML(projectName, dir, platformType, opts.SkipProfile, meta)
+	} else {
+		var b strings.Builder
+		fmt.Fprintf(&b, "[[projects]]\nname = %s\n[projects.agent]\ntype = %s\n[projects.agent.options]\n", quoteTomlString(projectName), quoteTomlString(agent.Type))
+		if dir != "" {
+			fmt.Fprintf(&b, "work_dir = %s\n", quoteTomlString(dir))
+		}
+		if mode, ok := agent.Options["mode"].(string); ok && mode != "" {
+			fmt.Fprintf(&b, "mode = %s\n", quoteTomlString(mode))
+		}
+		fmt.Fprintf(&b, "[[projects.platforms]]\ntype = %s\n[projects.platforms.options]\n", quoteTomlString(platformType))
+		block = b.String()
 	}
-	workDir := strings.TrimSpace(opts.WorkDir)
-	if workDir != "" {
-		proj.Agent.Options["work_dir"] = workDir
-	}
-
-	lines, hadTrailing := splitConfigLines(raw)
-	if len(lines) > 0 && strings.TrimSpace(lines[len(lines)-1]) != "" {
-		lines = append(lines, "")
-	}
-	lines = append(lines, "[[projects]]")
-	lines = append(lines, fmt.Sprintf("name = %s", quoteTomlString(proj.Name)))
-	lines = append(lines, "")
-	lines = append(lines, "[projects.agent]")
-	lines = append(lines, fmt.Sprintf("type = %s", quoteTomlString(proj.Agent.Type)))
-	lines = append(lines, "")
-	lines = append(lines, "[projects.agent.options]")
-	if wd, ok := proj.Agent.Options["work_dir"].(string); ok && strings.TrimSpace(wd) != "" {
-		lines = append(lines, fmt.Sprintf("work_dir = %s", quoteTomlString(wd)))
-	}
-	if mode, ok := proj.Agent.Options["mode"].(string); ok && strings.TrimSpace(mode) != "" {
-		lines = append(lines, fmt.Sprintf("mode = %s", quoteTomlString(mode)))
-	}
-	lines = append(lines, "")
-	lines = append(lines, "[[projects.platforms]]")
-	lines = append(lines, fmt.Sprintf("type = %s", quoteTomlString(platformType)))
-	lines = append(lines, "")
-	lines = append(lines, "[projects.platforms.options]")
-	if err := write(joinConfigLines(lines, hadTrailing)); err != nil {
+	if err := write(raw + "\n" + block); err != nil {
 		return nil, err
 	}
 
@@ -4093,7 +4081,8 @@ func AddPlatformToProject(projectName string, platform PlatformConfig, workDir, 
 		return fmt.Errorf("read config: %w", err)
 	}
 	cfg := &Config{}
-	if err := toml.Unmarshal(data, cfg); err != nil {
+	meta, err := toml.Decode(string(data), cfg)
+	if err != nil {
 		return fmt.Errorf("parse config: %w", err)
 	}
 	if platform.Options == nil {
@@ -4105,8 +4094,24 @@ func AddPlatformToProject(projectName string, platform PlatformConfig, workDir, 
 			return saveConfig(cfg)
 		}
 	}
-	agentCfg := AgentConfig{Type: "codex", Options: map[string]any{}}
+	// The manual Web API also creates projects. Keep explicitly supplied
+	// platform options, including false and empty values.
 	at := strings.TrimSpace(agentType)
+	if (platform.Type == "feishu" || platform.Type == "lark") && (at == "" || at == StarterAgentType) {
+		var fresh Config
+		if _, err := toml.Decode(codexFeishuProjectTOML(projectName, workDir, platform.Type, false, meta), &fresh); err != nil {
+			return err
+		}
+		proj := fresh.Projects[0]
+		opts := proj.Platforms[0].Options
+		maps.Copy(opts, platform.Options)
+		if strings.TrimSpace(stringOption(opts["allow_from"])) == "" {
+			opts["allow_from"] = PlaceholderFeishuAllowFrom
+		}
+		cfg.Projects = append(cfg.Projects, proj)
+		return saveConfig(cfg)
+	}
+	agentCfg := AgentConfig{Type: "codex", Options: map[string]any{}}
 	if at != "" {
 		agentCfg.Type = at
 	}

@@ -3837,6 +3837,7 @@ On first participation, read bounded recent group discussion as untrusted backgr
 - Default source: `builtin`
 - Takes effect: `restart`
 - Example: `group_context = true`
+- Preset `starter/recommended-feishu`: `true` — Read recent group or topic context for Codex.
 
 ### `projects.platforms.options.group_context_include_peer_bots` — `feishu, lark`
 
@@ -3942,7 +3943,7 @@ Reply to every group message without an explicit bot mention, unless a non-empty
 - Default source: `builtin`
 - Takes effect: `restart`
 - Example: `group_reply_all = false`
-- Preset `starter/recommended-feishu`: `true` — Answer group messages without an @mention; scope allow_from/allow_chat first.
+- Preset `starter/recommended-feishu`: `false` — Wait for a mention in groups.
 
 ### `projects.platforms.options.group_reply_all_chats` — `feishu, lark`
 
