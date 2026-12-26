@@ -43,11 +43,9 @@ func (s RecommendedFeishuSetting) TableHeader() string {
 // RecommendedFeishuProfile returns the Feishu deployment this project
 // recommends, as the settings that produce it.
 //
-// It is the shape this project is actually operated with day to day rather than
-// a theoretical ideal: a quoted answer card that carries the final answer plus
-// a compact status footer, file references rendered so they can be clicked,
-// topic-scoped sessions/workspaces, and a bot that participates in its group
-// without being @mentioned every time.
+// A quoted answer card carries the final answer, compact footer and file
+// references. Sessions follow real topics. Ordinary groups require a mention.
+// Identity, group approval and history are scoped separately at creation.
 //
 // Most of these already match the built-in defaults. The profile still spells
 // them out: a recommendation the user accepted should keep producing the same
@@ -69,8 +67,6 @@ func RecommendedFeishuProfile(agentType string) []RecommendedFeishuSetting {
 			"keep reasoning out of the chat"},
 		{feishuProfileTableDisplay, "tool_messages", "false",
 			"keep tool calls and their arguments out of the chat"},
-		{feishuProfileTableDisplay, "show_context_indicator", "false",
-			"deprecated no-op, kept for config compatibility"},
 		{feishuProfileTableDisplay, "reply_footer", "true",
 			"show the compact model, effort, and elapsed-time footer"},
 		{feishuProfileTableDisplay, "hide_agent_footer", "true",
@@ -97,17 +93,15 @@ func RecommendedFeishuProfile(agentType string) []RecommendedFeishuSetting {
 			"isolate real Feishu topics while keeping ordinary group messages in the main chat"},
 		{feishuProfileTablePlatform, "done_emoji", `"Done"`,
 			"react when a turn finishes so the chat pushes a notification"},
-		{feishuProfileTablePlatform, "group_reply_all", "true",
-			"answer every message in the group without needing an @mention — pair it with allow_from/allow_chat"},
+		{feishuProfileTablePlatform, "group_reply_all", "false",
+			"wait for a direct mention in groups"},
 	}
 }
 
 // RecommendedFeishuProfileFor returns the profile that would be written for a
 // project, resolving the reference normalizer from that project's agent.
 //
-// It is what the setup command previews before asking, so the preview and the
-// write cannot disagree. A config that cannot be read yields the agent-agnostic
-// profile rather than an error: the preview is guidance, not a gate.
+// A config that cannot be read yields the agent-agnostic profile.
 func RecommendedFeishuProfileFor(projectName string) []RecommendedFeishuSetting {
 	agentType := ""
 	if ConfigPath != "" {
@@ -204,22 +198,51 @@ func ApplyRecommendedFeishuProfile(opts RecommendedFeishuProfileOptions) (*Recom
 	}
 	platformIdx := candidates[targetPos]
 
+	// Check presence in the input, not decoded zero values. Explicit false,
+	// empty arrays and hand-written overrides must survive repeated setup.
+	var raw struct {
+		Display  map[string]any
+		Projects []struct {
+			Display, References map[string]any
+		}
+	}
+	if err := toml.Unmarshal(data, &raw); err != nil {
+		return nil, fmt.Errorf("parse existing profile: %w", err)
+	}
+	values := raw.Projects[projectIdx]
+	existing := map[string]map[string]any{
+		feishuProfileTableDisplay:    values.Display,
+		feishuProfileTableReferences: values.References,
+		feishuProfileTablePlatform:   proj.Platforms[platformIdx].Options,
+	}
+	applied := 0
 	settings := RecommendedFeishuProfile(proj.Agent.Type)
 	lines, hadTrailing := splitConfigLines(string(data))
 	for _, setting := range settings {
+		if _, ok := existing[setting.Table][setting.Key]; ok {
+			continue
+		}
+		if setting.Table == feishuProfileTableDisplay {
+			if _, inherited := raw.Display[setting.Key]; inherited {
+				continue
+			}
+		}
+		applied++
 		lines, err = applyRecommendedFeishuSetting(lines, projectIdx, platformIdx, setting)
 		if err != nil {
 			return nil, err
 		}
 	}
-	if err := writeRawConfig(joinConfigLines(lines, hadTrailing)); err != nil {
-		return nil, err
+	if applied > 0 {
+		if err := writeRawConfig(joinConfigLines(lines, hadTrailing)); err != nil {
+			return nil, err
+		}
 	}
 
 	return &RecommendedFeishuProfileResult{
 		ProjectName:  projectName,
 		PlatformType: strings.ToLower(strings.TrimSpace(proj.Platforms[platformIdx].Type)),
-		Applied:      len(settings),
+		Applied:      applied,
 	}, nil
 }
 

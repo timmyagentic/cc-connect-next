@@ -201,6 +201,15 @@
     "saving": "保存中…"
   },
   "setup": {
+    "codexFeishu": "この端末の Codex を Feishu / Lark に接続します。まずは個別チャットで使い、グループごとに利用を確認します。",
+    "otherOptions": "その他のエージェントやプラットフォーム",
+    "connectFeishu": "Feishu / Lark に接続",
+    "absoluteDirectory": "サーバー上のプロジェクトの絶対パスを入力してください。",
+    "duplicateName": "このプロジェクト名はすでに使われています。",
+    "feishuSaved": "Feishu / Lark の設定を保存しました",
+    "firstTask": "再起動後、ボットとの個別チャットで最初のタスクを送信してください。",
+    "pairFirstTask": "15 分以内に再起動し、ボットの個別チャットで上記のワンタイムコード、スペース、依頼内容の順に入力して送信してください。コードは他の人に教えないでください。",
+    "restartRequested": "再起動をリクエストしました。サービスの復帰をお待ちください。",
     "addPlatform": "プラットフォームを追加",
     "choosePlatform": "接続するプラットフォームを選択：",
     "scanToConnect": "QRコードをスキャンして接続",

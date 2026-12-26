@@ -116,22 +116,9 @@ process-lifetime even with stable signing; signing alone cannot prevent it.
 
 ### New installation
 
-For an Agent-led installation, use the [first-install task](docs/getting-started.md). Prepare the selected agent CLI and login, then have the installing agent set the generated config's `work_dir` to the real absolute project path. `feishu setup` fills bot credentials, not an existing project's working directory.
+With Codex signed in, run `cc-connect-next feishu setup` from the project directory. The default path creates a private configuration in `~/.cc-connect-next`. A recognized local installation or an explicit `--config` takes precedence. On a fresh installation setup starts a user service, checks the target Feishu connection and leaves the first real task to you. See [first install](docs/getting-started.md).
 
-Run the binary once. It creates `~/.cc-connect-next/config.toml` with directory mode `0700` and file mode `0600`:
-
-```bash
-cc-connect-next
-```
-
-The generated file already carries the [recommended Feishu configuration](#the-recommended-feishu-configuration) — it is rendered from the same definition `feishu setup` applies, so the two cannot drift apart. What it leaves to you is marked `REPLACE`: the working directory and the Feishu credentials. Do not commit the configuration.
-
-Startup refuses to run while any `REPLACE` value is still in place, and names both the key and the step that resolves it. That refusal is deliberate: with placeholder credentials the process would otherwise print `platform ready`, `engine started` and `cc-connect-next is running`, and only then fail to connect.
-
-For Feishu, `cc-connect-next feishu setup` fills the credentials for you, offers
-the recommended configuration, and then offers the official `lark-cli`
-companion — see [section 4](#4-configure-feishu). In unattended setup, add
-`--lark-cli` explicitly; otherwise no external CLI is installed or configured.
+A bare first launch in a terminal starts the same flow. An explicit config-generation run writes an offline template. Run setup from your project to complete it. If setup was interrupted, repeat the command using the same configuration. A single-use pairing code expires in 15 minutes. Use it only as a prefix on the first private task when the registration did not identify the human owner.
 
 ### Migrate official CC Connect
 
@@ -214,17 +201,9 @@ Configuration paths follow official CC Connect's `${NAME}` placeholder semantics
 
 ## 4. Configure Feishu
 
-Connect the bot and let setup offer the recommended configuration:
+Run `cc-connect-next feishu setup` in the project. For an existing bot, `feishu bind` selects credentials explicitly. A change of app needs a new app-scoped owner. Preserve existing services and finish active tasks before restarting to load added projects.
 
-```bash
-cc-connect-next feishu setup --project my-project --app cli_xxx:sec_xxx
-```
-
-After the credentials are saved, setup prints the recommended Feishu
-configuration and asks whether to apply it. It then offers the official
-`lark-cli` companion. Answer `--recommended` / `--no-recommended` and
-`--lark-cli` / `--no-lark-cli` on the command line to decide in advance; with
-neither pair and a non-interactive stdin, neither optional write is performed.
+New Codex projects share the same defaults in the CLI and Web console. `--recommended` fills missing presentation settings, preserving explicit choices. `--no-recommended` skips presentation defaults on new projects. The optional lark-cli integration only runs when requested.
 
 ### Reuse the same bot in the official lark-cli
 
@@ -258,41 +237,7 @@ connection can compete for the bot's events.
 
 ### The recommended Feishu configuration
 
-This is the shape the project is operated with day to day, not a theoretical ideal: a quoted answer card that carries the final answer plus a compact status footer, file references rendered so they can be clicked, and a bot that participates in its group without being @mentioned every time.
-
-```toml
-[projects.display]
-card_mode = "rich"               # Feishu Card 2.0 answer card: counts only, never reasoning text
-thinking_messages = false        # keep reasoning out of the chat
-tool_messages = false            # keep tool calls and their arguments out of the chat
-show_context_indicator = false   # deprecated no-op, kept for config compatibility
-reply_footer = true              # show the compact "model · effort · elapsed" footer
-hide_agent_footer = true         # strip the equivalent lines the agent emits itself
-
-[projects.references]
-normalize_agents = ["codex"]     # the project's own agent; "all" when its syntax is not known
-render_platforms = ["feishu"]
-display_path = "smart"
-marker_style = "emoji"
-enclosure_style = "code"
-
-[projects.platforms.options]
-enable_feishu_card = true        # interactive card client instead of plain messages
-reply_to_trigger = true          # reply in a quote of the triggering message
-thread_isolation = "topics_only" # isolate real Feishu topics; use topic_per_message to auto-topic every group message
-done_emoji = "Done"              # react when a turn finishes, so the chat pushes a notification
-group_reply_all = true           # answer every group message without an @mention
-```
-
-Most of these already match the built-in defaults. The profile still spells them out, so a configuration you accepted keeps producing the same chat surface when a future release changes what an unset key means.
-
-Two things it deliberately does not touch, because they are specific to your installation rather than to Feishu: credentials, and the `allow_from` / `allow_chat` scope. **Set that scope before relying on `group_reply_all`** — without it the bot answers every message in every group it belongs to:
-
-```toml
-[projects.platforms.options]
-allow_from = "ou_your_open_id"   # or "*"
-allow_chat = "oc_your_chat_id"   # or "*"
-```
+The default experience uses interactive answer cards, compact file references and independent topic sessions. With `allow_chat = "confirm"` the paired owner must explicitly mention the bot and approve each group in private before any history read or Agent task. An approved group stays enabled for that owner and bot across restarts. Other participants do not start tasks. Setting a specific group list replaces this policy. Older projects keep their existing settings.
 
 The card appears immediately, shows only anonymous reasoning/tool counts, streams the answer in the same quoted card, and ends with a localized completion label (`✅ Done` in English, `✅ 已完成` in Chinese) or a localized generic failure label. Reasoning, tool details, token/context metadata, and working directories are omitted; the default footer adds only model, effort, and elapsed time and can be disabled with `reply_footer = false`.
 

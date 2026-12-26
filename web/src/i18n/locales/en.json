@@ -201,6 +201,15 @@
     "saving": "Saving…"
   },
   "setup": {
+    "codexFeishu": "Connect local Codex to Feishu / Lark. Start in a private chat. Each group needs your confirmation.",
+    "otherOptions": "Other agents or platforms",
+    "connectFeishu": "Connect Feishu / Lark",
+    "absoluteDirectory": "Enter the full path to the project on the server.",
+    "duplicateName": "A project already uses this name.",
+    "feishuSaved": "Feishu / Lark settings saved",
+    "firstTask": "After restart, send your first task directly to the bot in a private chat.",
+    "pairFirstTask": "Restart and message the bot privately within 15 minutes. Start your first message with this one-time code, a space and your task. Keep the code to yourself.",
+    "restartRequested": "Restart requested. Wait for the service to come back online.",
     "addPlatform": "Add platform",
     "choosePlatform": "Choose a platform to connect:",
     "scanToConnect": "Scan QR code to connect",

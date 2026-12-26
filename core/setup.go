@@ -21,6 +21,7 @@ const (
 // ── Request types for setup save callbacks ──────────────────
 
 type FeishuSetupSaveRequest struct {
+	CreateOnly   bool   `json:"create_only"`
 	ProjectName  string `json:"project"`
 	AppID        string `json:"app_id"`
 	AppSecret    string `json:"app_secret"`
@@ -205,14 +206,17 @@ func (m *ManagementServer) handleSetupFeishuSave(w http.ResponseWriter, r *http.
 		mgmtError(w, http.StatusServiceUnavailable, "feishu setup save not configured")
 		return
 	}
-	if err := m.setupFeishuSave(req); err != nil {
+	code, err := m.setupFeishuSave(req)
+	if err != nil {
 		mgmtError(w, http.StatusInternalServerError, "save: "+err.Error())
 		return
 	}
-	mgmtJSON(w, http.StatusOK, map[string]any{
-		"message":          fmt.Sprintf("feishu platform configured for project %q", req.ProjectName),
-		"restart_required": true,
-	})
+	res := map[string]any{"message": fmt.Sprintf("feishu platform configured for project %q", req.ProjectName), "restart_required": true}
+	if code != "" {
+		res["pairing_code"] = code
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	mgmtJSON(w, http.StatusOK, res)
 }
 
 func feishuRegistrationCall(client *http.Client, baseURL, action string, params map[string]string) (map[string]any, error) {

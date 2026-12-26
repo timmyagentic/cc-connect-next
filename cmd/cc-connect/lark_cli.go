@@ -438,31 +438,6 @@ func resolveLarkCLICompanionFlags(yes, no bool) (decided, apply bool, err error)
 	return false, false, nil
 }
 
-func maybeSetupLarkCLICompanion(out io.Writer, in io.Reader, yes, no, interactive bool, target larkCLITarget, setup func(larkCLITarget) error) error {
-	decided, apply, err := resolveLarkCLICompanionFlags(yes, no)
-	if err != nil {
-		return err
-	}
-	if decided && !apply {
-		return nil
-	}
-	if !decided {
-		if !interactive {
-			_, _ = fmt.Fprintln(out, "ℹ️  未安装或绑定 lark-cli（stdin 非交互）。加 --lark-cli 启用，或稍后运行 `cc-connect-next lark-cli setup`。")
-			return nil
-		}
-		_, _ = fmt.Fprintln(out, "可安装官方 lark-cli，并复用这个机器人创建独立 profile；它会成为默认 profile 与默认 bot 身份，原 profile 始终保留。")
-		if !promptYesNo(in, out, "是否现在安装并默认绑定 lark-cli？", true) {
-			_, _ = fmt.Fprintln(out, "已跳过。稍后可运行 `cc-connect-next lark-cli setup`。")
-			return nil
-		}
-	}
-	if setup == nil {
-		return errors.New("lark-cli setup function is unavailable")
-	}
-	return setup(target)
-}
-
 func maybeSetupMigratedLarkCLI(
 	out io.Writer,
 	in io.Reader,

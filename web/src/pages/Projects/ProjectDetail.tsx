@@ -218,6 +218,10 @@ export default function ProjectDetail() {
     return <div className="flex items-center justify-center h-64 text-gray-400 animate-pulse">Loading...</div>;
   }
 
+  // Adding a platform must not replace an existing Feishu or Lark bot.
+  const hasFeishu = [...(project?.platforms ?? []), ...(project?.platform_configs ?? [])]
+    .some(p => p.type === 'feishu' || p.type === 'lark');
+
   return (
     <div className="space-y-6 animate-fade-in ">
       {/* Back + title */}
@@ -553,7 +557,7 @@ export default function ProjectDetail() {
         <Card>
           <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">{t('projects.platformAccess', 'Platform access control')}</h3>
           <div className="space-y-3 max-w-lg">
-            {project.platform_configs.map(pc => (
+            {project.platform_configs.filter(pc => !pc.pairing_pending).map(pc => (
               <Input
                 key={pc.type}
                 label={`${pc.type} — ${t('fields.allowFrom')}`}
@@ -607,7 +611,7 @@ export default function ProjectDetail() {
               {t('setup.choosePlatform', 'Choose a platform to connect:')}
             </p>
             <div className="grid grid-cols-2 gap-2 max-h-80 overflow-y-auto">
-              {PLATFORM_OPTIONS.map(({ key, label, color, qr, abbr }) => (
+              {PLATFORM_OPTIONS.filter(({ key }) => key !== 'feishu' || !hasFeishu).map(({ key, label, color, qr, abbr }) => (
                 <button
                   key={key}
                   onClick={() => setAddPlatType(key)}
@@ -632,7 +636,7 @@ export default function ProjectDetail() {
             projectName={name!}
             onComplete={() => {
               setShowAddPlatform(false);
-              setShowRestartModal(true);
+              fetchAll();
             }}
             onCancel={() => setAddPlatType('')}
           />

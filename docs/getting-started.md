@@ -1,39 +1,39 @@
-# First installation of cc-connect-next
+# Complete your first task in Feishu or Lark
 
-[中文](getting-started.zh-CN.md) · [README](../README.en.md) · [Installation reference](../INSTALL.md)
+[中文](getting-started.zh-CN.md) · [Installation reference](../INSTALL.md) · [Migrate an existing service](migration.md)
 
-For users without official CC Connect, an old configuration, or a bot. Existing official users should follow the [migration guide](migration.md).
+### First installation: let your agent do it
 
-## Agent-readable install task
-
-Paste this into a coding agent with local terminal access. The agent performs installation, runs commands, and edits the configuration.
+Open your project in a signed-in Codex session and send this request.
 
 ```text
-Install the published stable cc-connect-next from https://github.com/timmyagentic/cc-connect-next
-for a first-time Feishu/Lark setup. Verify OS/architecture, the agent CLI and its login state,
-and the absolute project directory; prefer my current agent/project and ask only for missing
-information. Preserve existing CC Connect/Next configurations and services; do not migrate or overwrite.
-Choose an explicit absolute config path. If it does not exist, run `cc-connect-next --config <config-path>`
-to create it, then fill in the real work_dir, agent type, and its options yourself. Keep one project name.
-Run `cc-connect-next feishu setup --config <config-path> --project <project-name>`, show the QR code,
-and keep the process waiting while I scan it. Accept the recommended settings and confirm the official
-lark-cli companion; use `--recommended --lark-cli` for non-interactive execution, preserve existing
-profiles, and make the same bot the default bot profile.
-Run `cc-connect-next doctor --config <config-path>`, then start in the foreground with
-`cc-connect-next --config <config-path>`. Ask me to send /version, /whoami, and an ordinary prompt
-in a private chat; verify replies and configure access
-using the actual user ID. Stop the foreground process you started, then run
-`cc-connect-next daemon install --config <config-path>`. Check service status, Runtime, and platform readiness in
-`cc-connect-next daemon status` and verify replies still work in the background. Report version,
-config path, work_dir, and verification results. Call on me for login, QR scanning, or app publication;
-mark any incomplete real-message verification UNVERIFIED.
+Connect this project to Feishu or Lark. Preserve existing settings and services. Do not migrate or overwrite them.
+For a fresh installation, use npm install -g cc-connect-next@latest and run cc-connect-next feishu setup in this directory.
+Stop if an older build still requires manual edits. Wait for me to scan. Do not forward secrets or pairing codes.
+Once the service is ready I will DM the bot my first task. Count only the actual project answer as success.
 ```
 
-## Essential notes
+### Manual installation
 
-- The agent replaces `<config-path>` and `<project-name>` with real values and uses them consistently for initialization, setup, doctor, and daemon. Inspect existing configuration before resuming; do not regenerate it or create another unresolved starter project.
-- The installing agent prepares a missing agent CLI; you complete official account sign-in. Ask for the project only when it is unclear, and do not use a temporary directory as the project.
-- Keep setup running until scanning completes; `--qr-image` can expose the QR code. Keep temporary login data out of repositories. QR registration does not establish publication, permissions, or availability; see the [Feishu guide](feishu.md).
-- lark-cli reuses the same bot and preserves old profiles. Do not perform user `auth login` or open a second `event consume` connection. For basic chat only, `--no-lark-cli` skips the companion.
-- `/version` verifies messaging; an ordinary prompt verifies agent execution. Doctor success alone is not real-message verification. Let the user send messages requiring their identity, and report incomplete checks truthfully.
-- See [INSTALL.md](../INSTALL.md) for macOS/Linux/Windows installation methods, standalone binaries, updates, and migration. See the [usage guide](usage.md) for everyday commands.
+Run these commands in the project directory.
+
+```bash
+npm install -g cc-connect-next@latest
+cc-connect-next feishu setup
+```
+
+Scan and wait for the background connection. DM the bot an actual question such as “How do I run this project locally?” You can add instructions while it works. If the scan did not identify you, prefix the first task with the single-use code displayed locally and a space.
+
+New projects start with private access. Your first mention in each group opens a private confirmation. After approval the bot reads relevant discussion and replies in that conversation.
+
+## What requires your decision
+
+- Sign in to local Codex and open the intended directory. First setup starts a background service for the current user. Codex starts in restricted mode and can request approval in chat.
+- If a single-use code appears locally, put it before your first task in a private chat within 15 minutes. Keep the code private. If it expires, repeat setup from the same project.
+- Only your direct mentions trigger group tasks. Check the group and what will be shared with the model in the private confirmation. Declining, recalling the request or letting five minutes expire leaves that group disabled. When buttons are unavailable, reply to that exact private message with the button label.
+
+## If the first answer is missing
+
+A ready connection only confirms that the platform is connected. Verify an actual project-specific reply. Repeating `cc-connect-next feishu setup` resumes an interrupted first install without recreating the bot. If another project is busy, wait for it to finish before restarting that service.
+
+When adding a project from an existing Web console, specify the project directory on the host, scan and follow the restart prompt. Other agents and platforms remain available under advanced options. See the [Feishu guide](feishu.md).

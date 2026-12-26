@@ -39,8 +39,8 @@ export const setupFeishuPoll = (deviceCode: string, baseUrl?: string) =>
 
 export const setupFeishuSave = (body: {
   project: string; app_id: string; app_secret: string; platform_type: string;
-  owner_open_id?: string; work_dir?: string; agent_type?: string;
-}) => api.post<{ message: string; restart_required: boolean }>('/setup/feishu/save', body);
+  owner_open_id?: string; work_dir?: string; agent_type?: string; create_only?: boolean;
+}) => api.post<{ message: string; restart_required: boolean; pairing_code?: string }>('/setup/feishu/save', body);
 
 export const setupWeixinBegin = (apiUrl?: string) =>
   api.post<WeixinBeginResponse>('/setup/weixin/begin', { api_url: apiUrl });

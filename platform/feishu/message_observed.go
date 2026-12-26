@@ -30,10 +30,10 @@ func (p *Platform) observeMessage(msg *larkim.EventMessage, sender *larkim.Event
 	userID := stringValue(sender.SenderId.OpenId)
 	chatID, chatType := stringValue(msg.ChatId), stringValue(msg.ChatType)
 	messageID := stringValue(msg.MessageId)
-	if userID == "" || chatID == "" || messageID == "" || !core.AllowList(p.allowFrom, userID) {
+	if userID == "" || chatID == "" || messageID == "" || !core.AllowList(p.effectiveAllowFrom(), userID) {
 		return nil
 	}
-	if (chatType != "group" && chatType != "p2p") || (chatType == "group" && !core.AllowList(p.allowChat, chatID)) ||
+	if (chatType != "group" && chatType != "p2p") || (chatType == "group" && !p.allowsChat(chatID)) ||
 		(chatType == "p2p" && p.groupOnly) {
 		return nil
 	}
@@ -73,8 +73,14 @@ func (p *Platform) observeMessage(msg *larkim.EventMessage, sender *larkim.Event
 // Run every project sharing the transport, then let the SDK retry when any
 // observer failed. Successful consumers receive duplicates and must deduplicate.
 func (p *Platform) onSharedMessage(ctx context.Context, event *larkim.P2MessageReceiveV1) error {
+	siblings := p.sharedGroup.allPlatforms()
+	for _, sibling := range siblings {
+		if sibling.quotedGroupDecision(event) {
+			return nil
+		}
+	}
 	var errs []error
-	for _, sibling := range p.sharedGroup.allPlatforms() {
+	for _, sibling := range siblings {
 		if err := sibling.onMessage(ctx, event); err != nil {
 			slog.Error("shared ws: onMessage error", "err", err)
 			errs = append(errs, err)

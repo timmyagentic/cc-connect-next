@@ -56,8 +56,8 @@ func TestStarterConfigTOML_WritesTheRecommendedFeishuProfile(t *testing.T) {
 func TestStarterConfigTOML_AccessControlExamplesUseAcceptedStrings(t *testing.T) {
 	starter := StarterConfigTOML()
 	for _, want := range []string{
-		`# allow_from = "ou_your_feishu_open_id"`,
-		`# allow_chat = "oc_your_group_chat_id"`,
+		`allow_from = "pair"`,
+		`allow_chat = "confirm"`,
 	} {
 		if !strings.Contains(starter, want) {
 			t.Errorf("starter access-control guidance missing %q", want)
@@ -104,7 +104,7 @@ func TestStarterConfigTOML_LoadsAndValidates(t *testing.T) {
 	}
 }
 
-func TestStarterConfigTOML_DefaultsToYoloNativeCodexSteer(t *testing.T) {
+func TestStarterConfigTOML_DefaultsToRestrictedNativeCodexSteer(t *testing.T) {
 	tables := rawTables(t, StarterConfigTOML())
 
 	if got := tables["[queue]"]["busy_message_mode"]; got != `"steer"` {
@@ -119,8 +119,8 @@ func TestStarterConfigTOML_DefaultsToYoloNativeCodexSteer(t *testing.T) {
 	if got := tables["[projects.agent.options]"]["app_server_url"]; !strings.HasPrefix(got, `"stdio"`) {
 		t.Fatalf("starter Codex app_server_url = %s, want stdio", got)
 	}
-	if got := tables["[projects.agent.options]"]["mode"]; !strings.HasPrefix(got, `"yolo"`) {
-		t.Fatalf("starter Codex mode = %s, want yolo", got)
+	if got := tables["[projects.agent.options]"]["mode"]; !strings.HasPrefix(got, `"suggest"`) {
+		t.Fatalf("starter Codex mode = %s, want suggest", got)
 	}
 
 	path := filepath.Join(t.TempDir(), "config.toml")

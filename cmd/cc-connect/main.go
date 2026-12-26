@@ -16,6 +16,8 @@ import (
 	"syscall"
 	"time"
 
+	"golang.org/x/term"
+
 	ccconnect "github.com/timmyagentic/cc-connect-next"
 	"github.com/timmyagentic/cc-connect-next/config"
 	"github.com/timmyagentic/cc-connect-next/core"
@@ -379,6 +381,13 @@ func main() {
 
 	configPath := resolveConfigPath(*configFlag)
 
+	// A human launching the binary for the first time gets the same setup
+	// as the documented command. Scripts and explicit config generation stay offline.
+	if _, err := os.Stat(configPath); os.IsNotExist(err) && len(os.Args) == 1 && term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd())) && os.Getenv("CC_LOG_FILE") == "" {
+		runFeishuSetup(nil, feishuSetupModeAuto)
+		return
+	}
+
 	// Handle --force: kill any existing instance before we try to acquire the lock
 	if *forceFlag {
 		if KillExistingInstance(configPath) {
@@ -401,9 +410,7 @@ func main() {
 			os.Exit(1)
 		}
 		fmt.Printf("Created default config at %s\n", configPath)
-		fmt.Println("Next: run `cc-connect-next feishu setup` to create the Feishu app, write its credentials,")
-		fmt.Println("and apply the recommended profile — or edit the file yourself and replace every REPLACE value.")
-		fmt.Println("Then run cc-connect-next again; `cc-connect-next doctor` checks the result.")
+		fmt.Printf("Next: from your project, run cc-connect-next feishu setup --config %q\n", configPath)
 		os.Exit(0)
 	}
 
@@ -523,6 +530,22 @@ func main() {
 			if err != nil {
 				slog.Error("failed to create platform", "project", proj.Name, "type", pc.Type, "error", err)
 				os.Exit(1)
+			}
+			if binder, ok := p.(interface {
+				SetOwnerPairing(func(string, string) error)
+			}); ok {
+				access, _ := opts["allow_from"].(string)
+				app, _ := opts["app_id"].(string)
+				if config.PendingFeishuOwner(access) {
+					binder.SetOwnerPairing(func(user, code string) error {
+						guard, err := lockFeishuSetup()
+						if err != nil {
+							return err
+						}
+						defer guard.Release()
+						return config.ClaimFeishuPairing(proj.Name, app, user, code)
+					})
+				}
 			}
 			platforms = append(platforms, p)
 		}
@@ -1297,30 +1320,7 @@ func main() {
 		if bridgeSrv != nil {
 			mgmtSrv.SetBridgeServer(bridgeSrv)
 		}
-		mgmtSrv.SetSetupFeishuSave(func(req core.FeishuSetupSaveRequest) error {
-			platType := req.PlatformType
-			if platType == "" {
-				platType = "feishu"
-			}
-			_, err := config.EnsureProjectWithFeishuPlatform(config.EnsureProjectWithFeishuOptions{
-				ProjectName:  req.ProjectName,
-				PlatformType: platType,
-				WorkDir:      req.WorkDir,
-				AgentType:    req.AgentType,
-			})
-			if err != nil {
-				return fmt.Errorf("ensure project: %w", err)
-			}
-			_, err = config.SaveFeishuPlatformCredentials(config.FeishuCredentialUpdateOptions{
-				ProjectName:       req.ProjectName,
-				PlatformType:      platType,
-				AppID:             req.AppID,
-				AppSecret:         req.AppSecret,
-				OwnerOpenID:       req.OwnerOpenID,
-				SetAllowFromEmpty: true,
-			})
-			return err
-		})
+		mgmtSrv.SetSetupFeishuSave(saveWebFeishuSetup)
 		mgmtSrv.SetSetupWeixinSave(func(req core.WeixinSetupSaveRequest) error {
 			_, err := config.EnsureProjectWithWeixinPlatform(config.EnsureProjectWithWeixinOptions{
 				ProjectName: req.ProjectName,

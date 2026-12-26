@@ -58,10 +58,16 @@ func feishuConfigOptions(defaultDomain string) []core.ConfigOption {
 			option.Description = "Deprecated and ignored; remove this option. Valid old beta values remain accepted, but completion notifications are sent immediately with no read-status queries or delayed reminders."
 			option.DescriptionZH = "已废弃并忽略，请删除。旧 beta 的合法值仍可解析，但完成通知改为立即私聊，不再查询已读或延迟提醒。"
 			option.Keywords = []string{"unread reminder delay", "未读提醒等待时长", "迁移完成通知"}
+		case "allow_from":
+			option.Description += " New setups use the verified owner or a pending private pairing. A pending pairing grants no access."
+			option.DescriptionZH += " 新接入使用已验证的本人身份，等待私聊配对时不允许执行任务。"
+			option.PresetValues = []core.ConfigPresetValue{{Preset: "starter", Value: "pair", Description: "Await owner verification.", DescriptionZH: "等待本人配对。"}}
 		case "allow_chat":
 			option.Default = "empty"
-			option.Description = "Restrict access to a comma-separated list of Feishu/Lark chat IDs; empty or '*' allows every chat."
-			option.DescriptionZH = "将访问限制为逗号分隔的飞书/Lark 会话 ID；留空或 '*' 表示允许所有会话。"
+			option.Description = "Restrict access to a comma-separated list of Feishu/Lark chat IDs; empty or '*' allows every chat. In confirm mode only the paired owner can trigger a group task by mentioning the bot, after approving that group privately."
+			option.DescriptionZH = "将访问限制为逗号分隔的飞书/Lark 会话 ID；留空或 '*' 表示允许所有会话。confirm 模式下，只有配对人在私聊逐群确认后，才能在该群 @ 机器人发起任务。"
+			option.PresetValues = []core.ConfigPresetValue{{Preset: "starter", Value: "confirm", Description: "Approve each group privately.", DescriptionZH: "在私聊中逐群确认。"}}
+			option.Keywords = []string{"private group approval", "群聊确认", "逐群确认"}
 		case "app_id":
 			option.Default = "none"
 			option.DefaultSource = core.ConfigDefaultNone
@@ -102,7 +108,7 @@ func feishuConfigOptions(defaultDomain string) []core.ConfigOption {
 			option.Default = "false"
 			option.Description = "Reply to every group message without an explicit bot mention, unless a non-empty group_reply_all_chats allowlist takes precedence."
 			option.DescriptionZH = "无需明确 @ 机器人即可回复所有群消息；但非空 group_reply_all_chats 白名单优先。"
-			option.PresetValues = []core.ConfigPresetValue{{Preset: "starter/recommended-feishu", Value: "true", Description: "Answer group messages without an @mention; scope allow_from/allow_chat first.", DescriptionZH: "群聊无需 @ 即回复；应先配置 allow_from/allow_chat 范围。"}}
+			option.PresetValues = []core.ConfigPresetValue{{Preset: "starter/recommended-feishu", Value: "false", Description: "Wait for an explicit mention.", DescriptionZH: "等待明确 @。"}}
 		case "group_reply_all_chats":
 			option.Type = "string | string[]"
 			option.Default = "empty"
@@ -110,6 +116,7 @@ func feishuConfigOptions(defaultDomain string) []core.ConfigOption {
 			option.DescriptionZH = "仅在指定会话 ID 中允许无需 @ 的回复。支持逗号分隔字符串或字符串数组；非空列表优先于 group_reply_all。"
 			option.Example = `group_reply_all_chats = "oc_chat_a,oc_chat_b"`
 		case "group_context":
+			option.PresetValues = []core.ConfigPresetValue{{Preset: "starter", Value: "true", Description: "Catch up in approved groups only.", DescriptionZH: "只在确认过的群里补读。"}}
 			option.Type = "boolean"
 			option.Default = "false"
 			option.Description = "On first participation, read bounded recent group discussion as untrusted background. Later requests and busy follow-ups read only messages since the last delivered input, regardless of sender. Save the read position on input delivery, not task completion. Images/files are downloaded only within the text and media budgets. Groups/topics stay isolated; existing access only, no polling."

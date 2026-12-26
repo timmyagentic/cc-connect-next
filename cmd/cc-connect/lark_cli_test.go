@@ -285,46 +285,12 @@ func TestSetupLarkCLICompanionRedactsSecretFromCommandFailure(t *testing.T) {
 	}
 }
 
-func TestMaybeSetupLarkCLICompanionNonInteractiveNeedsExplicitFlag(t *testing.T) {
-	called := false
-	var out bytes.Buffer
-	err := maybeSetupLarkCLICompanion(
-		&out,
-		strings.NewReader(""),
-		false,
-		false,
-		false,
-		larkCLITarget{ProjectName: "alpha"},
-		func(larkCLITarget) error { called = true; return nil },
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if called || !strings.Contains(out.String(), "--lark-cli") {
-		t.Fatalf("called=%v output=%q", called, out.String())
-	}
-}
-
-func TestMaybeSetupLarkCLICompanionExplicitFlagRunsNonInteractive(t *testing.T) {
-	called := false
-	var out bytes.Buffer
-	err := maybeSetupLarkCLICompanion(
-		&out,
-		strings.NewReader(""),
-		true,
-		false,
-		false,
-		larkCLITarget{ProjectName: "alpha"},
-		func(target larkCLITarget) error {
-			called = target.ProjectName == "alpha"
-			return nil
-		},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !called {
-		t.Fatal("explicit --lark-cli did not run setup")
+func TestFeishuSetupOnlyEnablesCompanionOnExplicitRequest(t *testing.T) {
+	for _, tc := range []struct{ yes, no bool }{{}, {true, false}, {false, true}} {
+		_, enable, err := resolveLarkCLICompanionFlags(tc.yes, tc.no)
+		if err != nil || enable != tc.yes {
+			t.Fatal("only an explicit opt-in may configure the companion")
+		}
 	}
 }
 

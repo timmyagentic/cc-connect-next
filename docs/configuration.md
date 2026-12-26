@@ -1817,7 +1817,7 @@ Choose the Agent approval, sandbox, or planning mode.
 
 ### `projects.agent.options.mode` — `codex`
 
-Choose the Codex approval and sandbox mode. Omitting the key keeps the suggest compatibility fallback; fresh generated configs explicitly set yolo.
+Choose the Codex approval and sandbox mode. Omitting the key keeps the suggest compatibility fallback; fresh generated configs use the same restricted mode.
 
 - Source: `toml`
 - Placement: `[projects.agent.options] (inside one [[projects]])`
@@ -1829,7 +1829,7 @@ Choose the Codex approval and sandbox mode. Omitting the key keeps the suggest c
 - Takes effect: `restart`
 - Allowed values: `suggest`, `auto-edit`, `full-auto`, `yolo`
 - Example: `mode = "suggest"`
-- Preset `starter`: `yolo` — Fresh generated configuration.
+- Preset `starter`: `suggest` — Fresh generated configuration.
 
 ### `projects.agent.options.mode` — `copilot`
 
@@ -3170,7 +3170,7 @@ Identify the bot application Agent in the platform tenant.
 
 ### `projects.platforms.options.allow_chat` — `feishu, lark`
 
-Restrict access to a comma-separated list of Feishu/Lark chat IDs; empty or '*' allows every chat.
+Restrict access to a comma-separated list of Feishu/Lark chat IDs; empty or '*' allows every chat. In confirm mode only the paired owner can trigger a group task by mentioning the bot, after approving that group privately.
 
 - Source: `toml`
 - Placement: `[projects.platforms.options] (inside one [[projects.platforms]])`
@@ -3181,20 +3181,36 @@ Restrict access to a comma-separated list of Feishu/Lark chat IDs; empty or '*' 
 - Default source: `builtin`
 - Takes effect: `restart`
 - Example: `allow_chat = "oc_chat_id"`
+- Preset `starter`: `confirm` — Approve each group privately.
 
-### `projects.platforms.options.allow_from` — `dingtalk, discord, feishu, lark, line, matrix, max, qq, qqbot, slack, telegram, webex, wecom, weibo, weixin, wps-xiezuo`
+### `projects.platforms.options.allow_from` — `dingtalk, discord, line, matrix, max, qq, qqbot, slack, telegram, webex, wecom, weibo, weixin, wps-xiezuo`
 
 Restrict bot access to selected platform user IDs; empty or '*' allows every platform user.
 
 - Source: `toml`
 - Placement: `[projects.platforms.options] (inside one [[projects.platforms]])`
-- Scope: `platform` (`dingtalk, discord, feishu, lark, line, matrix, max, qq, qqbot, slack, telegram, webex, wecom, weibo, weixin, wps-xiezuo`)
+- Scope: `platform` (`dingtalk, discord, line, matrix, max, qq, qqbot, slack, telegram, webex, wecom, weibo, weixin, wps-xiezuo`)
 - Type: `string`
 - Requirement: `optional`
 - Default: `empty`
 - Default source: `builtin`
 - Takes effect: `restart`
 - Example: `allow_from = "user-id-1,user-id-2"`
+
+### `projects.platforms.options.allow_from` — `feishu, lark`
+
+Restrict bot access to selected platform user IDs; empty or '*' allows every platform user. New setups use the verified owner or a pending private pairing. A pending pairing grants no access.
+
+- Source: `toml`
+- Placement: `[projects.platforms.options] (inside one [[projects.platforms]])`
+- Scope: `platform` (`feishu, lark`)
+- Type: `string`
+- Requirement: `optional`
+- Default: `empty`
+- Default source: `builtin`
+- Takes effect: `restart`
+- Example: `allow_from = "user-id-1,user-id-2"`
+- Preset `starter`: `pair` — Await owner verification.
 
 ### `projects.platforms.options.api_base` — `max`
 
@@ -3837,6 +3853,7 @@ On first participation, read bounded recent group discussion as untrusted backgr
 - Default source: `builtin`
 - Takes effect: `restart`
 - Example: `group_context = true`
+- Preset `starter`: `true` — Catch up in approved groups only.
 
 ### `projects.platforms.options.group_context_include_peer_bots` — `feishu, lark`
 
@@ -3942,7 +3959,7 @@ Reply to every group message without an explicit bot mention, unless a non-empty
 - Default source: `builtin`
 - Takes effect: `restart`
 - Example: `group_reply_all = false`
-- Preset `starter/recommended-feishu`: `true` — Answer group messages without an @mention; scope allow_from/allow_chat first.
+- Preset `starter/recommended-feishu`: `false` — Wait for an explicit mention.
 
 ### `projects.platforms.options.group_reply_all_chats` — `feishu, lark`
 

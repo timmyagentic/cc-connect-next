@@ -2,9 +2,9 @@
 
 # CC Connect Next
 
-**Start a task in a Feishu topic and let Codex work in your local repository.**
+**Use your local Codex from Feishu or Lark.**
 
-CC Connect Next is an independently maintained successor to [CC Connect](https://github.com/chenhg5/cc-connect). It runs on your computer and connects Feishu / Lark topics to local Codex sessions. Give instructions, refine a request or handle approvals in the topic. Codex works in the bound workspace and replies in the same topic.
+CC Connect Next is an independently maintained successor to [CC Connect](https://github.com/chenhg5/cc-connect). It runs on your computer and connects private chats, groups and topics to local Codex sessions. Give instructions, refine a request or handle approvals in the topic. Codex works in the bound workspace and replies in the same topic.
 
 [![Release](https://img.shields.io/github/v/release/timmyagentic/cc-connect-next?color=0284c7&label=release)](https://github.com/timmyagentic/cc-connect-next/releases/latest)
 [![npm](https://img.shields.io/npm/v/cc-connect-next?color=cb3837&logo=npm&logoColor=white)](https://www.npmjs.com/package/cc-connect-next)
@@ -18,7 +18,7 @@ CC Connect Next is an independently maintained successor to [CC Connect](https:/
 
 **Pick up where the team left off.** Your team has agreed on a change in the “Orders API” topic. You ask: “@Codex Which endpoint did we decide to change? Check the repository and show me where we need to edit.”
 
-With group context enabled, Codex receives recent messages from this topic the first time it joins in. Later requests include only messages newer than the last delivery. In the main group conversation, it reads that conversation instead. If another bot proposed the change, you can explicitly allow its public replies in the same topic to be included. Codex can distinguish the proposal's author from the teammate asking for a review, then check the code in the topic's bound workspace. [Group context and peer-bot configuration](docs/feishu.md#回复前补读近期讨论可选)
+After you approve the group privately, Codex receives recent messages from this topic the first time it joins in. Later requests include only messages newer than the last delivery. In the main group conversation, it reads that conversation instead. If another bot proposed the change, you can explicitly allow its public replies in the same topic to be included. Codex can distinguish the proposal's author from the teammate asking for a review, then check the code in the topic's bound workspace. [Group context and peer-bot configuration](docs/feishu.md#回复前补读近期讨论可选)
 
 A native Feishu card shows progress while Codex inspects the code. Send “Check older clients for compatibility too” and the Codex app-server can steer the active turn with that instruction. Further progress and the final answer appear under your follow-up. New configurations use a local app-server over stdio; the Codex `exec` backend queues messages received during a turn.
 
@@ -36,60 +36,29 @@ The recommended setup is **an installed, authenticated Codex CLI + a Feishu / La
 
 ### First installation: let your agent do it
 
-Give the prompt below to a coding agent with local terminal access. It handles installation, configuration, and verification; you complete login, QR scanning, or app publication when needed.
-
-<details>
-<summary><strong>Expand and copy: install Codex + Feishu / Lark</strong></summary>
+Open your project in a signed-in Codex session and send this request.
 
 ```text
-Install the published stable cc-connect-next from https://github.com/timmyagentic/cc-connect-next
-and connect Codex to Feishu/Lark. Verify OS/architecture, Node.js/npm, the Codex CLI and its login state,
-and the absolute project directory. Help install Codex if missing; I will complete login.
-Prefer my current project and ask only for missing information.
-Preserve existing CC Connect/Next configurations and services; do not migrate or overwrite.
-Choose an explicit absolute config path. If it does not exist, run `cc-connect-next --config <config-path>`
-to create it. Fill in the real work_dir, use agent type codex, backend app_server, and app_server_url stdio.
-Keep one project name and edit the configuration yourself.
-Run `cc-connect-next feishu setup --config <config-path> --project <project-name> --recommended --no-lark-cli`.
-Show the QR code, keep the process waiting while I scan it, and finish the bot setup.
-Run `cc-connect-next doctor --config <config-path>`, then start in the foreground with
-`cc-connect-next --config <config-path>`. Ask me to send /version, /whoami, and an ordinary prompt
-in a private chat; verify replies and configure access using the actual user ID.
-Stop the foreground process you started, then run `cc-connect-next daemon install --config <config-path>`.
-Check service status, Runtime, and platform readiness with `cc-connect-next daemon status`,
-and verify replies still work in the background. Report version, config path, work_dir, and results.
-Call on me for login, QR scanning, or app publication; mark incomplete real-message verification UNVERIFIED.
+Connect this project to Feishu or Lark. Preserve existing settings and services. Do not migrate or overwrite them.
+For a fresh installation, use npm install -g cc-connect-next@latest and run cc-connect-next feishu setup in this directory.
+Stop if an older build still requires manual edits. Wait for me to scan. Do not forward secrets or pairing codes.
+Once the service is ready I will DM the bot my first task. Count only the actual project answer as success.
 ```
-
-</details>
-
-[First-install notes](docs/getting-started.md) · Already using official CC Connect? Use the [migration prompt](docs/migration.md#agent-readable-install-task).
 
 ### Manual installation
 
-Install and authenticate the Codex CLI first, then install the stable release and generate a configuration:
+Run these commands in the project directory.
 
 ```bash
 npm install -g cc-connect-next@latest
-cc-connect-next --config ~/.cc-connect-next/config.toml
+cc-connect-next feishu setup
 ```
 
-The first run creates a configuration and provides guidance. Set `projects.agent.options.work_dir` to a real absolute project path and keep Codex's `app_server` / `stdio` settings. The next step, `feishu setup`, fills in the bot credentials.
+Scan and wait for the background connection. DM the bot an actual question such as “How do I run this project locally?” You can add instructions while it works. If the scan did not identify you, prefix the first task with the single-use code displayed locally and a space.
 
-```bash
-cc-connect-next feishu setup --config ~/.cc-connect-next/config.toml --recommended --no-lark-cli
-cc-connect-next doctor --config ~/.cc-connect-next/config.toml
-cc-connect-next --config ~/.cc-connect-next/config.toml
-```
+New projects start with private access. Your first mention in each group opens a private confirmation. After approval the bot reads relevant discussion and replies in that conversation.
 
-Send `/version`, `/whoami`, and an ordinary prompt in a private bot chat. Confirm Codex can answer and configure access using the actual user ID. A successful `doctor` check does not replace real-message verification. Once this works, stop the foreground process, install the background service, and test again:
-
-```bash
-cc-connect-next daemon install --config ~/.cc-connect-next/config.toml
-cc-connect-next daemon status
-```
-
-These commands use macOS/Linux paths; on Windows, use an absolute path to the configuration file. See [INSTALL.md](INSTALL.md) for standalone binaries, source builds, and updates.
+[First task and retries](docs/getting-started.md) · [Migration](docs/migration.md) · [Other install methods](INSTALL.md)
 
 <a id="-supported-agents--platforms"></a>
 

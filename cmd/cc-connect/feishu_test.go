@@ -4,11 +4,9 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
-	"regexp"
+
 	"strings"
 	"testing"
-
-	"github.com/timmyagentic/cc-connect-next/config"
 )
 
 func TestResolveFeishuSetupInputs_AutoModeWithoutCredentialsUsesNew(t *testing.T) {
@@ -97,7 +95,7 @@ func TestResolveRecommendedProfileFlags(t *testing.T) {
 		wantApply   bool
 		wantErr     bool
 	}{
-		{name: "no flags leaves the decision to the prompt"},
+		{name: "no explicit overrides"},
 		{name: "explicit yes", yes: true, wantDecided: true, wantApply: true},
 		{name: "explicit no", no: true, wantDecided: true, wantApply: false},
 		{name: "both flags is a mistake worth reporting", yes: true, no: true, wantErr: true},
@@ -149,34 +147,5 @@ func TestPromptYesNo(t *testing.T) {
 				t.Fatalf("prompt was not shown: %q", out.String())
 			}
 		})
-	}
-}
-
-func TestPrintRecommendedFeishuProfileShowsEverySetting(t *testing.T) {
-	var out bytes.Buffer
-	settings := config.RecommendedFeishuProfile("codex")
-	printRecommendedFeishuProfile(&out, "demo", settings)
-
-	text := out.String()
-	// The listing is column-aligned for reading; compare on the collapsed form
-	// so the assertion is about content, not padding.
-	collapsed := regexp.MustCompile(` +`).ReplaceAllString(text, " ")
-	for _, setting := range settings {
-		if !strings.Contains(collapsed, setting.Key+" = "+setting.Value) {
-			t.Fatalf("setting %q is not shown:\n%s", setting.Key, text)
-		}
-		if !strings.Contains(text, setting.Why) {
-			t.Fatalf("rationale for %q is not shown:\n%s", setting.Key, text)
-		}
-	}
-	for _, header := range []string{"[projects.display]", "[projects.references]", "[projects.platforms.options]"} {
-		if !strings.Contains(text, header) {
-			t.Fatalf("table %q is not shown:\n%s", header, text)
-		}
-	}
-	// group_reply_all widens who the bot answers, so the consequence has to be
-	// visible before the user says yes.
-	if !strings.Contains(text, "allow_from") {
-		t.Fatalf("group_reply_all is shown without its allow_from caveat:\n%s", text)
 	}
 }

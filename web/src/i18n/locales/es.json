@@ -201,6 +201,15 @@
     "saving": "Guardando…"
   },
   "setup": {
+    "codexFeishu": "Conecta el Codex local a Feishu / Lark. Empieza en privado y confirma cada grupo por separado.",
+    "otherOptions": "Otros agentes o plataformas",
+    "connectFeishu": "Conectar Feishu / Lark",
+    "absoluteDirectory": "Escribe la ruta absoluta del proyecto en el servidor.",
+    "duplicateName": "Ya existe un proyecto con este nombre.",
+    "feishuSaved": "Configuración de Feishu / Lark guardada",
+    "firstTask": "Tras reiniciar, envía la primera tarea al bot por mensaje privado.",
+    "pairFirstTask": "Reinicia y escribe al bot por privado en los próximos 15 minutos. Empieza el mensaje con este código de un solo uso, un espacio y tu tarea. No compartas el código.",
+    "restartRequested": "Reinicio solicitado. Espera a que el servicio vuelva a estar disponible.",
     "addPlatform": "Añadir plataforma",
     "choosePlatform": "Elige una plataforma para conectar:",
     "scanToConnect": "Escanea el código QR para conectar",

@@ -201,6 +201,15 @@
     "saving": "저장 중…"
   },
   "setup": {
+    "codexFeishu": "로컬 Codex를 Feishu / Lark에 연결합니다. 개인 채팅으로 시작하고 그룹별로 직접 사용을 승인하세요.",
+    "otherOptions": "다른 에이전트 또는 플랫폼",
+    "connectFeishu": "Feishu / Lark 연결",
+    "absoluteDirectory": "서버에 있는 프로젝트의 절대 경로를 입력하세요.",
+    "duplicateName": "이미 사용 중인 프로젝트 이름입니다.",
+    "feishuSaved": "Feishu / Lark 설정을 저장했습니다",
+    "firstTask": "재시작 후 봇에게 개인 메시지로 첫 작업을 바로 보내세요.",
+    "pairFirstTask": "15분 안에 서비스를 재시작하고 봇에게 개인 메시지를 보내세요. 첫 메시지에 위의 일회용 페어링 코드와 공백 한 칸을 입력한 후 작업 내용을 적으세요. 코드는 다른 사람과 공유하지 마세요.",
+    "restartRequested": "재시작을 요청했습니다. 서비스가 다시 연결될 때까지 기다려 주세요.",
     "addPlatform": "플랫폼 추가",
     "choosePlatform": "연결할 플랫폼을 선택하세요:",
     "scanToConnect": "QR 코드를 스캔하여 연결",

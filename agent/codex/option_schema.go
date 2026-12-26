@@ -11,9 +11,9 @@ func init() {
 		}
 		options[i].Default = "suggest"
 		options[i].DefaultSource = core.ConfigDefaultAdapter
-		options[i].Description = "Choose the Codex approval and sandbox mode. Omitting the key keeps the suggest compatibility fallback; fresh generated configs explicitly set yolo."
-		options[i].DescriptionZH = "选择 Codex 审批与沙箱模式。省略该键时保留 suggest 兼容回落；全新生成的配置会显式写入 yolo。"
-		options[i].PresetValues = []core.ConfigPresetValue{{Preset: "starter", Value: "yolo", Description: "Fresh generated configuration.", DescriptionZH: "全新生成配置。"}}
+		options[i].Description = "Choose the Codex approval and sandbox mode. Omitting the key keeps the suggest compatibility fallback; fresh generated configs use the same restricted mode."
+		options[i].DescriptionZH = "选择 Codex 审批与沙箱模式。省略该键时保留 suggest 兼容回落；全新生成的配置同样使用 suggest。"
+		options[i].PresetValues = []core.ConfigPresetValue{{Preset: "starter", Value: "suggest", Description: "Fresh generated configuration.", DescriptionZH: "全新生成配置。"}}
 	}
 	options = core.RefineConfigOption(options, "backend", func(option *core.ConfigOption) {
 		option.PresetValues = []core.ConfigPresetValue{{Preset: "starter", Value: "app_server", Description: "Native steering and approval protocol.", DescriptionZH: "使用原生 steer 与审批协议。"}}

@@ -157,19 +157,19 @@ func TestConfigurationCatalogHighRiskDefaultsMatchRuntime(t *testing.T) {
 	}
 }
 
-func TestCodexModeCatalogDistinguishesStarterFromOmissionFallback(t *testing.T) {
+func TestCodexModeCatalogKeepsStarterAndOmissionRestricted(t *testing.T) {
 	mode := findCatalogOption(t, core.AgentConfigOptions("codex"), "mode")
 	if mode.Default != "suggest" || mode.DefaultSource != core.ConfigDefaultAdapter {
 		t.Errorf("Codex mode omitted default = %q source=%q", mode.Default, mode.DefaultSource)
 	}
-	if !hasPresetValue(mode.PresetValues, "starter", "yolo") {
-		t.Errorf("Codex mode presets = %#v, want starter=yolo", mode.PresetValues)
+	if !hasPresetValue(mode.PresetValues, "starter", "suggest") {
+		t.Errorf("Codex mode presets = %#v, want starter=suggest", mode.PresetValues)
 	}
 	if !strings.Contains(mode.Description, "Omitting") || !strings.Contains(mode.Description, "fresh generated configs") {
 		t.Errorf("Codex mode description does not explain both semantics: %q", mode.Description)
 	}
-	if !strings.Contains(config.StarterConfigTOML(), `mode = "yolo"`) {
-		t.Fatal("generated Starter config no longer writes mode = yolo")
+	if !strings.Contains(config.StarterConfigTOML(), `mode = "suggest"`) {
+		t.Fatal("generated Starter config no longer writes mode = suggest")
 	}
 }
 
@@ -932,8 +932,15 @@ func TestGroupContextConfigurationIsSearchableAndBounded(t *testing.T) {
 			}
 		}
 		option := findCatalogOption(t, core.PlatformConfigOptions(owner), "group_context")
-		if option.Default != "false" || len(option.ConflictsWith) != 0 || len(option.PresetValues) != 0 {
-			t.Fatalf("context must stay opt-in and compatible with reply triggers: %+v", option)
+		scope := findCatalogOption(t, core.PlatformConfigOptions(owner), "allow_chat")
+		if option.Default != "false" || len(option.ConflictsWith) != 0 || !hasPresetValue(option.PresetValues, "starter", "true") || !hasPresetValue(scope.PresetValues, "starter", "confirm") {
+			t.Fatalf("context remains off by omission and requires group approval in new projects: %+v", option)
+		}
+	}
+	for _, query := range []string{"逐群确认", "private group approval"} {
+		var out bytes.Buffer
+		if err := writeConfigCapabilities(&out, []string{"--platform", "feishu", "--search", query, "--format", "json"}); err != nil || !strings.Contains(out.String(), "allow_chat") {
+			t.Fatalf("group confirmation not discoverable: %v", err)
 		}
 	}
 	for _, query := range []string{"群聊补读", "recent discussion"} {

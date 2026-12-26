@@ -184,14 +184,14 @@ func (p *Platform) NotifyTurnCompleted(ctx context.Context, replyCtx any, notice
 	if q == nil {
 		return nil
 	}
-	if _, ok := q.users[notice.UserID]; !ok || !core.AllowList(p.allowFrom, notice.UserID) {
+	if _, ok := q.users[notice.UserID]; !ok || !core.AllowList(p.effectiveAllowFrom(), notice.UserID) {
 		return nil
 	}
 	rc, ok := replyCtx.(replyContext)
 	if !ok || rc.chatID == "" || notice.TriggerMessageID == "" || notice.SessionKey == "" {
 		return fmt.Errorf("feishu: completion notification has no original conversation")
 	}
-	if !core.AllowList(p.allowChat, rc.chatID) || p.isMessageRecalled(notice.TriggerMessageID) {
+	if !p.allowsChat(rc.chatID) || p.isMessageRecalled(notice.TriggerMessageID) {
 		return nil
 	}
 	ctx, cancel := context.WithCancel(ctx)

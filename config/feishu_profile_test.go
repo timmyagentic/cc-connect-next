@@ -25,7 +25,6 @@ func TestRecommendedFeishuProfileCoversTheDeployedShape(t *testing.T) {
 		"display.card_mode":                 `"rich"`,
 		"display.thinking_messages":         "false",
 		"display.tool_messages":             "false",
-		"display.show_context_indicator":    "false",
 		"display.reply_footer":              "true",
 		"display.hide_agent_footer":         "true",
 		"references.normalize_agents":       `["codex"]`,
@@ -38,7 +37,7 @@ func TestRecommendedFeishuProfileCoversTheDeployedShape(t *testing.T) {
 		"platform.share_session_in_channel": "true",
 		"platform.thread_isolation":         `"topics_only"`,
 		"platform.done_emoji":               `"Done"`,
-		"platform.group_reply_all":          "true",
+		"platform.group_reply_all":          "false",
 	}
 	for key, value := range want {
 		setting, ok := byKey[key]
@@ -208,7 +207,7 @@ app_secret = "solo-secret"
 	}
 
 	opts := proj.Platforms[0].Options
-	if opts["group_reply_all"] != true || opts["reply_to_trigger"] != true || opts["enable_feishu_card"] != true {
+	if opts["group_reply_all"] != false || opts["reply_to_trigger"] != true || opts["enable_feishu_card"] != true {
 		t.Fatalf("platform options = %#v", opts)
 	}
 	if opts["thread_isolation"] != "topics_only" || opts["share_session_in_channel"] != true || opts["done_emoji"] != "Done" {

@@ -18,6 +18,7 @@ import (
 
 	qrterminal "github.com/mdp/qrterminal/v3"
 	"github.com/timmyagentic/cc-connect-next/config"
+	"github.com/timmyagentic/cc-connect-next/core"
 	"rsc.io/qr"
 )
 
@@ -108,6 +109,20 @@ func runFeishu(args []string) {
 }
 
 func runFeishuSetup(args []string, requestedMode string) {
+	if err := executeFeishuSetup(args, requestedMode, os.Stdout, feishuSetupDeps{checkFirstCodex, runRegistrationFlow, fetchBotOpenIDForSetup, startFirstFeishuService}); err != nil {
+		fmt.Fprintln(os.Stderr, "Feishu:", err)
+		os.Exit(1)
+	}
+}
+
+type feishuSetupDeps struct {
+	check    func(string) error
+	register func(registrationFlowOptions) (*registrationFlowResult, error)
+	botID    func(string, string, string) string
+	start    func(string, string) error
+}
+
+func executeFeishuSetup(args []string, requestedMode string, out io.Writer, deps feishuSetupDeps) error {
 	fs := flag.NewFlagSet("feishu "+requestedMode, flag.ExitOnError)
 	configFile := fs.String("config", "", "path to config file")
 	project := fs.String("project", "", "project name (optional if only one project)")
@@ -119,181 +134,120 @@ func runFeishuSetup(args []string, requestedMode string) {
 	timeout := fs.Int("timeout", 600, "QR onboarding timeout in seconds")
 	qrImage := fs.String("qr-image", "", "save QR code as PNG image to this path (e.g. qr.png)")
 	setAllowFromEmpty := fs.Bool("set-allow-from-empty", false, "merge owner open_id into allow_from when onboarding returns it (preserves *)")
-	recommended := fs.Bool("recommended", false, "apply the recommended Feishu configuration without asking")
-	noRecommended := fs.Bool("no-recommended", false, "skip the recommended Feishu configuration without asking")
+	recommended := fs.Bool("recommended", false, "fill only missing recommended presentation settings")
+	noRecommended := fs.Bool("no-recommended", false, "skip presentation defaults for new projects")
 	withLarkCLI := fs.Bool("lark-cli", false, "install/bind official lark-cli and make this bot its default bot profile")
 	withoutLarkCLI := fs.Bool("no-lark-cli", false, "skip lark-cli installation/binding without asking")
 	debug := fs.Bool("debug", false, "print debug logs for onboarding requests")
 	_ = fs.Parse(args)
 
-	profileDecided, profileApply, err := resolveRecommendedProfileFlags(*recommended, *noRecommended)
+	if fs.NArg() != 0 {
+		return fmt.Errorf("unexpected setup argument %q", fs.Arg(0))
+	}
+	if _, _, err := resolveRecommendedProfileFlags(*recommended, *noRecommended); err != nil {
+		return err
+	}
+	_, enableCompanion, err := resolveLarkCLICompanionFlags(*withLarkCLI, *withoutLarkCLI)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-		os.Exit(1)
+		return err
 	}
-	if _, _, err := resolveLarkCLICompanionFlags(*withLarkCLI, *withoutLarkCLI); err != nil {
-		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-		os.Exit(1)
-	}
-
-	initConfigPath(*configFile)
-
-	effectiveMode, resolvedAppID, resolvedAppSecret, err := resolveFeishuSetupInputs(
-		requestedMode,
-		*app,
-		*appID,
-		*appSecret,
-	)
+	mode, id, secret, err := resolveFeishuSetupInputs(requestedMode, *app, *appID, *appSecret)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-		os.Exit(1)
+		return err
 	}
-
-	targetProject, err := resolveTargetProject(*project)
+	platform, err := normalizeFeishuPlatformType(*platformType)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-		os.Exit(1)
+		return err
 	}
-
-	normalizedType, err := normalizeFeishuPlatformType(*platformType)
+	configPath, err := feishuConfigPath(*configFile)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-		os.Exit(1)
+		return err
 	}
-
-	finalPlatformType := normalizedType
-	var ownerOpenID string
-
-	switch effectiveMode {
-	case feishuSetupModeBind:
-		detectedType, err := validateAppCredentials(resolvedAppID, resolvedAppSecret, normalizedType)
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "Error: app_id/app_secret validation failed: %v\n", err)
-			os.Exit(1)
-		}
-		if finalPlatformType == "" {
-			finalPlatformType = detectedType
-		}
-		fmt.Printf("Credentials verified for app_id %s.\n", resolvedAppID)
-
-	case feishuSetupModeNew:
-		result, err := runRegistrationFlow(registrationFlowOptions{
-			TimeoutSeconds: *timeout,
-			QRImagePath:    *qrImage,
-			Debug:          *debug,
-		})
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "Error: onboarding failed: %v\n", err)
-			fmt.Fprintln(os.Stderr, "Tip: you can bind an existing bot with `cc-connect-next feishu bind --app app_id:app_secret`")
-			os.Exit(1)
-		}
-		resolvedAppID = result.AppID
-		resolvedAppSecret = result.AppSecret
-		ownerOpenID = result.OwnerOpenID
-		if finalPlatformType == "" {
-			finalPlatformType = result.Platform
-		}
-
-	default:
-		fmt.Fprintf(os.Stderr, "Error: unsupported mode %q\n", effectiveMode)
-		os.Exit(1)
-	}
-
-	provisionType := finalPlatformType
-	if provisionType == "" {
-		provisionType = "feishu"
-	}
-	workDir, _ := os.Getwd()
-	provisionResult, err := config.EnsureProjectWithFeishuPlatform(config.EnsureProjectWithFeishuOptions{
-		ProjectName:  targetProject,
-		PlatformType: provisionType,
-		WorkDir:      workDir,
-	})
+	config.ConfigPath = configPath
+	dir, err := os.Getwd()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error: prepare project failed: %v\n", err)
-		os.Exit(1)
+		return err
 	}
-	if provisionResult.Created {
-		fmt.Printf("Created project %q automatically.\n", targetProject)
-	} else if provisionResult.AddedPlatform {
-		fmt.Printf("Project %q had no Feishu/Lark platform, added one automatically.\n", targetProject)
-	}
-
-	saveResult, err := config.SaveFeishuPlatformCredentials(config.FeishuCredentialUpdateOptions{
-		ProjectName:       targetProject,
-		PlatformIndex:     *platformIndex,
-		PlatformType:      finalPlatformType,
-		AppID:             resolvedAppID,
-		AppSecret:         resolvedAppSecret,
-		OwnerOpenID:       ownerOpenID,
-		SetAllowFromEmpty: *setAllowFromEmpty,
-	})
+	t, err := planFeishuSetup(config.ConfigPath, *project, dir, *platformIndex)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error: update config failed: %v\n", err)
-		os.Exit(1)
+		return err
 	}
-
-	fmt.Printf("✅ Feishu/Lark bot configured for project %q\n", saveResult.ProjectName)
-	fmt.Printf("   Platform: %s (projects[%d].platforms[%d])\n", saveResult.PlatformType, saveResult.ProjectIndex, saveResult.PlatformAbsIndex)
-	fmt.Printf("   App ID:   %s\n", resolvedAppID)
-	if saveResult.AllowFrom != "" {
-		fmt.Printf("   allow_from: %s\n", saveResult.AllowFrom)
-	}
-	fmt.Println()
-
-	if ownerOpenID != "" {
-		printAllowFromGuidance(resolvedAppID, resolvedAppSecret, ownerOpenID, saveResult)
-	}
-
-	applyRecommendedFeishuProfile(
-		os.Stdout,
-		os.Stdin,
-		saveResult.ProjectName,
-		*platformIndex,
-		profileDecided,
-		profileApply,
-		stdinIsInteractive(),
-	)
-
-	larkPlatformIndex := *platformIndex
-	if larkPlatformIndex == 0 {
-		larkPlatformIndex = 1
-	}
-	larkTarget := larkCLITarget{
-		ProjectName:   saveResult.ProjectName,
-		PlatformType:  saveResult.PlatformType,
-		PlatformIndex: larkPlatformIndex,
-		AppID:         resolvedAppID,
-		AppSecret:     resolvedAppSecret,
-	}
-	if err := maybeSetupLarkCLICompanion(
-		os.Stdout,
-		os.Stdin,
-		*withLarkCLI,
-		*withoutLarkCLI,
-		stdinIsInteractive(),
-		larkTarget,
-		func(target larkCLITarget) error {
-			result, err := setupLarkCLICompanion(context.Background(), target, larkCLISetupOptions{InstallIfMissing: true}, realLarkCLIProcess{})
+	var code string
+	reuse := t.configured && requestedMode == feishuSetupModeAuto && id == ""
+	if reuse {
+		if config.PendingFeishuOwner(t.access) {
+			guard, lockErr := lockFeishuSetup()
+			if lockErr != nil {
+				return lockErr
+			}
+			code, err = config.RenewFeishuPairing(t.project, t.appID)
+			guard.Release()
 			if err != nil {
 				return err
 			}
-			reportLarkCLISetupResult(os.Stdout, result)
-			return nil
-		},
-	); err != nil {
-		fmt.Printf("⚠️  飞书机器人已配置，但 lark-cli companion 未完成：%v\n", err)
-		fmt.Printf("   稍后运行：cc-connect-next lark-cli setup --config %s --project %s\n\n", config.ConfigPath, saveResult.ProjectName)
+		}
+	} else {
+		if t.configured && requestedMode == feishuSetupModeAuto && t.appID != id {
+			return fmt.Errorf("project %q is already connected. Use feishu bind only if you intend to replace its bot", t.project)
+		}
+		if t.agent == config.StarterAgentType && (t.newProject || t.first && !t.configured) {
+			if err := deps.check(t.workDir); err != nil {
+				return err
+			}
+			fmt.Fprintln(out, core.NewI18n(t.language).Tf(core.MsgFeishuSetupProject, t.workDir))
+		}
+		credentials := registrationFlowResult{AppID: id, AppSecret: secret, Platform: platform}
+		if mode == feishuSetupModeBind {
+			detected, err := validateAppCredentials(id, secret, platform)
+			if err != nil {
+				return fmt.Errorf("verify bot credentials: %w", err)
+			}
+			if platform == "" {
+				credentials.Platform = detected
+			}
+		} else {
+			registration, err := deps.register(registrationFlowOptions{TimeoutSeconds: *timeout, QRImagePath: *qrImage, Debug: *debug})
+			if err != nil {
+				return fmt.Errorf("onboarding: %w", err)
+			}
+			credentials = *registration
+			if platform != "" {
+				credentials.Platform = platform
+			}
+			credentials.OwnerOpenID = verifiedRegistrationOwner(credentials, deps.botID)
+		}
+		saved, err := saveFeishuSetup(t, credentials, feishuInstallOptions{index: *platformIndex, protectExisting: !t.configured, skipProfile: *noRecommended, mergeOwner: *setAllowFromEmpty})
+		if err != nil {
+			return err
+		}
+		code = saved.PairingCode
+		if t.configured {
+			t.first = false
+		}
 	}
-
-	printBotMenuGuidance(saveResult.PlatformType)
-
-	fmt.Println("提醒：扫码新建通常会自动预配权限与事件订阅；请在开放平台核验发布状态与可用范围。")
+	if *recommended && !t.newProject {
+		if _, err := config.ApplyRecommendedFeishuProfile(config.RecommendedFeishuProfileOptions{ProjectName: t.project, PlatformIndex: *platformIndex}); err != nil {
+			return err
+		}
+	}
+	if enableCompanion {
+		target, err := resolveLarkCLITarget(config.ConfigPath, t.project, max(1, *platformIndex))
+		if err != nil {
+			return err
+		}
+		result, err := setupLarkCLICompanion(context.Background(), target, larkCLISetupOptions{InstallIfMissing: true}, realLarkCLIProcess{})
+		if err != nil {
+			return err
+		}
+		reportLarkCLISetupResult(out, result)
+	}
+	if reuse && !t.first && code == "" {
+		fmt.Fprintln(out, core.NewI18n(t.language).Tf(core.MsgFeishuSetupExists, t.project))
+		return nil
+	}
+	return finishFeishuSetup(out, t, code, deps.start)
 }
 
-// resolveRecommendedProfileFlags reports whether the command line already
-// decided about the recommended profile, so the prompt is only shown when the
-// user has not answered in advance.
 func resolveRecommendedProfileFlags(yes, no bool) (decided, apply bool, err error) {
 	if yes && no {
 		return false, false, fmt.Errorf("--recommended and --no-recommended cannot be combined")
@@ -343,83 +297,6 @@ func stdinIsInteractive() bool {
 	return info.Mode()&os.ModeCharDevice != 0
 }
 
-func printRecommendedFeishuProfile(out io.Writer, projectName string, settings []config.RecommendedFeishuSetting) {
-	_, _ = fmt.Fprintf(out, "📐 推荐飞书配置（project %q，本项目日常运行所用的形态）：\n", projectName)
-	_, _ = fmt.Fprintln(out, "   只发最终答案的引用卡片、可点击的文件引用、群里免 @ 应答。")
-	_, _ = fmt.Fprintln(out)
-
-	lastHeader := ""
-	for _, setting := range settings {
-		if header := setting.TableHeader(); header != lastHeader {
-			if lastHeader != "" {
-				_, _ = fmt.Fprintln(out)
-			}
-			_, _ = fmt.Fprintf(out, "   %s\n", header)
-			lastHeader = header
-		}
-		_, _ = fmt.Fprintf(out, "   %-22s = %-16s # %s\n", setting.Key, setting.Value, setting.Why)
-	}
-	_, _ = fmt.Fprintln(out)
-	_, _ = fmt.Fprintln(out, "   凭据、allow_from、allow_chat、work_dir 等与本机身份相关的设置不会被改动。")
-	_, _ = fmt.Fprintln(out)
-}
-
-// applyRecommendedFeishuProfile runs the post-credential step that offers the
-// recommended profile. Everything it writes is a deliberate answer: the flags
-// when they were given, the prompt when a human is there, and otherwise
-// nothing at all.
-func applyRecommendedFeishuProfile(out io.Writer, in io.Reader, projectName string, platformIndex int, decided, apply, interactive bool) {
-	if decided && !apply {
-		return
-	}
-	settings := config.RecommendedFeishuProfileFor(projectName)
-	if !decided {
-		if !interactive {
-			_, _ = fmt.Fprintln(out, "ℹ️  未套用推荐飞书配置（stdin 非交互）。加 --recommended 套用，或 --no-recommended 静默跳过。")
-			_, _ = fmt.Fprintln(out)
-			return
-		}
-		printRecommendedFeishuProfile(out, projectName, settings)
-		if !promptYesNo(in, out, "是否套用以上推荐配置？", true) {
-			_, _ = fmt.Fprintln(out, "已跳过。稍后可运行 `cc-connect-next feishu setup --recommended` 套用。")
-			_, _ = fmt.Fprintln(out)
-			return
-		}
-	}
-
-	result, err := config.ApplyRecommendedFeishuProfile(config.RecommendedFeishuProfileOptions{
-		ProjectName:   projectName,
-		PlatformIndex: platformIndex,
-	})
-	if err != nil {
-		_, _ = fmt.Fprintf(out, "⚠️  推荐配置未写入：%v\n", err)
-		_, _ = fmt.Fprintln(out, "   凭据已保存，可手工按上面的清单设置。")
-		_, _ = fmt.Fprintln(out)
-		return
-	}
-	_, _ = fmt.Fprintf(out, "✅ 已套用推荐飞书配置（%d 项）到 project %q。\n", result.Applied, result.ProjectName)
-	_, _ = fmt.Fprintln(out, "   下一步请设置 allow_from / allow_chat 限定可用范围，group_reply_all 才是安全的。")
-	_, _ = fmt.Fprintln(out)
-}
-
-func printAllowFromGuidance(appID, appSecret, ownerOpenID string, result *config.FeishuCredentialUpdateResult) {
-	botOpenID := fetchBotOpenIDForSetup(appID, appSecret, result.PlatformType)
-
-	if botOpenID != "" && ownerOpenID == botOpenID {
-		fmt.Println("⚠️  注册返回的 open_id 是机器人自身的 ID，不是你的用户 ID。")
-		fmt.Println("   飞书 open_id 是应用级别的标识符，注册流程返回的 ID 无法直接用于 allow_from。")
-		fmt.Println()
-	}
-
-	if result.AllowFrom == "" {
-		fmt.Println("💡 allow_from 未设置（所有用户均可使用）。如需限制访问，请：")
-		fmt.Println("   1. 向机器人发送 /whoami 获取你的 User ID")
-		fmt.Println("   2. 在 config.toml 中设置: allow_from = \"<你的User ID>\"")
-		fmt.Println("   同样，admin_from 也可用 /whoami 获取的 ID 来设置。")
-		fmt.Println()
-	}
-}
-
 func fetchBotOpenIDForSetup(appID, appSecret, platformType string) string {
 	base := openFeishuBaseURL
 	if platformType == "lark" {
@@ -444,7 +321,7 @@ func fetchBotOpenIDForSetup(appID, appSecret, platformType string) string {
 	data, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 
 	var tokenResp tenantTokenResponse
-	if err := json.Unmarshal(data, &tokenResp); err != nil || tokenResp.TenantAccessToken == "" {
+	if err := json.Unmarshal(data, &tokenResp); err != nil || resp.StatusCode != http.StatusOK || tokenResp.Code != 0 || tokenResp.TenantAccessToken == "" {
 		return ""
 	}
 
@@ -467,56 +344,17 @@ func fetchBotOpenIDForSetup(appID, appSecret, platformType string) string {
 			OpenID string `json:"open_id"`
 		} `json:"bot"`
 	}
-	if err := json.Unmarshal(botData, &result); err != nil || result.Code != 0 {
+	if err := json.Unmarshal(botData, &result); err != nil || botResp.StatusCode != http.StatusOK || result.Code != 0 {
 		return ""
 	}
 	return result.Bot.OpenID
-}
-
-func printBotMenuGuidance(platformType string) {
-	base := "https://open.feishu.cn"
-	if platformType == "lark" {
-		base = "https://open.larksuite.com"
-	}
-
-	fmt.Println("📋 机器人菜单配置（可选）：")
-	fmt.Println("   飞书机器人支持自定义悬浮菜单，可将常用命令固定在输入框上方。")
-	fmt.Println("   菜单需在开发者后台手动配置（暂不支持 API 设置），步骤：")
-	fmt.Printf("   1. 打开开发者后台: %s/app\n", base)
-	fmt.Println("   2. 选择你的应用 → 应用能力 → 机器人")
-	fmt.Println("   3. 开启「机器人自定义菜单」，选择「悬浮菜单」样式")
-	fmt.Println("   4. 添加菜单项，响应动作选择「发送文字消息」")
-	fmt.Println("   5. 创建版本并发布（生效约需 5 分钟）")
-	fmt.Println()
-	fmt.Println("   推荐菜单配置：")
-	fmt.Println("   ┌─────────────────────────────────────────────┐")
-	fmt.Println("   │ 主菜单: cc-connect-next                          │")
-	fmt.Println("   │   ├── /help     帮助                        │")
-	fmt.Println("   │   ├── /status   状态                        │")
-	fmt.Println("   │   ├── /new      新会话                      │")
-	fmt.Println("   │   ├── /list     会话列表                    │")
-	fmt.Println("   │   └── /stop     停止                        │")
-	fmt.Println("   │ 主菜单: 设置                                 │")
-	fmt.Println("   │   ├── /model    切换模型                    │")
-	fmt.Println("   │   ├── /mode     切换模式                    │")
-	fmt.Println("   │   ├── /quiet    静默模式                    │")
-	fmt.Println("   │   ├── /lang     语言                        │")
-	fmt.Println("   │   └── /config   配置                        │")
-	fmt.Println("   │ 主菜单: 工具                                 │")
-	fmt.Println("   │   ├── /compress 压缩上下文                  │")
-	fmt.Println("   │   ├── /memory   记忆                        │")
-	fmt.Println("   │   ├── /cron     定时任务                    │")
-	fmt.Println("   │   ├── /whoami   查看我的ID                  │")
-	fmt.Println("   │   └── /doctor   诊断                        │")
-	fmt.Println("   └─────────────────────────────────────────────┘")
-	fmt.Println()
 }
 
 func printFeishuUsage() {
 	fmt.Println(`Usage: cc-connect-next feishu <command> [options]
 
 Commands:
-  setup   Unified entry: no credentials => NEW flow; with --app/--app-id => BIND flow
+  setup   Connect this project or resume its existing bot
   new     Force NEW flow (QR onboarding). Rejects --app/--app-id.
   bind    Force BIND flow (requires app_id/app_secret).
 
@@ -531,21 +369,18 @@ Options:
   --timeout <seconds>         QR onboarding timeout (default: 600)
   --qr-image <path>           Save QR code as PNG image file (e.g. --qr-image qr.png)
   --set-allow-from-empty      Merge owner open_id into allow_from when available (default: false)
-  --recommended               Apply the recommended Feishu configuration without asking
-  --no-recommended            Skip the recommended Feishu configuration without asking
+  --recommended               Fill missing recommended settings and preserve explicit choices
+  --no-recommended            Skip presentation defaults when creating a project
   --lark-cli                  Install/bind official lark-cli and make this bot its default bot profile
   --no-lark-cli               Skip lark-cli installation/binding without asking
   --debug                     Print onboarding debug logs
 
-After the credentials are saved, setup shows the recommended Feishu
-configuration and asks whether to apply it. Credentials, allow_from, allow_chat,
-and work_dir are never changed by it. With neither --recommended nor
---no-recommended and a non-interactive stdin, nothing is applied. Interactive
-setup also offers the official lark-cli companion; non-interactive setup only
-enables it with --lark-cli. Existing lark-cli profiles and OAuth logins remain.
+Run cc-connect-next feishu setup in your project to connect Codex. The first
+setup starts a user service, with private access and per-group confirmation.
+A repeat setup keeps the existing bot. Only --lark-cli changes the CLI profile.
 
 Examples:
-  # Recommended: one command for both flows
+  cc-connect-next feishu setup
   cc-connect-next feishu setup --project my-project
   cc-connect-next feishu setup --project my-project --app cli_xxx:sec_xxx
 
@@ -847,7 +682,7 @@ func (c *registrationClient) registrationCall(action string, params map[string]s
 		return err
 	}
 	if c.debug {
-		fmt.Fprintf(os.Stderr, "[debug] registration action=%s status=%d body=%s\n", action, resp.StatusCode, strings.TrimSpace(string(body)))
+		fmt.Fprintf(os.Stderr, "[debug] registration action=%s status=%d\n", action, resp.StatusCode)
 	}
 	if err := json.Unmarshal(body, out); err != nil {
 		return fmt.Errorf("decode response: %w", err)

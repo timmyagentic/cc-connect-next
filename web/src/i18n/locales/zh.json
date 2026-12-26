@@ -201,6 +201,15 @@
     "saving": "保存中…"
   },
   "setup": {
+    "codexFeishu": "把本机 Codex 接到飞书。先从私聊开始，每个群都由你单独确认。",
+    "otherOptions": "其他助手或平台",
+    "connectFeishu": "连接飞书",
+    "absoluteDirectory": "请输入服务所在电脑上的项目绝对路径。",
+    "duplicateName": "已有同名项目，请换个名称。",
+    "feishuSaved": "已保存飞书配置",
+    "firstTask": "重启服务后，直接私聊机器人，发出你的第一个任务。",
+    "pairFirstTask": "请在 15 分钟内重启服务并私聊机器人。第一条消息先输入上面的一次性配对码，空一格再写任务。请勿把配对码发给他人。",
+    "restartRequested": "已请求重启，请等待服务恢复。",
     "addPlatform": "添加平台",
     "choosePlatform": "选择要连接的平台：",
     "scanToConnect": "扫描二维码以连接",

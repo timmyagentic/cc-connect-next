@@ -201,6 +201,15 @@
     "saving": "儲存中…"
   },
   "setup": {
+    "codexFeishu": "將本機 Codex 連到飛書 / Lark。先從私訊開始，每個群組都由你單獨確認。",
+    "otherOptions": "其他助手或平台",
+    "connectFeishu": "連接飛書 / Lark",
+    "absoluteDirectory": "請輸入服務所在電腦上的專案絕對路徑。",
+    "duplicateName": "已有同名專案，請換個名稱。",
+    "feishuSaved": "已儲存飛書 / Lark 設定",
+    "firstTask": "重新啟動服務後，直接私訊機器人，交辦第一個任務。",
+    "pairFirstTask": "請在 15 分鐘內重新啟動服務並私訊機器人。第一則訊息先輸入上方的一次性配對碼，空一格再寫任務。請勿將配對碼傳給他人。",
+    "restartRequested": "已送出重新啟動要求，請等待服務恢復。",
     "addPlatform": "新增平台",
     "choosePlatform": "選擇要連接的平台：",
     "scanToConnect": "掃描 QR 碼以連接",
