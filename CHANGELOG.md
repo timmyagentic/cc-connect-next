@@ -7,6 +7,13 @@
 - Restore the original website and preserve language switching and keyboard navigation in the conversation demo.
 
 
+## v0.3.8 (2026-12-26)
+
+- Streamline explicit CLI `cc-connect-next feishu setup` for first-time project setup and QR onboarding, keep repeated same-App-ID `feishu setup` runs read-only without changing permissions, and require explicit `feishu bind` to rotate or replace credentials (#277).
+- Unify new Codex Feishu/Lark project defaults across CLI and Web with Full Access (`yolo`), mention-gated group replies (`group_reply_all = false`), and recent group/topic context (`group_context = true`), while preserving existing project settings (#278).
+- Enable group mentions via `allow_from = "*"` for qualifying newly QR-registered Codex Feishu/Lark apps whose one-time Feishu availability check contains only the scanning owner; private access then depends on Feishu app availability (add only to trusted groups and verify `allow_from` when rebinding or sharing across projects) (#279).
+- See [release notes](changelogs/v0.3.8.md).
+
 ## v0.3.7 (2026-12-18)
 
 - Promote v0.3.7-beta.10 to stable; fix CI lint and update the Web and Feedback Relay development tooling to patched Vite versions.
