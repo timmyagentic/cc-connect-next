@@ -2,11 +2,9 @@
   <a href="https://cc-connect-next.timmyagentic.si/?lang=en"><img src="docs/images/cc-connect-next.png" width="100%" alt="CC Connect Next"></a>
 </p>
 
-<h1 align="center">Codex for Feishu and Lark</h1>
-
 <p align="center">
-  CC Connect Next connects your local Codex instance to Feishu and Lark.<br>
-  Start tasks in a thread, track progress in native cards and steer Codex while it works.
+  Control Codex on your computer from Feishu or Lark.<br>
+  Use live progress cards, per-thread sessions, mid-task instructions and in-chat approvals.
 </p>
 
 <p align="center">
