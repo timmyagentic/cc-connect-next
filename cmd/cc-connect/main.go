@@ -401,8 +401,7 @@ func main() {
 			os.Exit(1)
 		}
 		fmt.Printf("Created default config at %s\n", configPath)
-		fmt.Println("Next: run `cc-connect-next feishu setup` to create the Feishu app, write its credentials,")
-		fmt.Println("and apply the recommended profile — or edit the file yourself and replace every REPLACE value.")
+		fmt.Println("From your project directory, run `cc-connect-next feishu setup` to connect Feishu.")
 		fmt.Println("Then run cc-connect-next again; `cc-connect-next doctor` checks the result.")
 		os.Exit(0)
 	}
@@ -1302,22 +1301,18 @@ func main() {
 			if platType == "" {
 				platType = "feishu"
 			}
-			_, err := config.EnsureProjectWithFeishuPlatform(config.EnsureProjectWithFeishuOptions{
+			_, err := config.ConfigureFeishuProject(config.EnsureProjectWithFeishuOptions{
 				ProjectName:  req.ProjectName,
 				PlatformType: platType,
 				WorkDir:      req.WorkDir,
 				AgentType:    req.AgentType,
-			})
-			if err != nil {
-				return fmt.Errorf("ensure project: %w", err)
-			}
-			_, err = config.SaveFeishuPlatformCredentials(config.FeishuCredentialUpdateOptions{
-				ProjectName:       req.ProjectName,
-				PlatformType:      platType,
-				AppID:             req.AppID,
-				AppSecret:         req.AppSecret,
-				OwnerOpenID:       req.OwnerOpenID,
-				SetAllowFromEmpty: true,
+			}, config.FeishuCredentialUpdateOptions{
+				ProjectName:     req.ProjectName,
+				PlatformType:    platType,
+				AppID:           req.AppID,
+				AppSecret:       req.AppSecret,
+				OwnerOpenID:     req.OwnerOpenID,
+				FailClosedOwner: true,
 			})
 			return err
 		})

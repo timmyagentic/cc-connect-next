@@ -86,11 +86,11 @@ func TestFeishuSetup_FirstRunAndRetryPrintBotLinkAndManualStartWithoutAutoDaemon
 				botInfo: func(_, _, _ string) setupBot {
 					return setupBot{openID: "ou_bot", name: "Shop Bot"}
 				},
-				interactive: func() bool { return false },
+				interactive: func() bool { return tc.seedStarter },
 			}
 
 			var firstOut bytes.Buffer
-			if err := executeFeishuSetup(nil, feishuSetupModeAuto, &firstOut, strings.NewReader(""), deps); err != nil {
+			if err := executeFeishuSetup([]string{"--no-lark-cli"}, feishuSetupModeAuto, &firstOut, strings.NewReader(""), deps); err != nil {
 				t.Fatalf("first setup failed: %v", err)
 			}
 			if scans != 1 {
@@ -106,6 +106,9 @@ func TestFeishuSetup_FirstRunAndRetryPrintBotLinkAndManualStartWithoutAutoDaemon
 			}
 
 			outStr := firstOut.String()
+			if strings.Contains(outStr, "是否套用以上推荐配置") || !strings.Contains(outStr, "Full Access") {
+				t.Fatal("new Codex setup should report its defaults without a profile prompt")
+			}
 			for _, want := range []string{
 				"Shop Bot",
 				"https://applink.feishu.cn/client/bot/open?appId=cli_shop",
@@ -139,7 +142,7 @@ func TestFeishuSetup_FirstRunAndRetryPrintBotLinkAndManualStartWithoutAutoDaemon
 			if opts["allow_from"] != tc.wantAllowFrom {
 				t.Fatalf("allow_from = %v, want %q", opts["allow_from"], tc.wantAllowFrom)
 			}
-			if opts["allow_chat"] != nil || opts["group_context"] != nil {
+			if opts["allow_chat"] != nil || opts["group_context"] != true || opts["group_reply_all"] != false {
 				t.Fatalf("unexpected group options: %+v", opts)
 			}
 
@@ -354,9 +357,9 @@ app_secret = "your-feishu-app-secret"
 	}
 }
 
-func TestFeishuSetup_SecondProjectDoesNotInheritYoloOrBlockExistingProject(t *testing.T) {
+func TestFeishuSetup_SecondProjectUsesOwnCodexDefaultsWithoutBlockingExistingProject(t *testing.T) {
 	path, dirB := firstSetupTestDir(t)
-	dirA := filepath.Join(filepath.Dir(dirB), "existing-yolo")
+	dirA := filepath.Join(filepath.Dir(dirB), "existing-custom")
 	if err := os.Mkdir(dirA, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -369,7 +372,7 @@ name = "proj-a"
 type = "claudecode"
 [projects.agent.options]
 work_dir = "` + dirA + `"
-mode = "yolo"
+mode = "plan"
 [[projects.platforms]]
 type = "feishu"
 [projects.platforms.options]
@@ -412,14 +415,14 @@ allow_from = "ou_owner_a"
 	if len(cfg.Projects) != 2 {
 		t.Fatalf("projects count = %d, want 2", len(cfg.Projects))
 	}
-	// Existing proj-a must remain untouched with its original claudecode + yolo settings.
+	// Existing proj-a must remain untouched with its original claudecode + plan settings.
 	projA := cfg.Projects[0]
-	if projA.Name != "proj-a" || projA.Agent.Type != "claudecode" || projA.Agent.Options["mode"] != "yolo" || projA.Platforms[0].Options["allow_from"] != "ou_owner_a" {
+	if projA.Name != "proj-a" || projA.Agent.Type != "claudecode" || projA.Agent.Options["mode"] != "plan" || projA.Platforms[0].Options["allow_from"] != "ou_owner_a" {
 		t.Fatalf("existing proj-a was altered: %+v", projA)
 	}
-	// Newly added proj-b must use default StarterAgentType (codex) and must NOT inherit proj-a's claudecode/yolo.
+	// Newly added proj-b must use default StarterAgentType (codex) and must NOT inherit proj-a's claudecode/plan.
 	projB := cfg.Projects[1]
-	if projB.Name != "proj-b" || projB.Agent.Type != config.StarterAgentType || projB.Agent.Options["mode"] != nil || projB.Agent.Options["work_dir"] != dirB {
+	if projB.Name != "proj-b" || projB.Agent.Type != config.StarterAgentType || projB.Agent.Options["mode"] != "yolo" || projB.Agent.Options["work_dir"] != dirB {
 		t.Fatalf("proj-b inherited old project agent/mode or lost work_dir: %+v", projB)
 	}
 	allowB, _ := projB.Platforms[0].Options["allow_from"].(string)

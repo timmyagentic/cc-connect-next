@@ -504,11 +504,18 @@ export default function ProjectDetail() {
                 onChange={(e) => setAgentMode(e.target.value)}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-accent/50"
               >
-                <option value="default">default</option>
-                <option value="acceptEdits">acceptEdits (edit)</option>
-                <option value="plan">plan</option>
-                <option value="bypassPermissions">bypassPermissions (yolo)</option>
-                <option value="dontAsk">dontAsk</option>
+                {selectedAgentType === 'codex' ? <>
+                  <option value="suggest">suggest</option>
+                  <option value="auto-edit">auto-edit</option>
+                  <option value="full-auto">full-auto</option>
+                  <option value="yolo">Full Access (yolo)</option>
+                </> : <>
+                  <option value="default">default</option>
+                  <option value="acceptEdits">acceptEdits (edit)</option>
+                  <option value="plan">plan</option>
+                  <option value="bypassPermissions">bypassPermissions (yolo)</option>
+                  <option value="dontAsk">dontAsk</option>
+                </>}
               </select>
             </div>
           </div>

@@ -36,7 +36,7 @@ cc-connect-next feishu bind --project my-project --app cli_xxx:sec_xxx
 | `new` | 强制二维码新建（不接受 `--app`，已配置项目也会替换） | 明确要重走扫码新建或换新机器人 |
 | `bind` | 显式绑定或替换已有凭证（必须 `app_id/app_secret`） | 明确关联或换绑已有机器人 |
 
-补充：
+新建 Codex 项目默认使用 **Full Access**（`yolo`），可直接运行命令、联网和修改文件。既有的 macOS 隐私限制仍然生效。群里需要有使用权限的人 @ 机器人，当前群或话题的近期讨论会随问题发送给模型。已有项目保留原执行模式和显式设置。
 
 - 在目标项目目录直接运行 `cc-connect-next feishu setup` 即可完成首次配置（配置尚不存在或仍是未编辑的 starter 模板时会自动创建项目并写入当前目录为 `work_dir`，不会误写入项目目录里的无关 `config.toml`）。
 - 若扫码返回可验证的个人 `open_id`（且与机器人自身 `open_id` 不同），会自动写入 `allow_from` 仅允许本人私聊；否则默认写入 fail-closed 占位值 `your-feishu-open-id`（拒绝所有真实用户消息，且不会阻断同一配置里其他已配置项目的启动），并提示手工替换为 `ou_...` 后再向该机器人发消息。`group_only = true` 且无法自动确认 owner 时会在保存前直接报错拒绝。
@@ -191,7 +191,7 @@ group_context_window_minutes = 30    # 首次参与向前补读 1–1440 分钟
 group_context_max_chars = 8000       # 512–32000 个 Unicode 字符，含 JSON 归因元数据
 ```
 
-该功能默认关闭，修改后重启生效。它兼容 `group_reply_all`、`group_reply_all_chats`、`require_mention = false` 和显式开启的 `respond_to_at_everyone_and_here`：自动回复群无需 @ 即可回复并补读；其他群仍要求 @ 机器人或已开启的 @全体。未通过回复规则的文本和附件保持安静；需要核验 @ 的群在机器人身份未解析成功时也不会放行。`allow_from`、`allow_chat` 仍会在补读前校验。普通群只读当前群主会话，真实话题只读当前 `thread_id`，私聊不补读。
+新建 Codex 项目默认开启补读。已有项目省略此项时仍然关闭，修改后重启生效。它兼容 `group_reply_all`、`group_reply_all_chats`、`require_mention = false` 和显式开启的 `respond_to_at_everyone_and_here`：自动回复群无需 @ 即可回复并补读；其他群仍要求 @ 机器人或已开启的 @全体。未通过回复规则的文本和附件保持安静；需要核验 @ 的群在机器人身份未解析成功时也不会放行。`allow_from`、`allow_chat` 仍会在补读前校验。普通群只读当前群主会话，真实话题只读当前 `thread_id`，私聊不补读。
 
 补读遵循三个步骤：首次参与补最近一段背景；之后只补上次交付之后的新消息，文字和附件使用同一时间范围；输入交给 Agent 后推进阅读位置，不等待任务完成。同人、跨人、普通回合和忙时追加使用同一规则。没有新讨论时，直接发送当前请求，不添加背景块。排队请求以自己的触发时间为终点，不混入之后的消息。
 

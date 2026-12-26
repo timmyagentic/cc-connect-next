@@ -102,7 +102,7 @@ func feishuConfigOptions(defaultDomain string) []core.ConfigOption {
 			option.Default = "false"
 			option.Description = "Reply to every group message without an explicit bot mention, unless a non-empty group_reply_all_chats allowlist takes precedence."
 			option.DescriptionZH = "无需明确 @ 机器人即可回复所有群消息；但非空 group_reply_all_chats 白名单优先。"
-			option.PresetValues = []core.ConfigPresetValue{{Preset: "starter/recommended-feishu", Value: "true", Description: "Answer group messages without an @mention; scope allow_from/allow_chat first.", DescriptionZH: "群聊无需 @ 即回复；应先配置 allow_from/allow_chat 范围。"}}
+			option.PresetValues = []core.ConfigPresetValue{{Preset: "starter/recommended-feishu", Value: "false", Description: "Wait for a mention in groups.", DescriptionZH: "群聊中被 @ 时才应答。"}}
 		case "group_reply_all_chats":
 			option.Type = "string | string[]"
 			option.Default = "empty"
@@ -110,6 +110,7 @@ func feishuConfigOptions(defaultDomain string) []core.ConfigOption {
 			option.DescriptionZH = "仅在指定会话 ID 中允许无需 @ 的回复。支持逗号分隔字符串或字符串数组；非空列表优先于 group_reply_all。"
 			option.Example = `group_reply_all_chats = "oc_chat_a,oc_chat_b"`
 		case "group_context":
+			option.PresetValues = []core.ConfigPresetValue{{Preset: "starter/recommended-feishu", Value: "true", Description: "Read recent group or topic context for Codex.", DescriptionZH: "Codex 补读当前群或话题的近期讨论。"}}
 			option.Type = "boolean"
 			option.Default = "false"
 			option.Description = "On first participation, read bounded recent group discussion as untrusted background. Later requests and busy follow-ups read only messages since the last delivered input, regardless of sender. Save the read position on input delivery, not task completion. Images/files are downloaded only within the text and media budgets. Groups/topics stay isolated; existing access only, no polling."

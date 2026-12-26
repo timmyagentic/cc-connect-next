@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -11,7 +12,7 @@ func TestConfigureFeishuProject_FirstRunDefaultsAndFailClosedOwner(t *testing.T)
 	prev := ConfigPath
 	t.Cleanup(func() { ConfigPath = prev })
 
-	t.Run("fresh empty config writes clean defaults with verified owner and no mentions or yolo injection", func(t *testing.T) {
+	t.Run("fresh Codex project uses starter defaults with verified owner", func(t *testing.T) {
 		home := t.TempDir()
 		workDir := filepath.Join(home, "shop-web")
 		if err := os.Mkdir(workDir, 0o700); err != nil {
@@ -58,8 +59,8 @@ func TestConfigureFeishuProject_FirstRunDefaultsAndFailClosedOwner(t *testing.T)
 		if proj.Agent.Options["work_dir"] != workDir {
 			t.Fatalf("work_dir = %v, want %q", proj.Agent.Options["work_dir"], workDir)
 		}
-		if proj.Agent.Options["mode"] != nil {
-			t.Fatalf("must not force agent mode override, got %v", proj.Agent.Options["mode"])
+		if proj.Agent.Options["mode"] != "yolo" || proj.Agent.Options["backend"] != "app_server" || proj.Agent.Options["app_server_url"] != "stdio" {
+			t.Fatal("missing Codex Full Access or app-server defaults")
 		}
 		opts := proj.Platforms[0].Options
 		if opts["allow_from"] != "ou_owner_1" {
@@ -68,8 +69,8 @@ func TestConfigureFeishuProject_FirstRunDefaultsAndFailClosedOwner(t *testing.T)
 		if opts["allow_chat"] != nil {
 			t.Fatalf("must not default allow_chat to mentions, got %v", opts["allow_chat"])
 		}
-		if opts["group_context"] != nil {
-			t.Fatalf("must not enable group_context by default, got %v", opts["group_context"])
+		if opts["group_context"] != true || opts["group_reply_all"] != false {
+			t.Fatal("expected group context with mentions only")
 		}
 	})
 
@@ -168,5 +169,83 @@ group_only = true
 	}
 	if res.AllowFrom != "ou_verified" {
 		t.Fatalf("AllowFrom = %q, want ou_verified", res.AllowFrom)
+	}
+}
+
+func TestCodexFeishuNewProjectDefaultsMatchStarter(t *testing.T) {
+	starter, err := Load(writeConfigForTest(t, StarterConfigTOML()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := starter.Projects[0]
+	for _, entry := range []string{"setup", "web-qr", "web-manual"} {
+		t.Run(entry, func(t *testing.T) {
+			writeTestConfig(t, "")
+			const dir = "/tmp/my project"
+			var err error
+			if entry == "web-manual" {
+				err = AddPlatformToProject("demo", PlatformConfig{
+					Type: "lark", Options: map[string]any{"allow_from": "ou_owner", "app_id": "cli_demo", "app_secret": "test"},
+				}, dir, "codex")
+			} else {
+				_, err = ConfigureFeishuProject(EnsureProjectWithFeishuOptions{
+					ProjectName: "demo", PlatformType: "lark", AgentType: "codex", WorkDir: dir, CreateOnly: entry == "setup",
+				}, FeishuCredentialUpdateOptions{
+					ProjectName: "demo", PlatformType: "lark", AppID: "cli_demo", AppSecret: "test",
+					OwnerOpenID: "ou_owner", FailClosedOwner: true,
+				})
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfg, err := Load(ConfigPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := cfg.Projects[0]
+			if got.Agent.Options["work_dir"] != dir || got.Platforms[0].Options["allow_from"] != "ou_owner" || cfg.ResolveBusyMessageMode(&got) != BusyMessageModeSteer {
+				t.Fatal("project binding or steering differs")
+			}
+			got.Agent.Options["work_dir"] = PlaceholderWorkDir
+			if !reflect.DeepEqual(got.Agent.Options, want.Agent.Options) || !reflect.DeepEqual(got.Display, want.Display) || !reflect.DeepEqual(got.References, want.References) {
+				t.Fatal("agent or presentation differs from starter")
+			}
+			for key, v := range want.Platforms[0].Options {
+				if key != "app_id" && key != "app_secret" && !reflect.DeepEqual(got.Platforms[0].Options[key], v) {
+					t.Errorf("%s differs from starter", key)
+				}
+			}
+		})
+	}
+}
+
+func TestFeishuProfilePreservesExplicitSettings(t *testing.T) {
+	writeTestConfig(t, `[display]
+reply_footer = false
+[[projects]]
+name = "old"
+[projects.agent]
+type = "codex"
+[projects.agent.options]
+mode = "suggest"
+[projects.display]
+tool_messages = true
+[projects.references]
+normalize_agents = []
+[[projects.platforms]]
+type = "feishu"
+[projects.platforms.options]
+group_context = false
+group_reply_all = true
+`)
+	if _, err := ApplyRecommendedFeishuProfile(RecommendedFeishuProfileOptions{ProjectName: "old"}); err != nil {
+		t.Fatal(err)
+	}
+	cfg := readTestConfig(t)
+	p := cfg.Projects[0]
+	opts := p.Platforms[0].Options
+	if p.Agent.Options["mode"] != "suggest" || p.Display.ReplyFooter != nil || !*p.Display.ToolMessages || len(p.References.NormalizeAgents) != 0 ||
+		opts["group_context"] != false || opts["group_reply_all"] != true || opts["done_emoji"] != "Done" {
+		t.Fatal("explicit settings lost or missing defaults not filled")
 	}
 }

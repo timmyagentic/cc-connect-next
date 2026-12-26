@@ -3837,6 +3837,7 @@ enabled = true`
 - 默认值来源：`builtin`
 - 生效方式：`restart`
 - 示例: `group_context = true`
+- 预设 `starter/recommended-feishu`: `true` — Codex 补读当前群或话题的近期讨论。
 
 ### `projects.platforms.options.group_context_include_peer_bots` — `feishu, lark`
 
@@ -3942,7 +3943,7 @@ Agent 会话首次参与时向前补读的分钟数。后续输入从上次已�
 - 默认值来源：`builtin`
 - 生效方式：`restart`
 - 示例: `group_reply_all = false`
-- 预设 `starter/recommended-feishu`: `true` — 群聊无需 @ 即回复；应先配置 allow_from/allow_chat 范围。
+- 预设 `starter/recommended-feishu`: `false` — 群聊中被 @ 时才应答。
 
 ### `projects.platforms.options.group_reply_all_chats` — `feishu, lark`
 

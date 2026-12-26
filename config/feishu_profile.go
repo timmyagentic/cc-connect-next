@@ -46,8 +46,7 @@ func (s RecommendedFeishuSetting) TableHeader() string {
 // It is the shape this project is actually operated with day to day rather than
 // a theoretical ideal: a quoted answer card that carries the final answer plus
 // a compact status footer, file references rendered so they can be clicked,
-// topic-scoped sessions/workspaces, and a bot that participates in its group
-// without being @mentioned every time.
+// topic-scoped sessions/workspaces, and group replies that require a mention.
 //
 // Most of these already match the built-in defaults. The profile still spells
 // them out: a recommendation the user accepted should keep producing the same
@@ -62,7 +61,7 @@ func RecommendedFeishuProfile(agentType string) []RecommendedFeishuSetting {
 		normalizeAgent = "all"
 	}
 
-	return []RecommendedFeishuSetting{
+	settings := []RecommendedFeishuSetting{
 		{feishuProfileTableDisplay, "card_mode", `"rich"`,
 			"Feishu Card 2.0 answer card: one quoted card per turn, counts only, never reasoning text"},
 		{feishuProfileTableDisplay, "thinking_messages", "false",
@@ -97,9 +96,13 @@ func RecommendedFeishuProfile(agentType string) []RecommendedFeishuSetting {
 			"isolate real Feishu topics while keeping ordinary group messages in the main chat"},
 		{feishuProfileTablePlatform, "done_emoji", `"Done"`,
 			"react when a turn finishes so the chat pushes a notification"},
-		{feishuProfileTablePlatform, "group_reply_all", "true",
-			"answer every message in the group without needing an @mention — pair it with allow_from/allow_chat"},
+		{feishuProfileTablePlatform, "group_reply_all", "false",
+			"wait for a mention before answering a group"},
 	}
+	if normalizeAgent == StarterAgentType {
+		settings = append(settings, RecommendedFeishuSetting{feishuProfileTablePlatform, "group_context", "true", "include recent messages from the same group or topic"})
+	}
+	return settings
 }
 
 // RecommendedFeishuProfileFor returns the profile that would be written for a
@@ -167,7 +170,17 @@ func ApplyRecommendedFeishuProfile(opts RecommendedFeishuProfileOptions) (*Recom
 	if err != nil {
 		return nil, fmt.Errorf("read config: %w", err)
 	}
-	cfg := &Config{}
+	// Decode the editable tables as maps to distinguish absent keys from
+	// explicit false, empty strings and empty lists.
+	cfg := &struct {
+		Display  map[string]any
+		Projects []struct {
+			Name                string
+			Agent               AgentConfig
+			Platforms           []PlatformConfig
+			Display, References map[string]any
+		}
+	}{}
 	if err := toml.Unmarshal(data, cfg); err != nil {
 		return nil, fmt.Errorf("parse config: %w", err)
 	}
@@ -204,22 +217,36 @@ func ApplyRecommendedFeishuProfile(opts RecommendedFeishuProfileOptions) (*Recom
 	}
 	platformIdx := candidates[targetPos]
 
-	settings := RecommendedFeishuProfile(proj.Agent.Type)
+	existing := map[string]map[string]any{
+		feishuProfileTableDisplay:    proj.Display,
+		feishuProfileTableReferences: proj.References,
+		feishuProfileTablePlatform:   proj.Platforms[platformIdx].Options,
+	}
+	applied := 0
 	lines, hadTrailing := splitConfigLines(string(data))
-	for _, setting := range settings {
+	for _, setting := range RecommendedFeishuProfile(proj.Agent.Type) {
+		if _, ok := existing[setting.Table][setting.Key]; ok {
+			continue
+		}
+		if setting.Table == feishuProfileTableDisplay && cfg.Display[setting.Key] != nil {
+			continue
+		}
+		applied++
 		lines, err = applyRecommendedFeishuSetting(lines, projectIdx, platformIdx, setting)
 		if err != nil {
 			return nil, err
 		}
 	}
-	if err := writeRawConfig(joinConfigLines(lines, hadTrailing)); err != nil {
-		return nil, err
+	if applied > 0 {
+		if err := writeRawConfig(joinConfigLines(lines, hadTrailing)); err != nil {
+			return nil, err
+		}
 	}
 
 	return &RecommendedFeishuProfileResult{
 		ProjectName:  projectName,
 		PlatformType: strings.ToLower(strings.TrimSpace(proj.Platforms[platformIdx].Type)),
-		Applied:      len(settings),
+		Applied:      applied,
 	}, nil
 }
 

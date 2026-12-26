@@ -282,6 +282,7 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 			ProjectName:  target.project,
 			PlatformType: provisionType,
 			CreateOnly:   target.newProject,
+			SkipProfile:  *noRecommended,
 			WorkDir:      target.workDir,
 			AgentType:    target.agent,
 		},
@@ -304,7 +305,12 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 
 	printFeishuSetupReceipt(out, config.ConfigPath, saveResult.ProjectName, resolvedAppID, saveResult.PlatformType, bot, saveResult.AllowFrom, false, rebound)
 
-	if profileDecided || interactive {
+	if target.newProject && target.agent == config.StarterAgentType {
+		fmt.Fprintln(out, "Codex: Full Access (yolo)")
+		if !*noRecommended {
+			fmt.Fprintln(out, "Feishu: @mentions only in groups, with recent group or topic context.")
+		}
+	} else if profileDecided || interactive {
 		applyRecommendedFeishuProfile(
 			out,
 			in,
@@ -404,7 +410,7 @@ func stdinIsInteractive() bool {
 
 func printRecommendedFeishuProfile(out io.Writer, projectName string, settings []config.RecommendedFeishuSetting) {
 	_, _ = fmt.Fprintf(out, "📐 推荐飞书配置（project %q，本项目日常运行所用的形态）：\n", projectName)
-	_, _ = fmt.Fprintln(out, "   只发最终答案的引用卡片、可点击的文件引用、群里免 @ 应答。")
+	_, _ = fmt.Fprintln(out, "   只发最终答案的引用卡片、可点击的文件引用、群里被 @ 时应答。")
 	_, _ = fmt.Fprintln(out)
 
 	lastHeader := ""
@@ -457,7 +463,6 @@ func applyRecommendedFeishuProfile(out io.Writer, in io.Reader, projectName stri
 		return
 	}
 	_, _ = fmt.Fprintf(out, "✅ 已套用推荐飞书配置（%d 项）到 project %q。\n", result.Applied, result.ProjectName)
-	_, _ = fmt.Fprintln(out, "   下一步请设置 allow_from / allow_chat 限定可用范围，group_reply_all 才是安全的。")
 	_, _ = fmt.Fprintln(out)
 }
 
@@ -541,10 +546,9 @@ Options:
   --no-lark-cli               Skip lark-cli installation/binding without asking
   --debug                     Print onboarding debug logs
 
-After the credentials are saved, setup shows the recommended Feishu
-configuration and asks whether to apply it. Credentials, allow_from, allow_chat,
-and work_dir are never changed by it. With neither --recommended nor
---no-recommended and a non-interactive stdin, nothing is applied. Interactive
+New Codex projects use Full Access and the recommended Feishu profile.
+Use --no-recommended to skip the profile. On existing projects, --recommended
+fills missing profile settings and preserves explicit choices. Interactive
 setup also offers the official lark-cli companion; non-interactive setup only
 enables it with --lark-cli. Existing lark-cli profiles and OAuth logins remain.
 
