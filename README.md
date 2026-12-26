@@ -2,10 +2,11 @@
   <a href="https://cc-connect-next.timmyagentic.si/"><img src="docs/images/cc-connect-next.png" width="100%" alt="CC Connect Next"></a>
 </p>
 
-<h1 align="center">编程 Agent 消息网关</h1>
+<h1 align="center">Codex 与飞书深度集成</h1>
 
 <p align="center">
-  CC Connect Next 将 Codex、Claude Code 等本地编程工具接入飞书、Lark 和 Telegram 等聊天平台。
+  在飞书或 Lark 中调用本机 Codex。<br>
+  通过原生卡片查看进度，在同一话题里追加指令、处理审批。
 </p>
 
 <p align="center">
@@ -24,16 +25,15 @@
 
 ## 核心功能
 
-- **飞书 / Lark 长连接**无需公网 IP 或反向代理。也可接入 [Telegram](docs/telegram.md)、[Slack](docs/slack.md)、[Discord](docs/discord.md) 和[企业微信](docs/wecom.md)。
-- **会话隔离**让每个飞书话题保留独立上下文。启用[多工作区模式](docs/usage.zh-CN.md#多工作区模式)后，一个机器人可按频道绑定不同项目目录。
-- **实时进度卡片**在同一条飞书消息中更新任务状态、工具调用次数和流式回答，完成后保留最终结果。
-- **执行中追加指令**无需重启任务。Codex app-server 可将新消息并入当前回合，也可配置为[顺序排队](docs/usage.zh-CN.md#忙时消息排队-vs-并入steer)。
-- **访问控制**可按用户或群聊限制使用范围，单独指定管理员。启用审批后，可在聊天中确认 Agent 的操作请求。
-- **定时任务**支持 [Cron 调度](docs/usage.zh-CN.md#定时任务-cron)和一次性提醒。可选的[飞书私聊通知](docs/completion-notifications.md)会在任务完成后发回原会话链接。
+- **执行中追加指令**时，Codex app-server 通过 `turn/steer` 将补充要求并入当前任务。原卡片保留已有内容，后续进度和结果显示在最新消息下方。[并入与排队规则](docs/usage.zh-CN.md#忙时消息排队-vs-并入steer)
+- **飞书原生卡片**实时更新 Codex 的执行状态、工具调用次数和流式回答，隐藏中间推理和工具参数。[卡片显示规则](docs/feishu-card-contract.md)
+- **每个飞书话题对应独立的 Codex 会话**，在原话题追问即可延续上下文。启用[多工作区模式](docs/usage.zh-CN.md#多工作区模式)后还可分别绑定本地项目目录。
+- **引用群消息**并 @ 机器人，Codex 就能针对原文回答。开启[群聊补读](docs/feishu.md#回复前补读近期讨论可选)后，还会带上当前群或话题的近期讨论。
+- **在飞书中审批操作**，直接允许或拒绝 Codex 发起的授权请求。启用[私聊完成通知](docs/completion-notifications.md)后，机器人会向任务发起人发送摘要和原会话链接。
 
 ## 快速开始
 
-以下以 **Codex CLI + 飞书 / Lark** 为例。先在本机安装并登录 Codex CLI，准备 Node.js 和 npm。支持 macOS、Linux 和 Windows。[独立二进制与源码安装](INSTALL.md) · [从 CC Connect 迁移](#从-cc-connect-迁移)
+飞书 / Lark 通过长连接接入，无需公网 IP 或反向代理。先在本机安装并登录 Codex CLI，准备 Node.js 和 npm。支持 macOS、Linux 和 Windows。[其他安装方式](INSTALL.md) · [从 CC Connect 迁移](#从-cc-connect-迁移)
 
 <a id="首次安装交给-agent-执行"></a>
 <details>
@@ -85,7 +85,7 @@ cc-connect-next --config ~/.cc-connect-next/config.toml
 
 ### 任务执行与结果回传
 
-飞书机器人将消息转交给本地 Agent，并在原会话中返回执行结果。下方录屏使用了已授权的网页检索和飞书文档工具。
+飞书机器人将消息转交给本机的 Codex，并在原会话中返回执行结果。下方录屏使用了已授权的网页检索和飞书文档工具。
 
 <p align="center">
   <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-complete.mp4"><img src="docs/images/feishu-report.gif" width="450" alt="从飞书发起任务，查看执行状态并打开结果文档"></a>
@@ -125,7 +125,8 @@ cc-connect-next --config ~/.cc-connect-next/config.toml
 
 ## 兼容性
 
-支持 Codex、Claude Code、Gemini CLI、Cursor 和 OpenCode 等本机 Agent。参见[适配器配置](docs/configuration.zh-CN.md)和[各平台接入指南](docs/)。
+- **编程工具**包括 Claude Code、Gemini CLI、Cursor 和 OpenCode 等。[适配器配置](docs/configuration.zh-CN.md)
+- **聊天平台**包括 [Telegram](docs/telegram.md)、[Slack](docs/slack.md)、[Discord](docs/discord.md) 和[企业微信](docs/wecom.md)等。[各平台接入指南](docs/)
 
 卡片、审批和中途补充取决于平台与后端。Codex `exec` 等不支持原生并入的后端会把忙时消息放进[队列](docs/usage.zh-CN.md#忙时消息排队-vs-并入steer)。
 
