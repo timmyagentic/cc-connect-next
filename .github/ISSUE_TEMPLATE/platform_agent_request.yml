@@ -1,7 +1,7 @@
-name: Platform / Agent Support Request
-description: Request support for a new messaging platform or AI agent
+name: 接入新平台或 Agent · New integration
+description: 申请新的聊天平台或 Agent 适配器 · Request a new adapter
 title: "[Support Request] "
-labels: ["new-integration"]
+labels: ["enhancement"]
 
 body:
   - type: markdown

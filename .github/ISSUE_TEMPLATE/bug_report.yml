@@ -1,5 +1,5 @@
-name: Bug Report
-description: Report a bug to help us improve cc-connect-next
+name: 故障反馈 · Bug report
+description: 消息没收到、卡片异常或安装失败 · Report unexpected behavior
 title: "[Bug] "
 labels: ["bug"]
 
@@ -7,7 +7,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to report a bug! Please fill out the form below to help us understand and reproduce the issue.
+        可用中文或英文填写。请先隐去密钥、二维码、聊天内容和本地路径。只贴与问题有关的片段。
+        This is public. Remove credentials, QR codes, private messages and local paths before posting.
 
   - type: input
     id: version
@@ -26,6 +27,7 @@ body:
         - macOS
         - Linux (Ubuntu/Debian)
         - Linux (Other)
+        - Windows
         - Windows (WSL)
         - Other
     validations:
@@ -60,6 +62,7 @@ body:
         - LINE
         - WeChat Work (企业微信)
         - QQ (NapCat/OneBot)
+        - Other
         - N/A
     validations:
       required: true
@@ -69,7 +72,8 @@ body:
     attributes:
       label: Installation Method
       options:
-        - npm (npm install -g cc-connect-next@beta)
+        - npm (stable)
+        - npm (beta)
         - Binary download (GitHub Releases)
         - Build from source
     validations:

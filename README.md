@@ -1,154 +1,128 @@
-<div align="center">
+<p align="center">
+  <a href="https://cc-connect-next.timmyagentic.si/"><img src="docs/images/cc-connect-next.png" width="100%" alt="CC Connect Next"></a>
+</p>
 
-# CC Connect Next
+<h1 align="center">在飞书里用 Codex</h1>
 
-**从飞书话题发起任务，让 Codex 在本地仓库里工作。**
+<p align="center">
+  从飞书或 Lark 连接本地项目。手机上补一句，电脑上的 Codex 接着做。
+</p>
 
-CC Connect Next 是一个独立维护的 [CC Connect](https://github.com/chenhg5/cc-connect) 衍生项目。它运行在你的电脑上，把飞书 / Lark 话题连到本地 Codex 会话。你在话题里交代任务、补充要求或处理审批，Codex 在绑定的工作区执行，结果回到原话题。
+<p align="center">
+  <a href="https://github.com/timmyagentic/cc-connect-next/releases/latest"><img alt="GitHub 稳定版" src="https://img.shields.io/github/v/release/timmyagentic/cc-connect-next?logo=github&amp;label=release&amp;color=1649df"></a>
+  <a href="INSTALL.md#2-install"><img alt="npm 版本" src="https://img.shields.io/npm/v/cc-connect-next?logo=npm&amp;logoColor=white&amp;color=cb3837"></a>
+  <a href="LICENSE"><img alt="MIT 许可证" src="https://img.shields.io/badge/MIT-247351"></a>
+</p>
 
-[![Release](https://img.shields.io/github/v/release/timmyagentic/cc-connect-next?color=0284c7&label=release)](https://github.com/timmyagentic/cc-connect-next/releases/latest)
-[![npm](https://img.shields.io/npm/v/cc-connect-next?color=cb3837&logo=npm&logoColor=white)](https://www.npmjs.com/package/cc-connect-next)
-[![License: MIT](https://img.shields.io/github/license/timmyagentic/cc-connect-next?color=blue)](LICENSE)
+<p align="center">
+  <strong><a href="#快速开始">快速开始</a></strong> ·
+  <a href="https://cc-connect-next.timmyagentic.si/">官网</a> ·
+  <a href="docs/usage.zh-CN.md">文档</a> ·
+  <a href="#从-cc-connect-迁移">迁移</a> ·
+  <a href="README.en.md">English</a>
+</p>
 
-**[开始使用](#首次安装交给-agent-执行)** · [官网](https://cc-connect-next.timmyagentic.si/) · [飞书配置](docs/feishu.md) · [English](README.en.md)
+## 从一句话到一份调研报告
 
-</div>
+下午要和设计师讨论读书年报，最后那张分享图还没定。在飞书里请 Codex 找几个去年的例子。卡片随任务进度更新，点开最后的回复，就能看到微信读书、豆瓣和 Goodreads 的截图、原文链接和设计建议。
 
-## ✨ 为飞书与 Codex 打磨
+<p align="center">
+  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-complete.mp4"><img src="docs/images/feishu-report.gif" width="460" alt="飞书实录。发起读书年报调研，卡片更新工具调用次数，Codex 回复文档链接，点开查看案例。"></a>
+</p>
 
-**接上团队已经聊过的事。** 团队在飞书的「订单接口」话题里定了方案。你接着问：「@Codex 刚才决定改哪个接口？对照仓库看看要改哪几处。」
+<p align="center">
+  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-complete.mp4">高清录屏</a> ·
+  <a href="https://cc-connect-next.timmyagentic.si/assets/reading-report.pdf">打开这份调研报告 ↗</a>
+</p>
 
-开启群聊补读后，Codex 首次参与时会收到本话题的近期讨论，后续只补上次交付后的新消息。普通群聊按当前群补读。若方案来自另一个机器人，可以显式允许读取它在同一话题公开的答复。Codex 能分清谁提出了方案、谁在请它评审，再到这个话题绑定的本地仓库核对代码。[补读范围与对端机器人配置](docs/feishu.md#回复前补读近期讨论可选)
+- **[在原话题追问](https://cc-connect-next.timmyagentic.si/assets/feishu-annual-topic.mp4)** 同一话题沿用原会话。另开话题讨论别的需求，两边的上下文各自保留。
+- **[做到一半补一句](https://cc-connect-next.timmyagentic.si/assets/feishu-annual-steer.mp4)** “也带上只读了一本的情况。”Codex app-server 能把这句话并入当前任务，进度和结果转到新消息下方。
+- **[引用群里的意见](https://cc-connect-next.timmyagentic.si/assets/feishu-annual-group.mp4)** 引用同事的消息让 Codex 改标题。开启[群聊补读](docs/feishu.md#回复前补读近期讨论可选)后，还能带上同一话题的近期讨论。
 
-Codex 检查代码时，你能从飞书原生卡片看到进度。此时再发一句「也检查旧客户端是否兼容」，Codex app-server 可以把这条要求并入正在执行的回合（steer）。后续进度和最终答复接在这条补充消息下。新配置默认使用本地 app-server（stdio）；使用 Codex `exec` 后端时，忙时消息会排队。
+这次录屏用到了已授权的网页检索和飞书文档工具。只想先聊几句，接通本机 Codex 和机器人就行。飞书长连接无需公网 IP。
 
-## 🎬 协作示意
+## 快速开始
 
-<div align="center">
-<img src="docs/images/turn-demo.svg" alt="飞书与 Codex 消息流示意：发起任务、中途补充、接收结果" width="820">
-</div>
+先在电脑上登录 Codex CLI。以下用 Node.js 和 npm 安装稳定版，命令使用 macOS / Linux 路径。Windows 请用配置文件的绝对路径。[其他安装方式](INSTALL.md) · [已有 CC Connect](#从-cc-connect-迁移)
 
-*消息流示意，非实机录屏。* 中途补充后，旧卡片保留已显示的内容，后续进展和最终结果接续到回复最新消息的卡片中。
-
-## 🚀 快速开始
-
-推荐使用 **已安装并登录的 Codex CLI + 飞书 / Lark 机器人**。飞书通过长连接接入，无需公网 IP、域名或证书。支持 macOS、Linux 和 Windows；npm 安装需要 Node.js/npm。
-
-### 首次安装：交给 Agent 执行
-
-将下面的 Prompt 交给能执行本机命令的编码 Agent，由它完成安装、配置和验证。登录、扫码或应用发布需要你配合完成。
-
+<a id="首次安装交给-agent-执行"></a>
 <details>
-<summary><strong>展开并复制：安装 Codex + 飞书 / Lark</strong></summary>
+<summary><strong>让编程 Agent 帮我安装</strong> · 展开复制提示词</summary>
 
 ```text
-请从 https://github.com/timmyagentic/cc-connect-next 安装已发布稳定版，使用 Codex 接入飞书/Lark。
-先确认操作系统、CPU 架构、Node.js/npm、Codex CLI 及登录状态和项目绝对路径；
-缺少 Codex CLI 时协助安装，登录由我完成；优先复用当前项目，缺少必要信息再问我。
-检查并保留已有 CC Connect/Next 配置和服务，不执行迁移或覆盖。
-选择明确的配置绝对路径；文件不存在时运行 `cc-connect-next --config <配置路径>` 生成配置，
-由你填写真实 work_dir，Agent 类型使用 codex、backend 使用 app_server、app_server_url 使用 stdio，
-保持项目名一致，不让我手工编辑配置。
-执行 `cc-connect-next feishu setup --config <配置路径> --project <项目名> --recommended --no-lark-cli`，
-展示二维码并保持进程等待我扫码，完成机器人配置。
-执行 `cc-connect-next doctor --config <配置路径>`，再用
-`cc-connect-next --config <配置路径>` 前台启动；引导我在机器人私聊发送 /version、/whoami
-和一条普通提问，核对回复并按实际用户 ID 配置访问范围。
-验证后停止本次前台进程，执行 `cc-connect-next daemon install --config <配置路径>`，检查
-`cc-connect-next daemon status` 的服务状态、Runtime 和平台就绪状态，并验证后台仍能回复。
-报告版本、配置路径、work_dir 和验证结果；需要我登录、扫码或发布应用时再提示，
-未完成的真实消息验证明确标为 UNVERIFIED。
+在当前项目安装 cc-connect-next 稳定版，让我能从飞书或 Lark 私聊本机 Codex。
+先读 https://github.com/timmyagentic/cc-connect-next/blob/main/docs/getting-started.zh-CN.md
+检查现有安装、配置和服务，保留已有内容，不迁移或换绑。由我登录和扫码。
+用当前项目的绝对路径，采用 Codex app_server、stdio 和 suggest。只做基本聊天，
+跳过 lark-cli。启动前确认机器人只对我开放，核对 allow_from，未确认就停在这一步。
+引导我私聊测试 /version、/whoami 和一次项目提问，再问我是否装后台服务。
+报告版本、配置路径和验证结果，未收到真实回复的环节标为 UNVERIFIED。
 ```
 
 </details>
 
-[首次安装说明](docs/getting-started.zh-CN.md) · 已有官方 CC Connect？使用[迁移 Prompt](docs/migration.zh-CN.md#交给-agent-一键执行)。
-
-### 手动安装
-
-先安装并登录 Codex CLI，然后安装稳定版并生成配置：
+### 1. 安装并生成配置
 
 ```bash
 npm install -g cc-connect-next@latest
 cc-connect-next --config ~/.cc-connect-next/config.toml
 ```
 
-首次运行会生成配置并给出指引。先将 `projects.agent.options.work_dir` 改为真实项目绝对路径，保留 Codex 的 `app_server` / `stdio` 设置；机器人凭据由下一步 `feishu setup` 填写。
+首次运行会生成 `~/.cc-connect-next/config.toml`。打开文件，在 `[projects.agent.options]` 下把 `work_dir` 换成项目的绝对路径。第一次试用建议设 `mode = "suggest"`，保留 `app_server` 和 `stdio`。如果模板里是 `yolo`，它会跳过审批和沙箱限制。
+
+### 2. 扫码创建机器人
 
 ```bash
-cc-connect-next feishu setup --config ~/.cc-connect-next/config.toml --recommended --no-lark-cli
+cc-connect-next feishu setup --config ~/.cc-connect-next/config.toml --recommended --no-lark-cli --set-allow-from-empty
+```
+
+用飞书或 Lark 扫码。**启动前**检查应用可用范围和 `[projects.platforms.options]` 下的 `allow_from`，只允许自己在这个应用里的 `open_id`。如未自动填入，先按[飞书指南](docs/feishu.md)核对身份和权限。首次测试先用私聊。
+
+### 3. 验证第一条回复
+
+```bash
 cc-connect-next doctor --config ~/.cc-connect-next/config.toml
 cc-connect-next --config ~/.cc-connect-next/config.toml
 ```
 
-在机器人私聊发送 `/version`、`/whoami` 和一条普通提问，确认 Codex 能正常回答，并按实际用户 ID 配置访问范围。`doctor` 通过不代替真实消息验证。跑通后停止前台进程，再安装为后台服务并复测：
+保持终端运行，在机器人私聊里分别发 `/version` 和 `/whoami`，然后问它一句。
 
-```bash
-cc-connect-next daemon install --config ~/.cc-connect-next/config.toml
-cc-connect-next daemon status
-```
+> 读一下这个项目的 README，告诉我在本地怎么跑测试。先别改文件。
 
-以上命令采用 macOS/Linux 路径；Windows 请使用配置文件的绝对路径。独立二进制、源码安装与更新见 [INSTALL.md](INSTALL.md)。
+前两条命令能查版本和身份。收到符合这个仓库的回答，才说明消息已到达本地 Codex。想让它常驻运行，先按 Ctrl+C 停止前台进程，再[安装后台服务](docs/usage.zh-CN.md#守护进程模式)并复测。
 
 <a id="-支持的-agent-与平台"></a>
 
-## 🧩 兼容说明
+## 换一个 Agent 或聊天平台
 
-飞书 / Lark 与 Codex 是主要优化组合。也可以连接 Claude Code、Cursor、Gemini CLI、OpenCode 等 Agent，以及 Telegram、Slack、Discord 等平台；完整配置见[配置参考](docs/configuration.zh-CN.md)与[平台指南](docs/)。
+CC Connect Next 也能连接 Claude Code、Gemini CLI、Cursor 和 OpenCode 等本机 Agent。平台接入见 [飞书 / Lark](docs/feishu.md)、[Telegram](docs/telegram.md)、[Slack](docs/slack.md)、[Discord](docs/discord.md)、[企业微信](docs/wecom.md) 和[更多指南](docs/)。
 
-各组合支持的卡片、审批和中途并入能力不同。不支持原生并入时，普通忙时消息回退到排队；详见[排队与并入说明](docs/usage.zh-CN.md#忙时消息排队-vs-并入steer)。
+卡片、审批和中途补充取决于平台与后端。Codex `exec` 等不支持原生并入的后端会把忙时消息放进[队列](docs/usage.zh-CN.md#忙时消息排队-vs-并入steer)。
 
-定时任务、Web 管理台（Beta）、语音、反馈和官方 lark-cli 等扩展能力，集中在下方文档中介绍。
+## 从 CC Connect 迁移
 
-## 🔄 从官方 CC Connect 迁移
-
-Next 拥有独立的命令、数据目录和服务。迁移可以复用原有飞书机器人，并保留官方安装与数据。先查看计划：
+Next 有独立的命令、服务和 `~/.cc-connect-next` 数据目录。可以复用原有机器人，先预览迁移计划。
 
 ```bash
 cc-connect-next migrate --dry-run
 ```
 
-需要切换服务时，按[迁移指南](docs/migration.zh-CN.md)执行 `migrate --switch`；该操作会停止并禁用官方服务，再启动 Next。差异说明、兼容范围与回滚步骤见[写给官方用户](docs/coming-from-cc-connect.zh-CN.md)和[迁移兼容矩阵](docs/migration-compatibility.md)。
+[对比两个项目](docs/coming-from-cc-connect.zh-CN.md) · [检查版本兼容性](docs/migration-compatibility.md) · [迁移与回滚](docs/migration.zh-CN.md)。只有决定切换时才执行 `migrate --switch`，它会停止并禁用原服务，再启动 Next。
 
-## 🔒 数据与权限
+## 谁能发起任务，谁能看到结果
 
-Codex 在本机工作区执行，消息和最终答案会经过飞书 / Lark，模型请求会发送给配置的服务提供方。原生回答卡片隐藏处理中间的推理和工具明细；最终答案引用的代码仍会随回复发送。
+加入群聊前，核对 `allow_from`（谁能发起任务）、`group_reply_all`（是否需要 @）和 `group_context`（是否补读近期讨论）。各版本的预设不同。若 `allow_from = "*"`，不要把机器人加入不受信任的群。[飞书接入与群聊范围](docs/feishu.md)
 
-访问范围和 Codex 权限模式由配置控制。具体说明见[权限模式](docs/usage.zh-CN.md#权限模式)与[卡片隐私边界](docs/feishu-card-contract.md#privacy-boundary)。
+Codex 在本机工作区执行，模型请求发往你配置的服务商。飞书会收到消息和最终回复，包括回复中引用的代码。原生回答卡片显示进度计数，隐藏中间推理和工具参数。[权限模式](docs/usage.zh-CN.md#权限模式) · [卡片隐私边界](docs/feishu-card-contract.md#privacy-boundary)
 
-## 📚 详细文档
+## 文档与社区
 
-| 文档 | 内容 |
-|---|---|
-| [首次安装](docs/getting-started.zh-CN.md) · [安装参考](INSTALL.md) | 从安装到真实回复、后台服务与更新 |
-| [飞书配置](docs/feishu.md) | 应用、权限、话题、群聊与可选 lark-cli 接入 |
-| [使用指南](docs/usage.zh-CN.md) | 会话、模型、权限、定时任务、语音与反馈 |
-| [配置参考](docs/configuration.zh-CN.md) | Codex 后端、推荐配置及其他适配器选项 |
-| [能力查询](docs/agent-capability-manifest.zh-CN.md) | 让 Agent 查询当前项目支持什么、如何调用 |
-| [管理 API](docs/management-api.zh-CN.md) · [Bridge 协议](docs/bridge-protocol.zh-CN.md) | 外部控制与自定义平台适配器 |
-| [卡片契约](docs/feishu-card-contract.md) · [反馈与更新契约](docs/agent-app-features.zh-CN.md) | 生命周期、隐私边界与内部实现 |
-| [更新日志](https://github.com/timmyagentic/cc-connect-next/releases) | 稳定版与 Beta 的功能及使用条件 |
+| 用途 | 从这里开始 |
+| --- | --- |
+| 日常 | [会话和模型](docs/usage.zh-CN.md) · [定时任务与速度档位](docs/usage.zh-CN.md#定时任务-cron) · [私聊完成通知](docs/completion-notifications.md) |
+| 管理 | [配置参考](docs/configuration.zh-CN.md) · [Web 管理后台（Beta）](docs/usage.zh-CN.md#web-管理后台beta) · [版本记录](https://github.com/timmyagentic/cc-connect-next/releases) |
+| 集成 | [能力查询](docs/agent-capability-manifest.zh-CN.md) · [管理 API](docs/management-api.zh-CN.md) · [Bridge 协议](docs/bridge-protocol.zh-CN.md) · [反馈与更新](docs/agent-app-features.zh-CN.md) |
 
-## 🛠️ 开发与验证
+[提问与交流](https://github.com/timmyagentic/cc-connect-next/discussions) · [报告问题](https://github.com/timmyagentic/cc-connect-next/issues/new/choose) · [贡献指南](CONTRIBUTING.md#为-cc-connect-next-做贡献) · [开发与测试](AGENTS.md)
 
-架构、适配器接口与验证要求见 [AGENTS.md](AGENTS.md) 和 [CONTRIBUTING.md](CONTRIBUTING.md)。核心层不依赖 Agent 或平台适配器，扩展通过能力接口注册。
-
-```bash
-make web
-go test ./... -count=1
-make build-noweb
-```
-
-## 🙏 来源与许可证
-
-cc-connect-next 是从 [CC Connect](https://github.com/chenhg5/cc-connect) v1.4.1 派生的独立项目，保留完整 Git 历史，通过[逐项审计](docs/upstream-v1.5.0-beta.3-audit.md)引入上游改动。感谢 [@chenhg5](https://github.com/chenhg5) 与所有上游贡献者。归属声明见 [NOTICE](NOTICE)，MIT 许可条款见 [LICENSE](LICENSE)。
-
-### Per-task Codex speed
-
-Prompt cron jobs support `--service-tier` on creation and `cron edit <id> service_tier priority`.
-The optional `service_tier` field is applied to that task turn and validated against the model
-catalog. An empty value inherits the existing project/session setting. Shell jobs cannot use
-this field. For example, `cc-connect-next cron edit <id> reasoning_effort medium` and
-`cc-connect-next cron edit <id> service_tier priority` configure reasoning and speed independently.
-
-Use the model catalog's tier ID. For Luna the display name Fast maps to `priority`.
+CC Connect Next 从 [CC Connect](https://github.com/chenhg5/cc-connect) v1.4.1 派生，独立维护，保留完整 Git 历史。感谢 [@chenhg5](https://github.com/chenhg5) 和所有上游贡献者。[上游改动审计](docs/upstream-v1.5.0-beta.3-audit.md) · [归属声明](NOTICE) · [MIT 许可证](LICENSE)

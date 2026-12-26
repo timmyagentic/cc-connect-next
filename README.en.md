@@ -1,145 +1,129 @@
-<div align="center">
+<p align="center">
+  <a href="https://cc-connect-next.timmyagentic.si/?lang=en"><img src="docs/images/cc-connect-next.png" width="100%" alt="CC Connect Next"></a>
+</p>
 
-# CC Connect Next
+<h1 align="center">Use Codex in Lark</h1>
 
-**Start a task in a Feishu topic and let Codex work in your local repository.**
+<p align="center">
+  Follow progress and steer Codex in a Lark or Feishu thread while it works on your computer.
+</p>
 
-CC Connect Next is an independently maintained successor to [CC Connect](https://github.com/chenhg5/cc-connect). It runs on your computer and connects Feishu / Lark topics to local Codex sessions. Give instructions, refine a request or handle approvals in the topic. Codex works in the bound workspace and replies in the same topic.
+<p align="center">
+  <a href="https://github.com/timmyagentic/cc-connect-next/releases/latest"><img alt="Stable release" src="https://img.shields.io/github/v/release/timmyagentic/cc-connect-next?logo=github&amp;label=release&amp;color=1649df"></a>
+  <a href="INSTALL.md#2-install"><img alt="npm version" src="https://img.shields.io/npm/v/cc-connect-next?logo=npm&amp;logoColor=white&amp;color=cb3837"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/MIT-247351"></a>
+</p>
 
-[![Release](https://img.shields.io/github/v/release/timmyagentic/cc-connect-next?color=0284c7&label=release)](https://github.com/timmyagentic/cc-connect-next/releases/latest)
-[![npm](https://img.shields.io/npm/v/cc-connect-next?color=cb3837&logo=npm&logoColor=white)](https://www.npmjs.com/package/cc-connect-next)
-[![License: MIT](https://img.shields.io/github/license/timmyagentic/cc-connect-next?color=blue)](LICENSE)
+<p align="center">
+  <strong><a href="#quick-start">Start</a></strong> ·
+  <a href="https://cc-connect-next.timmyagentic.si/?lang=en">Site</a> ·
+  <a href="docs/usage.md">Guide</a> ·
+  <a href="#migrate-from-cc-connect">Migrate</a> ·
+  <a href="README.md">中文</a>
+</p>
 
-**[Get started](#first-installation-let-your-agent-do-it)** · [Website](https://cc-connect-next.timmyagentic.si/) · [Feishu setup](docs/feishu.md) · [中文](README.md)
+## From a chat message to a research brief
 
-</div>
+How do other reading apps lay out a year in books? Ask Codex before the design meeting. A live card tracks the research. Open the reply for screenshots from WeRead, Douban and Goodreads, plus sources and layout ideas.
 
-## ✨ Built for Feishu and Codex
+<p align="center">
+  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-complete.mp4"><img src="docs/images/feishu-report.gif" width="460" alt="Feishu recording in Chinese. A research request gets a live progress card and a link to the finished document."></a>
+</p>
 
-**Pick up where the team left off.** Your team has agreed on a change in the “Orders API” topic. You ask: “@Codex Which endpoint did we decide to change? Check the repository and show me where we need to edit.”
+<p align="center">
+  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-complete.mp4">Watch in HD</a> ·
+  <a href="https://cc-connect-next.timmyagentic.si/assets/reading-report.pdf">Read the brief (PDF, Chinese) ↗</a>
+</p>
 
-With group context enabled, Codex receives recent messages from this topic the first time it joins in. Later requests include only messages newer than the last delivery. In the main group conversation, it reads that conversation instead. If another bot proposed the change, you can explicitly allow its public replies in the same topic to be included. Codex can distinguish the proposal's author from the teammate asking for a review, then check the code in the topic's bound workspace. [Group context and peer-bot configuration](docs/feishu.md#回复前补读近期讨论可选)
+- **[Follow up in a thread](https://cc-connect-next.timmyagentic.si/assets/feishu-annual-topic.mp4)** Replies share a session. A separate thread keeps its own context.
+- **[Add a detail mid-task](https://cc-connect-next.timmyagentic.si/assets/feishu-annual-steer.mp4)** “Include readers who finished just one book.” Codex app-server can incorporate the request immediately. Progress and the result move to the latest reply.
+- **[Quote a teammate](https://cc-connect-next.timmyagentic.si/assets/feishu-annual-group.mp4)** Quote a suggestion and ask Codex to revise the title. Optional [group context](docs/feishu.md#回复前补读近期讨论可选) includes recent messages from the same thread.
 
-A native Feishu card shows progress while Codex inspects the code. Send “Check older clients for compatibility too” and the Codex app-server can steer the active turn with that instruction. Further progress and the final answer appear under your follow-up. New configurations use a local app-server over stdio; the Codex `exec` backend queues messages received during a turn.
+The agent in the recording has tools and permission to search the web and write Feishu Docs. Basic chat only needs a local agent and a bot. The outbound connection works without a public IP.
 
-## 🎬 How a conversation flows
+## Quick start
 
-<div align="center">
-<img src="docs/images/turn-demo.svg" alt="Feishu and Codex message-flow illustration: start a task, add instructions, receive the result" width="820">
-</div>
+Sign in to the Codex CLI on the computer that holds your project. These commands use Node.js, npm and macOS/Linux paths. On Windows, use an absolute config path. [More installation options](INSTALL.md) · [Already using CC Connect?](#migrate-from-cc-connect)
 
-*Message-flow illustration, not a screen recording.* After a mid-turn supplement, the old card keeps its visible content; progress and the final result continue in the card replying to the newest message.
-
-## 🚀 Quick start
-
-The recommended setup is **an installed, authenticated Codex CLI + a Feishu / Lark bot**. Feishu uses a persistent connection, with no public IP, domain, or certificate required. macOS, Linux, and Windows are supported; npm installation requires Node.js/npm.
-
-### First installation: let your agent do it
-
-Give the prompt below to a coding agent with local terminal access. It handles installation, configuration, and verification; you complete login, QR scanning, or app publication when needed.
-
+<a id="first-installation-let-your-agent-do-it"></a>
 <details>
-<summary><strong>Expand and copy: install Codex + Feishu / Lark</strong></summary>
+<summary><strong>Let a coding agent set it up</strong> · Expand to copy the prompt</summary>
 
 ```text
-Install the published stable cc-connect-next from https://github.com/timmyagentic/cc-connect-next
-and connect Codex to Feishu/Lark. Verify OS/architecture, Node.js/npm, the Codex CLI and its login state,
-and the absolute project directory. Help install Codex if missing; I will complete login.
-Prefer my current project and ask only for missing information.
-Preserve existing CC Connect/Next configurations and services; do not migrate or overwrite.
-Choose an explicit absolute config path. If it does not exist, run `cc-connect-next --config <config-path>`
-to create it. Fill in the real work_dir, use agent type codex, backend app_server, and app_server_url stdio.
-Keep one project name and edit the configuration yourself.
-Run `cc-connect-next feishu setup --config <config-path> --project <project-name> --recommended --no-lark-cli`.
-Show the QR code, keep the process waiting while I scan it, and finish the bot setup.
-Run `cc-connect-next doctor --config <config-path>`, then start in the foreground with
-`cc-connect-next --config <config-path>`. Ask me to send /version, /whoami, and an ordinary prompt
-in a private chat; verify replies and configure access using the actual user ID.
-Stop the foreground process you started, then run `cc-connect-next daemon install --config <config-path>`.
-Check service status, Runtime, and platform readiness with `cc-connect-next daemon status`,
-and verify replies still work in the background. Report version, config path, work_dir, and results.
-Call on me for login, QR scanning, or app publication; mark incomplete real-message verification UNVERIFIED.
+Install stable cc-connect-next for this project so I can chat with local Codex from Lark or Feishu.
+First read https://github.com/timmyagentic/cc-connect-next/blob/main/docs/getting-started.md
+Inspect existing installations, configs and services. Preserve them. Do not migrate or rebind bots.
+I will sign in and scan the QR code. Use the absolute project path, Codex app_server, stdio and
+suggest mode. Skip lark-cli for basic chat. Before startup, verify the app audience and allow_from
+restrict access to me. Stop if you cannot confirm this.
+Help me test /version, /whoami and a project question in a DM. Ask before installing a daemon.
+Report the version, config path and test results. Mark any unconfirmed replies UNVERIFIED.
 ```
 
 </details>
 
-[First-install notes](docs/getting-started.md) · Already using official CC Connect? Use the [migration prompt](docs/migration.md#agent-readable-install-task).
-
-### Manual installation
-
-Install and authenticate the Codex CLI first, then install the stable release and generate a configuration:
+### 1. Install and create a configuration
 
 ```bash
 npm install -g cc-connect-next@latest
 cc-connect-next --config ~/.cc-connect-next/config.toml
 ```
 
-The first run creates a configuration and provides guidance. Set `projects.agent.options.work_dir` to a real absolute project path and keep Codex's `app_server` / `stdio` settings. The next step, `feishu setup`, fills in the bot credentials.
+The first run creates `~/.cc-connect-next/config.toml`. Under `[projects.agent.options]`, set `work_dir` to your project's absolute path. Start with `mode = "suggest"` and keep `app_server` and `stdio`. If the template uses `yolo`, that mode skips approvals and sandbox restrictions.
+
+### 2. Scan the QR code to create a bot
 
 ```bash
-cc-connect-next feishu setup --config ~/.cc-connect-next/config.toml --recommended --no-lark-cli
+cc-connect-next feishu setup --config ~/.cc-connect-next/config.toml --recommended --no-lark-cli --set-allow-from-empty
+```
+
+Scan with Lark or Feishu. **Before starting**, check who can use the app. Under `[projects.platforms.options]`, restrict `allow_from` to your own `open_id` for this app. If missing, check your identity and permissions in the [Feishu guide](docs/feishu.md). Test in a private chat first.
+
+### 3. Verify a real reply
+
+```bash
 cc-connect-next doctor --config ~/.cc-connect-next/config.toml
 cc-connect-next --config ~/.cc-connect-next/config.toml
 ```
 
-Send `/version`, `/whoami`, and an ordinary prompt in a private bot chat. Confirm Codex can answer and configure access using the actual user ID. A successful `doctor` check does not replace real-message verification. Once this works, stop the foreground process, install the background service, and test again:
+Keep the terminal open. Send `/version` and `/whoami` separately to the bot, then ask a question.
 
-```bash
-cc-connect-next daemon install --config ~/.cc-connect-next/config.toml
-cc-connect-next daemon status
-```
+> Read this project's README and tell me how to run the tests locally. Leave the files unchanged.
 
-These commands use macOS/Linux paths; on Windows, use an absolute path to the configuration file. See [INSTALL.md](INSTALL.md) for standalone binaries, source builds, and updates.
+The commands check the version and your identity. A project-specific answer confirms that the request reached Codex. To keep it running, press Ctrl+C, [install the background service](docs/usage.md#daemon-mode) and try again.
 
 <a id="-supported-agents--platforms"></a>
 
-## 🧩 Compatibility
+## Other agents and chat platforms
 
-Feishu / Lark with Codex is the primary focus. You can also connect agents such as Claude Code, Cursor, Gemini CLI, and OpenCode, and platforms such as Telegram, Slack, and Discord. See the [configuration reference](docs/configuration.md) and [platform guides](docs/) for the full options.
+Connect local agents such as Claude Code, Gemini CLI, Cursor or OpenCode. See the guides for [Feishu / Lark](docs/feishu.md), [Telegram](docs/telegram.md), [Slack](docs/slack.md), [Discord](docs/discord.md), [WeCom](docs/wecom.md) and [other platforms](docs/).
 
-Cards, approvals, and steering support vary by combination. Ordinary busy messages fall back to a queue when native steering is unavailable; see [queue and steering behavior](docs/usage.md#busy-messages-queue-vs-steer).
+Card support, approvals and mid-task steering depend on the combination. Backends without native steering, including Codex `exec`, [queue new messages](docs/usage.md#busy-messages-queue-vs-steer) during a turn.
 
-Scheduled tasks, the web dashboard (beta), voice, feedback, and the official lark-cli integration are covered in the documentation below.
+## Migrate from CC Connect
 
-## 🔄 Migrating from official CC Connect
-
-Next has its own command, data directory, and service. Migration can reuse your Feishu bot while preserving the official installation and data. Inspect the plan first:
+Next has its own command, service and `~/.cc-connect-next` directory. You can reuse an existing bot. Preview the plan first.
 
 ```bash
 cc-connect-next migrate --dry-run
 ```
 
-To switch services, follow the [migration guide](docs/migration.md) for `migrate --switch`. This stops and disables the official service before starting Next. See [Coming from CC Connect](docs/coming-from-cc-connect.md) and the [migration matrix](docs/migration-compatibility.md) for differences, supported versions, and rollback instructions.
+[Compare the projects](docs/coming-from-cc-connect.md) · [Check compatibility](docs/migration-compatibility.md) · [Migration and rollback](docs/migration.md). Run `migrate --switch` only when ready to stop and disable the original service and start Next.
 
-## 🔒 Data and permissions
+## Access and privacy
 
-Codex executes in your local workspace. Messages and final answers pass through Feishu / Lark, and model requests go to your configured provider. Native answer cards hide intermediate reasoning and tool details; code quoted in a final answer is still sent with that reply.
+Before adding the bot to a group, check who can send tasks (`allow_from`), whether a mention is required (`group_reply_all`) and whether recent messages go to the model (`group_context`). Defaults vary by version. With `allow_from = "*"`, keep the bot in trusted groups only. [Feishu setup and group access](docs/feishu.md)
 
-Configuration controls access and Codex's permission mode. See [permission modes](docs/usage.md#permission-modes) and the [card privacy boundary](docs/feishu-card-contract.md#privacy-boundary).
+Codex runs in your local workspace. Model requests go to your configured provider. Lark or Feishu receives messages and final replies, including quoted code. Native answer cards show progress counts and hide intermediate reasoning and tool arguments. [Permission modes](docs/usage.md#permission-modes) · [Card privacy](docs/feishu-card-contract.md#privacy-boundary)
 
-## 📚 Detailed documentation
+## Documentation and community
 
-| Guide | What's inside |
-|---|---|
-| [First installation](docs/getting-started.md) · [Installation reference](INSTALL.md) | Installation, a real reply, background service, and updates |
-| [Feishu setup](docs/feishu.md) | Apps, permissions, topics, groups, and optional lark-cli integration |
-| [Usage guide](docs/usage.md) | Sessions, models, permissions, scheduled tasks, voice, and feedback |
-| [Configuration reference](docs/configuration.md) | Codex backends, recommended settings, and other adapter options |
-| [Capability discovery](docs/agent-capability-manifest.md) | Let your agent query what the current project supports and how to use it |
-| [Management API](docs/management-api.md) · [Bridge protocol](docs/bridge-protocol.md) | External control and custom platform adapters |
-| [Card contract](docs/feishu-card-contract.md) · [Feedback and update contracts](docs/agent-app-features.md) | Lifecycle, privacy boundaries, and implementation details |
-| [Release notes](https://github.com/timmyagentic/cc-connect-next/releases) | Stable and beta features and their requirements |
+| Goal | Resources |
+| --- | --- |
+| Daily use | [Sessions and models](docs/usage.md) · [Scheduled tasks and speed tiers](docs/usage.md#scheduled-tasks-cron) · [Completion notifications](docs/completion-notifications.md) |
+| Setup | [Configuration](docs/configuration.md) · [Web dashboard (beta)](docs/usage.md#web-admin-dashboard-beta) · [Releases](https://github.com/timmyagentic/cc-connect-next/releases) |
+| Extend | [Capabilities](docs/agent-capability-manifest.md) · [Management API](docs/management-api.md) · [Bridge protocol](docs/bridge-protocol.md) · [Feedback and updates](docs/agent-app-features.md) |
 
-## 🛠️ Development
+[Discussions](https://github.com/timmyagentic/cc-connect-next/discussions) · [Report an issue](https://github.com/timmyagentic/cc-connect-next/issues/new/choose) · [Contribute](CONTRIBUTING.md) · [Development and testing](AGENTS.md)
 
-See [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md) for architecture, adapter interfaces, and verification requirements. Core does not depend on agent or platform adapters; extensions register through capability interfaces.
-
-```bash
-make web
-go test ./... -count=1
-make build-noweb
-```
-
-## 🙏 Attribution & license
-
-cc-connect-next is an independent project derived from [CC Connect](https://github.com/chenhg5/cc-connect) v1.4.1. It preserves the full Git history and adopts upstream changes through [per-change audits](docs/upstream-v1.5.0-beta.3-audit.md). Thanks to [@chenhg5](https://github.com/chenhg5) and every upstream contributor. See [NOTICE](NOTICE) for attribution and [LICENSE](LICENSE) for MIT terms.
+CC Connect Next is an independently maintained fork of [CC Connect](https://github.com/chenhg5/cc-connect) v1.4.1 with full Git history. Thanks to [@chenhg5](https://github.com/chenhg5) and all upstream contributors. [Upstream audit](docs/upstream-v1.5.0-beta.3-audit.md) · [Attribution](NOTICE) · [MIT license](LICENSE)
