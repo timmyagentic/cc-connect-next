@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -229,7 +230,11 @@ func checkPrivacyRuntime(ctx context.Context, bin, workDir string, extraEnv []st
 	if err != nil {
 		return fmt.Errorf("codex macOS privacy: cannot verify CLI version: %w", err)
 	}
-	return validatePrivacyVersion(string(output))
+	version := strings.TrimSpace(string(output))
+	if runtime.GOOS == "darwin" && desktopPrivacyCandidate(bin, version) {
+		return checkDesktopPrivacy(ctx, bin)
+	}
+	return validatePrivacyVersion(version)
 }
 
 func privacyWorkspaceMode(mode string) bool {

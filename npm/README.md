@@ -36,7 +36,7 @@ Sign in to Codex locally. From the project directory, run:
 cc-connect-next feishu setup
 ```
 
-Scan and wait for the background service. Send the bot a real task privately.
+Once the background service connects, follow the bot chat link and send a real task.
 If a single-use code appears, put it before your task and a space between them.
 Any group member can mention the bot to start a task with recent discussion as context.
 

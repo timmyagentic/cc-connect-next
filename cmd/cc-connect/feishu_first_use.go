@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/BurntSushi/toml"
 	"github.com/timmyagentic/cc-connect-next/config"
@@ -19,7 +20,7 @@ import (
 
 type feishuSetupTarget struct {
 	project, workDir, agent       string
-	appID, access                 string
+	appID, access, platform       string
 	first, configured, newProject bool
 	language                      core.Language
 }
@@ -110,6 +111,7 @@ func planFeishuSetup(path, project, workDir string, index int) (feishuSetupTarge
 			if n != max(1, index) {
 				continue
 			}
+			t.platform = p.Type
 			t.appID, _ = p.Options["app_id"].(string)
 			t.access, _ = p.Options["allow_from"].(string)
 			groupAccess, _ := p.Options["allow_chat"].(string)
@@ -144,6 +146,20 @@ func checkFirstCodex(dir string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	// Match startup's default without changing process-wide privacy settings.
+	var cfg struct {
+		MacOSPrivacy config.MacOSPrivacyConfig `toml:"macos_privacy"`
+	}
+	if _, err := toml.DecodeFile(config.ConfigPath, &cfg); err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("check setup configuration: %w", err)
+	}
+	if cfg.MacOSPrivacy.Enabled == nil || *cfg.MacOSPrivacy.Enabled {
+		if checker, ok := agent.(interface{ CheckSetupCompatibility(context.Context) error }); ok {
+			if err := checker.CheckSetupCompatibility(ctx); err != nil {
+				return fmt.Errorf("Codex setup: %w", err)
+			}
+		}
+	}
 	cmd := exec.CommandContext(ctx, info.CLIBinaryName(), "login", "status")
 	cmd.Dir = dir
 	if err := cmd.Run(); err != nil {
@@ -165,11 +181,11 @@ func checkProjectDirectory(dir string) error {
 
 // Only trust a registration user distinct from the verified bot identity.
 // Credential-only bindings, missing IDs and failed lookups use a DM challenge.
-func verifiedRegistrationOwner(result registrationFlowResult, botID func(string, string, string) string) string {
+func verifiedRegistrationOwner(result registrationFlowResult, info setupBot) string {
 	if !config.IsFeishuOwner(result.OwnerOpenID) {
 		return ""
 	}
-	bot := botID(result.AppID, result.AppSecret, result.Platform)
+	bot := info.openID
 	if !config.IsFeishuOwner(bot) || strings.EqualFold(bot, result.OwnerOpenID) {
 		return ""
 	}
@@ -222,43 +238,101 @@ func saveFeishuSetup(t feishuSetupTarget, credentials registrationFlowResult, op
 	})
 }
 
-func saveWebFeishuSetup(req core.FeishuSetupSaveRequest) (string, error) {
+func saveWebFeishuSetup(req core.FeishuSetupSaveRequest, lookup setupBotLookup) (core.FeishuSetupResult, error) {
 	t, err := planFeishuSetup(config.ConfigPath, req.ProjectName, strings.TrimSpace(req.WorkDir), 0)
 	if err != nil {
-		return "", err
+		return core.FeishuSetupResult{}, err
 	}
 	if req.CreateOnly && !t.newProject {
-		return "", fmt.Errorf("project %q already exists", t.project)
+		return core.FeishuSetupResult{}, fmt.Errorf("project %q already exists", t.project)
 	}
 	if t.configured {
-		return "", errors.New("project already has a configured bot")
+		return core.FeishuSetupResult{}, errors.New("project already has a configured bot")
 	}
 	if t.newProject && req.AgentType != "" {
 		t.agent = req.AgentType
 	}
 	r := registrationFlowResult{AppID: req.AppID, AppSecret: req.AppSecret, OwnerOpenID: req.OwnerOpenID, Platform: req.PlatformType}
-	r.OwnerOpenID = verifiedRegistrationOwner(r, fetchBotOpenIDForSetup)
+	bot := lookup(r.AppID, r.AppSecret, r.Platform)
+	r.OwnerOpenID = verifiedRegistrationOwner(r, bot)
+	t.appID, t.platform = r.AppID, r.Platform
 	saved, err := saveFeishuSetup(t, r, feishuInstallOptions{createOnly: req.CreateOnly, protectExisting: true})
 	if err != nil {
-		return "", err
+		return core.FeishuSetupResult{}, err
 	}
-	return saved.PairingCode, nil
+	return setupReceipt(t, bot, saved.PairingCode), nil
 }
 
-func finishFeishuSetup(out io.Writer, t feishuSetupTarget, code string, start func(string, string) error) error {
-	i18n := core.NewI18n(t.language)
+type setupBot struct{ openID, name string }
+type setupBotLookup func(string, string, string) setupBot
+
+var setupAppID = regexp.MustCompile(`^cli_[A-Za-z0-9]+$`)
+
+// Keep all credentials, especially the one-time challenge, out of AppLinks.
+func setupReceipt(t feishuSetupTarget, bot setupBot, code string) core.FeishuSetupResult {
+	name := strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+			return -1
+		}
+		return r
+	}, bot.name)
+	result := core.FeishuSetupResult{BotName: strings.Join(strings.Fields(name), " "), PairingCode: code}
+	if setupAppID.MatchString(t.appID) {
+		host := "applink.feishu.cn"
+		if t.platform == "lark" {
+			host = "applink.larksuite.com"
+		}
+		result.BotURL = "https://" + host + "/client/bot/open?appId=" + t.appID
+	}
+	return result
+}
+
+func webFeishuPairing(project string) (core.FeishuSetupResult, error) {
+	var empty core.FeishuSetupResult
+	if strings.TrimSpace(project) == "" {
+		return empty, errors.New("missing project")
+	}
+	t, err := planFeishuSetup(config.ConfigPath, project, "", 0)
+	if err != nil {
+		return empty, err
+	}
+	if !t.configured || !config.PendingFeishuOwner(t.access) {
+		return empty, errors.New("no pending pairing")
+	}
+	guard, err := lockFeishuSetup()
+	if err != nil {
+		return empty, err
+	}
+	defer guard.Release()
+	code, err := config.RenewFeishuPairing(t.project, t.appID)
+	if err != nil {
+		return empty, err
+	}
+	return setupReceipt(t, setupBot{}, code), nil
+}
+
+func printSetupBot(out io.Writer, i *core.I18n, r core.FeishuSetupResult) {
+	if r.BotName != "" {
+		fmt.Fprintln(out, i.Tf(core.MsgFeishuSetupName, r.BotName))
+	}
+	if r.BotURL != "" {
+		fmt.Fprintln(out, i.Tf(core.MsgFeishuSetupOpen, r.BotURL))
+	}
+}
+
+func finishFeishuSetup(out io.Writer, t feishuSetupTarget, r core.FeishuSetupResult, start func(string, string) error) error {
+	i := core.NewI18n(t.language)
 	if t.first {
 		if err := start(config.ConfigPath, t.project); err != nil {
-			return fmt.Errorf("%s: %w", i18n.T(core.MsgFeishuSetupSaved), err)
+			return fmt.Errorf("%s: %w", i.T(core.MsgFeishuSetupSaved), err)
 		}
-		if code == "" {
-			fmt.Fprintln(out, i18n.Tf(core.MsgFeishuSetupReady, t.project))
-		}
+		fmt.Fprintln(out, i.Tf(core.MsgFeishuSetupReady, t.project))
 	} else {
-		fmt.Fprintln(out, i18n.T(core.MsgFeishuSetupSaved))
+		fmt.Fprintln(out, i.T(core.MsgFeishuSetupSaved))
 	}
-	if code != "" {
-		fmt.Fprintln(out, i18n.Tf(core.MsgFeishuSetupPair, code))
+	printSetupBot(out, i, r)
+	if r.PairingCode != "" {
+		fmt.Fprintln(out, i.Tf(core.MsgFeishuSetupPair, r.PairingCode))
 	}
 	return nil
 }

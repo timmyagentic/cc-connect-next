@@ -118,7 +118,7 @@ process-lifetime even with stable signing; signing alone cannot prevent it.
 
 With Codex signed in, run `cc-connect-next feishu setup` from the project directory. The default path creates a private configuration in `~/.cc-connect-next`. A recognized local installation or an explicit `--config` takes precedence. On a fresh installation setup starts a user service, checks the target Feishu connection and leaves the first real task to you. See [first install](docs/getting-started.md).
 
-A bare first launch in a terminal starts the same flow. An explicit config-generation run writes an offline template. Run setup from your project to complete it. If setup was interrupted, repeat the command using the same configuration. A single-use pairing code expires in 15 minutes. Use it only as a prefix on the first private task when the registration did not identify the human owner.
+A bare first launch in a terminal starts the same flow. An explicit config-generation run writes an offline template. Run setup from your project to complete it. If setup was interrupted, repeat the command using the same configuration. Open the bot chat from the setup result. A single-use pairing code expires in 15 minutes. Rerunning setup or retrieving the code from the Web project reuses a valid code without extending its lifetime. Use it only as a prefix on the first private task when the registration did not identify the human owner.
 
 ### Migrate official CC Connect
 

@@ -1320,7 +1320,16 @@ func main() {
 		if bridgeSrv != nil {
 			mgmtSrv.SetBridgeServer(bridgeSrv)
 		}
-		mgmtSrv.SetSetupFeishuSave(saveWebFeishuSetup)
+		mgmtSrv.SetSetupFeishuPreflight(func(agent, dir string) error {
+			if agent != config.StarterAgentType {
+				return nil
+			}
+			return checkFirstCodex(dir)
+		})
+		mgmtSrv.SetSetupFeishuPairing(webFeishuPairing)
+		mgmtSrv.SetSetupFeishuSave(func(req core.FeishuSetupSaveRequest) (core.FeishuSetupResult, error) {
+			return saveWebFeishuSetup(req, fetchSetupBot)
+		})
 		mgmtSrv.SetSetupWeixinSave(func(req core.WeixinSetupSaveRequest) error {
 			_, err := config.EnsureProjectWithWeixinPlatform(config.EnsureProjectWithWeixinOptions{
 				ProjectName: req.ProjectName,

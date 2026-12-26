@@ -41,7 +41,7 @@ Open your project in a signed-in Codex session and send this request.
 ```text
 Connect this project to Feishu or Lark. Preserve existing settings and services. Do not migrate or overwrite them.
 For a fresh installation, use npm install -g cc-connect-next@latest and run cc-connect-next feishu setup in this directory.
-Stop if an older build still requires manual edits. Wait for me to scan. Do not forward secrets or pairing codes.
+Stop if an older build still requires manual edits. Wait for me to scan. Return the bot name and chat link. Do not forward secrets or pairing codes.
 Once the service is ready I will DM the bot my first task. Count only the actual project answer as success.
 ```
 
@@ -54,7 +54,7 @@ npm install -g cc-connect-next@latest
 cc-connect-next feishu setup
 ```
 
-Scan and wait for the background connection. DM the bot an actual question such as “How do I run this project locally?” You can add instructions while it works. If the scan did not identify you, prefix the first task with the single-use code displayed locally and a space.
+After scanning, follow the bot chat link when the background connection is ready. You can also search for the displayed bot name. Send an actual question such as “How do I run this project locally?” You can add instructions while it works. If the scan did not identify you, prefix the first task with the single-use code displayed locally and a space.
 
 New projects use **Full Access** (`yolo`). Codex can run commands, edit files outside the project and use the network without individual approvals. macOS privacy rules still apply. Add the bot only to trusted groups.
 

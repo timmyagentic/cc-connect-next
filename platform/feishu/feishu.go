@@ -1982,6 +1982,12 @@ func (p *Platform) shouldDispatchGroupMessage(msg *larkim.EventMessage, msgType,
 }
 
 func (p *Platform) onMessage(ctx context.Context, event *larkim.P2MessageReceiveV1) error {
+	var hint pairingHint
+	defer hint.send()
+	return p.receiveMessage(ctx, event, &hint)
+}
+
+func (p *Platform) receiveMessage(ctx context.Context, event *larkim.P2MessageReceiveV1, hint *pairingHint) error {
 	if event == nil || event.Event == nil || event.Event.Message == nil || event.Event.Sender == nil {
 		return nil
 	}
@@ -2043,7 +2049,7 @@ func (p *Platform) onMessage(ctx context.Context, event *larkim.P2MessageReceive
 	if msg.ChatType != nil {
 		chatType = *msg.ChatType
 	}
-	msg = p.pairPrivateTask(msg, sender)
+	msg = p.pairPrivateTask(msg, sender, hint)
 	if msg == nil {
 		return nil
 	}
@@ -2081,7 +2087,9 @@ func (p *Platform) onMessage(ctx context.Context, event *larkim.P2MessageReceive
 		}
 	} else if !core.AllowList(p.effectiveAllowFrom(), userID) {
 		slog.Debug(p.tag()+": message from unauthorized user", "user", userID)
-		p.replyUnauthorizedAccess(ctx, replyContext{messageID: messageID, chatID: chatID, sessionKey: sessionKey})
+		if chatType != "p2p" || !hint.sharedPending {
+			p.replyUnauthorizedAccess(ctx, replyContext{messageID: messageID, chatID: chatID, sessionKey: sessionKey})
+		}
 		return nil
 	}
 
@@ -2122,6 +2130,7 @@ func (p *Platform) onMessage(ctx context.Context, event *larkim.P2MessageReceive
 	}
 	if chatType == "p2p" {
 		rctx.directUserID = userID
+		hint.delivered = true
 	}
 	slog.Debug(p.tag()+": routed inbound message",
 		"message_id", messageID,
@@ -3413,7 +3422,7 @@ func (p *Platform) fetchSingleMessage(ctx context.Context, messageID string) *ch
 
 	item := resp.Data.Items[0]
 	content := item.Body.Content
-	if content == "" {
+	if content == "" || pairingMarker.MatchString(content) {
 		return nil
 	}
 

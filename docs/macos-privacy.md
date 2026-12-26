@@ -87,9 +87,16 @@ scheduled jobs routed through those sessions. It does not claim to guard:
   relocated protected directories, or newly protected macOS locations.
 - Apple Events, Accessibility, screen capture, and non-filesystem permissions.
 
-Stable Codex CLI 0.163.0 or later is required; older, prerelease, and unrecognized
-versions fail before a local session starts. Runtime version checks do not
-authenticate or request a model response. Conflicting custom permission,
+Use stable Codex CLI 0.163.0 or later. On macOS the tested desktop build
+`0.180.0-alpha.5.1` also works with the same native policy. It must be the
+embedded CodexCLI executable under ChatGPT.app or Codex.app in Applications
+and pass OpenAI code signature verification. Other prereleases, earlier CLI
+versions and unknown builds are rejected. An explicitly configured executable
+or a CLI on PATH still takes precedence over desktop discovery.
+
+First setup checks compatibility before registration. Session startup checks
+again, including after a desktop update. These checks do not authenticate or
+request a model response. Conflicting custom permission,
 sandbox, approval, or profile flags are rejected rather than silently overriding
 the generated policy. Use the normal cc-connect-next mode setting instead.
 

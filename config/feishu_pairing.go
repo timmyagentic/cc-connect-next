@@ -1,9 +1,10 @@
 package config
 
 import (
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
+	"encoding/base32"
 	"fmt"
 	"os"
 	"regexp"
@@ -22,27 +23,29 @@ func PendingFeishuOwner(value string) bool {
 	return value == "pair" || strings.HasPrefix(value, "pair:")
 }
 
-// The credential itself is returned only to the local installer. Persist a
-// verifier in the existing allow_from field, so even older versions fail closed.
-func newFeishuPairing() (string, string) {
-	code := "CCN-" + rand.Text()[:16]
-	return fmt.Sprintf("pair:%d:%x", time.Now().Add(15*time.Minute).Unix(), sha256.Sum256([]byte(code))), code
+// The installer can recover the same challenge until expiry without storing
+// its plaintext. Scope it to the project and bot and never extend its life
+// on read. Successful pairing replaces the marker with the user's open_id.
+func newFeishuPairing(project, appID, secret string) (string, string) {
+	pending := fmt.Sprintf("pair:v2:%d:%s", time.Now().Add(15*time.Minute).Unix(), rand.Text())
+	return pending, activeFeishuCode(pending, project, appID, secret)
 }
 
-func matchesFeishuPairing(pending, code string) bool {
+func activeFeishuCode(pending, project, appID, secret string) string {
 	fields := strings.Split(pending, ":")
-	if len(fields) != 3 || fields[0] != "pair" {
-		return false
+	if len(fields) != 4 || fields[0] != "pair" || fields[1] != "v2" || fields[3] == "" || secret == "" {
+		return ""
 	}
-	exp, err := strconv.ParseInt(fields[1], 10, 64)
+	exp, err := strconv.ParseInt(fields[2], 10, 64)
 	if err != nil || time.Now().Unix() >= exp {
-		return false
+		return ""
 	}
-	digest := fmt.Sprintf("%x", sha256.Sum256([]byte(code)))
-	return subtle.ConstantTimeCompare([]byte(digest), []byte(fields[2])) == 1
+	mac := hmac.New(sha256.New, []byte(secret))
+	fmt.Fprintf(mac, "cc-connect-next/feishu-pairing\x00%s\x00%s\x00%s", project, appID, pending)
+	return "CCN-" + base32.StdEncoding.EncodeToString(mac.Sum(nil)[:10])
 }
 
-// Issue a replacement only for a still-pending setup. A paired or explicitly
+// Return a live code or issue one for an expired pending setup. A paired or explicitly
 // configured identity must never be replaced by a setup retry.
 func RenewFeishuPairing(project, appID string) (string, error) {
 	return updateFeishuPairing(project, appID, "", "")
@@ -80,10 +83,18 @@ func updateFeishuPairing(project, appID, user, code string) (string, error) {
 			if !PendingFeishuOwner(pending) {
 				break
 			}
+			secret := stringOption(pc.Options["app_secret"])
+			if secret == "" {
+				return "", fmt.Errorf("missing bot credential")
+			}
+			active := activeFeishuCode(pending, project, appID, secret)
 			var nextCode string
 			if user == "" {
-				user, nextCode = newFeishuPairing()
-			} else if !matchesFeishuPairing(pending, code) {
+				if active != "" {
+					return active, nil
+				}
+				user, nextCode = newFeishuPairing(project, appID, secret)
+			} else if active == "" || !hmac.Equal([]byte(active), []byte(code)) {
 				return "", fmt.Errorf("invalid or expired private pairing")
 			}
 			lines, trailing := splitConfigLines(string(data))

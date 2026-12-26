@@ -2800,7 +2800,7 @@ func saveFeishuCredentials(opts FeishuCredentialUpdateOptions, data []byte) (*Fe
 		writeAccess = true
 		allowFrom = opts.OwnerOpenID
 		if !IsFeishuOwner(allowFrom) {
-			allowFrom, pairingCode = newFeishuPairing()
+			allowFrom, pairingCode = newFeishuPairing(proj.Name, stringOption(platform.Options["app_id"]), stringOption(platform.Options["app_secret"]))
 		}
 	} else if writeAccess {
 		allowFrom = mergeAllowFromValue(allowFrom, strings.TrimSpace(opts.OwnerOpenID))

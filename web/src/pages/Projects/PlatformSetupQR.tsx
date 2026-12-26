@@ -4,10 +4,12 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Loader2, CheckCircle2, XCircle, RefreshCw, Smartphone, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui';
 import {
-  setupFeishuBegin, setupFeishuPoll, setupFeishuSave,
+  setupFeishuBegin, setupFeishuPoll, setupFeishuSave, type FeishuChat,
   setupWeixinBegin, setupWeixinPoll, setupWeixinSave,
 } from '@/api/setup';
 import { restartSystem } from '@/api/status';
+import FeishuFirstTask from './FeishuFirstTask';
+import { botChatUrl } from './projectSetup';
 
 type PlatformKind = 'feishu' | 'lark' | 'weixin';
 type Phase = 'idle' | 'loading' | 'scanning' | 'scanned' | 'completed' | 'expired' | 'denied' | 'error' | 'saving';
@@ -27,7 +29,7 @@ export default function PlatformSetupQR({ platformType, projectName, workDir, ag
   const [phase, setPhase] = useState<Phase>('idle');
   const [qrUrl, setQrUrl] = useState('');
   const [error, setError] = useState('');
-  const [pairingCode, setPairingCode] = useState('');
+  const [chat, setChat] = useState<FeishuChat>();
   const [restart, setRestart] = useState<'idle' | 'sending' | 'requested'>('idle');
   const cancelledRef = useRef(false);
   const pollingRef = useRef(false);
@@ -49,7 +51,9 @@ export default function PlatformSetupQR({ platformType, projectName, workDir, ag
     cancelledRef.current = false;
     pollingRef.current = false;
     try {
-      const res = await setupFeishuBegin();
+      const res = await setupFeishuBegin(createOnly && agentType === 'codex' && workDir
+        ? { work_dir: workDir, agent_type: 'codex' }
+        : undefined);
       if (cancelledRef.current) return;
       feishuRef.current = {
         deviceCode: res.device_code,
@@ -97,7 +101,12 @@ export default function PlatformSetupQR({ platformType, projectName, workDir, ag
                 agent_type: agentType,
                 create_only: createOnly,
               });
-              setPairingCode(saved.pairing_code ?? '');
+              if (cancelledRef.current) return;
+              setChat({
+                bot_name: saved.bot_name,
+                bot_url: botChatUrl(saved.bot_url, res.app_id),
+                pairing_code: saved.pairing_code,
+              });
               setPhase('completed');
               pollingRef.current = false;
               return;
@@ -264,24 +273,15 @@ export default function PlatformSetupQR({ platformType, projectName, workDir, ag
       )}
 
       {phase === 'completed' && (
-        <div className="flex flex-col items-center gap-3 py-4">
-          <CheckCircle2 size={48} className="text-green-500" />
+        <div className="flex w-full max-h-[calc(100dvh-9rem)] flex-col items-center gap-3 overflow-y-auto py-2">
+          <CheckCircle2 size={34} className="text-green-500" />
           <p className="text-sm font-medium text-green-700 dark:text-green-400" role="status">
             {isFeishu ? t('setup.feishuSaved') : t('setup.completed')}
           </p>
           <p className="text-sm text-gray-600 dark:text-gray-300 text-center">
             {restart === 'requested' ? t('setup.restartRequested') : t('setup.restartHint')}
           </p>
-          {isFeishu && (
-            <div className="w-full rounded-xl bg-gray-100 dark:bg-white/5 p-3 text-center text-sm text-gray-700 dark:text-gray-200">
-              {pairingCode ? (
-                <>
-                  <code className="block select-all break-all font-mono text-lg mb-1" dir="ltr">{pairingCode}</code>
-                  {t('setup.pairFirstTask')}
-                </>
-              ) : t('setup.firstTask')}
-            </div>
-          )}
+          {isFeishu && chat && <FeishuFirstTask project={projectName} saved={chat} />}
           {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
           {restart === 'requested' ? <Button onClick={onComplete}>{t('common.close')}</Button> : (
             <div className="flex flex-wrap justify-center gap-2">

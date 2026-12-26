@@ -12,6 +12,7 @@ import { getHeartbeat, pauseHeartbeat, resumeHeartbeat, triggerHeartbeat, setHea
 import { restartSystem } from '@/api/status';
 import { formatTime, cn } from '@/lib/utils';
 import PlatformSetupQR from './PlatformSetupQR';
+import FeishuFirstTask from './FeishuFirstTask';
 import PlatformManualForm from './PlatformManualForm';
 import { platformMeta } from '@/lib/platformMeta';
 
@@ -255,6 +256,9 @@ export default function ProjectDetail() {
       {/* Tab content */}
       {tab === 'overview' && project && (
         <div className="space-y-4">
+          {project.platform_configs?.some(pc => pc.pairing_pending && (pc.type === 'feishu' || pc.type === 'lark')) && (
+            <FeishuFirstTask key={project.name} project={project.name} />
+          )}
           <Card>
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('projects.platforms')}</h3>
@@ -553,7 +557,7 @@ export default function ProjectDetail() {
         </Card>
 
         {/* Per-platform allow_from */}
-        {project.platform_configs && project.platform_configs.length > 0 && (
+        {project.platform_configs?.some(pc => !pc.pairing_pending) && (
         <Card>
           <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">{t('projects.platformAccess', 'Platform access control')}</h3>
           <div className="space-y-3 max-w-lg">

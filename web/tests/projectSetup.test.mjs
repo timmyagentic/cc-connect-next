@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { projectNameForDirectory } from '../src/pages/Projects/projectSetup.ts';
+import { projectNameForDirectory, botChatUrl, pairingTask } from '../src/pages/Projects/projectSetup.ts';
 
 test('a project only needs an absolute directory, including on Windows', () => {
   assert.equal(projectNameForDirectory('/work/checkout-web/', []), 'checkout-web');
@@ -16,4 +16,23 @@ test('a directory name never silently reuses a listed project', () => {
   const names = ['shop', 'shop-2', 'my-project'];
   assert.equal(projectNameForDirectory('/work/shop', names), 'shop-3');
   assert.equal(projectNameForDirectory('/work/示例', names), 'my-project-2');
+});
+
+test('a bot shortcut can only open an official Feishu or Lark chat for this bot', () => {
+  for (const domain of ['feishu.cn', 'larksuite.com']) {
+    const url = 'https://applink.' + domain + '/client/bot/open?appId=cli_9a83';
+    assert.equal(botChatUrl(url, 'cli_9a83'), url);
+    assert.equal(botChatUrl(url), url);
+    assert.equal(botChatUrl(url, 'cli_other'), undefined);
+    for (const invalid of [
+      url.replace('https:', 'http:'), url.replace(domain, domain + '.invalid'),
+      url.replace(domain, domain + '@invalid.test'), url.replace('/bot/', '/other/'),
+      url + '&pairing_code=private', url + '&appId=cli_other', url + '#private',
+      url.replace('cli_9a83', ''), 'javascript:alert(1)', undefined,
+    ]) assert.equal(botChatUrl(invalid), undefined);
+  }
+});
+
+test('the private example separates the code and task with one space', () => {
+  assert.equal(pairingTask('SAMPLE', '这个项目怎么启动？'), 'SAMPLE 这个项目怎么启动？');
 });

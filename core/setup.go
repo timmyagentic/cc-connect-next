@@ -49,6 +49,22 @@ func (m *ManagementServer) handleSetupFeishuBegin(w http.ResponseWriter, r *http
 		return
 	}
 
+	if r.ContentLength != 0 && m.setupFeishuPreflight != nil {
+		var req struct {
+			Agent string `json:"agent_type"`
+			Dir   string `json:"work_dir"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil && err != io.EOF {
+			mgmtError(w, http.StatusBadRequest, "invalid setup request")
+			return
+		}
+		if req.Agent != "" {
+			if err := m.setupFeishuPreflight(req.Agent, req.Dir); err != nil {
+				mgmtError(w, http.StatusBadRequest, err.Error())
+				return
+			}
+		}
+	}
 	client := &http.Client{Timeout: 15 * time.Second}
 
 	initResp, err := feishuRegistrationCall(client, feishuAccountsBaseURL, "init", nil)
@@ -206,17 +222,54 @@ func (m *ManagementServer) handleSetupFeishuSave(w http.ResponseWriter, r *http.
 		mgmtError(w, http.StatusServiceUnavailable, "feishu setup save not configured")
 		return
 	}
-	code, err := m.setupFeishuSave(req)
+	res, err := m.setupFeishuSave(req)
 	if err != nil {
 		mgmtError(w, http.StatusInternalServerError, "save: "+err.Error())
 		return
 	}
-	res := map[string]any{"message": fmt.Sprintf("feishu platform configured for project %q", req.ProjectName), "restart_required": true}
-	if code != "" {
-		res["pairing_code"] = code
-	}
+	res.Message = fmt.Sprintf("feishu platform configured for project %q", req.ProjectName)
+	res.RestartRequired = true
 	w.Header().Set("Cache-Control", "no-store")
 	mgmtJSON(w, http.StatusOK, res)
+}
+
+// Never return the registration credentials in setup receipts.
+type FeishuSetupResult struct {
+	Message         string `json:"message,omitempty"`
+	RestartRequired bool   `json:"restart_required,omitempty"`
+	PairingCode     string `json:"pairing_code,omitempty"`
+	BotName         string `json:"bot_name,omitempty"`
+	BotURL          string `json:"bot_url,omitempty"`
+}
+
+func (m *ManagementServer) handleSetupFeishuPairing(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if r.Method != http.MethodPost {
+		mgmtError(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	// A public or query-token console cannot retrieve a pending owner code.
+	if m.token == "" || !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") || !m.authenticate(r) {
+		mgmtError(w, http.StatusUnauthorized, "authenticated console required")
+		return
+	}
+	var req struct {
+		Project string `json:"project"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Project) == "" {
+		mgmtError(w, http.StatusBadRequest, "project required")
+		return
+	}
+	if m.setupFeishuPairing == nil {
+		mgmtError(w, http.StatusServiceUnavailable, "pairing unavailable")
+		return
+	}
+	result, err := m.setupFeishuPairing(req.Project)
+	if err != nil {
+		mgmtError(w, http.StatusConflict, "no pending pairing for this project")
+		return
+	}
+	mgmtJSON(w, http.StatusOK, result)
 }
 
 func feishuRegistrationCall(client *http.Client, baseURL, action string, params map[string]string) (map[string]any, error) {

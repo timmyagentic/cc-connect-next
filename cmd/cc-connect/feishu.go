@@ -109,7 +109,7 @@ func runFeishu(args []string) {
 }
 
 func runFeishuSetup(args []string, requestedMode string) {
-	if err := executeFeishuSetup(args, requestedMode, os.Stdout, feishuSetupDeps{checkFirstCodex, runRegistrationFlow, fetchBotOpenIDForSetup, startFirstFeishuService}); err != nil {
+	if err := executeFeishuSetup(args, requestedMode, os.Stdout, feishuSetupDeps{checkFirstCodex, runRegistrationFlow, fetchSetupBot, startFirstFeishuService}); err != nil {
 		fmt.Fprintln(os.Stderr, "Feishu:", err)
 		os.Exit(1)
 	}
@@ -118,7 +118,7 @@ func runFeishuSetup(args []string, requestedMode string) {
 type feishuSetupDeps struct {
 	check    func(string) error
 	register func(registrationFlowOptions) (*registrationFlowResult, error)
-	botID    func(string, string, string) string
+	botInfo  setupBotLookup
 	start    func(string, string) error
 }
 
@@ -173,6 +173,7 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, deps
 		return err
 	}
 	var code string
+	var bot setupBot
 	reuse := t.configured && requestedMode == feishuSetupModeAuto && id == ""
 	if reuse {
 		if config.PendingFeishuOwner(t.access) {
@@ -214,8 +215,10 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, deps
 			if platform != "" {
 				credentials.Platform = platform
 			}
-			credentials.OwnerOpenID = verifiedRegistrationOwner(credentials, deps.botID)
 		}
+		bot = deps.botInfo(credentials.AppID, credentials.AppSecret, credentials.Platform)
+		credentials.OwnerOpenID = verifiedRegistrationOwner(credentials, bot)
+		t.appID, t.platform = credentials.AppID, credentials.Platform
 		saved, err := saveFeishuSetup(t, credentials, feishuInstallOptions{index: *platformIndex, protectExisting: !t.configured, skipProfile: *noRecommended, mergeOwner: *setAllowFromEmpty})
 		if err != nil {
 			return err
@@ -242,10 +245,12 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, deps
 		reportLarkCLISetupResult(out, result)
 	}
 	if reuse && !t.first && code == "" {
-		fmt.Fprintln(out, core.NewI18n(t.language).Tf(core.MsgFeishuSetupExists, t.project))
+		i := core.NewI18n(t.language)
+		fmt.Fprintln(out, i.Tf(core.MsgFeishuSetupExists, t.project))
+		printSetupBot(out, i, setupReceipt(t, bot, ""))
 		return nil
 	}
-	return finishFeishuSetup(out, t, code, deps.start)
+	return finishFeishuSetup(out, t, setupReceipt(t, bot, code), deps.start)
 }
 
 func resolveRecommendedProfileFlags(yes, no bool) (decided, apply bool, err error) {
@@ -297,7 +302,7 @@ func stdinIsInteractive() bool {
 	return info.Mode()&os.ModeCharDevice != 0
 }
 
-func fetchBotOpenIDForSetup(appID, appSecret, platformType string) string {
+func fetchSetupBot(appID, appSecret, platformType string) setupBot {
 	base := openFeishuBaseURL
 	if platformType == "lark" {
 		base = openLarkBaseURL
@@ -308,32 +313,32 @@ func fetchBotOpenIDForSetup(appID, appSecret, platformType string) string {
 	})
 	req, err := http.NewRequest(http.MethodPost, base+"/open-apis/auth/v3/tenant_access_token/internal", bytes.NewReader(body))
 	if err != nil {
-		return ""
+		return setupBot{}
 	}
 	req.Header.Set("Content-Type", "application/json")
 
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := client.Do(req)
 	if err != nil {
-		return ""
+		return setupBot{}
 	}
 	defer func() { _ = resp.Body.Close() }()
 	data, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 
 	var tokenResp tenantTokenResponse
 	if err := json.Unmarshal(data, &tokenResp); err != nil || resp.StatusCode != http.StatusOK || tokenResp.Code != 0 || tokenResp.TenantAccessToken == "" {
-		return ""
+		return setupBot{}
 	}
 
 	botReq, err := http.NewRequest(http.MethodGet, base+"/open-apis/bot/v3/info", nil)
 	if err != nil {
-		return ""
+		return setupBot{}
 	}
 	botReq.Header.Set("Authorization", "Bearer "+tokenResp.TenantAccessToken)
 
 	botResp, err := client.Do(botReq)
 	if err != nil {
-		return ""
+		return setupBot{}
 	}
 	defer func() { _ = botResp.Body.Close() }()
 	botData, _ := io.ReadAll(io.LimitReader(botResp.Body, 1<<20))
@@ -342,12 +347,13 @@ func fetchBotOpenIDForSetup(appID, appSecret, platformType string) string {
 		Code int `json:"code"`
 		Bot  struct {
 			OpenID string `json:"open_id"`
+			Name   string `json:"app_name"`
 		} `json:"bot"`
 	}
 	if err := json.Unmarshal(botData, &result); err != nil || botResp.StatusCode != http.StatusOK || result.Code != 0 {
-		return ""
+		return setupBot{}
 	}
-	return result.Bot.OpenID
+	return setupBot{result.Bot.OpenID, result.Bot.Name}
 }
 
 func printFeishuUsage() {

@@ -5,16 +5,20 @@ package main
 import (
 	"bytes"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/timmyagentic/cc-connect-next/config"
 	"github.com/timmyagentic/cc-connect-next/core"
 )
+
+func testSetupBot(_, _, _ string) setupBot { return setupBot{"ou_bot", "Shop Assistant"} }
 
 func firstSetupDirectory(t *testing.T) (string, string) {
 	t.Helper()
@@ -55,7 +59,7 @@ func TestFeishuFirstTaskAndRetry(t *testing.T) {
 					scans++
 					return &registrationFlowResult{AppID: "cli_shop", AppSecret: "test-secret", OwnerOpenID: "ou_owner", Platform: "feishu"}, nil
 				},
-				botID: func(_, _, _ string) string { return "ou_bot" },
+				botInfo: testSetupBot,
 				start: func(p, n string) error {
 					starts++
 					cfg, err := config.Load(p)
@@ -89,6 +93,9 @@ func TestFeishuFirstTaskAndRetry(t *testing.T) {
 			if err := executeFeishuSetup(nil, feishuSetupModeAuto, &out, deps); err != nil {
 				t.Fatal(err)
 			}
+			if !strings.Contains(out.String(), "https://applink.feishu.cn/client/bot/open?appId=cli_shop") {
+				t.Fatal("missing direct chat on retry")
+			}
 			if scans != 1 || starts != 2 || !strings.Contains(out.String(), "私聊") {
 				t.Fatal("retry must reuse saved registration and start the same project")
 			}
@@ -104,19 +111,26 @@ func TestFeishuFirstTaskAndRetry(t *testing.T) {
 func TestFeishuWebAndCLIShareNewProjectDefaults(t *testing.T) {
 	path, dir := firstSetupDirectory(t)
 	req := core.FeishuSetupSaveRequest{ProjectName: "shop", WorkDir: dir, PlatformType: "lark", AppID: "cli_shop", AppSecret: "test-secret", CreateOnly: true}
-	code, err := saveWebFeishuSetup(req)
-	if err != nil || code == "" {
+	receipt, err := saveWebFeishuSetup(req, testSetupBot)
+	if err != nil || receipt.PairingCode == "" {
 		t.Fatalf("unverified Web binding needs a code: %v", err)
 	}
+	if receipt.BotName != "Shop Assistant" || receipt.BotURL != "https://applink.larksuite.com/client/bot/open?appId=cli_shop" {
+		t.Fatal("missing Lark chat target")
+	}
+	reopened, err := webFeishuPairing("shop")
+	if err != nil || reopened.BotURL != receipt.BotURL || reopened.PairingCode != receipt.PairingCode {
+		t.Fatal("reopening pending pairing changed the challenge or target")
+	}
 	raw, err := os.ReadFile(path)
-	if err != nil || bytes.Contains(raw, []byte(code)) {
+	if err != nil || bytes.Contains(raw, []byte(receipt.PairingCode)) {
 		t.Fatal("failed to persist a safe binding")
 	}
-	if _, err = saveWebFeishuSetup(req); err == nil {
+	if _, err = saveWebFeishuSetup(req, testSetupBot); err == nil {
 		t.Fatal("name collision silently rebound a bot")
 	}
 	req.CreateOnly = false
-	if _, err = saveWebFeishuSetup(req); err == nil {
+	if _, err = saveWebFeishuSetup(req, testSetupBot); err == nil {
 		t.Fatal("existing platform silently replaced")
 	}
 	web, err := config.Load(path)
@@ -153,18 +167,18 @@ func TestFeishuUnverifiedOwnerNeverOpensAccess(t *testing.T) {
 	var out bytes.Buffer
 	deps := feishuSetupDeps{check: func(string) error { return nil }, register: func(registrationFlowOptions) (*registrationFlowResult, error) {
 		return &registrationFlowResult{AppID: "cli_shop", AppSecret: "test-secret", OwnerOpenID: "ou_bot", Platform: "feishu"}, nil
-	}, botID: func(_, _, _ string) string { return "ou_bot" }, start: func(_, _ string) error { return nil }}
+	}, botInfo: testSetupBot, start: func(_, _ string) error { return nil }}
 	for range 2 {
 		if err := executeFeishuSetup(nil, feishuSetupModeAuto, &out, deps); err != nil {
 			t.Fatal(err)
 		}
 	}
 	codes := regexp.MustCompile(`CCN-[A-Z2-7]{16}`).FindAllString(out.String(), -1)
-	if len(codes) != 2 || codes[0] == codes[1] {
-		t.Fatal("expected a replacement challenge")
+	if len(codes) != 2 || codes[0] != codes[1] {
+		t.Fatal("an unexpired challenge must survive a setup retry")
 	}
 	claim := func(user, code string) error { return config.ClaimFeishuPairing("shop-web", "cli_shop", user, code) }
-	if claim("ou_first", codes[0]) == nil || claim("*", codes[1]) == nil || claim("ou_a,ou_b", codes[1]) == nil {
+	if claim("ou_first", "invalid") == nil || claim("*", codes[1]) == nil || claim("ou_a,ou_b", codes[1]) == nil {
 		t.Fatal("stale or invalid identity accepted")
 	}
 	if err := claim("ou_me", codes[1]); err != nil {
@@ -235,7 +249,7 @@ thread_isolation=false
 	if p.Agent.Options["work_dir"] != "/old" || p.Agent.Options["mode"] != "full-auto" || p.Agent.Options["backend"] != "exec" || p.Agent.Options["model"] != "my-model" || *p.Display.CardMode != "legacy" || *p.Display.ReplyFooter || len(p.References.NormalizeAgents) > 0 || o["allow_from"] != "ou_kept" || o["allow_chat"] != "oc_team" || o["group_reply_all"] != true || o["group_context"] != false || o["thread_isolation"] != false {
 		t.Fatal("an explicit setting was overwritten")
 	}
-	if _, err := saveWebFeishuSetup(core.FeishuSetupSaveRequest{ProjectName: "another", AppID: "cli_other", AppSecret: "second", WorkDir: dir, PlatformType: "feishu", CreateOnly: true}); err != nil {
+	if _, err := saveWebFeishuSetup(core.FeishuSetupSaveRequest{ProjectName: "another", AppID: "cli_other", AppSecret: "second", WorkDir: dir, PlatformType: "feishu", CreateOnly: true}, testSetupBot); err != nil {
 		t.Fatal(err)
 	}
 	cfg, err = config.Load(path)
@@ -298,7 +312,7 @@ func TestFirstUseFailedChecksDoNotRegisterOrStart(t *testing.T) {
 
 func TestFirstUseSettingsCannotRestoreAnOldPairing(t *testing.T) {
 	path, dir := firstSetupDirectory(t)
-	code, err := saveWebFeishuSetup(core.FeishuSetupSaveRequest{ProjectName: "shop", WorkDir: dir, AppID: "cli_test", AppSecret: "test", CreateOnly: true})
+	receipt, err := saveWebFeishuSetup(core.FeishuSetupSaveRequest{ProjectName: "shop", WorkDir: dir, AppID: "cli_test", AppSecret: "test", CreateOnly: true}, testSetupBot)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -311,8 +325,11 @@ func TestFirstUseSettingsCannotRestoreAnOldPairing(t *testing.T) {
 	if _, ok := details["allow_from"]; ok || details["pairing_pending"] != true {
 		t.Fatal("pairing verifier was exposed to the settings form")
 	}
-	if err := config.ClaimFeishuPairing("shop", "cli_test", "ou_bound", code); err != nil {
+	if err := config.ClaimFeishuPairing("shop", "cli_test", "ou_bound", receipt.PairingCode); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := webFeishuPairing("shop"); err == nil {
+		t.Fatal("web reopened a paired project")
 	}
 	if err := config.SaveProjectSettings("shop", config.ProjectSettingsUpdate{PlatformAllowFrom: map[string]string{"feishu": stale}}); err != nil {
 		t.Fatal(err)
@@ -322,7 +339,7 @@ func TestFirstUseSettingsCannotRestoreAnOldPairing(t *testing.T) {
 		t.Fatal("stale settings restored an unpaired identity")
 	}
 	result, err := config.SaveFeishuPlatformCredentials(config.FeishuCredentialUpdateOptions{ProjectName: "shop", AppID: "cli_another", AppSecret: "new", PairOwner: true})
-	if err != nil || result.PairingCode == "" || result.PairingCode == code {
+	if err != nil || result.PairingCode == "" || result.PairingCode == receipt.PairingCode {
 		t.Fatal("app-scoped owner or old challenge survived rebind")
 	}
 }
@@ -332,5 +349,75 @@ func TestFeishuFirstUseMentionsKeepsPrivateOwner(t *testing.T) {
 		if err := core.ValidatePlatformOptions("feishu", map[string]any{"app_id": "cli_example", "app_secret": "test", "allow_from": owner, "allow_chat": "mentions"}); err == nil {
 			t.Fatalf("unsafe DM scope %q", owner)
 		}
+	}
+}
+
+func TestFirstSetupBotLinkWithoutMetadata(t *testing.T) {
+	r := setupReceipt(feishuSetupTarget{appID: "cli_1234"}, setupBot{}, "sample-code")
+	if r.BotURL != "https://applink.feishu.cn/client/bot/open?appId=cli_1234" {
+		t.Fatal("no public chat link")
+	}
+	for _, id := range []string{"", "cli_A&code=private", "cli_X#target", "cli_test\n"} {
+		if setupReceipt(feishuSetupTarget{appID: id}, setupBot{}, "").BotURL != "" {
+			t.Fatal("invalid bot link")
+		}
+	}
+	if name := setupReceipt(feishuSetupTarget{}, setupBot{name: "hello\n\x1bworld"}, "").BotName; name != "helloworld" {
+		t.Fatal("unsafe display name")
+	}
+}
+
+func TestRefreshExpiredPairingIsOneTimeAndScoped(t *testing.T) {
+	path, dir := firstSetupDirectory(t)
+	req := core.FeishuSetupSaveRequest{ProjectName: "shop", WorkDir: dir, PlatformType: "feishu", AppID: "cli_shop", AppSecret: "test-secret", CreateOnly: true}
+	first, err := saveWebFeishuSetup(req, testSetupBot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := webFeishuPairing("other"); err == nil {
+		t.Fatal("returned a code to another project")
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expired := regexp.MustCompile(`pair:v2:[0-9]+:`).ReplaceAllLiteral(data, []byte("pair:v2:1:"))
+	if bytes.Equal(expired, data) {
+		t.Fatal("no pending setup")
+	}
+	if err := os.WriteFile(path, expired, 0600); err != nil {
+		t.Fatal(err)
+	}
+	renewed, err := webFeishuPairing(req.ProjectName)
+	if err != nil || renewed.PairingCode == first.PairingCode || renewed.PairingCode == "" {
+		t.Fatal("could not recover expired code")
+	}
+	if config.ClaimFeishuPairing(req.ProjectName, req.AppID, "ou_owner", first.PairingCode) == nil {
+		t.Fatal("old code accepted")
+	}
+	if err := config.ClaimFeishuPairing(req.ProjectName, req.AppID, "ou_owner", renewed.PairingCode); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := webFeishuPairing(req.ProjectName); err == nil {
+		t.Fatal("paired project reopened")
+	}
+}
+
+func TestFirstUseUnsupportedRuntimeStopsBeforeScan(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("macOS default policy")
+	}
+	path, dir := firstSetupDirectory(t)
+	stub := filepath.Join(dir, "codex")
+	if err := os.WriteFile(stub, []byte("#!/bin/sh\nif [ \"$1\" = --version ];then echo 'codex-cli 0.162.0';fi\nexit 0\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CODEX_CLI_PATH", stub)
+	err := executeFeishuSetup(nil, feishuSetupModeAuto, io.Discard, feishuSetupDeps{check: checkFirstCodex, register: func(registrationFlowOptions) (*registrationFlowResult, error) { t.Fatal("QR started"); return nil, nil }})
+	if err == nil || !strings.Contains(err.Error(), "0.163.0") {
+		t.Fatalf("preflight missed incompatible CLI: %v", err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatal("registration touched config")
 	}
 }
