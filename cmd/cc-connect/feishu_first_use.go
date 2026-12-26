@@ -114,7 +114,7 @@ func planFeishuSetup(path, project, workDir string, index int) (feishuSetupTarge
 			t.access, _ = p.Options["allow_from"].(string)
 			groupAccess, _ := p.Options["allow_chat"].(string)
 			t.configured = t.appID != "" && t.appID != config.PlaceholderFeishuAppID
-			t.first = len(cfg.Projects) == 1 && len(proj.Platforms) == 1 && t.agent == config.StarterAgentType && groupAccess == "confirm"
+			t.first = len(cfg.Projects) == 1 && len(proj.Platforms) == 1 && t.agent == config.StarterAgentType && groupAccess == "mentions"
 		}
 		if index > max(n, 1) {
 			return t, errors.New("platform index out of range")

@@ -690,7 +690,7 @@ enclosure_style = "code"
 
 ## 飞书配置 CLI
 
-在项目目录运行 `cc-connect-next feishu setup`。新装默认连接 Codex，私聊配对后直接交代任务。首次在群里 @ 时先私聊确认。重复执行会保留已有机器人。其他接入方式见[飞书指南](feishu.md)。
+在项目目录运行 `cc-connect-next feishu setup`。新装默认连接 Codex，私聊配对后直接交代任务。任何群成员 @ 机器人即可发起任务，自动补读上下文。重复执行会保留已有机器人。其他接入方式见[飞书指南](feishu.md)。
 
 ---
 

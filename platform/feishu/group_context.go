@@ -103,7 +103,7 @@ func parseGroupContextConfig(opts map[string]any) (groupContextConfig, error) {
 // access checks; persisting a reply target does not preserve that authority.
 func (p *Platform) MessageContextEnabled(target any) bool {
 	rctx, ok := target.(replyContext)
-	return ok && p.groupContext.enabled && rctx.contextEligible && rctx.chatID != "" && p.allowsChat(rctx.chatID)
+	return ok && p.groupContext.enabled && rctx.contextEligible && rctx.chatID != "" && core.AllowList(p.allowChat, rctx.chatID)
 }
 
 func (p *Platform) RuntimeCapabilityAvailability(_ string, target any) map[string]core.CapabilityAvailability {
@@ -115,10 +115,6 @@ func (p *Platform) RuntimeCapabilityAvailability(_ string, target any) map[strin
 		availability = core.CapabilityAvailability{State: core.CapabilityUnavailable, Reason: "Recent conversation context is disabled in platform configuration.", ReasonZH: "平台配置未启用近期讨论上下文。"}
 	} else if target != nil && !p.MessageContextEnabled(target) {
 		availability = core.CapabilityAvailability{State: core.CapabilityUnavailable, Reason: "This target is not a verified group trigger.", ReasonZH: "当前目标不是已核验的群内触发消息。"}
-	}
-	if p.groupConsent != nil && availability.State == core.CapabilityConditional {
-		availability.Reason += " Only a direct mention by the paired owner can trigger a group. Private approval for that group is required before reading history."
-		availability.ReasonZH += " 群里仅接受配对人明确 @，先在私聊确认该群再补读历史。"
 	}
 	if p.groupContext.includePeerBots && availability.State == core.CapabilityConditional {
 		availability.Reason += " Explicit peer-bot sharing includes attributed public snapshots in the same group/topic and recent window; it does not share native Agent sessions or dispatch bot messages."

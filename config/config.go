@@ -2795,7 +2795,7 @@ func saveFeishuCredentials(opts FeishuCredentialUpdateOptions, data []byte) (*Fe
 	// A rebind changes the open_id namespace. Never carry an automated
 	// owner or a pending challenge across apps. Preserve explicit legacy lists.
 	newApp := oldID != strings.TrimSpace(opts.AppID)
-	paired := platform.Options["allow_chat"] == "confirm" && IsFeishuOwner(allowFrom)
+	paired := platform.Options["allow_chat"] == "mentions" && IsFeishuOwner(allowFrom)
 	if opts.PairOwner && (PendingFeishuOwner(allowFrom) || (paired && newApp) || (allowFrom == "" && (oldID == "" || oldID == PlaceholderFeishuAppID))) {
 		writeAccess = true
 		allowFrom = opts.OwnerOpenID
@@ -3973,8 +3973,8 @@ func SaveProjectSettings(projectName string, update ProjectSettingsUpdate) error
 					// Only a verified private claim can replace a pending identity.
 					continue
 				}
-				if (typ == "feishu" || typ == "lark") && proj.Platforms[j].Options["allow_chat"] == "confirm" && !IsFeishuOwner(strings.TrimSpace(af)) {
-					return fmt.Errorf("allow_chat=confirm requires a single paired owner")
+				if (typ == "feishu" || typ == "lark") && proj.Platforms[j].Options["allow_chat"] == "mentions" && !IsFeishuOwner(strings.TrimSpace(af)) {
+					return fmt.Errorf("allow_chat=mentions requires a single paired owner")
 				}
 				proj.Platforms[j].Options["allow_from"] = strings.TrimSpace(af)
 			}
@@ -4139,7 +4139,7 @@ func AddPlatformToProject(projectName string, platform PlatformConfig, workDir, 
 		delete(options, "app_id")
 		delete(options, "app_secret")
 		// An explicit list does not imply consent to read history.
-		if scope, ok := platform.Options["allow_chat"]; ok && scope != "confirm" {
+		if scope, ok := platform.Options["allow_chat"]; ok && scope != "mentions" {
 			delete(options, "group_context")
 		}
 		for key, value := range platform.Options {

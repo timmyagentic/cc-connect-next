@@ -3170,7 +3170,7 @@ enabled = true`
 
 ### `projects.platforms.options.allow_chat` — `feishu, lark`
 
-将访问限制为逗号分隔的飞书/Lark 会话 ID；留空或 '*' 表示允许所有会话。confirm 模式下，只有配对人在私聊逐群确认后，才能在该群 @ 机器人发起任务。
+逗号分隔的群 ID 列表。留空或 * 允许所有群，仍按人员名单过滤。mentions 模式下任何群成员 @ 机器人均可发起任务，私聊仍受 allow_from 限制。
 
 - 来源：`toml`
 - 配置位置：`[projects.platforms.options] (inside one [[projects.platforms]])`
@@ -3181,7 +3181,7 @@ enabled = true`
 - 默认值来源：`builtin`
 - 生效方式：`restart`
 - 示例: `allow_chat = "oc_chat_id"`
-- 预设 `starter`: `confirm` — 在私聊中逐群确认。
+- 预设 `starter`: `mentions` — 响应任何群成员的明确 @。
 
 ### `projects.platforms.options.allow_from` — `dingtalk, discord, line, matrix, max, qq, qqbot, slack, telegram, webex, wecom, weibo, weixin, wps-xiezuo`
 
@@ -3853,7 +3853,7 @@ enabled = true`
 - 默认值来源：`builtin`
 - 生效方式：`restart`
 - 示例: `group_context = true`
-- 预设 `starter`: `true` — 只在确认过的群里补读。
+- 预设 `starter`: `true` — 群里被 @ 时补读近期讨论。
 
 ### `projects.platforms.options.group_context_include_peer_bots` — `feishu, lark`
 

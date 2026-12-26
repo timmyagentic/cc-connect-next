@@ -237,7 +237,7 @@ connection can compete for the bot's events.
 
 ### The recommended Feishu configuration
 
-The default experience uses interactive answer cards, compact file references and independent topic sessions. With `allow_chat = "confirm"` the paired owner must explicitly mention the bot and approve each group in private before any history read or Agent task. An approved group stays enabled for that owner and bot across restarts. Other participants do not start tasks. Setting a specific group list replaces this policy. Older projects keep their existing settings.
+The default experience uses interactive answer cards, compact file references and independent topic sessions. With `allow_chat = "mentions"`, private chats remain limited to the paired user. Once the bot joins a group, any member can @ it to start a task. Recent discussion goes to the model, limited to the current thread when applicable. Replies stay in the original conversation. Existing configurations with omitted or explicit chat lists retain their previous user and chat restrictions.
 
 The card appears immediately, shows only anonymous reasoning/tool counts, streams the answer in the same quoted card, and ends with a localized completion label (`✅ Done` in English, `✅ 已完成` in Chinese) or a localized generic failure label. Reasoning, tool details, token/context metadata, and working directories are omitted; the default footer adds only model, effort, and elapsed time and can be disabled with `reply_footer = false`.
 

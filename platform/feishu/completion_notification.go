@@ -191,7 +191,7 @@ func (p *Platform) NotifyTurnCompleted(ctx context.Context, replyCtx any, notice
 	if !ok || rc.chatID == "" || notice.TriggerMessageID == "" || notice.SessionKey == "" {
 		return fmt.Errorf("feishu: completion notification has no original conversation")
 	}
-	if !p.allowsChat(rc.chatID) || p.isMessageRecalled(notice.TriggerMessageID) {
+	if !core.AllowList(p.allowChat, rc.chatID) || p.isMessageRecalled(notice.TriggerMessageID) {
 		return nil
 	}
 	ctx, cancel := context.WithCancel(ctx)

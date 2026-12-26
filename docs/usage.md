@@ -817,7 +817,7 @@ behavior (spawn as supervisor) returns on the next restart.
 
 ## Feishu Setup CLI
 
-Run `cc-connect-next feishu setup` from the project directory. New projects default to Codex and private pairing. Your first mention in a group requires a private confirmation. Repeating setup keeps the existing bot. See [first installation](getting-started.md) and [advanced options](../INSTALL.md#4-configure-feishu).
+Run `cc-connect-next feishu setup` from the project directory. New projects default to Codex and private pairing. Any group member can mention the bot to start a task with recent context. Repeating setup keeps the existing bot. See [first installation](getting-started.md) and [advanced options](../INSTALL.md#4-configure-feishu).
 
 ---
 

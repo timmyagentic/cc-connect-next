@@ -3170,7 +3170,7 @@ Identify the bot application Agent in the platform tenant.
 
 ### `projects.platforms.options.allow_chat` — `feishu, lark`
 
-Restrict access to a comma-separated list of Feishu/Lark chat IDs; empty or '*' allows every chat. In confirm mode only the paired owner can trigger a group task by mentioning the bot, after approving that group privately.
+Restrict access to a comma-separated list of Feishu/Lark chat IDs; empty or '*' allows every chat. In mentions mode any group member can start tasks by mentioning the bot. Private access still follows allow_from.
 
 - Source: `toml`
 - Placement: `[projects.platforms.options] (inside one [[projects.platforms]])`
@@ -3181,7 +3181,7 @@ Restrict access to a comma-separated list of Feishu/Lark chat IDs; empty or '*' 
 - Default source: `builtin`
 - Takes effect: `restart`
 - Example: `allow_chat = "oc_chat_id"`
-- Preset `starter`: `confirm` — Approve each group privately.
+- Preset `starter`: `mentions` — Respond to any group member's mention.
 
 ### `projects.platforms.options.allow_from` — `dingtalk, discord, line, matrix, max, qq, qqbot, slack, telegram, webex, wecom, weibo, weixin, wps-xiezuo`
 
@@ -3853,7 +3853,7 @@ On first participation, read bounded recent group discussion as untrusted backgr
 - Default source: `builtin`
 - Takes effect: `restart`
 - Example: `group_context = true`
-- Preset `starter`: `true` — Catch up in approved groups only.
+- Preset `starter`: `true` — Read recent discussion on a group mention.
 
 ### `projects.platforms.options.group_context_include_peer_bots` — `feishu, lark`
 

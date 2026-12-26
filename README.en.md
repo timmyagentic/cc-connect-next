@@ -18,7 +18,7 @@ CC Connect Next is an independently maintained successor to [CC Connect](https:/
 
 **Pick up where the team left off.** Your team has agreed on a change in the “Orders API” topic. You ask: “@Codex Which endpoint did we decide to change? Check the repository and show me where we need to edit.”
 
-After you approve the group privately, Codex receives recent messages from this topic the first time it joins in. Later requests include only messages newer than the last delivery. In the main group conversation, it reads that conversation instead. If another bot proposed the change, you can explicitly allow its public replies in the same topic to be included. Codex can distinguish the proposal's author from the teammate asking for a review, then check the code in the topic's bound workspace. [Group context and peer-bot configuration](docs/feishu.md#回复前补读近期讨论可选)
+When a group member mentions the bot, Codex receives recent messages from this topic the first time it joins in. Later requests include only messages newer than the last delivery. In the main group conversation, it reads that conversation instead. If another bot proposed the change, you can explicitly allow its public replies in the same topic to be included. Codex can distinguish the proposal's author from the teammate asking for a review, then check the code in the topic's bound workspace. [Group context and peer-bot configuration](docs/feishu.md#回复前补读近期讨论可选)
 
 A native Feishu card shows progress while Codex inspects the code. Send “Check older clients for compatibility too” and the Codex app-server can steer the active turn with that instruction. Further progress and the final answer appear under your follow-up. New configurations use a local app-server over stdio; the Codex `exec` backend queues messages received during a turn.
 
@@ -56,7 +56,7 @@ cc-connect-next feishu setup
 
 Scan and wait for the background connection. DM the bot an actual question such as “How do I run this project locally?” You can add instructions while it works. If the scan did not identify you, prefix the first task with the single-use code displayed locally and a space.
 
-New projects start with private access. Your first mention in each group opens a private confirmation. After approval the bot reads relevant discussion and replies in that conversation.
+Private chats remain limited to the paired user. Once the bot joins a group, any member can @ it to start a task. Recent discussion goes to the model, limited to the current thread when applicable. Replies stay in the original conversation.
 
 [First task and retries](docs/getting-started.md) · [Migration](docs/migration.md) · [Other install methods](INSTALL.md)
 

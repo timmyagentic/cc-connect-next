@@ -22,7 +22,7 @@ func TestPrivatePairingDeliversOnlyFirstTask(t *testing.T) {
 		return nil
 	})
 	send := func(id, user, kind, sender, text string) {
-		event := consentTrigger(id, "oc_test_chat", user)
+		event := mentionTrigger(id, "oc_test_chat", user)
 		msg := event.Event.Message
 		event.Event.Sender.SenderType = &sender
 		content, _ := json.Marshal(map[string]string{"text": text})

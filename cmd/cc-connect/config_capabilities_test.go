@@ -933,14 +933,14 @@ func TestGroupContextConfigurationIsSearchableAndBounded(t *testing.T) {
 		}
 		option := findCatalogOption(t, core.PlatformConfigOptions(owner), "group_context")
 		scope := findCatalogOption(t, core.PlatformConfigOptions(owner), "allow_chat")
-		if option.Default != "false" || len(option.ConflictsWith) != 0 || !hasPresetValue(option.PresetValues, "starter", "true") || !hasPresetValue(scope.PresetValues, "starter", "confirm") {
-			t.Fatalf("context remains off by omission and requires group approval in new projects: %+v", option)
+		if option.Default != "false" || len(option.ConflictsWith) != 0 || !hasPresetValue(option.PresetValues, "starter", "true") || !hasPresetValue(scope.PresetValues, "starter", "mentions") {
+			t.Fatalf("context remains off by omission and follows mentions in new projects: %+v", option)
 		}
 	}
-	for _, query := range []string{"逐群确认", "private group approval"} {
+	for _, query := range []string{"任何群成员", "any group member"} {
 		var out bytes.Buffer
 		if err := writeConfigCapabilities(&out, []string{"--platform", "feishu", "--search", query, "--format", "json"}); err != nil || !strings.Contains(out.String(), "allow_chat") {
-			t.Fatalf("group confirmation not discoverable: %v", err)
+			t.Fatalf("group mentions not discoverable: %v", err)
 		}
 	}
 	for _, query := range []string{"群聊补读", "recent discussion"} {

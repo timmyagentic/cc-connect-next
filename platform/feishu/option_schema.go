@@ -64,10 +64,10 @@ func feishuConfigOptions(defaultDomain string) []core.ConfigOption {
 			option.PresetValues = []core.ConfigPresetValue{{Preset: "starter", Value: "pair", Description: "Await owner verification.", DescriptionZH: "等待本人配对。"}}
 		case "allow_chat":
 			option.Default = "empty"
-			option.Description = "Restrict access to a comma-separated list of Feishu/Lark chat IDs; empty or '*' allows every chat. In confirm mode only the paired owner can trigger a group task by mentioning the bot, after approving that group privately."
-			option.DescriptionZH = "将访问限制为逗号分隔的飞书/Lark 会话 ID；留空或 '*' 表示允许所有会话。confirm 模式下，只有配对人在私聊逐群确认后，才能在该群 @ 机器人发起任务。"
-			option.PresetValues = []core.ConfigPresetValue{{Preset: "starter", Value: "confirm", Description: "Approve each group privately.", DescriptionZH: "在私聊中逐群确认。"}}
-			option.Keywords = []string{"private group approval", "群聊确认", "逐群确认"}
+			option.Description = "Restrict access to a comma-separated list of Feishu/Lark chat IDs; empty or '*' allows every chat. In mentions mode any group member can start tasks by mentioning the bot. Private access still follows allow_from."
+			option.DescriptionZH = "逗号分隔的群 ID 列表。留空或 * 允许所有群，仍按人员名单过滤。mentions 模式下任何群成员 @ 机器人均可发起任务，私聊仍受 allow_from 限制。"
+			option.PresetValues = []core.ConfigPresetValue{{Preset: "starter", Value: "mentions", Description: "Respond to any group member's mention.", DescriptionZH: "响应任何群成员的明确 @。"}}
+			option.Keywords = []string{"any group member", "任何群成员", "群聊提及"}
 		case "app_id":
 			option.Default = "none"
 			option.DefaultSource = core.ConfigDefaultNone
@@ -116,7 +116,7 @@ func feishuConfigOptions(defaultDomain string) []core.ConfigOption {
 			option.DescriptionZH = "仅在指定会话 ID 中允许无需 @ 的回复。支持逗号分隔字符串或字符串数组；非空列表优先于 group_reply_all。"
 			option.Example = `group_reply_all_chats = "oc_chat_a,oc_chat_b"`
 		case "group_context":
-			option.PresetValues = []core.ConfigPresetValue{{Preset: "starter", Value: "true", Description: "Catch up in approved groups only.", DescriptionZH: "只在确认过的群里补读。"}}
+			option.PresetValues = []core.ConfigPresetValue{{Preset: "starter", Value: "true", Description: "Read recent discussion on a group mention.", DescriptionZH: "群里被 @ 时补读近期讨论。"}}
 			option.Type = "boolean"
 			option.Default = "false"
 			option.Description = "On first participation, read bounded recent group discussion as untrusted background. Later requests and busy follow-ups read only messages since the last delivered input, regardless of sender. Save the read position on input delivery, not task completion. Images/files are downloaded only within the text and media budgets. Groups/topics stay isolated; existing access only, no polling."

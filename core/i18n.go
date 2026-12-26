@@ -179,19 +179,6 @@ func (i *I18n) SetLangAndSave(lang Language) error {
 type MsgKey string
 
 const (
-	MsgGroupConsentTitle    MsgKey = "group_consent_title"
-	MsgGroupConsentScope    MsgKey = "group_consent_scope"
-	MsgGroupConsentHistory  MsgKey = "group_consent_history"
-	MsgGroupConsentAllow    MsgKey = "group_consent_allow"
-	MsgGroupConsentDeny     MsgKey = "group_consent_deny"
-	MsgGroupConsentReply    MsgKey = "group_consent_reply"
-	MsgGroupConsentApproved MsgKey = "group_consent_approved"
-	MsgGroupConsentDenied   MsgKey = "group_consent_denied"
-	MsgGroupConsentExpired  MsgKey = "group_consent_expired"
-	MsgGroupConsentFailed   MsgKey = "group_consent_failed"
-)
-
-const (
 	MsgFolderUnsupported       MsgKey = "folder_unsupported"
 	MsgCardHookAccepted        MsgKey = "card_hook_accepted"
 	MsgCardHookUnavailable     MsgKey = "card_hook_unavailable"
@@ -1153,76 +1140,6 @@ var messages = map[MsgKey]map[Language]string{
 		LangTraditionalChinese: "[暫不支援資料夾附件，請傳送個別檔案。]",
 		LangJapanese:           "[フォルダー添付は未対応です。個別のファイルを送信してください。]",
 		LangSpanish:            "[No se admiten carpetas adjuntas. Envía archivos individuales.]",
-	},
-	MsgGroupConsentTitle: {
-		LangEnglish:            "Enable %s in “%s”?",
-		LangChinese:            "允许「%s」在「%s」群里接话吗？",
-		LangTraditionalChinese: "允許「%s」在「%s」群組回覆嗎？",
-		LangJapanese:           "「%s」を「%s」グループで使いますか？",
-		LangSpanish:            "¿Activar «%s» en el grupo «%s»?",
-	},
-	MsgGroupConsentScope: {
-		LangEnglish:            "Only your direct mentions start tasks. Everyone in the group can see replies.",
-		LangChinese:            "只有你明确 @ 我时才会发起任务。答复全群可见。",
-		LangTraditionalChinese: "只有你明確 @ 我時才會發起任務。回覆全群可見。",
-		LangJapanese:           "あなたが直接メンションした時だけ応答します。返信はグループ全員に表示されます。",
-		LangSpanish:            "Solo responderé cuando tú me menciones directamente. Todo el grupo verá mis respuestas.",
-	},
-	MsgGroupConsentHistory: {
-		LangEnglish:            "The model will receive recent discussion from this group. In a topic, only that topic is included.",
-		LangChinese:            "本群近期讨论会随问题发给模型。在话题里提问时，只补读该话题。",
-		LangTraditionalChinese: "本群近期討論會隨問題傳給模型。在話題裡提問時，只補讀該話題。",
-		LangJapanese:           "このグループの最近の会話をモデルに送信します。トピック内ではそのトピックの会話だけを送信します。",
-		LangSpanish:            "El modelo recibirá los mensajes recientes del grupo. En un hilo, solo se incluirán mensajes de ese hilo.",
-	},
-	MsgGroupConsentAllow: {
-		LangEnglish:            "Enable and reply",
-		LangChinese:            "启用并回答",
-		LangTraditionalChinese: "啟用並回覆",
-		LangJapanese:           "有効にして返信",
-		LangSpanish:            "Activar y responder",
-	},
-	MsgGroupConsentDeny: {
-		LangEnglish:            "Not now",
-		LangChinese:            "暂不开启",
-		LangTraditionalChinese: "暫不開啟",
-		LangJapanese:           "今回は見送る",
-		LangSpanish:            "Ahora no",
-	},
-	MsgGroupConsentReply: {
-		LangEnglish:            "Within 5 minutes, you can also reply to this message with “%s” or “%s”.",
-		LangChinese:            "也可在 5 分钟内引用本消息回复「%s」或「%s」。",
-		LangTraditionalChinese: "也可在 5 分鐘內引用此訊息回覆「%s」或「%s」。",
-		LangJapanese:           "5 分以内にこのメッセージへ「%s」または「%s」と返信することもできます。",
-		LangSpanish:            "También puedes responder a este mensaje con «%s» o «%s» en los próximos 5 minutos.",
-	},
-	MsgGroupConsentApproved: {
-		LangEnglish:            "Group enabled. Continuing with your original request.",
-		LangChinese:            "已启用该群，正在处理原消息。",
-		LangTraditionalChinese: "已啟用該群，正在處理原訊息。",
-		LangJapanese:           "グループを有効にしました。元の依頼を処理しています。",
-		LangSpanish:            "Grupo activado. Procesando tu solicitud original.",
-	},
-	MsgGroupConsentDenied: {
-		LangEnglish:            "Group not enabled. No task started.",
-		LangChinese:            "暂未启用该群，没有执行任务。",
-		LangTraditionalChinese: "暫未啟用該群，沒有執行任務。",
-		LangJapanese:           "グループは無効のままです。タスクは開始していません。",
-		LangSpanish:            "Grupo sin activar. No se ha iniciado la tarea.",
-	},
-	MsgGroupConsentExpired: {
-		LangEnglish:            "This request is no longer pending. Mention me in the group to try again.",
-		LangChinese:            "确认已失效或已处理。如需重试，请在群里重新 @ 我。",
-		LangTraditionalChinese: "確認已失效或已處理。如需重試，請在群裡重新 @ 我。",
-		LangJapanese:           "確認は失効または処理済みです。再試行するにはグループでメンションしてください。",
-		LangSpanish:            "La confirmación ha caducado o ya se ha procesado. Mencióname en el grupo para volver a intentarlo.",
-	},
-	MsgGroupConsentFailed: {
-		LangEnglish:            "Could not save your choice. The group remains disabled. Mention me again to retry.",
-		LangChinese:            "无法保存选择，该群仍未启用。请在群里重新 @ 我以重试。",
-		LangTraditionalChinese: "無法儲存選擇，該群仍未啟用。請在群裡重新 @ 我以重試。",
-		LangJapanese:           "設定を保存できず、グループは無効のままです。もう一度メンションしてください。",
-		LangSpanish:            "No se pudo guardar tu elección. El grupo sigue desactivado. Mencióname de nuevo para reintentar.",
 	},
 	MsgCardHookAccepted: {
 		LangEnglish:            "Action received. Processing.",
@@ -4321,11 +4238,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "ℹ️ La administración web no está habilitada.\n\nUsa `/web setup` para configurarla.",
 	},
 	MsgFeishuSetupProject: {
-		LangEnglish:            "Connecting local Codex in %s. Only you can start tasks in a DM. Approve each group privately.",
-		LangChinese:            "将连接本机 Codex 项目 %s。仅你可私聊发起任务，每个群都需你单独确认。",
-		LangTraditionalChinese: "將連接本機 Codex 專案 %s。僅你可私訊發起任務，每個群組都需你單獨確認。",
-		LangJapanese:           "このコンピューターの Codex プロジェクト %s を接続します。本人の DM と個別に承認したグループでのみ使用できます。",
-		LangSpanish:            "Se conectará el proyecto local de Codex %s. Solo tú puedes iniciar tareas por mensaje privado. Confirma cada grupo por separado.",
+		LangEnglish:            "Connecting local Codex in %s. Anyone who mentions the bot in a group can start a task. Recent discussion goes to the model.",
+		LangChinese:            "将连接本机 Codex 项目 %s。入群后，任何群成员 @ 机器人都能发起任务，近期讨论会随问题发给模型。",
+		LangTraditionalChinese: "將連接本機 Codex 專案 %s。加入群組後，任何成員 @ 機器人都能發起任務，近期討論會隨問題傳給模型。",
+		LangJapanese:           "ローカルの Codex プロジェクト %s を接続します。グループの全員がメンションで依頼でき、最近の会話がモデルに送信されます。",
+		LangSpanish:            "Conectando Codex en %s. Cualquier miembro del grupo puede iniciar tareas mencionando al bot. Se enviará la conversación reciente al modelo.",
 	},
 	MsgFeishuSetupReady: {
 		LangEnglish:            "Connected to %s in the background. Send your first task to the bot in a private chat.",

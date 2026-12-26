@@ -1159,9 +1159,9 @@ mode = "yolo" # Factory default; use "default" to require approval for every too
 # Quick setup via CLI:
 #   cc-connect-next feishu setup --project <project_name>
 # （可通过 CLI 快速配置：cc-connect-next feishu setup --project <project_name>）
-# New Codex projects connect privately and require group approval before catch-up.
+# Any group member can mention the bot to start a task with recent context.
 # New installations need no manual changes. See INSTALL.md section 4 for overrides.
-# 新建 Codex 项目默认从私聊开始，逐群确认后才补读。首次安装无需手改本文件。
+# 新建 Codex 项目允许任何群成员 @ 机器人并自动补读上下文。首次安装无需手改本文件。
 # Note: No WebSocket URL needed — the SDK auto-negotiates the connection.
 # 注意：无需配置 WebSocket URL，SDK 会自动通过凭证建立连接。
 

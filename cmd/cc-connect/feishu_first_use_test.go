@@ -70,7 +70,7 @@ func TestFeishuFirstTaskAndRetry(t *testing.T) {
 						t.Fatal("wrong project defaults")
 					}
 					opts := proj.Platforms[0].Options
-					if opts["allow_from"] != "ou_owner" || opts["allow_chat"] != "confirm" || opts["group_context"] != true || opts["group_reply_all"] != false || proj.AdminFrom != "" {
+					if opts["allow_from"] != "ou_owner" || opts["allow_chat"] != "mentions" || opts["group_context"] != true || opts["group_reply_all"] != false || proj.AdminFrom != "" {
 						t.Fatal("new bot must start private")
 					}
 					opts["cc_data_dir"], opts["cc_project"] = cfg.DataDir, n
@@ -278,7 +278,7 @@ func TestFirstUseNeverWritesUnrelatedProjectConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg, err = config.Load(path)
-	if err != nil || len(cfg.Projects) != 2 || cfg.Projects[1].Platforms[0].Options["allow_chat"] != "confirm" || cfg.Projects[1].Agent.Options["mode"] != "suggest" {
+	if err != nil || len(cfg.Projects) != 2 || cfg.Projects[1].Platforms[0].Options["allow_chat"] != "mentions" || cfg.Projects[1].Agent.Options["mode"] != "suggest" {
 		t.Fatalf("wrong manual project policy: %v", err)
 	}
 }
@@ -327,10 +327,10 @@ func TestFirstUseSettingsCannotRestoreAnOldPairing(t *testing.T) {
 	}
 }
 
-func TestFeishuFirstUseConfirmRequiresOneOwner(t *testing.T) {
+func TestFeishuFirstUseMentionsKeepsPrivateOwner(t *testing.T) {
 	for _, owner := range []string{"", "*", "ou_one,ou_two"} {
-		if err := core.ValidatePlatformOptions("feishu", map[string]any{"app_id": "cli_example", "app_secret": "test", "allow_from": owner, "allow_chat": "confirm"}); err == nil {
-			t.Fatalf("unsafe confirm scope %q", owner)
+		if err := core.ValidatePlatformOptions("feishu", map[string]any{"app_id": "cli_example", "app_secret": "test", "allow_from": owner, "allow_chat": "mentions"}); err == nil {
+			t.Fatalf("unsafe DM scope %q", owner)
 		}
 	}
 }

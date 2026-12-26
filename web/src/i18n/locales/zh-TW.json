@@ -201,7 +201,7 @@
     "saving": "儲存中…"
   },
   "setup": {
-    "codexFeishu": "將本機 Codex 連到飛書 / Lark。先從私訊開始，每個群組都由你單獨確認。",
+    "codexFeishu": "將本機 Codex 連接到飛書。任何群組成員 @ 機器人即可發起任務，近期討論會傳給模型。",
     "otherOptions": "其他助手或平台",
     "connectFeishu": "連接飛書 / Lark",
     "absoluteDirectory": "請輸入服務所在電腦上的專案絕對路徑。",

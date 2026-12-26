@@ -48,7 +48,7 @@ func IsUnusedFeishuStarter(raw string) bool {
 // template. The pending identity never matches a real Feishu sender.
 func StarterConfigTOML() string {
 	return `# Run cc-connect-next feishu setup from your project directory.
-# The bot starts private. Group access needs your confirmation in a DM.
+# In groups, any member can mention the bot to start a task with recent context.
 
 [queue]
 busy_message_mode = "steer"
@@ -90,7 +90,7 @@ app_secret = %s
 }
 
 func starterPlatformSettings(skipProfile bool) []string {
-	lines := []string{`allow_from = "pair"`, `allow_chat = "confirm"`, "group_context = true"}
+	lines := []string{`allow_from = "pair"`, `allow_chat = "mentions"`, "group_context = true"}
 	if !skipProfile {
 		for _, s := range RecommendedFeishuProfile(StarterAgentType) {
 			if s.Table == feishuProfileTablePlatform {

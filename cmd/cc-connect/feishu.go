@@ -376,7 +376,7 @@ Options:
   --debug                     Print onboarding debug logs
 
 Run cc-connect-next feishu setup in your project to connect Codex. The first
-setup starts a user service, with private access and per-group confirmation.
+setup starts a user service, with private pairing and group mentions.
 A repeat setup keeps the existing bot. Only --lark-cli changes the CLI profile.
 
 Examples:

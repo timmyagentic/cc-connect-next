@@ -201,7 +201,7 @@
     "saving": "Guardando…"
   },
   "setup": {
-    "codexFeishu": "Conecta el Codex local a Feishu / Lark. Empieza en privado y confirma cada grupo por separado.",
+    "codexFeishu": "Conecta Codex a Feishu o Lark. Cualquier miembro del grupo puede iniciar tareas mencionando al bot. La conversación reciente se enviará al modelo.",
     "otherOptions": "Otros agentes o plataformas",
     "connectFeishu": "Conectar Feishu / Lark",
     "absoluteDirectory": "Escribe la ruta absoluta del proyecto en el servidor.",

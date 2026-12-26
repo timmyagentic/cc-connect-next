@@ -38,7 +38,7 @@ cc-connect-next feishu setup
 
 Scan and wait for the background service. Send the bot a real task privately.
 If a single-use code appears, put it before your task and a space between them.
-Only your mentions in individually approved groups can start group tasks.
+Any group member can mention the bot to start a task with recent discussion as context.
 
 ## Documentation
 

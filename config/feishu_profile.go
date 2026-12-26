@@ -45,7 +45,7 @@ func (s RecommendedFeishuSetting) TableHeader() string {
 //
 // A quoted answer card carries the final answer, compact footer and file
 // references. Sessions follow real topics. Ordinary groups require a mention.
-// Identity, group approval and history are scoped separately at creation.
+// Identity, group mentions and history are scoped separately at creation.
 //
 // Most of these already match the built-in defaults. The profile still spells
 // them out: a recommendation the user accepted should keep producing the same

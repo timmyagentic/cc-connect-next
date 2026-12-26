@@ -57,7 +57,7 @@ func TestStarterConfigTOML_AccessControlExamplesUseAcceptedStrings(t *testing.T)
 	starter := StarterConfigTOML()
 	for _, want := range []string{
 		`allow_from = "pair"`,
-		`allow_chat = "confirm"`,
+		`allow_chat = "mentions"`,
 	} {
 		if !strings.Contains(starter, want) {
 			t.Errorf("starter access-control guidance missing %q", want)

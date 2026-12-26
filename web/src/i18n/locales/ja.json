@@ -201,7 +201,7 @@
     "saving": "保存中…"
   },
   "setup": {
-    "codexFeishu": "この端末の Codex を Feishu / Lark に接続します。まずは個別チャットで使い、グループごとに利用を確認します。",
+    "codexFeishu": "ローカルの Codex を飛書に接続します。グループの誰でもメンションで依頼でき、最近の会話がモデルに送信されます。",
     "otherOptions": "その他のエージェントやプラットフォーム",
     "connectFeishu": "Feishu / Lark に接続",
     "absoluteDirectory": "サーバー上のプロジェクトの絶対パスを入力してください。",

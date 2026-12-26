@@ -117,8 +117,11 @@ func validatePlatformOptions(name string) core.OptionsValidator {
 		if appID == "" || appSecret == "" {
 			return fmt.Errorf("%s: app_id and app_secret are required", name)
 		}
-		if err := validateGroupConsentOwner(opts); err != nil {
-			return err
+		if scope, _ := opts["allow_chat"].(string); strings.TrimSpace(scope) == "mentions" {
+			owner, _ := opts["allow_from"].(string)
+			if owner != "pair" && !strings.HasPrefix(owner, "pair:") && !(strings.HasPrefix(owner, "ou_") && len(owner) > 3 && isValidFeishuLookupID(owner)) {
+				return fmt.Errorf("%s: allow_chat=mentions requires a single private owner", name)
+			}
 		}
 		if domain, ok := opts["domain"].(string); ok {
 			domain = strings.TrimSpace(domain)
@@ -337,7 +340,6 @@ func parseThreadIsolationMode(raw any) (threadIsolationMode, error) {
 type Platform struct {
 	completionNotifications    *completionNotifications
 	groupContext               groupContextConfig
-	groupConsent               *groupConsent
 	mu                         sync.RWMutex
 	platformName               string
 	projectName                string
@@ -351,6 +353,7 @@ type Platform struct {
 	doneEmoji                  string
 	allowFrom                  string
 	pairing                    *ownerPairing
+	groupMentions              bool
 	allowChat                  string
 	groupOnly                  bool
 	groupReplyAll              bool
@@ -570,6 +573,10 @@ func newPlatform(name, domain string, opts map[string]any) (core.Platform, error
 	allowFrom, _ := opts["allow_from"].(string)
 	core.CheckAllowFrom(name, allowFrom)
 	allowChat, _ := opts["allow_chat"].(string)
+	groupMentions := strings.TrimSpace(allowChat) == "mentions"
+	if groupMentions {
+		allowChat = "*"
+	}
 	groupOnly, _ := opts["group_only"].(bool)
 	groupContext, err := parseGroupContextConfig(opts)
 	if err != nil {
@@ -669,6 +676,7 @@ func newPlatform(name, domain string, opts map[string]any) (core.Platform, error
 		doneEmoji:                  doneEmoji,
 		allowFrom:                  allowFrom,
 		allowChat:                  allowChat,
+		groupMentions:              groupMentions,
 		groupOnly:                  groupOnly,
 		groupReplyAll:              groupReplyAll,
 		groupReplyAllChats:         groupReplyAllChats,
@@ -688,9 +696,6 @@ func newPlatform(name, domain string, opts map[string]any) (core.Platform, error
 		mentionMap:                 mentionMap,
 		imageBatch:                 make(map[string]*imageBatchEntry),
 		imageBatchWindow:           imageBatchWindow,
-	}
-	if err := base.configureGroupConsent(opts); err != nil {
-		return nil, fmt.Errorf("%s: %w", name, err)
 	}
 	if err := base.configureCompletionNotifications(opts); err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
@@ -1198,7 +1203,7 @@ func (p *Platform) acceptsCardActionOwner(values map[string]any, chatID string) 
 	}
 	var ownerCandidate *Platform
 	for _, candidate := range platforms {
-		if chatID == "" || !candidate.allowsChat(chatID) {
+		if chatID == "" || !core.AllowList(candidate.allowChat, chatID) {
 			continue
 		}
 		if ownerCandidate != nil {
@@ -1244,9 +1249,6 @@ func (p *Platform) onCardAction(event *callback.CardActionTriggerEvent) (*callba
 		chatID = event.Event.Context.OpenChatID
 		messageID = event.Event.Context.OpenMessageID
 	}
-	if p.groupConsent != nil && (chatID == "" || !p.consentOwner(userID)) {
-		return nil, nil
-	}
 	if !p.acceptsCardActionOwner(values, chatID) {
 		return nil, nil
 	}
@@ -1261,15 +1263,12 @@ func (p *Platform) onCardAction(event *callback.CardActionTriggerEvent) (*callba
 	// allowlist, so accept it only when immutable card metadata binds both the
 	// owning project and the exact callback operator.
 	if chatID != "" {
-		if !p.allowsChat(chatID) && !p.isBoundDirectUserCardAction(values, userID) {
+		if !core.AllowList(p.allowChat, chatID) && !p.isBoundDirectUserCardAction(values, userID) {
 			return nil, nil
 		}
 	}
 
 	actionVal, _ := values["action"].(string)
-	if actionVal == groupAccept || actionVal == groupDecline {
-		return p.onGroupConsentAction(event.Event.Action, userID, chatID, messageID), nil
-	}
 	if strings.HasPrefix(actionVal, "hook:") {
 		return p.dispatchCardHook(event.Event.Action, userID, chatID, messageID), nil
 	}
@@ -1913,28 +1912,12 @@ func (p *Platform) onMessageRecalled(_ context.Context, event *larkim.P2MessageR
 		slog.Debug(p.tag()+": recall event without message id", "chat_id", chatID)
 		return nil
 	}
-	if g := p.groupConsent; g != nil {
-		// A withdrawn first mention must invalidate its pending decision,
-		// without delivering a recall into an unauthorized group session.
-		p.markMessageRecalled(messageID)
-		g.mu.Lock()
-		direct := chatID != "" && chatID == g.directChat
-		for group, q := range g.pending {
-			if messageID == q.trigger || messageID == q.receipt {
-				delete(g.pending, group)
-			}
-		}
-		g.mu.Unlock()
-		if !direct && !p.allowsChat(chatID) {
-			return nil
-		}
-	} else {
-		if chatID != "" && !p.allowsChat(chatID) {
-			slog.Debug(p.tag()+": recall event from unauthorized chat", "chat_id", chatID, "message_id", messageID)
-			return nil
-		}
-		p.markMessageRecalled(messageID)
+	if chatID != "" && !core.AllowList(p.allowChat, chatID) {
+		slog.Debug(p.tag()+": recall event from unauthorized chat", "chat_id", chatID, "message_id", messageID)
+		return nil
 	}
+
+	p.markMessageRecalled(messageID)
 	slog.Info(p.tag()+": message recalled",
 		"message_id", messageID,
 		"chat_id", chatID,
@@ -2033,19 +2016,6 @@ func (p *Platform) onMessage(ctx context.Context, event *larkim.P2MessageReceive
 		return nil
 	}
 
-	// This policy is intentionally stricter than general-purpose reply-all
-	// rules, including on shared transports and for attachment-only messages.
-	consentGroup := p.groupConsent != nil && stringValue(msg.ChatType) == "group"
-	if consentGroup {
-		bot := p.getBotOpenID()
-		if !p.consentOwner(userID) || stringValue(sender.SenderType) != "user" || stringValue(sender.SenderId.OpenId) != userID ||
-			bot == "" || bot == userID || !isBotMentioned(msg.Mentions, bot) || chatID == "" || messageID == "" {
-			return nil
-		}
-	} else if p.groupConsent != nil && stringValue(msg.ChatType) != "p2p" {
-		return nil
-	}
-
 	// Observation has its own persistent consumer. Do not let Agent-only dedup,
 	// restart filtering or the @bot reply gate acknowledge an unpersisted event.
 	if err := p.observeMessage(msg, sender); err != nil {
@@ -2100,13 +2070,22 @@ func (p *Platform) onMessage(ctx context.Context, event *larkim.P2MessageReceive
 		return nil
 	}
 
-	if !core.AllowList(p.effectiveAllowFrom(), userID) {
+	// A verified human mention permits this group request only. Private
+	// messages, callbacks and privileged commands keep their existing checks.
+	if p.groupMentions && chatType == "group" {
+		bot := p.getBotOpenID()
+		if bot == "" || userID == "" || chatID == "" || messageID == "" || userID == bot ||
+			stringValue(sender.SenderType) != "user" || sender.SenderId == nil || stringValue(sender.SenderId.OpenId) != userID ||
+			(!groupReplyAllForChat && !isBotMentioned(msg.Mentions, bot)) {
+			return nil
+		}
+	} else if !core.AllowList(p.effectiveAllowFrom(), userID) {
 		slog.Debug(p.tag()+": message from unauthorized user", "user", userID)
 		p.replyUnauthorizedAccess(ctx, replyContext{messageID: messageID, chatID: chatID, sessionKey: sessionKey})
 		return nil
 	}
 
-	if chatType == "group" && !consentGroup && !p.allowsChat(chatID) {
+	if chatType == "group" && !core.AllowList(p.allowChat, chatID) {
 		slog.Debug(p.tag()+": message from unauthorized chat", "chat_id", chatID)
 		return nil
 	}
@@ -2143,11 +2122,6 @@ func (p *Platform) onMessage(ctx context.Context, event *larkim.P2MessageReceive
 	}
 	if chatType == "p2p" {
 		rctx.directUserID = userID
-		if g := p.groupConsent; g != nil && p.consentOwner(userID) {
-			g.mu.Lock()
-			g.directChat = chatID
-			g.mu.Unlock()
-		}
 	}
 	slog.Debug(p.tag()+": routed inbound message",
 		"message_id", messageID,
@@ -2155,40 +2129,31 @@ func (p *Platform) onMessage(ctx context.Context, event *larkim.P2MessageReceive
 		"reply_in_thread", p.shouldReplyInThread(rctx),
 	)
 
+	// Mark this thread as bot-engaged so subsequent attachment-only messages
+	// can pass through. The first accepted mention in a pre-existing topic also
+	// bootstraps the isolated agent session from the root message once.
+	if !rctx.contextEligible && p.threadIsolationEnabled() && isThreadSessionKey(sessionKey) {
+		p.activeThreadSessions.Store(sessionKey, time.Now())
+	}
 	rootID := stringValue(msg.RootId)
-	dispatch := func() {
-		// Mark this thread as bot-engaged so subsequent attachment-only messages
-		// can pass through. The first accepted mention in a pre-existing topic also
-		// bootstraps the isolated agent session from the root message once.
-		if !rctx.contextEligible && p.threadIsolationEnabled() && isThreadSessionKey(sessionKey) {
-			p.activeThreadSessions.Store(sessionKey, time.Now())
-		}
 
-		// Dispatch message handling asynchronously so the SDK event loop is not
-		// blocked by IO-heavy operations (image/audio download, handler HTTP calls).
-		// The dedup and old-message checks above remain synchronous to guarantee
-		// correctness before spawning the goroutine.
-		p.enqueueInboundDispatch(sessionKey, func() {
-			// Reserve bootstrap in the same order as inbound dispatch. Reserving
-			// before enqueue can invert two concurrent events and create a cycle:
-			// the first queued dispatch waits for a bootstrap queued behind it.
-			if !rctx.contextEligible {
-				rctx.bootstrapThread, rctx.bootstrapQueued, rctx.bootstrapWait, rctx.bootstrapDone =
-					p.prepareThreadBootstrapDispatch(sessionKey)
-			}
-			if (rctx.bootstrapThread || rctx.bootstrapQueued) && parentID == "" {
-				parentID = rootID
-			}
-			p.dispatchMessage(ctx, msgType, content, mentions, messageID, sessionKey, userID, chatID, rctx, parentID, createTimeMs)
-		})
-	}
-	if consentGroup {
-		// The SDK event context ends before a human can confirm.
-		ctx = context.Background()
-		p.requestGroupConsent(userID, chatID, messageID, content, dispatch)
-	} else {
-		dispatch()
-	}
+	// Dispatch message handling asynchronously so the SDK event loop is not
+	// blocked by IO-heavy operations (image/audio download, handler HTTP calls).
+	// The dedup and old-message checks above remain synchronous to guarantee
+	// correctness before spawning the goroutine.
+	p.enqueueInboundDispatch(sessionKey, func() {
+		// Reserve bootstrap in the same order as inbound dispatch. Reserving
+		// before enqueue can invert two concurrent events and create a cycle:
+		// the first queued dispatch waits for a bootstrap queued behind it.
+		if !rctx.contextEligible {
+			rctx.bootstrapThread, rctx.bootstrapQueued, rctx.bootstrapWait, rctx.bootstrapDone =
+				p.prepareThreadBootstrapDispatch(sessionKey)
+		}
+		if (rctx.bootstrapThread || rctx.bootstrapQueued) && parentID == "" {
+			parentID = rootID
+		}
+		p.dispatchMessage(ctx, msgType, content, mentions, messageID, sessionKey, userID, chatID, rctx, parentID, createTimeMs)
+	})
 
 	return nil
 }
@@ -4660,7 +4625,7 @@ func (p *Platform) fetchBotOpenID() (string, error) {
 
 func isBotMentioned(mentions []*larkim.MentionEvent, botOpenID string) bool {
 	for _, m := range mentions {
-		if m != nil && m.Id != nil && m.Id.OpenId != nil && *m.Id.OpenId == botOpenID {
+		if m.Id != nil && m.Id.OpenId != nil && *m.Id.OpenId == botOpenID {
 			return true
 		}
 	}
@@ -4830,7 +4795,7 @@ func stripMentions(text string, mentions []*larkim.MentionEvent, botOpenID strin
 		return text
 	}
 	for _, m := range mentions {
-		if m == nil || m.Key == nil {
+		if m.Key == nil {
 			continue
 		}
 		if botOpenID != "" && m.Id != nil && m.Id.OpenId != nil && *m.Id.OpenId == botOpenID {
@@ -4995,14 +4960,6 @@ func (p *Platform) createMessageToReceiveID(ctx context.Context, receiveID, rece
 }
 
 func (p *Platform) createMessageToReceiveIDWithUUID(ctx context.Context, receiveID, receiveIDType, msgType, content, op, uuid string) (string, error) {
-	receipt, err := p.createMessageReceipt(ctx, receiveID, receiveIDType, msgType, content, op, uuid)
-	if err != nil || receipt == nil {
-		return "", err
-	}
-	return stringValue(receipt.MessageId), nil
-}
-
-func (p *Platform) createMessageReceipt(ctx context.Context, receiveID, receiveIDType, msgType, content, op, uuid string) (*larkim.CreateMessageRespData, error) {
 	body := larkim.NewCreateMessageReqBodyBuilder().ReceiveId(receiveID).MsgType(msgType).Content(content)
 	if uuid != "" {
 		body.Uuid(uuid)
@@ -5023,12 +4980,12 @@ func (p *Platform) createMessageReceipt(ctx context.Context, receiveID, receiveI
 			return nil
 		})
 	}); err != nil {
-		return nil, err
+		return "", err
 	}
-	if resp == nil {
-		return nil, nil
+	if resp == nil || resp.Data == nil || resp.Data.MessageId == nil {
+		return "", nil
 	}
-	return resp.Data, nil
+	return *resp.Data.MessageId, nil
 }
 
 // messageDeliveryError preserves API diagnostics and marks only definitively
@@ -6276,11 +6233,6 @@ func (p *Platform) updateCardEntity(ctx context.Context, h *feishuPreviewHandle,
 }
 
 func (p *Platform) Stop() error {
-	if g := p.groupConsent; g != nil {
-		g.mu.Lock()
-		clear(g.pending)
-		g.mu.Unlock()
-	}
 	p.stopCompletionNotifications()
 	p.stopBotIdentityRecovery()
 	if p.isWSPrimary {
