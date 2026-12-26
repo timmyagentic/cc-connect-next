@@ -157,19 +157,19 @@ func TestConfigurationCatalogHighRiskDefaultsMatchRuntime(t *testing.T) {
 	}
 }
 
-func TestCodexModeCatalogKeepsStarterAndOmissionRestricted(t *testing.T) {
+func TestCodexModeCatalogUsesFullAccessForNewProjectsOnly(t *testing.T) {
 	mode := findCatalogOption(t, core.AgentConfigOptions("codex"), "mode")
 	if mode.Default != "suggest" || mode.DefaultSource != core.ConfigDefaultAdapter {
 		t.Errorf("Codex mode omitted default = %q source=%q", mode.Default, mode.DefaultSource)
 	}
-	if !hasPresetValue(mode.PresetValues, "starter", "suggest") {
-		t.Errorf("Codex mode presets = %#v, want starter=suggest", mode.PresetValues)
+	if !hasPresetValue(mode.PresetValues, "starter", "yolo") {
+		t.Errorf("Codex mode presets = %#v, want starter=yolo", mode.PresetValues)
 	}
 	if !strings.Contains(mode.Description, "Omitting") || !strings.Contains(mode.Description, "fresh generated configs") {
 		t.Errorf("Codex mode description does not explain both semantics: %q", mode.Description)
 	}
-	if !strings.Contains(config.StarterConfigTOML(), `mode = "suggest"`) {
-		t.Fatal("generated Starter config no longer writes mode = suggest")
+	if !strings.Contains(config.StarterConfigTOML(), `mode = "yolo"`) {
+		t.Fatal("generated Starter config no longer writes mode = yolo")
 	}
 }
 

@@ -4238,11 +4238,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "ℹ️ La administración web no está habilitada.\n\nUsa `/web setup` para configurarla.",
 	},
 	MsgFeishuSetupProject: {
-		LangEnglish:            "Connecting local Codex in %s. Anyone who mentions the bot in a group can start a task. Recent discussion goes to the model.",
-		LangChinese:            "将连接本机 Codex 项目 %s。入群后，任何群成员 @ 机器人都能发起任务，近期讨论会随问题发给模型。",
-		LangTraditionalChinese: "將連接本機 Codex 專案 %s。加入群組後，任何成員 @ 機器人都能發起任務，近期討論會隨問題傳給模型。",
-		LangJapanese:           "ローカルの Codex プロジェクト %s を接続します。グループの全員がメンションで依頼でき、最近の会話がモデルに送信されます。",
-		LangSpanish:            "Conectando Codex en %s. Cualquier miembro del grupo puede iniciar tareas mencionando al bot. Se enviará la conversación reciente al modelo.",
+		LangEnglish:            "Connecting local Codex in %s. Anyone who mentions the bot in a group can start a task. Recent discussion goes to the model. Full Access allows commands, file changes and network access without approval.",
+		LangChinese:            "将连接本机 Codex 项目 %s。入群后，任何群成员 @ 机器人都能发起任务，近期讨论会随问题发给模型。 Full Access 模式下，执行命令、修改文件和联网无需逐项审批。",
+		LangTraditionalChinese: "將連接本機 Codex 專案 %s。加入群組後，任何成員 @ 機器人都能發起任務，近期討論會隨問題傳給模型。 Full Access 模式下，執行命令、修改檔案和連網無需逐項核准。",
+		LangJapanese:           "ローカルの Codex プロジェクト %s を接続します。グループの全員がメンションで依頼でき、最近の会話がモデルに送信されます。 Full Access ではコマンド実行、ファイル変更、ネットワーク利用に個別の承認は不要です。",
+		LangSpanish:            "Conectando Codex en %s. Cualquier miembro del grupo puede iniciar tareas mencionando al bot. Se enviará la conversación reciente al modelo. Full Access permite ejecutar comandos, modificar archivos y usar la red sin aprobación individual.",
 	},
 	MsgFeishuSetupReady: {
 		LangEnglish:            "Connected to %s in the background. Send your first task to the bot in a private chat.",

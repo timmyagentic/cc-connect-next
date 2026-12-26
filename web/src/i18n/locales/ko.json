@@ -201,7 +201,7 @@
     "saving": "저장 중…"
   },
   "setup": {
-    "codexFeishu": "로컬 Codex를 Feishu에 연결합니다. 그룹 구성원 누구나 봇을 멘션하여 작업을 시작할 수 있으며 최근 대화가 모델로 전송됩니다.",
+    "codexFeishu": "로컬 Codex를 Feishu에 연결합니다. 그룹 구성원 누구나 봇을 멘션하여 작업을 시작할 수 있으며 최근 대화가 모델로 전송됩니다. Full Access에서는 명령 실행, 파일 수정 및 네트워크 사용에 개별 승인이 필요하지 않습니다.",
     "otherOptions": "다른 에이전트 또는 플랫폼",
     "connectFeishu": "Feishu / Lark 연결",
     "absoluteDirectory": "서버에 있는 프로젝트의 절대 경로를 입력하세요.",

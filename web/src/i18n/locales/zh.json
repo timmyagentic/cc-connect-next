@@ -201,7 +201,7 @@
     "saving": "保存中…"
   },
   "setup": {
-    "codexFeishu": "把本机 Codex 接到飞书。入群后任何成员 @ 机器人都能发起任务，近期讨论会发给模型。",
+    "codexFeishu": "把本机 Codex 接到飞书。入群后任何成员 @ 机器人都能发起任务，近期讨论会发给模型。 Full Access 模式下，执行命令、修改文件和联网无需逐项审批。",
     "otherOptions": "其他助手或平台",
     "connectFeishu": "连接飞书",
     "absoluteDirectory": "请输入服务所在电脑上的项目绝对路径。",

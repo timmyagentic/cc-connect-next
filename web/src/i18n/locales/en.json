@@ -201,7 +201,7 @@
     "saving": "Saving…"
   },
   "setup": {
-    "codexFeishu": "Connect local Codex to Feishu / Lark. Any group member can mention the bot to start a task. Recent discussion goes to the model.",
+    "codexFeishu": "Connect local Codex to Feishu / Lark. Any group member can mention the bot to start a task. Recent discussion goes to the model. Full Access allows commands, file changes and network access without approval.",
     "otherOptions": "Other agents or platforms",
     "connectFeishu": "Connect Feishu / Lark",
     "absoluteDirectory": "Enter the full path to the project on the server.",

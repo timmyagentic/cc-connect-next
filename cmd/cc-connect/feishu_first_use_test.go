@@ -66,7 +66,7 @@ func TestFeishuFirstTaskAndRetry(t *testing.T) {
 						t.Fatal("incomplete or duplicate configuration")
 					}
 					proj := cfg.Projects[0]
-					if proj.Name != n || proj.Agent.Options["work_dir"] != dir || proj.Agent.Options["mode"] != "suggest" || proj.Agent.Options["backend"] != "app_server" || cfg.ResolveBusyMessageMode(&proj) != "steer" {
+					if proj.Name != n || proj.Agent.Options["work_dir"] != dir || proj.Agent.Options["mode"] != "yolo" || proj.Agent.Options["backend"] != "app_server" || cfg.ResolveBusyMessageMode(&proj) != "steer" {
 						t.Fatal("wrong project defaults")
 					}
 					opts := proj.Platforms[0].Options
@@ -239,7 +239,7 @@ thread_isolation=false
 		t.Fatal(err)
 	}
 	cfg, err = config.Load(path)
-	if err != nil || len(cfg.Projects) != 2 || cfg.Projects[1].Agent.Options["mode"] != "suggest" || cfg.Projects[1].Agent.Options["model"] != nil {
+	if err != nil || len(cfg.Projects) != 2 || cfg.Projects[1].Agent.Options["mode"] != "yolo" || cfg.Projects[1].Agent.Options["model"] != nil {
 		t.Fatal("new project inherited the old configuration")
 	}
 }
@@ -278,7 +278,7 @@ func TestFirstUseNeverWritesUnrelatedProjectConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg, err = config.Load(path)
-	if err != nil || len(cfg.Projects) != 2 || cfg.Projects[1].Platforms[0].Options["allow_chat"] != "mentions" || cfg.Projects[1].Agent.Options["mode"] != "suggest" {
+	if err != nil || len(cfg.Projects) != 2 || cfg.Projects[1].Platforms[0].Options["allow_chat"] != "mentions" || cfg.Projects[1].Agent.Options["mode"] != "yolo" {
 		t.Fatalf("wrong manual project policy: %v", err)
 	}
 }

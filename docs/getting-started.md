@@ -24,11 +24,13 @@ cc-connect-next feishu setup
 
 Scan and wait for the background connection. DM the bot an actual question such as “How do I run this project locally?” You can add instructions while it works. If the scan did not identify you, prefix the first task with the single-use code displayed locally and a space.
 
+New projects use **Full Access** (`yolo`). Codex can run commands, edit files outside the project and use the network without individual approvals. macOS privacy rules still apply. Add the bot only to trusted groups.
+
 Private chats remain limited to the paired user. Once the bot joins a group, any member can @ it to start a task. Recent discussion goes to the model, limited to the current thread when applicable. Replies stay in the original conversation.
 
 ## What requires your decision
 
-- Sign in to local Codex and open the intended directory. First setup starts a background service for the current user. Codex starts in restricted mode and can request approval in chat.
+- Sign in to local Codex and open the intended directory. First setup starts a background service for the current user.
 - If a single-use code appears locally, put it before your first task in a private chat within 15 minutes. Keep the code private. If it expires, repeat setup from the same project.
 - Ordinary group messages do not trigger tasks. Add the bot only to trusted groups because their members can request work against your local project.
 

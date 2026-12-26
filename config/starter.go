@@ -29,8 +29,7 @@ var starterPlaceholderFixes = map[string]string{
 }
 
 // IsUnusedFeishuStarter recognizes our own untouched, unbound templates.
-// An older generated file opted into unrestricted execution and reply-all.
-// Neither value is safe to activate when resuming an abandoned first run.
+// Replace the old reply-all default only on an untouched template.
 // Never treat explicitly edited options as replaceable defaults.
 func IsUnusedFeishuStarter(raw string) bool {
 	raw = strings.ReplaceAll(raw, "\r\n", "\n")
@@ -66,7 +65,7 @@ type = "codex"
 
 [projects.agent.options]
 work_dir = %s
-mode = "suggest"
+mode = "yolo"
 backend = "app_server"
 app_server_url = "stdio"
 `, quoteTomlString(name), quoteTomlString(dir))

@@ -1817,7 +1817,7 @@ enabled = true`
 
 ### `projects.agent.options.mode` — `codex`
 
-选择 Codex 审批与沙箱模式。省略该键时保留 suggest 兼容回落；全新生成的配置同样使用 suggest。
+选择 Codex 审批与沙箱模式。已有配置省略时沿用 suggest。新项目默认使用 Full Access（yolo），无需逐项审批，macOS 隐私规则仍生效。
 
 - 来源：`toml`
 - 配置位置：`[projects.agent.options] (inside one [[projects]])`
@@ -1829,7 +1829,7 @@ enabled = true`
 - 生效方式：`restart`
 - 允许值: `suggest`, `auto-edit`, `full-auto`, `yolo`
 - 示例: `mode = "suggest"`
-- 预设 `starter`: `suggest` — 全新生成配置。
+- 预设 `starter`: `yolo` — 全新生成配置。
 
 ### `projects.agent.options.mode` — `copilot`
 

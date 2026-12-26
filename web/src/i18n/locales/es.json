@@ -201,7 +201,7 @@
     "saving": "Guardando…"
   },
   "setup": {
-    "codexFeishu": "Conecta Codex a Feishu o Lark. Cualquier miembro del grupo puede iniciar tareas mencionando al bot. La conversación reciente se enviará al modelo.",
+    "codexFeishu": "Conecta Codex a Feishu o Lark. Cualquier miembro del grupo puede iniciar tareas mencionando al bot. La conversación reciente se enviará al modelo. Full Access permite ejecutar comandos, modificar archivos y usar la red sin aprobación individual.",
     "otherOptions": "Otros agentes o plataformas",
     "connectFeishu": "Conectar Feishu / Lark",
     "absoluteDirectory": "Escribe la ruta absoluta del proyecto en el servidor.",

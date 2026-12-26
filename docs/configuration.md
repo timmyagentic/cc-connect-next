@@ -1817,7 +1817,7 @@ Choose the Agent approval, sandbox, or planning mode.
 
 ### `projects.agent.options.mode` — `codex`
 
-Choose the Codex approval and sandbox mode. Omitting the key keeps the suggest compatibility fallback; fresh generated configs use the same restricted mode.
+Choose the Codex approval and sandbox mode. Omitting the key keeps the suggest compatibility fallback. New projects use Full Access (yolo) without per-action approvals. These fresh generated configs retain macOS privacy rules.
 
 - Source: `toml`
 - Placement: `[projects.agent.options] (inside one [[projects]])`
@@ -1829,7 +1829,7 @@ Choose the Codex approval and sandbox mode. Omitting the key keeps the suggest c
 - Takes effect: `restart`
 - Allowed values: `suggest`, `auto-edit`, `full-auto`, `yolo`
 - Example: `mode = "suggest"`
-- Preset `starter`: `suggest` — Fresh generated configuration.
+- Preset `starter`: `yolo` — Fresh generated configuration.
 
 ### `projects.agent.options.mode` — `copilot`
 
