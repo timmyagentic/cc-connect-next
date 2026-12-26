@@ -2,11 +2,9 @@
   <a href="https://cc-connect-next.timmyagentic.si/"><img src="docs/images/cc-connect-next.png" width="100%" alt="CC Connect Next"></a>
 </p>
 
-<h1 align="center">Codex 与飞书深度集成</h1>
-
 <p align="center">
-  在飞书或 Lark 中调用本机 Codex。<br>
-  通过原生卡片查看进度，在同一话题里追加指令、处理审批。
+  通过飞书远程使用你电脑上的 Codex。<br>
+  支持实时进度卡片、独立话题会话、执行中追加指令和交互式审批。
 </p>
 
 <p align="center">
