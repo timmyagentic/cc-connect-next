@@ -13,7 +13,6 @@ import { restartSystem } from '@/api/status';
 import { formatTime, cn } from '@/lib/utils';
 import PlatformSetupQR from './PlatformSetupQR';
 import PlatformManualForm from './PlatformManualForm';
-import { pendingFeishuCLICommands } from './projectSetup';
 import { platformMeta } from '@/lib/platformMeta';
 
 const PLATFORM_OPTIONS: { key: string; label: string; color: string; abbr: string; qr?: boolean }[] = [
@@ -219,11 +218,6 @@ export default function ProjectDetail() {
     return <div className="flex items-center justify-center h-64 text-gray-400 animate-pulse">Loading...</div>;
   }
 
-  // Adding a platform must not replace an existing Feishu or Lark bot.
-  const hasFeishu = [...(project?.platforms ?? []), ...(project?.platform_configs ?? [])]
-    .some(p => p.type === 'feishu' || p.type === 'lark');
-  const pendingPairingCommands = project ? pendingFeishuCLICommands(project.name, project.platform_configs) : [];
-
   return (
     <div className="space-y-6 animate-fade-in ">
       {/* Back + title */}
@@ -257,16 +251,6 @@ export default function ProjectDetail() {
       {/* Tab content */}
       {tab === 'overview' && project && (
         <div className="space-y-4">
-          {pendingPairingCommands.length > 0 && (
-            <section className="w-full rounded-xl bg-gray-100 dark:bg-white/5 p-3 text-sm text-gray-700 dark:text-gray-200 space-y-2">
-              <p>{t('setup.pairingPendingCli')}</p>
-              {pendingPairingCommands.map((cmd) => (
-                <div key={cmd} className="select-all break-words rounded-lg bg-white dark:bg-gray-900 p-2 font-mono text-xs" dir="ltr">
-                  {cmd}
-                </div>
-              ))}
-            </section>
-          )}
           <Card>
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('projects.platforms')}</h3>
@@ -565,11 +549,11 @@ export default function ProjectDetail() {
         </Card>
 
         {/* Per-platform allow_from */}
-        {project.platform_configs?.some(pc => !pc.pairing_pending) && (
+        {project.platform_configs && project.platform_configs.length > 0 && (
         <Card>
           <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">{t('projects.platformAccess', 'Platform access control')}</h3>
           <div className="space-y-3 max-w-lg">
-            {project.platform_configs.filter(pc => !pc.pairing_pending).map(pc => (
+            {project.platform_configs.map(pc => (
               <Input
                 key={pc.type}
                 label={`${pc.type} — ${t('fields.allowFrom')}`}
@@ -623,7 +607,7 @@ export default function ProjectDetail() {
               {t('setup.choosePlatform', 'Choose a platform to connect:')}
             </p>
             <div className="grid grid-cols-2 gap-2 max-h-80 overflow-y-auto">
-              {PLATFORM_OPTIONS.filter(({ key }) => key !== 'feishu' || !hasFeishu).map(({ key, label, color, qr, abbr }) => (
+              {PLATFORM_OPTIONS.map(({ key, label, color, qr, abbr }) => (
                 <button
                   key={key}
                   onClick={() => setAddPlatType(key)}
@@ -648,7 +632,7 @@ export default function ProjectDetail() {
             projectName={name!}
             onComplete={() => {
               setShowAddPlatform(false);
-              fetchAll();
+              setShowRestartModal(true);
             }}
             onCancel={() => setAddPlatType('')}
           />

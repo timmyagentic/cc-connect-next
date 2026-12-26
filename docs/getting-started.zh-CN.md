@@ -1,42 +1,36 @@
-# 在飞书里完成第一件事
+# 首次安装 cc-connect-next
 
-[English](getting-started.md) · [安装参考](../INSTALL.md) · [迁移已有服务](migration.zh-CN.md)
+[English](getting-started.md) · [README](../README.md) · [安装参考](../INSTALL.md)
 
-### 首次安装：交给 Agent 执行
+面向没有官方 CC Connect、旧配置或机器人的用户。已有官方用户使用[迁移指南](migration.zh-CN.md)。
 
-在要接入的项目里打开已登录的 Codex，发给它这段话。
+## 交给 Agent 一键执行
+
+把下面整段复制给能执行本机命令的编码 Agent；安装、命令执行和配置编辑由 Agent 完成。
 
 ```text
-请帮我把当前项目接到飞书。保留已有配置和服务，不覆盖、不迁移。
-首次安装使用 npm install -g cc-connect-next@latest，在项目目录运行 cc-connect-next feishu setup。
-如果安装的是仍需手改配置的旧版本，请先停下。需要扫码时等我完成。连接后把机器人名称和「打开私聊」链接给我，不要转发密钥或配对码。
-后台就绪后我会私聊机器人交代第一件事，以我实际收到的项目答复为准。
+请从 https://github.com/timmyagentic/cc-connect-next 安装已发布稳定版，按首次安装流程接入飞书/Lark。
+先确认操作系统、CPU 架构、Agent CLI 及登录状态和项目绝对路径；优先复用当前 Agent 与项目，
+缺少必要信息再问我。检查并保留已有 CC Connect/Next 配置和服务，不执行迁移或覆盖。
+安装后选择明确的配置绝对路径；文件不存在时运行 `cc-connect-next --config <配置路径>` 生成配置，
+由你填写真实 work_dir、Agent 类型和对应选项，保持项目名一致，不让我手工编辑配置。
+执行 `cc-connect-next feishu setup --config <配置路径> --project <项目名>`，展示二维码并保持
+进程等待我扫码。接受推荐配置，并按提示确认官方 lark-cli companion；非交互执行时使用
+`--recommended --lark-cli`，保留已有 profile，让同一机器人作为默认 bot profile。
+执行 `cc-connect-next doctor --config <配置路径>`，再用
+`cc-connect-next --config <配置路径>` 前台启动；引导我在机器人私聊发送 /version、/whoami
+和一条普通提问，核对回复并按实际用户 ID 配置访问范围。
+验证后停止本次前台进程，执行 `cc-connect-next daemon install --config <配置路径>`，检查
+`cc-connect-next daemon status` 的服务状态、Runtime 和平台就绪状态，并验证后台仍能回复。
+报告版本、配置路径、work_dir 和验证结果；需要我登录、扫码或发布应用时再提示，未完成的
+真实消息验证明确标为 UNVERIFIED。
 ```
 
-### 手动安装
+## 必要说明
 
-在项目目录运行以下两条命令。
-
-```bash
-npm install -g cc-connect-next@latest
-cc-connect-next feishu setup
-```
-
-后台就绪后，点击「打开机器人私聊」。也可以在飞书搜索显示的机器人名称。直接发任务，例如「这个项目怎么在本机跑起来？」。任务中途可以继续补充要求。只有无法确认扫码人时，才需要把本机显示的一次性配对码和一个空格放在第一条任务前。
-
-新项目默认使用 **Full Access**（`yolo`），Codex 可以直接执行命令、修改项目外的文件和联网，无需逐项审批。macOS 隐私规则仍生效。请只将机器人加入可信的群。
-
-私聊仍限配对人。把机器人拉进群，任何成员 @ 它就能发起任务。机器人会自动补读本群近期讨论并随请求发给模型，在话题里只补读该话题。答复在原会话中可见。
-
-## 哪些事需要我确认
-
-- 先登录本机 Codex，打开要接入的项目目录。Mac 上没有单独安装 CLI 时会查找[兼容的桌面内置版本](macos-privacy.md)，扫码前会检查本机环境。首次接入会为当前用户启动后台服务。
-- 需要配对时，把本机显示的示例消息私发给机器人，问题可以替换。只发正确的码会收到配对成功提示。忘记带码或输错时，机器人会私聊提示。
-- 没看到码时，在原项目的本机终端重新运行 `cc-connect-next feishu setup`（多项目或多机器人时可加 `--project` / `--platform-index`）查看或重取。有效期从生成起算 15 分钟，重看不会换码或延期，过期才会生成新码。请勿转发。`group_only = true` 不能与待私聊配对同时使用。
-- 普通群消息不会触发任务。群里发起的任务使用绑定的本地项目，请只把机器人加入可信的群。
-
-## 如果没有收到第一条答复
-
-后台已连接仅表示飞书连接就绪。收到与当前项目相关的真实回答，才算接入成功。已有配置会保留。即使后台启动失败，命令仍会打印已保存的机器人私聊链接与配对码，方便手动启动后继续配对。如果后台服务已经在运行，setup 不会自动重启它，也不会误报已加载新机器人；请等当前任务结束后执行 `cc-connect-next daemon restart` 并用 `cc-connect-next daemon status` 核对。
-
-在已有 Web 管理台新建时填入服务器上的项目目录，扫码后按界面提示重启。其他助手和平台仍可从更多选项进入。高级用法见[飞书指南](feishu.md)。
+- `<配置路径>` 与 `<项目名>` 由 Agent 换成实际值，并在初始化、setup、doctor 和 daemon 中保持一致。现有配置先检查，不重复生成或创建第二个占位项目。
+- 没有 Agent CLI 时由安装 Agent 准备；账号登录需要你在官方流程中完成。项目目录不明确时再询问，不把临时目录当成项目。
+- setup 需要保持运行直到扫码完成；可用 `--qr-image` 展示二维码，临时登录信息不写入仓库。扫码不代替应用发布、权限和可用范围检查，细节见[飞书指南](feishu.md)。
+- `lark-cli` 复用该机器人，不另建机器人；保留旧 profile，不执行用户 `auth login` 或第二条 `event consume` 连接。仅需基本聊天时可使用 `--no-lark-cli` 跳过 companion。
+- `/version` 验证消息收发，普通提问验证 Agent 能执行；`doctor` 通过不代表真实消息已验证。需要用户发送的验证消息由用户发送，未完成时如实说明。
+- macOS/Linux/Windows 的安装方式、独立二进制、更新和迁移参考 [INSTALL.md](../INSTALL.md)；日常命令见[使用指南](usage.zh-CN.md)。

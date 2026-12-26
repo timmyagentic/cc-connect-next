@@ -6,12 +6,11 @@ import { Card, Badge, Button, Input, Modal, EmptyState } from '@/components/ui';
 import { listProjects, type ProjectSummary } from '@/api/projects';
 import PlatformSetupQR from './PlatformSetupQR';
 import PlatformManualForm from './PlatformManualForm';
-import { projectNameForDirectory } from './projectSetup';
 import { platformMeta } from '@/lib/platformMeta';
 
 const AGENT_OPTIONS = [
-  { key: 'codex', label: 'Codex' },
   { key: 'claudecode', label: 'Claude Code' },
+  { key: 'codex', label: 'Codex' },
   { key: 'gemini', label: 'Gemini CLI' },
   { key: 'antigravity', label: 'Antigravity CLI' },
   { key: 'cursor', label: 'Cursor' },
@@ -47,12 +46,8 @@ export default function ProjectList() {
   const [wizStep, setWizStep] = useState<'name' | 'platform' | 'qr' | 'form' | 'done'>('name');
   const [newProjName, setNewProjName] = useState('');
   const [newWorkDir, setNewWorkDir] = useState('');
-  const [newAgentType, setNewAgentType] = useState('codex');
-  const [advanced, setAdvanced] = useState(false);
+  const [newAgentType, setNewAgentType] = useState('claudecode');
   const [selectedPlat, setSelectedPlat] = useState('');
-  const names = projects.map(p => p.name);
-  const suggestedName = projectNameForDirectory(newWorkDir, names);
-  const duplicate = advanced && names.includes(newProjName);
 
   const fetch = useCallback(async () => {
     try {
@@ -76,8 +71,7 @@ export default function ProjectList() {
     setWizStep('name');
     setNewProjName('');
     setNewWorkDir('');
-    setNewAgentType('codex');
-    setAdvanced(false);
+    setNewAgentType('claudecode');
     setSelectedPlat('');
   };
 
@@ -153,62 +147,41 @@ export default function ProjectList() {
         title={t('setup.addProject', 'Add project')}
       >
         {wizStep === 'name' && (
-          <form className="space-y-4 py-2" onSubmit={(event) => {
-            event.preventDefault();
-            if (!suggestedName || duplicate) return;
-            setNewProjName(advanced && newProjName ? newProjName : suggestedName);
-            if (advanced) setWizStep('platform');
-            else handlePlatformSelect('feishu');
-          }}>
-            {!advanced && <p className="text-sm text-gray-600 dark:text-gray-300">{t('setup.codexFeishu')}</p>}
+          <div className="space-y-4 py-2">
+            <Input
+              label={t('setup.projectName', 'Project name')}
+              value={newProjName}
+              onChange={(e) => setNewProjName(e.target.value.replace(/[^a-zA-Z0-9_-]/g, ''))}
+              placeholder="my-project"
+              autoFocus
+            />
             <Input
               label={t('setup.workDir', 'Working directory')}
-              aria-label={t('setup.workDir')}
               value={newWorkDir}
               onChange={(e) => setNewWorkDir(e.target.value)}
               placeholder="/path/to/project"
-              autoFocus
             />
-            {!suggestedName && newWorkDir.trim() && (
-              <p role="alert" className="text-xs text-red-600 dark:text-red-400">{t('setup.absoluteDirectory')}</p>
-            )}
-            {advanced ? (
-              <>
-                <Input
-                  label={t('setup.projectName')}
-                  aria-label={t('setup.projectName')}
-                  value={newProjName}
-                  onChange={e => setNewProjName(e.target.value.replace(/[^a-zA-Z0-9_-]/g, ''))}
-                  placeholder={suggestedName || 'my-project'}
-                />
-                {duplicate && <p role="alert" className="text-xs text-red-600 dark:text-red-400">{t('setup.duplicateName')}</p>}
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                  {t('setup.agentType')}
-                  <select
-                    value={newAgentType}
-                    onChange={(e) => setNewAgentType(e.target.value)}
-                    className="mt-1.5 w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-accent/50"
-                  >
-                    {AGENT_OPTIONS.map(a => <option key={a.key} value={a.key}>{a.label}</option>)}
-                  </select>
-                </label>
-              </>
-            ) : suggestedName && (
-              <p className="break-all text-xs text-gray-600 dark:text-gray-300">{t('setup.projectName')} · {suggestedName}</p>
-            )}
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-              <Button type="button" variant="ghost" size="sm" onClick={() => {
-                setAdvanced(!advanced);
-                setNewProjName('');
-                setNewAgentType('codex');
-              }}>
-                {advanced ? t('common.back') : t('setup.otherOptions')}
-              </Button>
-              <Button type="submit" disabled={!suggestedName || duplicate}>
-                {advanced ? t('setup.next') : t('setup.connectFeishu')}
+            <div>
+              <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">
+                {t('setup.agentType', 'Agent type')}
+              </label>
+              <select
+                value={newAgentType}
+                onChange={(e) => setNewAgentType(e.target.value)}
+                className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-accent/50"
+              >
+                {AGENT_OPTIONS.map(a => (
+                  <option key={a.key} value={a.key}>{a.label}</option>
+                ))}
+              </select>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="secondary" onClick={() => setShowWizard(false)}>{t('common.cancel')}</Button>
+              <Button disabled={!newProjName.trim() || !newWorkDir.trim()} onClick={() => setWizStep('platform')}>
+                {t('setup.next', 'Next')}
               </Button>
             </div>
-          </form>
+          </div>
         )}
 
         {wizStep === 'platform' && (
@@ -245,11 +218,10 @@ export default function ProjectList() {
           <PlatformSetupQR
             platformType={selectedPlat as 'feishu' | 'weixin'}
             projectName={newProjName}
-            workDir={newWorkDir.trim()}
+            workDir={newWorkDir}
             agentType={newAgentType}
-            createOnly
             onComplete={handleQRComplete}
-            onCancel={() => setWizStep(advanced ? 'platform' : 'name')}
+            onCancel={() => setWizStep('platform')}
           />
         )}
 
@@ -257,7 +229,7 @@ export default function ProjectList() {
           <PlatformManualForm
             platformType={selectedPlat}
             projectName={newProjName}
-            workDir={newWorkDir.trim()}
+            workDir={newWorkDir}
             agentType={newAgentType}
             onComplete={() => {
               setShowWizard(false);

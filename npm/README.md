@@ -28,17 +28,20 @@ Update an existing npm or standalone installation to the latest stable release:
 cc-connect-next update
 ```
 
-## Connect Codex to Feishu or Lark
-
-Sign in to Codex locally. From the project directory, run:
+## Usage
 
 ```bash
-cc-connect-next feishu setup
+# Create ~/.cc-connect-next/config.toml
+cc-connect-next
+
+# Replace every REPLACE value, then run
+cc-connect-next
+cc-connect-next --config /path/to/config.toml
 ```
 
-Once the background service connects, follow the bot chat link and send a real task.
-If a single-use code appears, put it before your task and a space between them.
-Any group member can mention the bot to start a task with recent discussion as context.
+The starter config uses Codex app-server over stdio with native busy-message
+steering enabled. Set `backend = "exec"` explicitly if you need the legacy
+per-turn subprocess path; busy messages then fall back to the FIFO queue.
 
 ## Documentation
 

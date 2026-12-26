@@ -1473,66 +1473,6 @@ func (c *Config) validateInternal(permissive bool) error {
 			return err
 		}
 	}
-	if err := validateSharedFeishuMentions(c.Projects); err != nil {
-		return err
-	}
-	return nil
-}
-
-func feishuPlatformDomainKey(platformType string, opts map[string]any) string {
-	domain := strings.TrimSpace(stringOption(opts["domain"]))
-	if domain == "" {
-		if strings.EqualFold(platformType, "lark") {
-			domain = "https://open.larksuite.com"
-		} else {
-			domain = "https://open.feishu.cn"
-		}
-	}
-	return strings.TrimRight(strings.ToLower(domain), "/")
-}
-
-func validateSharedFeishuMentions(projects []ProjectConfig) error {
-	type sharedEntry struct {
-		appID       string
-		projects    []string
-		count       int
-		hasMentions bool
-	}
-	groups := make(map[string]*sharedEntry)
-	order := make([]string, 0)
-	for _, proj := range projects {
-		for _, p := range proj.Platforms {
-			t := strings.ToLower(strings.TrimSpace(p.Type))
-			if t != "feishu" && t != "lark" {
-				continue
-			}
-			appID := strings.TrimSpace(stringOption(p.Options["app_id"]))
-			if appID == "" || appID == PlaceholderFeishuAppID {
-				continue
-			}
-			key := appID + "|" + feishuPlatformDomainKey(t, p.Options)
-			entry, exists := groups[key]
-			if !exists {
-				entry = &sharedEntry{appID: appID}
-				groups[key] = entry
-				order = append(order, key)
-			}
-			entry.count++
-			entry.projects = append(entry.projects, proj.Name)
-			if strings.TrimSpace(stringOption(p.Options["allow_chat"])) == "mentions" {
-				entry.hasMentions = true
-			}
-		}
-	}
-	for _, key := range order {
-		entry := groups[key]
-		if entry.count > 1 && entry.hasMentions {
-			return fmt.Errorf(
-				"config: feishu/lark app_id %q is shared across multiple platforms (%s); allow_chat=\"mentions\" cannot be used with a shared bot (use separate bots or explicit allow_chat chat IDs)",
-				entry.appID, strings.Join(entry.projects, ", "),
-			)
-		}
-	}
 	return nil
 }
 
@@ -2557,18 +2497,17 @@ type FeishuCredentialUpdateOptions struct {
 	AppID             string // required
 	AppSecret         string // required
 	OwnerOpenID       string // optional owner id from onboarding flow
-	SetAllowFromEmpty bool   // opt-in merge for legacy projects
-	WorkDir           string // replace only an unedited starter directory
-	ProtectExisting   bool   // never overwrite a configured app through an add/create flow
-	PairOwner         bool   // require private ownership for a new binding
+	SetAllowFromEmpty bool   // when true, seed/append allow_from with OwnerOpenID while preserving "*"
+	WorkDir           string // replace only an unedited starter work_dir placeholder
+	ProtectExisting   bool   // refuse to overwrite an already-configured app_id
+	FailClosedOwner   bool   // never leave a new/unconfigured binding open (allow_from=""); require verified owner or fail-closed placeholder
 }
 
 // EnsureProjectWithFeishuOptions controls project auto-provisioning for Feishu/Lark setup.
 type EnsureProjectWithFeishuOptions struct {
 	ProjectName      string // required
 	PlatformType     string // optional: "feishu" or "lark", default "feishu"
-	CreateOnly       bool   // do not treat a name collision as a rebind
-	SkipProfile      bool   // explicit --no-recommended
+	CreateOnly       bool   // allow creating a new config file / replacing unused starter; refuse existing project name collision
 	CloneFromProject string // optional source project name to clone agent config from
 	WorkDir          string // optional default work_dir when creating project
 	AgentType        string // optional default agent type when no source project exists, default "codex"
@@ -2590,7 +2529,6 @@ type FeishuCredentialUpdateResult struct {
 	PlatformAbsIndex int // absolute index in projects[i].platforms
 	PlatformType     string
 	AllowFrom        string
-	PairingCode      string `json:"-"`
 }
 
 // EnsureProjectWithFeishuPlatform ensures target project exists. If project does
@@ -2602,13 +2540,21 @@ func EnsureProjectWithFeishuPlatform(opts EnsureProjectWithFeishuOptions) (*Ensu
 	return prepareFeishuProject(opts, writeRawConfig)
 }
 
-// ConfigureFeishuProject saves the template and its credentials in one atomic
-// replacement. A reader must never observe an intermediate placeholder bot.
+// ConfigureFeishuProject ensures the project exists and writes credentials in a
+// single atomic config update so no partial placeholder bot is ever written.
 func ConfigureFeishuProject(project EnsureProjectWithFeishuOptions, credentials FeishuCredentialUpdateOptions) (*FeishuCredentialUpdateResult, error) {
 	configMu.Lock()
 	defer configMu.Unlock()
+	if project.CreateOnly && ConfigPath != "" {
+		if err := os.MkdirAll(filepath.Dir(ConfigPath), 0o700); err != nil {
+			return nil, fmt.Errorf("prepare config directory: %w", err)
+		}
+	}
 	var draft []byte
-	_, err := prepareFeishuProject(project, func(text string) error { draft = []byte(text); return nil })
+	_, err := prepareFeishuProject(project, func(text string) error {
+		draft = []byte(text)
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -2669,9 +2615,6 @@ func prepareFeishuProject(opts EnsureProjectWithFeishuOptions, write func(string
 			block = append(block, fmt.Sprintf("type = %s", quoteTomlString(platformType)))
 			block = append(block, "")
 			block = append(block, "[projects.platforms.options]")
-			if cfg.Projects[i].Agent.Type == StarterAgentType {
-				block = append(block, starterPlatformSettings(opts.SkipProfile)...)
-			}
 			if insertAt < len(lines) && strings.TrimSpace(lines[insertAt]) != "" {
 				block = append(block, "")
 			}
@@ -2689,20 +2632,6 @@ func prepareFeishuProject(opts EnsureProjectWithFeishuOptions, write func(string
 			PlatformAbsIndex: platformIdx,
 			PlatformType:     platformType,
 		}, nil
-	}
-
-	// A new project must not inherit the first project's agent, provider,
-	// permissions or access scope. Cloning is a separate explicit action.
-	if opts.CloneFromProject == "" && (opts.AgentType == "" || opts.AgentType == StarterAgentType) {
-		dir := strings.TrimSpace(opts.WorkDir)
-		if dir == "" {
-			dir = PlaceholderWorkDir
-		}
-		block := starterProjectTOML(projectName, dir, platformType, !opts.SkipProfile)
-		if err := write(raw + "\n" + block); err != nil {
-			return nil, err
-		}
-		return &EnsureProjectWithFeishuResult{Created: true, ProjectIndex: len(cfg.Projects), PlatformType: platformType}, nil
 	}
 
 	proj := ProjectConfig{
@@ -2848,31 +2777,29 @@ func saveFeishuCredentials(opts FeishuCredentialUpdateOptions, data []byte) (*Fe
 
 	platform.Options["app_id"] = strings.TrimSpace(opts.AppID)
 	platform.Options["app_secret"] = strings.TrimSpace(opts.AppSecret)
-	if err := validateSharedFeishuMentions(cfg.Projects); err != nil {
-		return nil, err
-	}
 
 	allowFrom := strings.TrimSpace(stringOption(platform.Options["allow_from"]))
-	var pairingCode string
-	writeAccess := opts.SetAllowFromEmpty && strings.TrimSpace(opts.OwnerOpenID) != ""
-	// A rebind changes the open_id namespace. Never carry an automated
-	// owner or a pending challenge across apps. Preserve explicit legacy lists.
-	newApp := oldID != strings.TrimSpace(opts.AppID)
-	paired := platform.Options["allow_chat"] == "mentions" && IsFeishuOwner(allowFrom)
-	if opts.PairOwner && (PendingFeishuOwner(allowFrom) || (paired && newApp) || (allowFrom == "" && (oldID == "" || oldID == PlaceholderFeishuAppID))) {
-		writeAccess = true
-		allowFrom = opts.OwnerOpenID
-		if !IsFeishuOwner(allowFrom) {
+	writeAllowFrom := false
+	owner := strings.TrimSpace(opts.OwnerOpenID)
+	if opts.FailClosedOwner && (allowFrom == "" || allowFrom == PlaceholderFeishuAllowFrom) {
+		if IsFeishuOwner(owner) {
+			allowFrom = owner
+			writeAllowFrom = true
+		} else {
 			if groupOnly, _ := platform.Options["group_only"].(bool); groupOnly {
-				return nil, fmt.Errorf("project %q: cannot start private owner pairing when group_only = true; set an explicit allow_from owner open_id or disable group_only", proj.Name)
+				return nil, fmt.Errorf("project %q: group_only = true requires an explicit allow_from owner open_id when no verified owner is returned", proj.Name)
 			}
-			allowFrom, pairingCode = newFeishuPairing(proj.Name, stringOption(platform.Options["app_id"]), stringOption(platform.Options["app_secret"]))
+			allowFrom = PlaceholderFeishuAllowFrom
+			writeAllowFrom = true
 		}
-	} else if writeAccess {
-		allowFrom = mergeAllowFromValue(allowFrom, strings.TrimSpace(opts.OwnerOpenID))
+	} else if opts.SetAllowFromEmpty && owner != "" {
+		allowFrom = mergeAllowFromValue(allowFrom, owner)
 		if allowFrom != "" {
-			platform.Options["allow_from"] = allowFrom
+			writeAllowFrom = true
 		}
+	}
+	if writeAllowFrom {
+		platform.Options["allow_from"] = allowFrom
 	}
 
 	lines, hadTrailing := splitConfigLines(raw)
@@ -2917,11 +2844,10 @@ func saveFeishuCredentials(opts FeishuCredentialUpdateOptions, data []byte) (*Fe
 	span = reloadSpan()
 	lines = upsertTomlStringKey(lines, span.optionsStart+1, span.optionsEnd, "app_secret", strings.TrimSpace(opts.AppSecret))
 	span = reloadSpan()
-	if writeAccess {
+	if writeAllowFrom {
 		lines = upsertTomlStringKey(lines, span.optionsStart+1, span.optionsEnd, "allow_from", allowFrom)
 		span = reloadSpan()
 	}
-
 	if opts.WorkDir != "" && stringOption(proj.Agent.Options["work_dir"]) == PlaceholderWorkDir {
 		agent := buildRawProjectSpans(lines)[projectIdx]
 		if agent.agentOptionsStart < 0 {
@@ -2929,6 +2855,7 @@ func saveFeishuCredentials(opts FeishuCredentialUpdateOptions, data []byte) (*Fe
 		}
 		lines = upsertTomlStringKey(lines, agent.agentOptionsStart+1, agent.agentOptionsEnd, "work_dir", opts.WorkDir)
 	}
+
 	if err := writeRawConfig(joinConfigLines(lines, hadTrailing)); err != nil {
 		return nil, err
 	}
@@ -2939,7 +2866,6 @@ func saveFeishuCredentials(opts FeishuCredentialUpdateOptions, data []byte) (*Fe
 		PlatformAbsIndex: absIdx,
 		PlatformType:     platform.Type,
 		AllowFrom:        allowFrom,
-		PairingCode:      pairingCode,
 	}, nil
 }
 
@@ -4035,13 +3961,6 @@ func SaveProjectSettings(projectName string, update ProjectSettingsUpdate) error
 				if proj.Platforms[j].Options == nil {
 					proj.Platforms[j].Options = map[string]any{}
 				}
-				if (typ == "feishu" || typ == "lark") && (PendingFeishuOwner(strings.TrimSpace(af)) || PendingFeishuOwner(stringOption(proj.Platforms[j].Options["allow_from"]))) {
-					// Only a verified private claim can replace a pending identity.
-					continue
-				}
-				if (typ == "feishu" || typ == "lark") && proj.Platforms[j].Options["allow_chat"] == "mentions" && !IsFeishuOwner(strings.TrimSpace(af)) {
-					return fmt.Errorf("allow_chat=mentions requires a single paired owner")
-				}
 				proj.Platforms[j].Options["allow_from"] = strings.TrimSpace(af)
 			}
 		}
@@ -4093,11 +4012,7 @@ func GetProjectConfigDetails(projectName string) map[string]any {
 			pc := map[string]any{"type": plat.Type}
 			if plat.Options != nil {
 				if af, ok := plat.Options["allow_from"].(string); ok {
-					if (plat.Type == "feishu" || plat.Type == "lark") && PendingFeishuOwner(af) {
-						pc["pairing_pending"] = true
-					} else {
-						pc["allow_from"] = af
-					}
+					pc["allow_from"] = af
 				}
 			}
 			platConfigs[j] = pc
@@ -4187,41 +4102,8 @@ func AddPlatformToProject(projectName string, platform PlatformConfig, workDir, 
 	for i := range cfg.Projects {
 		if cfg.Projects[i].Name == projectName {
 			cfg.Projects[i].Platforms = append(cfg.Projects[i].Platforms, platform)
-			if err := validateSharedFeishuMentions(cfg.Projects); err != nil {
-				return err
-			}
 			return saveConfig(cfg)
 		}
-	}
-	if (platform.Type == "feishu" || platform.Type == "lark") && (agentType == "" || agentType == StarterAgentType) {
-		// This generic API cannot return a private pairing challenge. Leave
-		// automatic provisioning to the same setup endpoint as the Web wizard.
-		if !IsFeishuOwner(stringOption(platform.Options["allow_from"])) || workDir == "" {
-			return fmt.Errorf("use /setup/feishu/save to pair a new Codex project or supply its owner and work directory")
-		}
-		var starter Config
-		if err := toml.Unmarshal([]byte(starterProjectTOML(projectName, workDir, platform.Type, true)), &starter); err != nil {
-			return err
-		}
-		project := starter.Projects[0]
-		options := project.Platforms[0].Options
-		delete(options, "app_id")
-		delete(options, "app_secret")
-		// An explicit list does not imply consent to read history.
-		if scope, ok := platform.Options["allow_chat"]; ok && scope != "mentions" {
-			delete(options, "group_context")
-		}
-		for key, value := range platform.Options {
-			options[key] = value
-		}
-		if err := core.ValidatePlatformOptions(platform.Type, options); err != nil {
-			return err
-		}
-		cfg.Projects = append(cfg.Projects, project)
-		if err := validateSharedFeishuMentions(cfg.Projects); err != nil {
-			return err
-		}
-		return saveConfig(cfg)
 	}
 	agentCfg := AgentConfig{Type: "codex", Options: map[string]any{}}
 	at := strings.TrimSpace(agentType)

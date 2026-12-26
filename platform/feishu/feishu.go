@@ -117,19 +117,6 @@ func validatePlatformOptions(name string) core.OptionsValidator {
 		if appID == "" || appSecret == "" {
 			return fmt.Errorf("%s: app_id and app_secret are required", name)
 		}
-		if scope, _ := opts["allow_chat"].(string); strings.TrimSpace(scope) == "mentions" {
-			owner, _ := opts["allow_from"].(string)
-			if owner != "pair" && !strings.HasPrefix(owner, "pair:") && !(strings.HasPrefix(owner, "ou_") && len(owner) > 3 && isValidFeishuLookupID(owner)) {
-				return fmt.Errorf("%s: allow_chat=mentions requires a single private owner", name)
-			}
-		}
-		if groupOnly, _ := opts["group_only"].(bool); groupOnly {
-			owner, _ := opts["allow_from"].(string)
-			owner = strings.TrimSpace(owner)
-			if owner == "pair" || strings.HasPrefix(owner, "pair:") {
-				return fmt.Errorf("%s: group_only = true cannot be combined with pending private pairing; set an explicit allow_from or disable group_only", name)
-			}
-		}
 		if domain, ok := opts["domain"].(string); ok {
 			domain = strings.TrimSpace(domain)
 			if domain != "" {
@@ -359,8 +346,6 @@ type Platform struct {
 	reactionEmoji              string
 	doneEmoji                  string
 	allowFrom                  string
-	pairing                    *ownerPairing
-	groupMentions              bool
 	allowChat                  string
 	groupOnly                  bool
 	groupReplyAll              bool
@@ -580,17 +565,7 @@ func newPlatform(name, domain string, opts map[string]any) (core.Platform, error
 	allowFrom, _ := opts["allow_from"].(string)
 	core.CheckAllowFrom(name, allowFrom)
 	allowChat, _ := opts["allow_chat"].(string)
-	groupMentions := strings.TrimSpace(allowChat) == "mentions"
-	if groupMentions {
-		allowChat = "*"
-	}
 	groupOnly, _ := opts["group_only"].(bool)
-	if groupOnly {
-		trimmedAllowFrom := strings.TrimSpace(allowFrom)
-		if trimmedAllowFrom == "pair" || strings.HasPrefix(trimmedAllowFrom, "pair:") {
-			return nil, fmt.Errorf("%s: group_only = true cannot be combined with pending private pairing; set an explicit allow_from or disable group_only", name)
-		}
-	}
 	groupContext, err := parseGroupContextConfig(opts)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
@@ -689,7 +664,6 @@ func newPlatform(name, domain string, opts map[string]any) (core.Platform, error
 		doneEmoji:                  doneEmoji,
 		allowFrom:                  allowFrom,
 		allowChat:                  allowChat,
-		groupMentions:              groupMentions,
 		groupOnly:                  groupOnly,
 		groupReplyAll:              groupReplyAll,
 		groupReplyAllChats:         groupReplyAllChats,
@@ -1252,7 +1226,7 @@ func (p *Platform) onCardAction(event *callback.CardActionTriggerEvent) (*callba
 	}
 	// Card callbacks must respect the same per-user admission as messages,
 	// including navigation and permission/question responses.
-	if userID == "" || !core.AllowList(p.effectiveAllowFrom(), userID) {
+	if userID == "" || !core.AllowList(p.allowFrom, userID) {
 		slog.Debug(p.tag()+": card action from unauthorized user", "user", userID)
 		return nil, nil
 	}
@@ -1994,20 +1968,7 @@ func (p *Platform) shouldDispatchGroupMessage(msg *larkim.EventMessage, msgType,
 	}
 }
 
-func (p *Platform) isSharedTransport() bool {
-	return p.sharedGroup != nil && len(p.sharedGroup.allPlatforms()) > 1
-}
-
 func (p *Platform) onMessage(ctx context.Context, event *larkim.P2MessageReceiveV1) error {
-	var hint pairingHint
-	defer hint.send()
-	return p.receiveMessage(ctx, event, &hint)
-}
-
-func (p *Platform) receiveMessage(ctx context.Context, event *larkim.P2MessageReceiveV1, hint *pairingHint) error {
-	if event == nil || event.Event == nil || event.Event.Message == nil || event.Event.Sender == nil {
-		return nil
-	}
 	msg := event.Event.Message
 	sender := event.Event.Sender
 	// Shared bot replies are read as quoted background on a human trigger.
@@ -2066,10 +2027,6 @@ func (p *Platform) receiveMessage(ctx context.Context, event *larkim.P2MessageRe
 	if msg.ChatType != nil {
 		chatType = *msg.ChatType
 	}
-	msg = p.pairPrivateTask(msg, sender, hint)
-	if msg == nil {
-		return nil
-	}
 	groupReplyAllForChat := p.groupReplyAllForChat(chatID)
 	mentionCount := len(msg.Mentions)
 	slog.Debug(p.tag()+": inbound message",
@@ -2093,27 +2050,9 @@ func (p *Platform) receiveMessage(ctx context.Context, event *larkim.P2MessageRe
 		return nil
 	}
 
-	// A verified human mention permits this group request only. Private
-	// messages, callbacks and privileged commands keep their existing checks.
-	// When multiple projects share one app_id connection, allow_chat=mentions
-	// is ambiguous and fails closed on group events so a single @mention never
-	// broadcasts across projects.
-	if p.groupMentions && chatType == "group" {
-		if p.isSharedTransport() {
-			slog.Warn(p.tag() + ": allow_chat=mentions is disabled on a shared app_id connection; use separate bots or explicit allow_chat chat IDs")
-			return nil
-		}
-		bot := p.getBotOpenID()
-		if bot == "" || userID == "" || chatID == "" || messageID == "" || userID == bot ||
-			stringValue(sender.SenderType) != "user" || sender.SenderId == nil || stringValue(sender.SenderId.OpenId) != userID ||
-			(!groupReplyAllForChat && !isBotMentioned(msg.Mentions, bot)) {
-			return nil
-		}
-	} else if !core.AllowList(p.effectiveAllowFrom(), userID) {
+	if !core.AllowList(p.allowFrom, userID) {
 		slog.Debug(p.tag()+": message from unauthorized user", "user", userID)
-		if chatType != "p2p" || !hint.sharedPending {
-			p.replyUnauthorizedAccess(ctx, replyContext{messageID: messageID, chatID: chatID, sessionKey: sessionKey})
-		}
+		p.replyUnauthorizedAccess(ctx, replyContext{messageID: messageID, chatID: chatID, sessionKey: sessionKey})
 		return nil
 	}
 
@@ -2154,7 +2093,6 @@ func (p *Platform) receiveMessage(ctx context.Context, event *larkim.P2MessageRe
 	}
 	if chatType == "p2p" {
 		rctx.directUserID = userID
-		hint.delivered = true
 	}
 	slog.Debug(p.tag()+": routed inbound message",
 		"message_id", messageID,
@@ -3446,7 +3384,7 @@ func (p *Platform) fetchSingleMessage(ctx context.Context, messageID string) *ch
 
 	item := resp.Data.Items[0]
 	content := item.Body.Content
-	if content == "" || pairingMarker.MatchString(content) {
+	if content == "" {
 		return nil
 	}
 
@@ -6612,7 +6550,7 @@ func (p *Platform) onBotMenu(event *larkapplication.P2BotMenuV6) error {
 		return nil
 	}
 
-	if !core.AllowList(p.effectiveAllowFrom(), userID) {
+	if !core.AllowList(p.allowFrom, userID) {
 		slog.Debug(p.tag()+": menu event from unauthorized user", "user", userID, "event_key", eventKey)
 		return nil
 	}

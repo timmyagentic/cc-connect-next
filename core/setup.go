@@ -21,7 +21,6 @@ const (
 // ── Request types for setup save callbacks ──────────────────
 
 type FeishuSetupSaveRequest struct {
-	CreateOnly   bool   `json:"create_only"`
 	ProjectName  string `json:"project"`
 	AppID        string `json:"app_id"`
 	AppSecret    string `json:"app_secret"`
@@ -49,22 +48,6 @@ func (m *ManagementServer) handleSetupFeishuBegin(w http.ResponseWriter, r *http
 		return
 	}
 
-	if r.ContentLength != 0 && m.setupFeishuPreflight != nil {
-		var req struct {
-			Agent string `json:"agent_type"`
-			Dir   string `json:"work_dir"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil && err != io.EOF {
-			mgmtError(w, http.StatusBadRequest, "invalid setup request")
-			return
-		}
-		if req.Agent != "" {
-			if err := m.setupFeishuPreflight(req.Agent, req.Dir); err != nil {
-				mgmtError(w, http.StatusBadRequest, err.Error())
-				return
-			}
-		}
-	}
 	client := &http.Client{Timeout: 15 * time.Second}
 
 	initResp, err := feishuRegistrationCall(client, feishuAccountsBaseURL, "init", nil)
@@ -222,24 +205,14 @@ func (m *ManagementServer) handleSetupFeishuSave(w http.ResponseWriter, r *http.
 		mgmtError(w, http.StatusServiceUnavailable, "feishu setup save not configured")
 		return
 	}
-	res, err := m.setupFeishuSave(req)
-	if err != nil {
+	if err := m.setupFeishuSave(req); err != nil {
 		mgmtError(w, http.StatusInternalServerError, "save: "+err.Error())
 		return
 	}
-	res.Message = fmt.Sprintf("feishu platform configured for project %q", req.ProjectName)
-	res.RestartRequired = true
-	w.Header().Set("Cache-Control", "no-store")
-	mgmtJSON(w, http.StatusOK, res)
-}
-
-// Never return the registration credentials in setup receipts.
-type FeishuSetupResult struct {
-	Message         string `json:"message,omitempty"`
-	RestartRequired bool   `json:"restart_required,omitempty"`
-	PairingCode     string `json:"pairing_code,omitempty"`
-	BotName         string `json:"bot_name,omitempty"`
-	BotURL          string `json:"bot_url,omitempty"`
+	mgmtJSON(w, http.StatusOK, map[string]any{
+		"message":          fmt.Sprintf("feishu platform configured for project %q", req.ProjectName),
+		"restart_required": true,
+	})
 }
 
 func feishuRegistrationCall(client *http.Client, baseURL, action string, params map[string]string) (map[string]any, error) {

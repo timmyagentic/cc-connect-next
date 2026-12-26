@@ -157,7 +157,7 @@ func TestConfigurationCatalogHighRiskDefaultsMatchRuntime(t *testing.T) {
 	}
 }
 
-func TestCodexModeCatalogUsesFullAccessForNewProjectsOnly(t *testing.T) {
+func TestCodexModeCatalogDistinguishesStarterFromOmissionFallback(t *testing.T) {
 	mode := findCatalogOption(t, core.AgentConfigOptions("codex"), "mode")
 	if mode.Default != "suggest" || mode.DefaultSource != core.ConfigDefaultAdapter {
 		t.Errorf("Codex mode omitted default = %q source=%q", mode.Default, mode.DefaultSource)
@@ -932,15 +932,8 @@ func TestGroupContextConfigurationIsSearchableAndBounded(t *testing.T) {
 			}
 		}
 		option := findCatalogOption(t, core.PlatformConfigOptions(owner), "group_context")
-		scope := findCatalogOption(t, core.PlatformConfigOptions(owner), "allow_chat")
-		if option.Default != "false" || len(option.ConflictsWith) != 0 || !hasPresetValue(option.PresetValues, "starter", "true") || !hasPresetValue(scope.PresetValues, "starter", "mentions") {
-			t.Fatalf("context remains off by omission and follows mentions in new projects: %+v", option)
-		}
-	}
-	for _, query := range []string{"任何群成员", "any group member"} {
-		var out bytes.Buffer
-		if err := writeConfigCapabilities(&out, []string{"--platform", "feishu", "--search", query, "--format", "json"}); err != nil || !strings.Contains(out.String(), "allow_chat") {
-			t.Fatalf("group mentions not discoverable: %v", err)
+		if option.Default != "false" || len(option.ConflictsWith) != 0 || len(option.PresetValues) != 0 {
+			t.Fatalf("context must stay opt-in and compatible with reply triggers: %+v", option)
 		}
 	}
 	for _, query := range []string{"群聊补读", "recent discussion"} {

@@ -1817,7 +1817,7 @@ Choose the Agent approval, sandbox, or planning mode.
 
 ### `projects.agent.options.mode` — `codex`
 
-Choose the Codex approval and sandbox mode. Omitting the key keeps the suggest compatibility fallback. New projects use Full Access (yolo) without per-action approvals. These fresh generated configs retain macOS privacy rules.
+Choose the Codex approval and sandbox mode. Omitting the key keeps the suggest compatibility fallback; fresh generated configs explicitly set yolo.
 
 - Source: `toml`
 - Placement: `[projects.agent.options] (inside one [[projects]])`
@@ -3170,7 +3170,7 @@ Identify the bot application Agent in the platform tenant.
 
 ### `projects.platforms.options.allow_chat` — `feishu, lark`
 
-Restrict access to a comma-separated list of Feishu/Lark chat IDs; empty or '*' allows every chat. In mentions mode (dedicated single-project bot only, cannot be shared across projects using the same app_id), any group member can start tasks by mentioning the bot. Private access still follows allow_from.
+Restrict access to a comma-separated list of Feishu/Lark chat IDs; empty or '*' allows every chat.
 
 - Source: `toml`
 - Placement: `[projects.platforms.options] (inside one [[projects.platforms]])`
@@ -3181,36 +3181,20 @@ Restrict access to a comma-separated list of Feishu/Lark chat IDs; empty or '*' 
 - Default source: `builtin`
 - Takes effect: `restart`
 - Example: `allow_chat = "oc_chat_id"`
-- Preset `starter`: `mentions` — Respond to any group member's mention.
 
-### `projects.platforms.options.allow_from` — `dingtalk, discord, line, matrix, max, qq, qqbot, slack, telegram, webex, wecom, weibo, weixin, wps-xiezuo`
+### `projects.platforms.options.allow_from` — `dingtalk, discord, feishu, lark, line, matrix, max, qq, qqbot, slack, telegram, webex, wecom, weibo, weixin, wps-xiezuo`
 
 Restrict bot access to selected platform user IDs; empty or '*' allows every platform user.
 
 - Source: `toml`
 - Placement: `[projects.platforms.options] (inside one [[projects.platforms]])`
-- Scope: `platform` (`dingtalk, discord, line, matrix, max, qq, qqbot, slack, telegram, webex, wecom, weibo, weixin, wps-xiezuo`)
+- Scope: `platform` (`dingtalk, discord, feishu, lark, line, matrix, max, qq, qqbot, slack, telegram, webex, wecom, weibo, weixin, wps-xiezuo`)
 - Type: `string`
 - Requirement: `optional`
 - Default: `empty`
 - Default source: `builtin`
 - Takes effect: `restart`
 - Example: `allow_from = "user-id-1,user-id-2"`
-
-### `projects.platforms.options.allow_from` — `feishu, lark`
-
-Restrict bot access to selected platform user IDs; empty or '*' allows every platform user. New setups use the verified owner or a pending private pairing. A pending pairing grants no access.
-
-- Source: `toml`
-- Placement: `[projects.platforms.options] (inside one [[projects.platforms]])`
-- Scope: `platform` (`feishu, lark`)
-- Type: `string`
-- Requirement: `optional`
-- Default: `empty`
-- Default source: `builtin`
-- Takes effect: `restart`
-- Example: `allow_from = "user-id-1,user-id-2"`
-- Preset `starter`: `pair` — Await owner verification.
 
 ### `projects.platforms.options.api_base` — `max`
 
@@ -3853,7 +3837,6 @@ On first participation, read bounded recent group discussion as untrusted backgr
 - Default source: `builtin`
 - Takes effect: `restart`
 - Example: `group_context = true`
-- Preset `starter`: `true` — Read recent discussion on a group mention.
 
 ### `projects.platforms.options.group_context_include_peer_bots` — `feishu, lark`
 
@@ -3920,7 +3903,7 @@ Initial catch-up window before the first trigger in an Agent conversation. Later
 
 ### `projects.platforms.options.group_only` — `feishu, lark`
 
-Accept Feishu messages only from group chats. Cannot be combined with pending private pairing (allow_from = "pair" / "pair:...").
+Accept Feishu messages only from group chats.
 
 - Source: `toml`
 - Placement: `[projects.platforms.options] (inside one [[projects.platforms]])`
@@ -3959,7 +3942,7 @@ Reply to every group message without an explicit bot mention, unless a non-empty
 - Default source: `builtin`
 - Takes effect: `restart`
 - Example: `group_reply_all = false`
-- Preset `starter/recommended-feishu`: `false` — Wait for an explicit mention.
+- Preset `starter/recommended-feishu`: `true` — Answer group messages without an @mention; scope allow_from/allow_chat first.
 
 ### `projects.platforms.options.group_reply_all_chats` — `feishu, lark`
 

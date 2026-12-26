@@ -30,11 +30,10 @@ func (p *Platform) observeMessage(msg *larkim.EventMessage, sender *larkim.Event
 	userID := stringValue(sender.SenderId.OpenId)
 	chatID, chatType := stringValue(msg.ChatId), stringValue(msg.ChatType)
 	messageID := stringValue(msg.MessageId)
-	if userID == "" || chatID == "" || messageID == "" || !core.AllowList(p.effectiveAllowFrom(), userID) {
+	if userID == "" || chatID == "" || messageID == "" || !core.AllowList(p.allowFrom, userID) {
 		return nil
 	}
 	if (chatType != "group" && chatType != "p2p") || (chatType == "group" && !core.AllowList(p.allowChat, chatID)) ||
-		(chatType == "group" && p.groupMentions && p.isSharedTransport()) ||
 		(chatType == "p2p" && p.groupOnly) {
 		return nil
 	}
@@ -75,17 +74,8 @@ func (p *Platform) observeMessage(msg *larkim.EventMessage, sender *larkim.Event
 // observer failed. Successful consumers receive duplicates and must deduplicate.
 func (p *Platform) onSharedMessage(ctx context.Context, event *larkim.P2MessageReceiveV1) error {
 	var errs []error
-	var hint pairingHint
-	defer hint.send()
-	siblings := p.sharedGroup.allPlatforms()
-	for _, sibling := range siblings {
-		if sibling.pendingPairing() {
-			hint.sharedPending = true
-			break
-		}
-	}
-	for _, sibling := range siblings {
-		if err := sibling.receiveMessage(ctx, event, &hint); err != nil {
+	for _, sibling := range p.sharedGroup.allPlatforms() {
+		if err := sibling.onMessage(ctx, event); err != nil {
 			slog.Error("shared ws: onMessage error", "err", err)
 			errs = append(errs, err)
 		}

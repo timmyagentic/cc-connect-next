@@ -1,34 +1,44 @@
 package main
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
-	"time"
 	"unicode"
 
 	"github.com/BurntSushi/toml"
 	"github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
 )
 
 type feishuSetupTarget struct {
-	project, workDir, agent       string
-	appID, access, platform       string
-	first, configured, newProject bool
-	language                      core.Language
+	project    string
+	workDir    string
+	agent      string
+	appID      string
+	allowFrom  string
+	platform   string
+	configured bool
+	newProject bool
 }
 
-var projectChars = regexp.MustCompile(`[^a-zA-Z0-9_-]+`)
+type setupBot struct {
+	openID string
+	name   string
+}
 
-// Never put credentials in a project-local config.toml merely because it
-// exists. A recognized local Next installation still takes precedence.
+type setupBotLookup func(appID, appSecret, platformType string) setupBot
+
+var (
+	feishuProjectNameChars = regexp.MustCompile(`[^a-zA-Z0-9_-]+`)
+	feishuAppLinkIDPattern = regexp.MustCompile(`^cli_[A-Za-z0-9]+$`)
+)
+
+// feishuConfigPath avoids writing bot credentials into an unrelated
+// project-local config.toml while keeping recognized local Next configs.
 func feishuConfigPath(explicit string) (string, error) {
 	if explicit != "" {
 		return filepath.Abs(explicit)
@@ -52,28 +62,45 @@ func feishuConfigPath(explicit string) (string, error) {
 	return path, nil
 }
 
-// Resolve the intended project before creating a bot.
+func checkProjectDirectory(dir string) error {
+	home, _ := os.UserHomeDir()
+	if dir == "" || !filepath.IsAbs(dir) || filepath.Dir(dir) == dir || (home != "" && filepath.Clean(dir) == filepath.Clean(home)) {
+		return errors.New("open the project directory first, then run cc-connect-next feishu setup")
+	}
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		return fmt.Errorf("project directory does not exist: %s", dir)
+	}
+	return nil
+}
+
+// planFeishuSetup resolves the target project and Feishu/Lark platform slot
+// before starting QR registration or modifying config.toml.
 func planFeishuSetup(path, project, workDir string, index int) (feishuSetupTarget, error) {
-	t := feishuSetupTarget{project: strings.TrimSpace(project), workDir: workDir, agent: config.StarterAgentType, newProject: true}
+	t := feishuSetupTarget{
+		project:    strings.TrimSpace(project),
+		workDir:    workDir,
+		agent:      config.StarterAgentType,
+		newProject: true,
+	}
 	if index < 0 {
 		return t, errors.New("invalid platform index")
 	}
+
 	var cfg config.Config
 	data, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return t, err
 	}
 	if err == nil && !config.IsUnusedFeishuStarter(string(data)) {
-		if err = toml.Unmarshal(data, &cfg); err != nil {
+		if err := toml.Unmarshal(data, &cfg); err != nil {
 			return t, fmt.Errorf("read existing configuration: %w", err)
 		}
 	}
-	t.language = configLanguage(cfg.Language)
-	t.first = len(cfg.Projects) == 0
+
 	if t.project == "" {
 		switch len(cfg.Projects) {
 		case 0:
-			t.project = strings.Trim(projectChars.ReplaceAllString(filepath.Base(workDir), "-"), "-")
+			t.project = strings.Trim(feishuProjectNameChars.ReplaceAllString(filepath.Base(workDir), "-"), "-")
 			if t.project == "" {
 				t.project = config.StarterProjectName
 			}
@@ -81,26 +108,28 @@ func planFeishuSetup(path, project, workDir string, index int) (feishuSetupTarge
 			t.project = cfg.Projects[0].Name
 		default:
 			for _, proj := range cfg.Projects {
-				if proj.Agent.Options["work_dir"] == workDir {
+				wd, _ := proj.Agent.Options["work_dir"].(string)
+				if wd != "" && filepath.Clean(config.ExpandUserPath(wd)) == filepath.Clean(workDir) {
 					if t.project != "" {
-						return t, fmt.Errorf("multiple projects use this directory, select one with --project")
+						return t, errors.New("multiple projects use this directory; select one with --project")
 					}
 					t.project = proj.Name
 				}
 			}
 			if t.project == "" {
-				return t, fmt.Errorf("multiple projects, select one with --project")
+				return t, errors.New("multiple projects found; select one with --project")
 			}
 		}
 	}
+
 	for _, proj := range cfg.Projects {
 		if proj.Name != t.project {
 			continue
 		}
 		t.newProject = false
 		t.agent = proj.Agent.Type
-		if w, _ := proj.Agent.Options["work_dir"].(string); w != "" && w != config.PlaceholderWorkDir {
-			t.workDir = config.ExpandUserPath(w)
+		if wd, _ := proj.Agent.Options["work_dir"].(string); wd != "" && wd != config.PlaceholderWorkDir {
+			t.workDir = config.ExpandUserPath(wd)
 		}
 		n := 0
 		for _, p := range proj.Platforms {
@@ -113,208 +142,99 @@ func planFeishuSetup(path, project, workDir string, index int) (feishuSetupTarge
 			}
 			t.platform = p.Type
 			t.appID, _ = p.Options["app_id"].(string)
-			t.access, _ = p.Options["allow_from"].(string)
-			groupAccess, _ := p.Options["allow_chat"].(string)
+			t.allowFrom, _ = p.Options["allow_from"].(string)
 			t.configured = t.appID != "" && t.appID != config.PlaceholderFeishuAppID
-			t.first = len(cfg.Projects) == 1 && len(proj.Platforms) == 1 && t.agent == config.StarterAgentType && groupAccess == "mentions"
 		}
 		if index > max(n, 1) {
 			return t, errors.New("platform index out of range")
 		}
+		break
 	}
-	if t.newProject && len(config.FindStarterPlaceholders(&cfg)) > 0 {
-		return t, fmt.Errorf("finish the existing unconfigured project before adding %q", t.project)
-	}
-	if t.newProject && index > 1 {
-		return t, errors.New("platform index out of range")
+
+	if t.newProject {
+		if len(config.FindStarterPlaceholders(&cfg)) > 0 {
+			return t, fmt.Errorf("finish the existing unconfigured project before adding %q", t.project)
+		}
+		if index > 1 {
+			return t, errors.New("platform index out of range")
+		}
+		if err := checkProjectDirectory(t.workDir); err != nil {
+			return t, err
+		}
 	}
 	return t, nil
 }
 
-func checkFirstCodex(dir string) error {
-	if err := checkProjectDirectory(dir); err != nil {
-		return err
-	}
-	agent, err := core.CreateAgent(config.StarterAgentType, map[string]any{"work_dir": dir})
-	if err != nil {
-		return fmt.Errorf("check local Codex: %w", err)
-	}
-	defer agent.Stop()
-	info, ok := agent.(core.AgentDoctorInfo)
-	if !ok {
-		return fmt.Errorf("cannot identify the local Codex CLI")
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	// Match startup's default without changing process-wide privacy settings.
-	var cfg struct {
-		MacOSPrivacy config.MacOSPrivacyConfig `toml:"macos_privacy"`
-	}
-	if _, err := toml.DecodeFile(config.ConfigPath, &cfg); err != nil && !os.IsNotExist(err) {
-		return fmt.Errorf("check setup configuration: %w", err)
-	}
-	if cfg.MacOSPrivacy.Enabled == nil || *cfg.MacOSPrivacy.Enabled {
-		if checker, ok := agent.(interface{ CheckSetupCompatibility(context.Context) error }); ok {
-			if err := checker.CheckSetupCompatibility(ctx); err != nil {
-				return fmt.Errorf("Codex setup: %w", err)
-			}
-		}
-	}
-	cmd := exec.CommandContext(ctx, info.CLIBinaryName(), "login", "status")
-	cmd.Dir = dir
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("Codex is not signed in or unavailable. Sign in locally, then retry: %w", err)
-	}
-	return nil
-}
-
-func checkProjectDirectory(dir string) error {
-	home, _ := os.UserHomeDir()
-	if dir == "" || !filepath.IsAbs(dir) || filepath.Dir(dir) == dir || filepath.Clean(dir) == filepath.Clean(home) {
-		return errors.New("open the project directory first, then run cc-connect-next feishu setup")
-	}
-	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
-		return fmt.Errorf("project directory does not exist: %s", dir)
-	}
-	return nil
-}
-
-// Only trust a registration user distinct from the verified bot identity.
-// Credential-only bindings, missing IDs and failed lookups use a DM challenge.
+// verifiedRegistrationOwner trusts an onboarding owner open_id only when it is
+// a valid user open_id and proven distinct from the bot's own open_id.
 func verifiedRegistrationOwner(result registrationFlowResult, info setupBot) string {
-	if !config.IsFeishuOwner(result.OwnerOpenID) {
+	owner := strings.TrimSpace(result.OwnerOpenID)
+	bot := strings.TrimSpace(info.openID)
+	if !config.IsFeishuOwner(owner) || !config.IsFeishuOwner(bot) || strings.EqualFold(bot, owner) {
 		return ""
 	}
-	bot := info.openID
-	if !config.IsFeishuOwner(bot) || strings.EqualFold(bot, result.OwnerOpenID) {
-		return ""
-	}
-	return result.OwnerOpenID
+	return owner
 }
 
-// The running daemon may accept a claim while a separate setup process
-// rotates it. Serialize both operations without holding the runtime lock.
-func lockFeishuSetup() (*InstanceLock, error) {
-	return AcquireInstanceLock(config.ConfigPath + ".feishu")
-}
-
-type feishuInstallOptions struct {
-	index                                                int
-	createOnly, protectExisting, skipProfile, mergeOwner bool
-}
-
-func saveFeishuSetup(t feishuSetupTarget, credentials registrationFlowResult, opt feishuInstallOptions) (*config.FeishuCredentialUpdateResult, error) {
-	if t.project == "" || strings.TrimSpace(credentials.AppID) == "" || strings.TrimSpace(credentials.AppSecret) == "" {
-		return nil, errors.New("missing project or bot credentials")
-	}
-	if credentials.Platform == "" {
-		credentials.Platform = "feishu"
-	}
-	if credentials.Platform != "feishu" && credentials.Platform != "lark" {
-		return nil, errors.New("invalid platform type")
-	}
-	if t.newProject && t.agent == config.StarterAgentType {
-		if err := checkProjectDirectory(t.workDir); err != nil {
-			return nil, err
-		}
-	}
-	if t.first {
-		if err := os.MkdirAll(filepath.Dir(config.ConfigPath), 0700); err != nil {
-			return nil, err
-		}
-	}
-	guard, err := lockFeishuSetup()
-	if err != nil {
-		return nil, err
-	}
-	defer guard.Release()
-	return config.ConfigureFeishuProject(config.EnsureProjectWithFeishuOptions{
-		ProjectName: t.project, PlatformType: credentials.Platform, AgentType: t.agent, WorkDir: t.workDir,
-		CreateOnly: opt.createOnly || t.newProject, SkipProfile: opt.skipProfile,
-	}, config.FeishuCredentialUpdateOptions{
-		ProjectName: t.project, PlatformIndex: opt.index, PlatformType: credentials.Platform,
-		AppID: credentials.AppID, AppSecret: credentials.AppSecret, OwnerOpenID: credentials.OwnerOpenID,
-		WorkDir: t.workDir, ProtectExisting: opt.protectExisting, PairOwner: true, SetAllowFromEmpty: opt.mergeOwner,
-	})
-}
-
-func saveWebFeishuSetup(req core.FeishuSetupSaveRequest, lookup setupBotLookup) (core.FeishuSetupResult, error) {
-	t, err := planFeishuSetup(config.ConfigPath, req.ProjectName, strings.TrimSpace(req.WorkDir), 0)
-	if err != nil {
-		return core.FeishuSetupResult{}, err
-	}
-	if req.CreateOnly && !t.newProject {
-		return core.FeishuSetupResult{}, fmt.Errorf("project %q already exists", t.project)
-	}
-	if t.configured {
-		return core.FeishuSetupResult{}, errors.New("project already has a configured bot")
-	}
-	if t.newProject && req.AgentType != "" {
-		t.agent = req.AgentType
-	}
-	r := registrationFlowResult{AppID: req.AppID, AppSecret: req.AppSecret, OwnerOpenID: req.OwnerOpenID, Platform: req.PlatformType}
-	bot := lookup(r.AppID, r.AppSecret, r.Platform)
-	r.OwnerOpenID = verifiedRegistrationOwner(r, bot)
-	t.appID, t.platform = r.AppID, r.Platform
-	saved, err := saveFeishuSetup(t, r, feishuInstallOptions{createOnly: req.CreateOnly, protectExisting: true})
-	if err != nil {
-		return core.FeishuSetupResult{}, err
-	}
-	return setupReceipt(t, bot, saved.PairingCode), nil
-}
-
-type setupBot struct{ openID, name string }
-type setupBotLookup func(string, string, string) setupBot
-
-var setupAppID = regexp.MustCompile(`^cli_[A-Za-z0-9]+$`)
-
-// Keep all credentials, especially the one-time challenge, out of AppLinks.
-func setupReceipt(t feishuSetupTarget, bot setupBot, code string) core.FeishuSetupResult {
-	name := strings.Map(func(r rune) rune {
+func sanitizeBotName(raw string) string {
+	cleaned := strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
 			return -1
 		}
 		return r
-	}, bot.name)
-	result := core.FeishuSetupResult{BotName: strings.Join(strings.Fields(name), " "), PairingCode: code}
-	if setupAppID.MatchString(t.appID) {
-		host := "applink.feishu.cn"
-		if t.platform == "lark" {
-			host = "applink.larksuite.com"
-		}
-		result.BotURL = "https://" + host + "/client/bot/open?appId=" + t.appID
-	}
-	return result
+	}, raw)
+	return strings.Join(strings.Fields(cleaned), " ")
 }
 
-func printSetupBot(out io.Writer, i *core.I18n, r core.FeishuSetupResult) {
-	if r.BotName != "" {
-		fmt.Fprintln(out, i.Tf(core.MsgFeishuSetupName, r.BotName))
+func botAppLink(appID, platform string) string {
+	if !feishuAppLinkIDPattern.MatchString(appID) {
+		return ""
 	}
-	if r.BotURL != "" {
-		fmt.Fprintln(out, i.Tf(core.MsgFeishuSetupOpen, r.BotURL))
+	host := "applink.feishu.cn"
+	if platform == "lark" {
+		host = "applink.larksuite.com"
 	}
+	return "https://" + host + "/client/bot/open?appId=" + appID
 }
 
-func finishFeishuSetup(out io.Writer, t feishuSetupTarget, r core.FeishuSetupResult, start func(string, string) error) error {
-	i := core.NewI18n(t.language)
-	var startErr error
-	if t.first {
-		startErr = start(config.ConfigPath, t.project)
-		if startErr == nil {
-			fmt.Fprintln(out, i.Tf(core.MsgFeishuSetupReady, t.project))
-		} else {
-			fmt.Fprintln(out, i.T(core.MsgFeishuSetupSaved))
-		}
+func printFeishuSetupReceipt(out io.Writer, configPath, project, appID, platform string, bot setupBot, allowFrom string, existing, rebound bool) {
+	if existing {
+		fmt.Fprintf(out, "Project %q is already connected to Feishu/Lark (%s).\n", project, appID)
 	} else {
-		fmt.Fprintln(out, i.T(core.MsgFeishuSetupSaved))
+		fmt.Fprintf(out, "✅ Feishu/Lark bot saved for project %q (%s)\n", project, appID)
 	}
-	printSetupBot(out, i, r)
-	if r.PairingCode != "" {
-		fmt.Fprintln(out, i.Tf(core.MsgFeishuSetupPair, r.PairingCode))
+	fmt.Fprintf(out, "   Config:   %s\n", configPath)
+	fmt.Fprintf(out, "   Platform: %s\n", platform)
+	if name := sanitizeBotName(bot.name); name != "" {
+		fmt.Fprintf(out, "   Bot:      %s\n", name)
 	}
-	if startErr != nil {
-		return startErr
+	if link := botAppLink(appID, platform); link != "" {
+		fmt.Fprintf(out, "   Open DM:  %s\n", link)
 	}
-	return nil
+	if allowFrom != "" {
+		fmt.Fprintf(out, "   allow_from: %s\n", allowFrom)
+	}
+	fmt.Fprintln(out)
+
+	switch {
+	case allowFrom == config.PlaceholderFeishuAllowFrom:
+		fmt.Fprintln(out, "⚠️  Owner identity could not be verified automatically; access stays closed until you bind your open_id.")
+		fmt.Fprintf(out, "   Edit %s and set allow_from = \"ou_...\" to your Feishu/Lark open_id before starting.\n", configPath)
+	case rebound && allowFrom != "":
+		fmt.Fprintln(out, "ℹ️  Feishu open_id values are scoped per app. Verify allow_from matches your open_id for this bot before restarting.")
+	case config.IsFeishuOwner(allowFrom):
+		fmt.Fprintf(out, "🔒 Private chat access is limited to %s.\n", allowFrom)
+	}
+	fmt.Fprintln(out)
+	if rebound {
+		fmt.Fprintln(out, "Next steps:")
+		fmt.Fprintf(out, "   1. Restart your service after active tasks finish: cc-connect-next daemon restart\n")
+		fmt.Fprintf(out, "      Or run in the foreground: cc-connect-next --config %q\n", configPath)
+		fmt.Fprintln(out, "   2. Open the bot private chat above and send your first message.")
+	} else {
+		fmt.Fprintln(out, "Next steps:")
+		fmt.Fprintf(out, "   1. Start foreground test: cc-connect-next --config %q\n", configPath)
+		fmt.Fprintf(out, "      Or install background service: cc-connect-next daemon install --config %q\n", configPath)
+		fmt.Fprintln(out, "   2. Open the bot private chat above and send your first private message.")
+	}
 }

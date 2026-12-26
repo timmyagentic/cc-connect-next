@@ -1,8 +1,8 @@
 package config
 
 import (
-	"crypto/sha256"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 )
@@ -18,86 +18,105 @@ const (
 	PlaceholderWorkDir         = "/path/to/your/project"
 	PlaceholderFeishuAppID     = "your-feishu-app-id"
 	PlaceholderFeishuAppSecret = "your-feishu-app-secret"
+	PlaceholderFeishuAllowFrom = "your-feishu-open-id"
 )
 
 // starterPlaceholderFixes maps every value the template asks the user to
 // replace to the next step that replaces it.
 var starterPlaceholderFixes = map[string]string{
-	PlaceholderWorkDir:         "run `cc-connect-next feishu setup` from the project directory",
+	PlaceholderWorkDir:         "set it to the absolute path of the project the agent should work in",
 	PlaceholderFeishuAppID:     "run `cc-connect-next feishu setup` to create the app and write both credentials, or paste the App ID from https://open.feishu.cn",
 	PlaceholderFeishuAppSecret: "run `cc-connect-next feishu setup` to create the app and write both credentials, or paste the App Secret from https://open.feishu.cn",
+	PlaceholderFeishuAllowFrom: "set allow_from to your Feishu/Lark open_id (ou_...) so only you can message the bot",
 }
 
-// IsUnusedFeishuStarter recognizes our own untouched, unbound templates.
-// Replace the old reply-all default only on an untouched template.
-// Never treat explicitly edited options as replaceable defaults.
+var feishuOwnerIDPattern = regexp.MustCompile(`^ou_[A-Za-z0-9_-]+$`)
+
+// IsFeishuOwner reports whether id is a valid single Feishu/Lark user open_id.
+func IsFeishuOwner(id string) bool {
+	return feishuOwnerIDPattern.MatchString(strings.TrimSpace(id))
+}
+
+// IsUnusedFeishuStarter reports whether raw is an untouched StarterConfigTOML
+// file so first-use setup can replace it cleanly without leaving a stray
+// placeholder project behind.
 func IsUnusedFeishuStarter(raw string) bool {
-	raw = strings.ReplaceAll(raw, "\r\n", "\n")
-	if !strings.Contains(raw, PlaceholderFeishuAppID) || !strings.Contains(raw, PlaceholderFeishuAppSecret) {
-		return false
-	}
-	if raw == StarterConfigTOML() {
-		return true
-	}
-	const v037 = "5c0da0d8d2ca9e402d88cd9f8e41683487ad94828da0210947689f7077e76f35"
-	return fmt.Sprintf("%x", sha256.Sum256([]byte(raw))) == v037
+	return strings.ReplaceAll(raw, "\r\n", "\n") == StarterConfigTOML()
 }
 
-// StarterConfigTOML and new projects created by the CLI and Web share one
-// template. The pending identity never matches a real Feishu sender.
+// StarterConfigTOML renders the configuration written on first run.
+//
+// The Feishu-shaped tables are generated from RecommendedFeishuProfile rather
+// than spelled out again here: the template a new user gets and the profile
+// `feishu setup` offers are the same recommendation, so they must not be able
+// to disagree. Credentials and the work directory are the only placeholders
+// the startup preflight refuses to run with. The agent and its backend are
+// usable defaults: Codex app-server over stdio so the default busy-message
+// policy can actually use native turn/steer.
 func StarterConfigTOML() string {
-	return `# Run cc-connect-next feishu setup from your project directory.
-# In groups, any member can mention the bot to start a task with recent context.
+	settings := RecommendedFeishuProfile(StarterAgentType)
+
+	var b strings.Builder
+	b.WriteString(`# cc-connect-next configuration
+# Docs: https://github.com/timmyagentic/cc-connect-next
+#
+# Values marked REPLACE below are placeholders. cc-connect-next refuses to
+# start while any of them is still in place, so a half-edited config fails
+# immediately instead of reporting "running" with no platform connected.
+
+[log]
+level = "info"
 
 [queue]
 busy_message_mode = "steer"
 
-` + starterProjectTOML(StarterProjectName, PlaceholderWorkDir, "feishu", true)
-}
-
-func starterProjectTOML(name, dir, platform string, recommended bool) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, `[[projects]]
-name = %s
+[[projects]]
+name = "` + StarterProjectName + `"
 
 [projects.agent]
-type = "codex"
+type = "` + StarterAgentType + `"   # "claudecode", "codex", "cursor", "gemini", "qoder", "opencode", or "iflow"
 
 [projects.agent.options]
-work_dir = %s
-mode = "yolo"
-backend = "app_server"
-app_server_url = "stdio"
-`, quoteTomlString(name), quoteTomlString(dir))
+work_dir = "` + PlaceholderWorkDir + `"   # REPLACE: absolute path of the project the agent works in
+mode = "yolo"                              # run without approval prompts or sandbox restrictions
+backend = "app_server"                    # native turn/steer and approval protocol support
+app_server_url = "stdio"                  # launch a local codex app-server subprocess
+# backend = "exec"                        # explicit opt-out: busy messages fall back to FIFO
 
-	var settings []RecommendedFeishuSetting
-	if recommended {
-		settings = RecommendedFeishuProfile(StarterAgentType)
-		writeStarterProfileTable(&b, settings, feishuProfileTableDisplay)
-		writeStarterProfileTable(&b, settings, feishuProfileTableReferences)
-	}
-	fmt.Fprintf(&b, `
+# The tables below are the recommended Feishu profile: a quoted answer card
+# that carries the final answer plus a compact status footer, clickable file
+# references, and a bot that answers its group without being @mentioned. They
+# are generated from the same definition ` + "`cc-connect-next feishu setup`" + `
+# applies, so the two cannot drift apart.
+`)
+
+	writeStarterProfileTable(&b, settings, feishuProfileTableDisplay)
+	writeStarterProfileTable(&b, settings, feishuProfileTableReferences)
+
+	b.WriteString(`
+# --- Choose at least one platform below ---
+
+# Feishu / Lark (WebSocket, no public IP needed)
 [[projects.platforms]]
-type = %s
+type = "feishu"
+`)
 
+	b.WriteString(`
 [projects.platforms.options]
-app_id = %s
-app_secret = %s
-`, quoteTomlString(platform), quoteTomlString(PlaceholderFeishuAppID), quoteTomlString(PlaceholderFeishuAppSecret))
-	b.WriteString(strings.Join(starterPlatformSettings(!recommended), "\n") + "\n")
-	return b.String()
-}
+app_id = "` + PlaceholderFeishuAppID + `"           # REPLACE: see ` + "`cc-connect-next feishu setup`" + `
+app_secret = "` + PlaceholderFeishuAppSecret + `"   # REPLACE: see ` + "`cc-connect-next feishu setup`" + `
+`)
+	writeStarterProfileSettings(&b, settings, feishuProfileTablePlatform)
+	b.WriteString(`# group_reply_all answers every group message without an @mention. Scope who
+# may drive the agent before using it in a shared group:
+# allow_from = "ou_your_feishu_open_id"
+# allow_chat = "oc_your_group_chat_id"
 
-func starterPlatformSettings(skipProfile bool) []string {
-	lines := []string{`allow_from = "pair"`, `allow_chat = "mentions"`, "group_context = true"}
-	if !skipProfile {
-		for _, s := range RecommendedFeishuProfile(StarterAgentType) {
-			if s.Table == feishuProfileTablePlatform {
-				lines = append(lines, s.Key+" = "+s.Value)
-			}
-		}
-	}
-	return lines
+# For more platforms (DingTalk, Telegram, Slack, Discord, LINE, WeChat Work)
+# see: https://github.com/timmyagentic/cc-connect-next/blob/main/config.example.toml
+`)
+
+	return b.String()
 }
 
 // writeStarterProfileTable writes one profile table, header included.

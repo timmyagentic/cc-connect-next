@@ -596,19 +596,8 @@ const (
 	MsgUpgradeInstalledUnverified MsgKey = "upgrade_installed_unverified"
 	MsgUpgradeDevBuild            MsgKey = "upgrade_dev_build"
 
-	MsgWebNotSupported    MsgKey = "web_not_supported"
-	MsgWebNotEnabled      MsgKey = "web_not_enabled"
-	MsgPairGuide          MsgKey = "pair_guide"
-	MsgPairRetry          MsgKey = "pair_retry"
-	MsgPairDone           MsgKey = "pair_done"
-	MsgFeishuSetupProject MsgKey = "feishu_setup_project"
-	MsgFeishuSetupReady   MsgKey = "feishu_setup_ready"
-	MsgFeishuSetupSaved   MsgKey = "feishu_setup_saved"
-	MsgFeishuSetupExists  MsgKey = "feishu_setup_exists"
-	MsgFeishuSetupName    MsgKey = "feishu_setup_name"
-	MsgFeishuSetupOpen    MsgKey = "feishu_setup_open"
-	MsgFeishuSetupPair    MsgKey = "feishu_setup_pair"
-
+	MsgWebNotSupported MsgKey = "web_not_supported"
+	MsgWebNotEnabled   MsgKey = "web_not_enabled"
 	MsgWebSetupSuccess MsgKey = "web_setup_success"
 	MsgWebNeedRestart  MsgKey = "web_need_restart"
 	MsgWebStatus       MsgKey = "web_status"
@@ -4241,76 +4230,6 @@ var messages = map[MsgKey]map[Language]string{
 		LangTraditionalChinese: "ℹ️ Web 管理後台未啟用。\n\n使用 `/web setup` 設定並啟用。",
 		LangJapanese:           "ℹ️ Web管理画面は有効になっていません。\n\n`/web setup` で設定して有効にしてください。",
 		LangSpanish:            "ℹ️ La administración web no está habilitada.\n\nUsa `/web setup` para configurarla.",
-	},
-	MsgPairGuide: {
-		LangEnglish:            "Pairing is required. Start your private message with the pairing code shown on your computer, a space, then your task. To find the code, rerun cc-connect-next feishu setup in the original project.",
-		LangChinese:            "还没配对。请先输入电脑上显示的配对码，空一格再写任务。找不到码时，在原项目目录重跑 cc-connect-next feishu setup。",
-		LangTraditionalChinese: "尚未配對。請先輸入電腦上顯示的配對碼，空一格再寫任務。找不到碼時，在原專案目錄重新執行 cc-connect-next feishu setup。",
-		LangJapanese:           "未ペアリングです。パソコンに表示されたコード、空白、依頼内容の順に送ってください。コードが見つからない場合は元のプロジェクトで cc-connect-next feishu setup を再実行してください。",
-		LangSpanish:            "Falta vincular el bot. Envía el código que aparece en tu ordenador, un espacio y tu tarea. Para recuperar el código, vuelve a ejecutar cc-connect-next feishu setup en el proyecto original.",
-	},
-	MsgPairRetry: {
-		LangEnglish:            "Pairing failed. Check the code or run cc-connect-next feishu setup again in the original project. Send the code first, a space, then your task.",
-		LangChinese:            "配对未成功。请核对配对码，或回到原项目目录重跑 cc-connect-next feishu setup。把码放在消息开头，空一格再写任务。",
-		LangTraditionalChinese: "配對未成功。請核對配對碼，或回到原專案目錄重新執行 cc-connect-next feishu setup。先輸入配對碼，空一格再寫任務。",
-		LangJapanese:           "ペアリングできません。コードを確認するか、元のプロジェクトで cc-connect-next feishu setup を再実行し、コード、空白、依頼内容の順に送ってください。",
-		LangSpanish:            "No se pudo vincular el bot. Comprueba el código o vuelve a ejecutar cc-connect-next feishu setup en el proyecto original. Envía el código, un espacio y tu tarea.",
-	},
-	MsgPairDone: {
-		LangEnglish:            "Paired. Send your first task here.",
-		LangChinese:            "已配对，直接把第一件事发给我吧。",
-		LangTraditionalChinese: "已配對，直接告訴我第一個任務吧。",
-		LangJapanese:           "ペアリングしました。最初の依頼を送ってください。",
-		LangSpanish:            "Bot vinculado. Envía aquí tu primera tarea.",
-	},
-	MsgFeishuSetupProject: {
-		LangEnglish:            "Connecting local Codex in %s. Anyone who mentions the bot in a group can start a task. Recent discussion goes to the model. Full Access allows commands, file changes and network access without approval.",
-		LangChinese:            "将连接本机 Codex 项目 %s。入群后，任何群成员 @ 机器人都能发起任务，近期讨论会随问题发给模型。 Full Access 模式下，执行命令、修改文件和联网无需逐项审批。",
-		LangTraditionalChinese: "將連接本機 Codex 專案 %s。加入群組後，任何成員 @ 機器人都能發起任務，近期討論會隨問題傳給模型。 Full Access 模式下，執行命令、修改檔案和連網無需逐項核准。",
-		LangJapanese:           "ローカルの Codex プロジェクト %s を接続します。グループの全員がメンションで依頼でき、最近の会話がモデルに送信されます。 Full Access ではコマンド実行、ファイル変更、ネットワーク利用に個別の承認は不要です。",
-		LangSpanish:            "Conectando Codex en %s. Cualquier miembro del grupo puede iniciar tareas mencionando al bot. Se enviará la conversación reciente al modelo. Full Access permite ejecutar comandos, modificar archivos y usar la red sin aprobación individual.",
-	},
-	MsgFeishuSetupReady: {
-		LangEnglish:            "Background connection ready for %s.",
-		LangChinese:            "后台已连接 %s。",
-		LangTraditionalChinese: "背景服務已連接 %s。",
-		LangJapanese:           "バックグラウンドで %s に接続しました。",
-		LangSpanish:            "Conexión en segundo plano con %s lista.",
-	},
-	MsgFeishuSetupSaved: {
-		LangEnglish:            "Saved the bot. If it is not running, start the service or restart it after current tasks finish.",
-		LangChinese:            "机器人已保存。若尚未连接，请启动服务，或等当前任务结束后重启服务。",
-		LangTraditionalChinese: "機器人已儲存。若尚未連接，請啟動服務，或等待目前任務結束後重新啟動服務。",
-		LangJapanese:           "ボットを保存しました。未接続の場合は、サービスを起動するか実行中のタスクが終わってから再起動してください。",
-		LangSpanish:            "Bot guardado. Si no está conectado, inicia el servicio o reinícialo cuando terminen las tareas actuales.",
-	},
-	MsgFeishuSetupExists: {
-		LangEnglish:            "Kept the existing bot for %s.",
-		LangChinese:            "已保留 %s 的现有机器人。",
-		LangTraditionalChinese: "已保留 %s 的現有機器人。",
-		LangJapanese:           "%s の既存のボットを維持しました。",
-		LangSpanish:            "Se conservó el bot existente para %s.",
-	},
-	MsgFeishuSetupName: {
-		LangEnglish:            "Bot: %s",
-		LangChinese:            "机器人「%s」",
-		LangTraditionalChinese: "機器人「%s」",
-		LangJapanese:           "ボット「%s」",
-		LangSpanish:            "Bot: %s",
-	},
-	MsgFeishuSetupOpen: {
-		LangEnglish:            "Open the bot chat: %s",
-		LangChinese:            "打开机器人私聊  %s",
-		LangTraditionalChinese: "開啟機器人私訊  %s",
-		LangJapanese:           "ボットのチャットを開く  %s",
-		LangSpanish:            "Abrir el chat del bot: %s",
-	},
-	MsgFeishuSetupPair: {
-		LangEnglish:            "Send the line below privately. Replace the question with your own. Only share the code with this bot. It expires 15 minutes after issue. Repeat setup to show a valid code.\n%s How do I run this project?",
-		LangChinese:            "请把下一行私发给机器人，可以换成自己的问题。配对码自生成起 15 分钟内有效，请勿转发。重跑接入命令可重新查看，过期后会自动换新。\n%s 这个项目怎么启动？",
-		LangTraditionalChinese: "請將下一行私訊給機器人，可換成自己的問題。配對碼自產生起 15 分鐘內有效，請勿轉發。重新執行接入命令可查看有效的配對碼。\n%s 這個專案怎麼啟動？",
-		LangJapanese:           "次の行をボットに DM してください。質問は変更できます。コードは発行から 15 分間有効です。共有せず、必要ならセットアップを再実行してください。\n%s このプロジェクトを起動するには？",
-		LangSpanish:            "Envía la línea siguiente al bot en privado. Puedes cambiar la pregunta. No compartas el código. Caduca a los 15 minutos de su emisión. Repite la configuración para ver un código válido.\n%s ¿Cómo inicio este proyecto?",
 	},
 	MsgWebSetupSuccess: {
 		LangEnglish: "✅ Web admin configured!\n\n" +

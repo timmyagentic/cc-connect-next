@@ -7,39 +7,13 @@ import (
 	"runtime"
 )
 
-const desktopCodexLayout = "Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"
-
-var desktopApplications = []string{"/Applications/ChatGPT.app", "/Applications/Codex.app"}
-
 // An empty command enables discovery. Explicit commands (including "codex")
 // must resolve as configured; a typo must not select a different installation.
 func resolveCodexExecutable(command string) (string, error) {
-	path, err := findCodexExecutable(command, runtime.GOOS, desktopApplications)
-	if err != nil || runtime.GOOS != "darwin" {
-		return path, err
-	}
-	return desktopExecutablePath(path, desktopApplications), nil
-}
-
-// The desktop app can also expose its bin/codex shell launcher on PATH.
-// Verify and launch the same bundled executable as direct desktop discovery.
-func desktopExecutablePath(path string, apps []string) string {
-	resolved, err := filepath.EvalSymlinks(path)
-	if err != nil {
-		return path
-	}
-	for _, app := range apps {
-		bin := filepath.Join(app, desktopCodexLayout)
-		if resolved == bin {
-			return bin
-		}
-		if resolved == filepath.Join(app, "Contents/Resources/codex-cli/bin/codex") {
-			if _, err := exec.LookPath(bin); err == nil {
-				return bin
-			}
-		}
-	}
-	return path
+	return findCodexExecutable(command, runtime.GOOS, []string{
+		"/Applications/ChatGPT.app",
+		"/Applications/Codex.app",
+	})
 }
 
 func findCodexExecutable(command, goos string, applications []string) (string, error) {
@@ -56,7 +30,10 @@ func findCodexExecutable(command, goos string, applications []string) (string, e
 		return "", err
 	}
 	for _, application := range applications {
-		for _, layout := range []string{desktopCodexLayout, "Contents/Resources/codex"} {
+		for _, layout := range []string{
+			"Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex",
+			"Contents/Resources/codex",
+		} {
 			if path, err := exec.LookPath(filepath.Join(application, layout)); err == nil {
 				return path, nil
 			}

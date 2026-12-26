@@ -4,12 +4,10 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Loader2, CheckCircle2, XCircle, RefreshCw, Smartphone, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui';
 import {
-  setupFeishuBegin, setupFeishuPoll, setupFeishuSave, type FeishuChat,
+  setupFeishuBegin, setupFeishuPoll, setupFeishuSave,
   setupWeixinBegin, setupWeixinPoll, setupWeixinSave,
 } from '@/api/setup';
 import { restartSystem } from '@/api/status';
-import FeishuFirstTask from './FeishuFirstTask';
-import { botChatUrl } from './projectSetup';
 
 type PlatformKind = 'feishu' | 'lark' | 'weixin';
 type Phase = 'idle' | 'loading' | 'scanning' | 'scanned' | 'completed' | 'expired' | 'denied' | 'error' | 'saving';
@@ -19,18 +17,15 @@ interface Props {
   projectName: string;
   workDir?: string;
   agentType?: string;
-  createOnly?: boolean;
   onComplete: () => void;
   onCancel: () => void;
 }
 
-export default function PlatformSetupQR({ platformType, projectName, workDir, agentType, createOnly, onComplete, onCancel }: Props) {
+export default function PlatformSetupQR({ platformType, projectName, workDir, agentType, onComplete, onCancel }: Props) {
   const { t } = useTranslation();
   const [phase, setPhase] = useState<Phase>('idle');
   const [qrUrl, setQrUrl] = useState('');
   const [error, setError] = useState('');
-  const [chat, setChat] = useState<FeishuChat>();
-  const [restart, setRestart] = useState<'idle' | 'sending' | 'requested'>('idle');
   const cancelledRef = useRef(false);
   const pollingRef = useRef(false);
 
@@ -51,10 +46,7 @@ export default function PlatformSetupQR({ platformType, projectName, workDir, ag
     cancelledRef.current = false;
     pollingRef.current = false;
     try {
-      const res = await setupFeishuBegin(createOnly && agentType === 'codex' && workDir
-        ? { work_dir: workDir, agent_type: 'codex' }
-        : undefined);
-      if (cancelledRef.current) return;
+      const res = await setupFeishuBegin();
       feishuRef.current = {
         deviceCode: res.device_code,
         baseUrl: '',
@@ -67,14 +59,7 @@ export default function PlatformSetupQR({ platformType, projectName, workDir, ag
       setError(e?.message || String(e));
       setPhase('error');
     }
-  }, [projectName, workDir, agentType, createOnly]);
-
-  // Creating a project already starts with an explicit "Connect Feishu" action.
-  useEffect(() => {
-    if (!isFeishu || !createOnly) return;
-    const timer = window.setTimeout(startFeishuFlow, 0);
-    return () => window.clearTimeout(timer);
-  }, [isFeishu, createOnly, startFeishuFlow]);
+  }, []);
 
   const pollFeishu = useCallback(async () => {
     if (pollingRef.current) return;
@@ -89,9 +74,9 @@ export default function PlatformSetupQR({ platformType, projectName, workDir, ag
           if (res.slow_down) feishuRef.current.interval += 5;
 
           switch (res.status) {
-            case 'completed': {
+            case 'completed':
               setPhase('saving');
-              const saved = await setupFeishuSave({
+              await setupFeishuSave({
                 project: projectName,
                 app_id: res.app_id!,
                 app_secret: res.app_secret!,
@@ -99,18 +84,10 @@ export default function PlatformSetupQR({ platformType, projectName, workDir, ag
                 owner_open_id: res.owner_open_id,
                 work_dir: workDir,
                 agent_type: agentType,
-                create_only: createOnly,
-              });
-              if (cancelledRef.current) return;
-              setChat({
-                bot_name: saved.bot_name,
-                bot_url: botChatUrl(saved.bot_url, res.app_id),
-                pairing_code: saved.pairing_code,
               });
               setPhase('completed');
               pollingRef.current = false;
               return;
-            }
             case 'denied':
               setPhase('denied');
               pollingRef.current = false;
@@ -137,7 +114,7 @@ export default function PlatformSetupQR({ platformType, projectName, workDir, ag
       pollingRef.current = false;
     };
     poll();
-  }, [projectName, workDir, agentType, createOnly]);
+  }, [projectName]);
 
   const startWeixinFlow = useCallback(async () => {
     setPhase('loading');
@@ -220,7 +197,7 @@ export default function PlatformSetupQR({ platformType, projectName, workDir, ag
 
   return (
     <div className="flex flex-col items-center gap-4 py-4">
-      {phase === 'idle' && !(isFeishu && createOnly) && (
+      {phase === 'idle' && (
         <>
           <Smartphone size={48} className="text-gray-400" />
           <p className="text-sm text-gray-600 dark:text-gray-400 text-center">
@@ -273,37 +250,40 @@ export default function PlatformSetupQR({ platformType, projectName, workDir, ag
       )}
 
       {phase === 'completed' && (
-        <div className="flex w-full max-h-[calc(100dvh-9rem)] flex-col items-center gap-3 overflow-y-auto py-2">
-          <CheckCircle2 size={34} className="text-green-500" />
-          <p className="text-sm font-medium text-green-700 dark:text-green-400" role="status">
-            {isFeishu ? t('setup.feishuSaved') : t('setup.completed')}
+        <div className="flex flex-col items-center gap-3 py-4">
+          <CheckCircle2 size={48} className="text-green-500" />
+          <p className="text-sm font-medium text-green-700 dark:text-green-400">
+            {t('setup.completed', 'Platform connected successfully!')}
           </p>
-          <p className="text-sm text-gray-600 dark:text-gray-300 text-center">
-            {restart === 'requested' ? t('setup.restartRequested') : t('setup.restartHint')}
+          <p className="text-xs text-gray-500 text-center">
+            {t('setup.restartHint', 'Restart the service for the new platform to take effect.')}
           </p>
-          {isFeishu && chat && <FeishuFirstTask project={projectName} saved={chat} />}
-          {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-          {restart === 'requested' ? <Button onClick={onComplete}>{t('common.close')}</Button> : (
-            <div className="flex flex-wrap justify-center gap-2">
-              <Button variant="secondary" disabled={restart === 'sending'} onClick={onComplete}>{t('setup.later')}</Button>
-              <Button
-                loading={restart === 'sending'}
-                onClick={async () => {
-                  setError('');
-                  setRestart('sending');
-                  try {
-                    await restartSystem();
-                    setRestart('requested');
-                  } catch (e: any) {
-                    setError(e?.message || String(e));
-                    setRestart('idle');
-                  }
-                }}
-              >
-                <RotateCcw size={14} /> {t('setup.restartNow')}
-              </Button>
-            </div>
-          )}
+          <div className="flex gap-2">
+            <Button
+              variant="secondary"
+              onClick={async () => {
+                try {
+                  await restartSystem();
+                  setPhase('restarting' as Phase);
+                  setTimeout(() => onComplete(), 3000);
+                } catch (e: any) {
+                  setError(e?.message || String(e));
+                }
+              }}
+            >
+              <RotateCcw size={14} /> {t('setup.restartNow', 'Restart Now')}
+            </Button>
+            <Button onClick={onComplete}>{t('setup.later', 'Later')}</Button>
+          </div>
+        </div>
+      )}
+
+      {phase === ('restarting' as Phase) && (
+        <div className="flex flex-col items-center gap-3 py-4">
+          <Loader2 size={32} className="animate-spin text-accent" />
+          <p className="text-sm text-gray-600 dark:text-gray-400">
+            {t('setup.restarting', 'Restarting service...')}
+          </p>
         </div>
       )}
 

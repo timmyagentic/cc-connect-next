@@ -88,7 +88,15 @@ func daemonInstall(args []string) {
 	if loaded, loadErr := config.LoadPermissive(cfg.ConfigPath); loadErr == nil {
 		dataDir = resolveDaemonDataDir(loaded.DataDir, cfg.WorkDir)
 	}
-	if err := saveDaemonInstallMeta(cfg, dataDir); err != nil {
+	if err := daemon.SaveMeta(&daemon.Meta{
+		LogFile:     cfg.LogFile,
+		LogMaxSize:  cfg.LogMaxSize,
+		WorkDir:     cfg.WorkDir,
+		ConfigPath:  cfg.ConfigPath,
+		DataDir:     dataDir,
+		BinaryPath:  cfg.BinaryPath,
+		InstalledAt: daemon.NowISO(),
+	}); err != nil {
 		fmt.Fprintf(os.Stderr, "Warning: failed to save metadata: %v\n", err)
 	}
 
@@ -119,18 +127,6 @@ func daemonInstall(args []string) {
 			fmt.Printf("     sudo loginctl enable-linger %s\n", user)
 		}
 	}
-}
-
-func saveDaemonInstallMeta(cfg daemon.Config, dataDir string) error {
-	return daemon.SaveMeta(&daemon.Meta{
-		LogFile:     cfg.LogFile,
-		LogMaxSize:  cfg.LogMaxSize,
-		WorkDir:     cfg.WorkDir,
-		ConfigPath:  cfg.ConfigPath,
-		DataDir:     dataDir,
-		BinaryPath:  cfg.BinaryPath,
-		InstalledAt: daemon.NowISO(),
-	})
 }
 
 func parseDaemonInstallArgs(args []string) (daemon.Config, bool, error) {

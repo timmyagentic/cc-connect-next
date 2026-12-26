@@ -110,10 +110,6 @@ func parseGroupContextContent(kind, raw, messageID string) core.ContextMessage {
 	default:
 		contextContentUnavailable(&entry, kind, "unsupported message type")
 	}
-	// A code pasted into a group by mistake must not reach the model on a later mention.
-	if pairingMarker.MatchString(entry.Text) {
-		entry.Text = "[redacted]"
-	}
 	return entry
 }
 

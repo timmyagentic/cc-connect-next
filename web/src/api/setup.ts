@@ -18,12 +18,6 @@ export interface FeishuPollResponse {
   error?: string;
 }
 
-export interface FeishuChat {
-  bot_name?: string;
-  bot_url?: string;
-  pairing_code?: string;
-}
-
 export interface WeixinBeginResponse {
   qr_key: string;
   qr_url: string;
@@ -37,16 +31,16 @@ export interface WeixinPollResponse {
   ilink_user_id?: string;
 }
 
-export const setupFeishuBegin = (project?: { work_dir: string; agent_type: 'codex' }) =>
-  api.post<FeishuBeginResponse>('/setup/feishu/begin', project ?? {});
+export const setupFeishuBegin = () =>
+  api.post<FeishuBeginResponse>('/setup/feishu/begin', {});
 
 export const setupFeishuPoll = (deviceCode: string, baseUrl?: string) =>
   api.post<FeishuPollResponse>('/setup/feishu/poll', { device_code: deviceCode, base_url: baseUrl });
 
 export const setupFeishuSave = (body: {
   project: string; app_id: string; app_secret: string; platform_type: string;
-  owner_open_id?: string; work_dir?: string; agent_type?: string; create_only?: boolean;
-}) => api.post<FeishuChat & { message: string; restart_required: boolean }>('/setup/feishu/save', body);
+  owner_open_id?: string; work_dir?: string; agent_type?: string;
+}) => api.post<{ message: string; restart_required: boolean }>('/setup/feishu/save', body);
 
 export const setupWeixinBegin = (apiUrl?: string) =>
   api.post<WeixinBeginResponse>('/setup/weixin/begin', { api_url: apiUrl });

@@ -817,7 +817,30 @@ behavior (spawn as supervisor) returns on the next restart.
 
 ## Feishu Setup CLI
 
-Run `cc-connect-next feishu setup` from the project directory. New projects default to Codex and private pairing. Any group member can mention the bot to start a task with recent context. Repeating setup keeps the existing bot. See [first installation](getting-started.md) and [advanced options](../INSTALL.md#4-configure-feishu).
+Use CLI to create or bind Feishu/Lark bot credentials and write them back to `config.toml`.
+
+```bash
+# Recommended: unified entry
+cc-connect-next feishu setup --project my-project
+cc-connect-next feishu setup --project my-project --app cli_xxx:sec_xxx
+
+# Force modes (usually unnecessary)
+cc-connect-next feishu new --project my-project
+cc-connect-next feishu bind --project my-project --app cli_xxx:sec_xxx
+```
+
+Differences:
+- `setup`: unified entry. No credentials => behaves like `new`; with `--app` => behaves like `bind`.
+- `new`: force QR onboarding flow; rejects `--app`.
+- `bind`: force credential binding flow; requires credentials.
+
+Behavior:
+- `setup` uses QR onboarding by default, or bind mode when `--app` is provided.
+- If `--project` does not exist, it is created automatically.
+- If project exists but has no `feishu/lark` platform, one is added automatically.
+- The command writes credentials (`app_id`, `app_secret`); in QR onboarding flow, Feishu usually pre-configures permissions and event subscriptions.
+- Still verify app publish status and availability scope in Feishu Open Platform.
+- Runtime platform config also supports an optional `domain` override for Feishu/Lark API endpoints; this does not change setup/onboarding URLs.
 
 ---
 

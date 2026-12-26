@@ -1817,7 +1817,7 @@ enabled = true`
 
 ### `projects.agent.options.mode` — `codex`
 
-选择 Codex 审批与沙箱模式。已有配置省略时沿用 suggest。新项目默认使用 Full Access（yolo），无需逐项审批，macOS 隐私规则仍生效。
+选择 Codex 审批与沙箱模式。省略该键时保留 suggest 兼容回落；全新生成的配置会显式写入 yolo。
 
 - 来源：`toml`
 - 配置位置：`[projects.agent.options] (inside one [[projects]])`
@@ -3170,7 +3170,7 @@ enabled = true`
 
 ### `projects.platforms.options.allow_chat` — `feishu, lark`
 
-逗号分隔的群 ID 列表。留空或 * 允许所有群，仍按人员名单过滤。mentions 模式仅适用于单项目独立机器人（不可与同 app_id 的多项目共用），任何群成员 @ 机器人均可发起任务，私聊仍受 allow_from 限制。
+将访问限制为逗号分隔的飞书/Lark 会话 ID；留空或 '*' 表示允许所有会话。
 
 - 来源：`toml`
 - 配置位置：`[projects.platforms.options] (inside one [[projects.platforms]])`
@@ -3181,36 +3181,20 @@ enabled = true`
 - 默认值来源：`builtin`
 - 生效方式：`restart`
 - 示例: `allow_chat = "oc_chat_id"`
-- 预设 `starter`: `mentions` — 响应任何群成员的明确 @。
 
-### `projects.platforms.options.allow_from` — `dingtalk, discord, line, matrix, max, qq, qqbot, slack, telegram, webex, wecom, weibo, weixin, wps-xiezuo`
+### `projects.platforms.options.allow_from` — `dingtalk, discord, feishu, lark, line, matrix, max, qq, qqbot, slack, telegram, webex, wecom, weibo, weixin, wps-xiezuo`
 
 将机器人访问限制在指定平台用户 ID；留空或 '*' 表示允许所有平台用户。
 
 - 来源：`toml`
 - 配置位置：`[projects.platforms.options] (inside one [[projects.platforms]])`
-- 作用域：`platform` (`dingtalk, discord, line, matrix, max, qq, qqbot, slack, telegram, webex, wecom, weibo, weixin, wps-xiezuo`)
+- 作用域：`platform` (`dingtalk, discord, feishu, lark, line, matrix, max, qq, qqbot, slack, telegram, webex, wecom, weibo, weixin, wps-xiezuo`)
 - 类型：`string`
 - 要求：`可选`
 - 默认值：`empty`
 - 默认值来源：`builtin`
 - 生效方式：`restart`
 - 示例: `allow_from = "user-id-1,user-id-2"`
-
-### `projects.platforms.options.allow_from` — `feishu, lark`
-
-将机器人访问限制在指定平台用户 ID；留空或 '*' 表示允许所有平台用户。 新接入使用已验证的本人身份，等待私聊配对时不允许执行任务。
-
-- 来源：`toml`
-- 配置位置：`[projects.platforms.options] (inside one [[projects.platforms]])`
-- 作用域：`platform` (`feishu, lark`)
-- 类型：`string`
-- 要求：`可选`
-- 默认值：`empty`
-- 默认值来源：`builtin`
-- 生效方式：`restart`
-- 示例: `allow_from = "user-id-1,user-id-2"`
-- 预设 `starter`: `pair` — 等待本人配对。
 
 ### `projects.platforms.options.api_base` — `max`
 
@@ -3853,7 +3837,6 @@ enabled = true`
 - 默认值来源：`builtin`
 - 生效方式：`restart`
 - 示例: `group_context = true`
-- 预设 `starter`: `true` — 群里被 @ 时补读近期讨论。
 
 ### `projects.platforms.options.group_context_include_peer_bots` — `feishu, lark`
 
@@ -3920,7 +3903,7 @@ Agent 会话首次参与时向前补读的分钟数。后续输入从上次已�
 
 ### `projects.platforms.options.group_only` — `feishu, lark`
 
-仅接受飞书群聊消息。 不能与待私聊配对（allow_from = "pair" / "pair:..."）同时使用。
+仅接受飞书群聊消息。
 
 - 来源：`toml`
 - 配置位置：`[projects.platforms.options] (inside one [[projects.platforms]])`
@@ -3959,7 +3942,7 @@ Agent 会话首次参与时向前补读的分钟数。后续输入从上次已�
 - 默认值来源：`builtin`
 - 生效方式：`restart`
 - 示例: `group_reply_all = false`
-- 预设 `starter/recommended-feishu`: `false` — 等待明确 @。
+- 预设 `starter/recommended-feishu`: `true` — 群聊无需 @ 即回复；应先配置 allow_from/allow_chat 范围。
 
 ### `projects.platforms.options.group_reply_all_chats` — `feishu, lark`
 

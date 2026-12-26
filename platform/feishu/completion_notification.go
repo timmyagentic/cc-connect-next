@@ -184,7 +184,7 @@ func (p *Platform) NotifyTurnCompleted(ctx context.Context, replyCtx any, notice
 	if q == nil {
 		return nil
 	}
-	if _, ok := q.users[notice.UserID]; !ok || !core.AllowList(p.effectiveAllowFrom(), notice.UserID) {
+	if _, ok := q.users[notice.UserID]; !ok || !core.AllowList(p.allowFrom, notice.UserID) {
 		return nil
 	}
 	rc, ok := replyCtx.(replyContext)

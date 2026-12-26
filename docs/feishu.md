@@ -1,6 +1,6 @@
 # 飞书 (Feishu/Lark) 接入指南
 
-本文档介绍如何将 **cc-connect-next** 接入飞书，让你可以通过飞书机器人使用本机 Codex 等助手。
+本文档介绍如何将 **cc-connect-next** 接入飞书，让你可以通过飞书机器人远程调用 Claude Code。
 
 机器人即时私聊完成通知（附原对话链接，Codex / Claude 通用）：见[完成通知配置](completion-notifications.md)。
 
@@ -8,7 +8,7 @@
 
 - 飞书账号（个人或企业均可）
 - 一台可运行 cc-connect-next 的设备（无需公网 IP）
-- 已安装并登录本机 Codex 或其他支持的助手
+- Claude Code 已安装并配置完成
 
 > 💡 **优势**：使用长连接模式，无需公网 IP、无需域名、无需反向代理（ngrok/frp）
 
@@ -16,11 +16,40 @@
 
 ## 快速配置（推荐）
 
-在目标项目目录执行 `cc-connect-next feishu setup`。扫码并等待后台连接，点击结果中的机器人私聊链接，或按显示的机器人名搜索。首次注册无法确认真人身份时，使用本机显示的 15 分钟一次性配对码，在第一条私聊任务前加上该码和一个空格。漏填或输错时私聊会给出提示。重跑同一命令可重新查看配对码，有效期内不换码，过期后才换新。后台连接就绪与收到真实项目答复是两个不同的验证点。
+如果你已经装好 `cc-connect-next`，可以直接用内置命令完成“新建机器人/关联已有机器人”，并自动写回 `config.toml`：
 
-新建 Codex 项目默认使用 `allow_chat = "mentions"`、`group_context = true` 和 `group_reply_all = false`。私聊仍限配对人。把机器人拉进群，任何成员 @ 它就能发起任务。机器人会自动补读本群近期讨论并随请求发给模型，在话题里只补读该话题。答复在原会话中可见。只有明确 @ 机器人时才会触发，其他机器人不会发起任务。`allow_chat = "mentions"` 仅适用于单项目独立机器人，不能与同 `app_id` 的多项目共用（多项目共用同一机器人时请显式配置 `allow_chat` 群 ID 或人员名单）。`group_only = true` 不能与待私聊配对（`allow_from = "pair"` / `"pair:..."`）同时使用。已有项目沿用原来的人员和群限制。
+```bash
+# 推荐：统一入口
+cc-connect-next feishu setup --project my-project
+cc-connect-next feishu setup --project my-project --app cli_xxx:sec_xxx
 
-再次运行 `setup` 保留已有机器人。多项目可用 `--project` 选定目标。`feishu new` 明确重走扫码新建，`feishu bind` 明确换绑已有机器人。更换应用后需要核对该应用下的用户身份。安装不会自动切换 lark-cli 身份。
+# 强制模式（一般不需要）
+cc-connect-next feishu new --project my-project
+cc-connect-next feishu bind --project my-project --app cli_xxx:sec_xxx
+```
+
+三者区别：
+
+| 命令 | 作用 | 何时用 |
+|------|------|--------|
+| `setup` | 统一入口：无凭证走 `new`，有凭证走 `bind` | **默认就用这个** |
+| `new` | 强制二维码新建（不接受 `--app`） | 明确要重走扫码新建 |
+| `bind` | 强制关联已有凭证（必须 `app_id/app_secret`） | 明确只做凭证关联 |
+
+补充：
+
+- 在目标项目目录直接运行 `cc-connect-next feishu setup` 即可完成首次配置（配置尚不存在或仍是未编辑的 starter 模板时会自动创建项目并写入当前目录为 `work_dir`，不会误写入项目目录里的无关 `config.toml`）。
+- 若扫码返回可验证的个人 `open_id`（且与机器人自身 `open_id` 不同），会自动写入 `allow_from` 仅允许本人私聊；否则默认写入占位值 `your-feishu-open-id`（保持 fail-closed，不会开放给所有人），并提示手工填写 `allow_from` 后再启动。`group_only = true` 且无法自动确认 owner 时会在保存前直接报错拒绝。
+- 已配置的项目重跑 `feishu setup` 只打印机器人私聊链接与启动指引，不会覆盖已有机器人，也不会自动安装或重启后台服务；需要换绑时显式使用 `feishu bind` 或 `feishu new`，多机器人项目可用 `--platform-index` 指定目标平台。
+- `setup --app ...` 与 `bind --app ...` 功能等价。
+- `setup/new` 会在终端打印二维码和 URL，使用飞书/Lark 手机 App 扫码完成创建。
+- `--project` 不存在时会自动创建该项目；若项目存在但没有 `feishu/lark` 平台，也会自动补一个。
+- 写回配置时仅定点更新目标字段（`app_id`、`app_secret`、`allow_from` 等），尽量保留原有注释与排版。
+- 保存完成后按终端提示手动前台启动（`cc-connect-next --config ...`）或安装后台服务（`cc-connect-next daemon install --config ...`），再打开终端输出的机器人私聊链接发送第一条私聊。
+- 该流程会回填凭证；通过扫码新建时，飞书通常会同时预配权限与事件订阅。
+- 交互式 setup 会询问是否安装官方 `lark-cli` 并复用这个机器人；脚本使用
+  `--lark-cli` 显式启用，`--no-lark-cli` 显式跳过。
+- 仍建议在开放平台核验：应用已发布、权限状态正常、可用范围符合预期。
 
 ### 可选：把同一个机器人设为 lark-cli 默认 profile
 
@@ -162,7 +191,7 @@ group_context_window_minutes = 30    # 首次参与向前补读 1–1440 分钟
 group_context_max_chars = 8000       # 512–32000 个 Unicode 字符，含 JSON 归因元数据
 ```
 
-旧配置省略该项时仍关闭。新建 Codex 项目在群成员 @ 机器人时自动补读。手动更改后重启生效。它兼容 `group_reply_all`、`group_reply_all_chats`、`require_mention = false` 和显式开启的 `respond_to_at_everyone_and_here`：自动回复群无需 @ 即可回复并补读；其他群仍要求 @ 机器人或已开启的 @全体。未通过回复规则的文本和附件保持安静；需要核验 @ 的群在机器人身份未解析成功时也不会放行。`allow_from`、`allow_chat` 仍会在补读前校验。普通群只读当前群主会话，真实话题只读当前 `thread_id`，私聊不补读。
+该功能默认关闭，修改后重启生效。它兼容 `group_reply_all`、`group_reply_all_chats`、`require_mention = false` 和显式开启的 `respond_to_at_everyone_and_here`：自动回复群无需 @ 即可回复并补读；其他群仍要求 @ 机器人或已开启的 @全体。未通过回复规则的文本和附件保持安静；需要核验 @ 的群在机器人身份未解析成功时也不会放行。`allow_from`、`allow_chat` 仍会在补读前校验。普通群只读当前群主会话，真实话题只读当前 `thread_id`，私聊不补读。
 
 补读遵循三个步骤：首次参与补最近一段背景；之后只补上次交付之后的新消息，文字和附件使用同一时间范围；输入交给 Agent 后推进阅读位置，不等待任务完成。同人、跨人、普通回合和忙时追加使用同一规则。没有新讨论时，直接发送当前请求，不添加背景块。排队请求以自己的触发时间为终点，不混入之后的消息。
 

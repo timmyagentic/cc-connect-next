@@ -2,9 +2,9 @@
 
 # CC Connect Next
 
-**在飞书里接着用电脑上的 Codex。**
+**从飞书话题发起任务，让 Codex 在本地仓库里工作。**
 
-CC Connect Next 是一个独立维护的 [CC Connect](https://github.com/chenhg5/cc-connect) 衍生项目。它运行在你的电脑上，把飞书 / Lark 私聊、群聊和话题连到本地 Codex 会话。你在话题里交代任务、补充要求或处理审批，Codex 在绑定的工作区执行，结果回到原话题。
+CC Connect Next 是一个独立维护的 [CC Connect](https://github.com/chenhg5/cc-connect) 衍生项目。它运行在你的电脑上，把飞书 / Lark 话题连到本地 Codex 会话。你在话题里交代任务、补充要求或处理审批，Codex 在绑定的工作区执行，结果回到原话题。
 
 [![Release](https://img.shields.io/github/v/release/timmyagentic/cc-connect-next?color=0284c7&label=release)](https://github.com/timmyagentic/cc-connect-next/releases/latest)
 [![npm](https://img.shields.io/npm/v/cc-connect-next?color=cb3837&logo=npm&logoColor=white)](https://www.npmjs.com/package/cc-connect-next)
@@ -18,7 +18,7 @@ CC Connect Next 是一个独立维护的 [CC Connect](https://github.com/chenhg5
 
 **接上团队已经聊过的事。** 团队在飞书的「订单接口」话题里定了方案。你接着问：「@Codex 刚才决定改哪个接口？对照仓库看看要改哪几处。」
 
-群里有人 @ 机器人时，Codex 首次参与时会收到本话题的近期讨论，后续只补上次交付后的新消息。普通群聊按当前群补读。若方案来自另一个机器人，可以显式允许读取它在同一话题公开的答复。Codex 能分清谁提出了方案、谁在请它评审，再到这个话题绑定的本地仓库核对代码。[补读范围与对端机器人配置](docs/feishu.md#回复前补读近期讨论可选)
+开启群聊补读后，Codex 首次参与时会收到本话题的近期讨论，后续只补上次交付后的新消息。普通群聊按当前群补读。若方案来自另一个机器人，可以显式允许读取它在同一话题公开的答复。Codex 能分清谁提出了方案、谁在请它评审，再到这个话题绑定的本地仓库核对代码。[补读范围与对端机器人配置](docs/feishu.md#回复前补读近期讨论可选)
 
 Codex 检查代码时，你能从飞书原生卡片看到进度。此时再发一句「也检查旧客户端是否兼容」，Codex app-server 可以把这条要求并入正在执行的回合（steer）。后续进度和最终答复接在这条补充消息下。新配置默认使用本地 app-server（stdio）；使用 Codex `exec` 后端时，忙时消息会排队。
 
@@ -36,31 +36,59 @@ Codex 检查代码时，你能从飞书原生卡片看到进度。此时再发�
 
 ### 首次安装：交给 Agent 执行
 
-在要接入的项目里打开已登录的 Codex，发给它这段话。
+将下面的 Prompt 交给能执行本机命令的编码 Agent，由它完成安装、配置和验证。登录、扫码或应用发布需要你配合完成。
+
+<details>
+<summary><strong>展开并复制：安装 Codex + 飞书 / Lark</strong></summary>
 
 ```text
-请帮我把当前项目接到飞书。保留已有配置和服务，不覆盖、不迁移。
-首次安装使用 npm install -g cc-connect-next@latest，在项目目录运行 cc-connect-next feishu setup。
-如果安装的是仍需手改配置的旧版本，请先停下。需要扫码时等我完成。连接后把机器人名称和「打开私聊」链接给我，不要转发密钥或配对码。
-后台就绪后我会私聊机器人交代第一件事，以我实际收到的项目答复为准。
+请从 https://github.com/timmyagentic/cc-connect-next 安装已发布稳定版，使用 Codex 接入飞书/Lark。
+先确认操作系统、CPU 架构、Node.js/npm、Codex CLI 及登录状态和项目绝对路径；
+缺少 Codex CLI 时协助安装，登录由我完成；优先复用当前项目，缺少必要信息再问我。
+检查并保留已有 CC Connect/Next 配置和服务，不执行迁移或覆盖。
+选择明确的配置绝对路径；文件不存在时运行 `cc-connect-next --config <配置路径>` 生成配置，
+由你填写真实 work_dir，Agent 类型使用 codex、backend 使用 app_server、app_server_url 使用 stdio，
+保持项目名一致，不让我手工编辑配置。
+执行 `cc-connect-next feishu setup --config <配置路径> --project <项目名> --recommended --no-lark-cli`，
+展示二维码并保持进程等待我扫码，完成机器人配置。
+执行 `cc-connect-next doctor --config <配置路径>`，再用
+`cc-connect-next --config <配置路径>` 前台启动；引导我在机器人私聊发送 /version、/whoami
+和一条普通提问，核对回复并按实际用户 ID 配置访问范围。
+验证后停止本次前台进程，执行 `cc-connect-next daemon install --config <配置路径>`，检查
+`cc-connect-next daemon status` 的服务状态、Runtime 和平台就绪状态，并验证后台仍能回复。
+报告版本、配置路径、work_dir 和验证结果；需要我登录、扫码或发布应用时再提示，
+未完成的真实消息验证明确标为 UNVERIFIED。
 ```
+
+</details>
+
+[首次安装说明](docs/getting-started.zh-CN.md) · 已有官方 CC Connect？使用[迁移 Prompt](docs/migration.zh-CN.md#交给-agent-一键执行)。
 
 ### 手动安装
 
-在项目目录运行以下两条命令。
+先安装并登录 Codex CLI，然后安装稳定版并生成配置：
 
 ```bash
 npm install -g cc-connect-next@latest
-cc-connect-next feishu setup
+cc-connect-next --config ~/.cc-connect-next/config.toml
 ```
 
-后台就绪后，点击「打开机器人私聊」。也可以在飞书搜索显示的机器人名称。直接发任务，例如「这个项目怎么在本机跑起来？」。任务中途可以继续补充要求。只有无法确认扫码人时，才需要把本机显示的一次性配对码和一个空格放在第一条任务前。
+首次运行会生成配置并给出指引。先将 `projects.agent.options.work_dir` 改为真实项目绝对路径，保留 Codex 的 `app_server` / `stdio` 设置；机器人凭据由下一步 `feishu setup` 填写。
 
-新项目默认使用 **Full Access**（`yolo`），Codex 可以直接执行命令、修改项目外的文件和联网，无需逐项审批。macOS 隐私规则仍生效。请只将机器人加入可信的群。
+```bash
+cc-connect-next feishu setup --config ~/.cc-connect-next/config.toml --recommended --no-lark-cli
+cc-connect-next doctor --config ~/.cc-connect-next/config.toml
+cc-connect-next --config ~/.cc-connect-next/config.toml
+```
 
-私聊仍限配对人。把机器人拉进群，任何成员 @ 它就能发起任务。机器人会自动补读本群近期讨论并随请求发给模型，在话题里只补读该话题。答复在原会话中可见。
+在机器人私聊发送 `/version`、`/whoami` 和一条普通提问，确认 Codex 能正常回答，并按实际用户 ID 配置访问范围。`doctor` 通过不代替真实消息验证。跑通后停止前台进程，再安装为后台服务并复测：
 
-[首次接入与重试](docs/getting-started.zh-CN.md) · [已有 CC Connect 的迁移指南](docs/migration.zh-CN.md) · [其他安装方式](INSTALL.md)
+```bash
+cc-connect-next daemon install --config ~/.cc-connect-next/config.toml
+cc-connect-next daemon status
+```
+
+以上命令采用 macOS/Linux 路径；Windows 请使用配置文件的绝对路径。独立二进制、源码安装与更新见 [INSTALL.md](INSTALL.md)。
 
 <a id="-支持的-agent-与平台"></a>
 

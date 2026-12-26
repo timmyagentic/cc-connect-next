@@ -9,7 +9,6 @@ export interface ProjectSummary {
 }
 
 export interface PlatformConfigInfo {
-  pairing_pending?: boolean;
   type: string;
   allow_from?: string;
 }
