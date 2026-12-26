@@ -193,12 +193,15 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 
 	// An ordinary `feishu setup` on an already-configured bot is read-only so
 	// repeated runs never accidentally overwrite working credentials or touch services.
-	if target.configured && requestedMode == feishuSetupModeAuto && resolvedAppID == "" {
+	if target.configured && requestedMode == feishuSetupModeAuto && (resolvedAppID == "" || resolvedAppID == target.appID) {
 		plat := target.platform
 		if plat == "" {
 			plat = "feishu"
 		}
 		printFeishuSetupReceipt(out, config.ConfigPath, target.project, target.appID, plat, setupBot{}, target.allowFrom, true, false)
+		if resolvedAppID != "" {
+			fmt.Fprintln(out, "ℹ️  To rotate or update credentials for this bot, run `cc-connect-next feishu bind` explicitly.")
+		}
 		if *recommended {
 			applyRecommendedFeishuProfile(out, in, target.project, *platformIndex, true, true, false)
 		}

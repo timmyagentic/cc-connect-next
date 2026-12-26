@@ -438,3 +438,134 @@ allow_from = "ou_owner_a"
 		t.Fatal("existing proj-a must keep allowing its owner")
 	}
 }
+
+func TestFeishuSetup_SameAppIDOnConfiguredProjectIsReadOnlyAndPreservesLegacyAllowFrom(t *testing.T) {
+	newLegacyConfig := func(t *testing.T) (string, string) {
+		t.Helper()
+		path, dir := firstSetupTestDir(t)
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		// Legacy config intentionally omits allow_from.
+		raw := `[[projects]]
+name = "legacy"
+[projects.agent]
+type = "codex"
+[projects.agent.options]
+work_dir = "` + dir + `"
+[[projects.platforms]]
+type = "feishu"
+[projects.platforms.options]
+app_id = "cli_original"
+app_secret = "fixture"
+`
+		if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path, raw
+	}
+
+	newFailDeps := func(t *testing.T) feishuSetupDeps {
+		t.Helper()
+		return feishuSetupDeps{
+			register: func(registrationFlowOptions) (*registrationFlowResult, error) {
+				t.Fatal("unexpected QR registration on already-configured project")
+				return nil, nil
+			},
+			validateApp: func(appID, appSecret, platformType string) (string, error) {
+				t.Fatalf("unexpected validateApp call for %s on read-only setup", appID)
+				return "feishu", nil
+			},
+			botInfo: func(_, _, _ string) setupBot {
+				t.Fatal("unexpected botInfo call on read-only setup")
+				return setupBot{}
+			},
+			interactive: func() bool { return false },
+		}
+	}
+
+	for _, tc := range []struct {
+		name     string
+		args     []string
+		wantHint bool
+	}{
+		{name: "no credentials", args: nil},
+		{name: "same app via --app", args: []string{"--app", "cli_original:fixture"}, wantHint: true},
+		{name: "same app via --app-id and --app-secret", args: []string{"--app-id", "cli_original", "--app-secret", "rotated-secret"}, wantHint: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path, initial := newLegacyConfig(t)
+			var out bytes.Buffer
+			if err := executeFeishuSetup(tc.args, feishuSetupModeAuto, &out, strings.NewReader(""), newFailDeps(t)); err != nil {
+				t.Fatalf("expected read-only setup to succeed, got: %v", err)
+			}
+			after, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(after) != initial {
+				t.Fatalf("read-only setup mutated config bytes:\n--- got ---\n%s\n--- want ---\n%s", string(after), initial)
+			}
+			if !strings.Contains(out.String(), "https://applink.feishu.cn/client/bot/open?appId=cli_original") {
+				t.Fatalf("missing bot link in read-only receipt:\n%s", out.String())
+			}
+			if tc.wantHint && !strings.Contains(out.String(), "feishu bind") {
+				t.Fatalf("expected hint to use feishu bind for updating credentials:\n%s", out.String())
+			}
+		})
+	}
+
+	t.Run("different app_id is still rejected", func(t *testing.T) {
+		path, initial := newLegacyConfig(t)
+		var out bytes.Buffer
+		if err := executeFeishuSetup([]string{"--app", "cli_different:other"}, feishuSetupModeAuto, &out, strings.NewReader(""), newFailDeps(t)); err == nil {
+			t.Fatal("expected different app_id to be rejected by ordinary feishu setup")
+		}
+		after, _ := os.ReadFile(path)
+		if string(after) != initial {
+			t.Fatal("rejected setup must not modify config")
+		}
+	})
+
+	t.Run("same app with --recommended preserves legacy allow_from and credentials", func(t *testing.T) {
+		path, _ := newLegacyConfig(t)
+		var out bytes.Buffer
+		if err := executeFeishuSetup([]string{"--app", "cli_original:rotated", "--recommended"}, feishuSetupModeAuto, &out, strings.NewReader(""), newFailDeps(t)); err != nil {
+			t.Fatalf("setup --app same --recommended failed: %v", err)
+		}
+		cfg, err := config.Load(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		opts := cfg.Projects[0].Platforms[0].Options
+		if opts["app_id"] != "cli_original" || opts["app_secret"] != "fixture" {
+			t.Fatalf("credentials were modified: %+v", opts)
+		}
+		if _, hasAllowFrom := opts["allow_from"]; hasAllowFrom {
+			t.Fatalf("legacy omitted allow_from must not be overwritten, got %v", opts["allow_from"])
+		}
+		if opts["done_emoji"] == nil {
+			t.Fatalf("expected --recommended profile settings to be applied: %+v", opts)
+		}
+	})
+
+	t.Run("explicit feishu bind still updates secret", func(t *testing.T) {
+		path, _ := newLegacyConfig(t)
+		var out bytes.Buffer
+		deps := feishuSetupDeps{
+			validateApp: func(appID, appSecret, platformType string) (string, error) { return "feishu", nil },
+			botInfo:     func(_, _, _ string) setupBot { return setupBot{openID: "ou_bot", name: "Legacy Bot"} },
+			interactive: func() bool { return false },
+		}
+		if err := executeFeishuSetup([]string{"--app", "cli_original:rotated-secret"}, feishuSetupModeBind, &out, strings.NewReader(""), deps); err != nil {
+			t.Fatalf("explicit feishu bind failed: %v", err)
+		}
+		cfg, err := config.Load(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := cfg.Projects[0].Platforms[0].Options["app_secret"]; got != "rotated-secret" {
+			t.Fatalf("explicit bind did not update app_secret: got %v", got)
+		}
+	})
+}
