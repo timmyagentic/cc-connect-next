@@ -15,14 +15,15 @@ and the absolute project directory; prefer my current agent/project and ask only
 information. Preserve existing CC Connect/Next configurations and services; do not migrate or overwrite.
 Choose an explicit absolute config path. If it does not exist, run `cc-connect-next --config <config-path>`
 to create it, then fill in the real work_dir, agent type, and its options yourself. Keep one project name.
-Run `cc-connect-next feishu setup --config <config-path> --project <project-name>`, show the QR code,
-and keep the process waiting while I scan it. Accept the recommended settings and confirm the official
-lark-cli companion; use `--recommended --lark-cli` for non-interactive execution, preserve existing
-profiles, and make the same bot the default bot profile.
+For a new Codex project use app_server, stdio and suggest mode. Preserve existing permissions.
+Run `cc-connect-next feishu setup --config <config-path> --project <project-name> --set-allow-from-empty`.
+Show the QR code and wait for me to scan it. Accept the recommended settings. For basic chat add
+--no-lark-cli. If I request the official companion, use --lark-cli, preserve existing profiles and
+make the same bot the default bot profile. Before starting, verify that the app audience and
+allow_from restrict access to my personal open_id for this app. Stop if you cannot confirm this.
 Run `cc-connect-next doctor --config <config-path>`, then start in the foreground with
 `cc-connect-next --config <config-path>`. Ask me to send /version, /whoami, and an ordinary prompt
-in a private chat; verify replies and configure access
-using the actual user ID. Stop the foreground process you started, then run
+in a private chat. Check identity and replies. If I want a background service, stop the foreground process you started, then run
 `cc-connect-next daemon install --config <config-path>`. Check service status, Runtime, and platform readiness in
 `cc-connect-next daemon status` and verify replies still work in the background. Report version,
 config path, work_dir, and verification results. Call on me for login, QR scanning, or app publication;

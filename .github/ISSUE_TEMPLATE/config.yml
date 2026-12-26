@@ -1,8 +1,8 @@
 blank_issues_enabled: true
 contact_links:
-  - name: Documentation
-    url: https://github.com/timmyagentic/cc-connect-next#readme
-    about: Check the README and platform setup guides before opening an issue
-  - name: Discussions
+  - name: 安装与配置 · Setup guides
+    url: https://cc-connect-next.timmyagentic.si/docs
+    about: 从安装到第一条回复，查看平台和配置说明。
+  - name: 使用讨论 · Discussions
     url: https://github.com/timmyagentic/cc-connect-next/discussions
-    about: Ask questions and share ideas in GitHub Discussions
+    about: 欢迎用中文或英文提问、分享配置和使用经验。
