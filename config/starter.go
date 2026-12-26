@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 )
@@ -17,6 +18,12 @@ const (
 	PlaceholderWorkDir         = "/path/to/your/project"
 	PlaceholderFeishuAppID     = "your-feishu-app-id"
 	PlaceholderFeishuAppSecret = "your-feishu-app-secret"
+	// PlaceholderFeishuAllowFrom is a fail-closed sentinel written when setup
+	// cannot verify a human owner open_id. It never matches a real Feishu user
+	// in core.AllowList, and is intentionally omitted from starterPlaceholderFixes
+	// so adding an unbound bot does not prevent already-configured projects from
+	// starting.
+	PlaceholderFeishuAllowFrom = "your-feishu-open-id"
 )
 
 // starterPlaceholderFixes maps every value the template asks the user to
@@ -25,6 +32,20 @@ var starterPlaceholderFixes = map[string]string{
 	PlaceholderWorkDir:         "set it to the absolute path of the project the agent should work in",
 	PlaceholderFeishuAppID:     "run `cc-connect-next feishu setup` to create the app and write both credentials, or paste the App ID from https://open.feishu.cn",
 	PlaceholderFeishuAppSecret: "run `cc-connect-next feishu setup` to create the app and write both credentials, or paste the App Secret from https://open.feishu.cn",
+}
+
+var feishuOwnerIDPattern = regexp.MustCompile(`^ou_[A-Za-z0-9_-]+$`)
+
+// IsFeishuOwner reports whether id is a valid single Feishu/Lark user open_id.
+func IsFeishuOwner(id string) bool {
+	return feishuOwnerIDPattern.MatchString(strings.TrimSpace(id))
+}
+
+// IsUnusedFeishuStarter reports whether raw is an untouched StarterConfigTOML
+// file so first-use setup can replace it cleanly without leaving a stray
+// placeholder project behind.
+func IsUnusedFeishuStarter(raw string) bool {
+	return strings.ReplaceAll(raw, "\r\n", "\n") == StarterConfigTOML()
 }
 
 // StarterConfigTOML renders the configuration written on first run.

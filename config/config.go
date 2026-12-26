@@ -2498,12 +2498,16 @@ type FeishuCredentialUpdateOptions struct {
 	AppSecret         string // required
 	OwnerOpenID       string // optional owner id from onboarding flow
 	SetAllowFromEmpty bool   // when true, seed/append allow_from with OwnerOpenID while preserving "*"
+	WorkDir           string // replace only an unedited starter work_dir placeholder
+	ProtectExisting   bool   // refuse to overwrite an already-configured app_id
+	FailClosedOwner   bool   // never leave a new/unconfigured binding open (allow_from=""); require verified owner or fail-closed placeholder
 }
 
 // EnsureProjectWithFeishuOptions controls project auto-provisioning for Feishu/Lark setup.
 type EnsureProjectWithFeishuOptions struct {
 	ProjectName      string // required
 	PlatformType     string // optional: "feishu" or "lark", default "feishu"
+	CreateOnly       bool   // allow creating a new config file / replacing unused starter; refuse existing project name collision
 	CloneFromProject string // optional source project name to clone agent config from
 	WorkDir          string // optional default work_dir when creating project
 	AgentType        string // optional default agent type when no source project exists, default "codex"
@@ -2533,7 +2537,31 @@ type FeishuCredentialUpdateResult struct {
 func EnsureProjectWithFeishuPlatform(opts EnsureProjectWithFeishuOptions) (*EnsureProjectWithFeishuResult, error) {
 	configMu.Lock()
 	defer configMu.Unlock()
+	return prepareFeishuProject(opts, writeRawConfig)
+}
 
+// ConfigureFeishuProject ensures the project exists and writes credentials in a
+// single atomic config update so no partial placeholder bot is ever written.
+func ConfigureFeishuProject(project EnsureProjectWithFeishuOptions, credentials FeishuCredentialUpdateOptions) (*FeishuCredentialUpdateResult, error) {
+	configMu.Lock()
+	defer configMu.Unlock()
+	if project.CreateOnly && ConfigPath != "" {
+		if err := os.MkdirAll(filepath.Dir(ConfigPath), 0o700); err != nil {
+			return nil, fmt.Errorf("prepare config directory: %w", err)
+		}
+	}
+	var draft []byte
+	_, err := prepareFeishuProject(project, func(text string) error {
+		draft = []byte(text)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return saveFeishuCredentials(credentials, draft)
+}
+
+func prepareFeishuProject(opts EnsureProjectWithFeishuOptions, write func(string) error) (*EnsureProjectWithFeishuResult, error) {
 	if ConfigPath == "" {
 		return nil, fmt.Errorf("config path not set")
 	}
@@ -2551,8 +2579,11 @@ func EnsureProjectWithFeishuPlatform(opts EnsureProjectWithFeishuOptions) (*Ensu
 	}
 
 	data, err := os.ReadFile(ConfigPath)
-	if err != nil {
+	if err != nil && !(opts.CreateOnly && os.IsNotExist(err)) {
 		return nil, fmt.Errorf("read config: %w", err)
+	}
+	if opts.CreateOnly && IsUnusedFeishuStarter(string(data)) {
+		data = nil
 	}
 	raw := string(data)
 	cfg := &Config{}
@@ -2563,6 +2594,9 @@ func EnsureProjectWithFeishuPlatform(opts EnsureProjectWithFeishuOptions) (*Ensu
 	for i := range cfg.Projects {
 		if cfg.Projects[i].Name != projectName {
 			continue
+		}
+		if opts.CreateOnly {
+			return nil, fmt.Errorf("project %q already exists", projectName)
 		}
 		platformIdx := firstFeishuPlatformIndex(cfg.Projects[i].Platforms)
 		added := false
@@ -2585,7 +2619,7 @@ func EnsureProjectWithFeishuPlatform(opts EnsureProjectWithFeishuOptions) (*Ensu
 				block = append(block, "")
 			}
 			lines = insertLines(lines, insertAt, block)
-			if err := writeRawConfig(joinConfigLines(lines, hadTrailing)); err != nil {
+			if err := write(joinConfigLines(lines, hadTrailing)); err != nil {
 				return nil, err
 			}
 			platformIdx = len(cfg.Projects[i].Platforms)
@@ -2638,7 +2672,7 @@ func EnsureProjectWithFeishuPlatform(opts EnsureProjectWithFeishuOptions) (*Ensu
 	lines = append(lines, fmt.Sprintf("type = %s", quoteTomlString(platformType)))
 	lines = append(lines, "")
 	lines = append(lines, "[projects.platforms.options]")
-	if err := writeRawConfig(joinConfigLines(lines, hadTrailing)); err != nil {
+	if err := write(joinConfigLines(lines, hadTrailing)); err != nil {
 		return nil, err
 	}
 
@@ -2661,7 +2695,10 @@ func EnsureProjectWithFeishuPlatform(opts EnsureProjectWithFeishuOptions) (*Ensu
 func SaveFeishuPlatformCredentials(opts FeishuCredentialUpdateOptions) (*FeishuCredentialUpdateResult, error) {
 	configMu.Lock()
 	defer configMu.Unlock()
+	return saveFeishuCredentials(opts, nil)
+}
 
+func saveFeishuCredentials(opts FeishuCredentialUpdateOptions, data []byte) (*FeishuCredentialUpdateResult, error) {
 	if ConfigPath == "" {
 		return nil, fmt.Errorf("config path not set")
 	}
@@ -2678,9 +2715,12 @@ func SaveFeishuPlatformCredentials(opts FeishuCredentialUpdateOptions) (*FeishuC
 		return nil, fmt.Errorf("invalid platform type %q (want feishu or lark)", opts.PlatformType)
 	}
 
-	data, err := os.ReadFile(ConfigPath)
-	if err != nil {
-		return nil, fmt.Errorf("read config: %w", err)
+	if data == nil {
+		var err error
+		data, err = os.ReadFile(ConfigPath)
+		if err != nil {
+			return nil, fmt.Errorf("read config: %w", err)
+		}
 	}
 	raw := string(data)
 	cfg := &Config{}
@@ -2724,6 +2764,10 @@ func SaveFeishuPlatformCredentials(opts FeishuCredentialUpdateOptions) (*FeishuC
 
 	absIdx := candidates[targetPos]
 	platform := &proj.Platforms[absIdx]
+	oldID := strings.TrimSpace(stringOption(platform.Options["app_id"]))
+	if opts.ProtectExisting && oldID != "" && oldID != PlaceholderFeishuAppID {
+		return nil, fmt.Errorf("project %q already has a configured bot", opts.ProjectName)
+	}
 	if opts.PlatformType != "" {
 		platform.Type = opts.PlatformType
 	}
@@ -2735,11 +2779,27 @@ func SaveFeishuPlatformCredentials(opts FeishuCredentialUpdateOptions) (*FeishuC
 	platform.Options["app_secret"] = strings.TrimSpace(opts.AppSecret)
 
 	allowFrom := strings.TrimSpace(stringOption(platform.Options["allow_from"]))
-	if opts.SetAllowFromEmpty && strings.TrimSpace(opts.OwnerOpenID) != "" {
-		allowFrom = mergeAllowFromValue(allowFrom, strings.TrimSpace(opts.OwnerOpenID))
-		if allowFrom != "" {
-			platform.Options["allow_from"] = allowFrom
+	writeAllowFrom := false
+	owner := strings.TrimSpace(opts.OwnerOpenID)
+	if opts.FailClosedOwner && (allowFrom == "" || allowFrom == PlaceholderFeishuAllowFrom) {
+		if IsFeishuOwner(owner) {
+			allowFrom = owner
+			writeAllowFrom = true
+		} else {
+			if groupOnly, _ := platform.Options["group_only"].(bool); groupOnly {
+				return nil, fmt.Errorf("project %q: group_only = true requires an explicit allow_from owner open_id when no verified owner is returned", proj.Name)
+			}
+			allowFrom = PlaceholderFeishuAllowFrom
+			writeAllowFrom = true
 		}
+	} else if opts.SetAllowFromEmpty && owner != "" {
+		allowFrom = mergeAllowFromValue(allowFrom, owner)
+		if allowFrom != "" {
+			writeAllowFrom = true
+		}
+	}
+	if writeAllowFrom {
+		platform.Options["allow_from"] = allowFrom
 	}
 
 	lines, hadTrailing := splitConfigLines(raw)
@@ -2784,9 +2844,16 @@ func SaveFeishuPlatformCredentials(opts FeishuCredentialUpdateOptions) (*FeishuC
 	span = reloadSpan()
 	lines = upsertTomlStringKey(lines, span.optionsStart+1, span.optionsEnd, "app_secret", strings.TrimSpace(opts.AppSecret))
 	span = reloadSpan()
-	if opts.SetAllowFromEmpty && strings.TrimSpace(opts.OwnerOpenID) != "" {
+	if writeAllowFrom {
 		lines = upsertTomlStringKey(lines, span.optionsStart+1, span.optionsEnd, "allow_from", allowFrom)
 		span = reloadSpan()
+	}
+	if opts.WorkDir != "" && stringOption(proj.Agent.Options["work_dir"]) == PlaceholderWorkDir {
+		agent := buildRawProjectSpans(lines)[projectIdx]
+		if agent.agentOptionsStart < 0 {
+			return nil, fmt.Errorf("no agent options for project %q", proj.Name)
+		}
+		lines = upsertTomlStringKey(lines, agent.agentOptionsStart+1, agent.agentOptionsEnd, "work_dir", opts.WorkDir)
 	}
 
 	if err := writeRawConfig(joinConfigLines(lines, hadTrailing)); err != nil {
