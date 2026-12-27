@@ -17574,8 +17574,10 @@ func (e *Engine) cmdDoctor(p Platform, msg *Message) {
 }
 
 func (e *Engine) cmdUpgrade(p Platform, msg *Message, args []string) {
-	channel := e.updateChannel.Effective()
+	configured := e.updateChannel.Effective()
+	channel := configured
 	selected := false
+	directID := ""
 	if len(args) > 0 {
 		if value, ok := updatechannel.Parse(args[0]); ok && strings.TrimSpace(args[0]) != "" {
 			channel = value
@@ -17589,6 +17591,13 @@ func (e *Engine) cmdUpgrade(p Platform, msg *Message, args []string) {
 			token = args[1]
 		}
 		switch args[0] {
+		case "direct":
+			// Only the recipient's private reminder can authorize a one-click install.
+			if !msg.IsCardAction || !msg.IsDirect || !selected || channel != configured || len(args) != 2 {
+				newUpdateView(e, p, msg).show(e.updateStateCard("expired", "", "", time.Time{}, "", false), false)
+				return
+			}
+			directID = args[1]
 		case "confirm":
 			if selected {
 				e.cmdUpgradeConfirmForChannel(p, msg, token, channel)
@@ -17608,6 +17617,10 @@ func (e *Engine) cmdUpgrade(p Platform, msg *Message, args []string) {
 			return
 		}
 	}
+	e.checkUpdate(p, msg, channel, directID)
+}
+
+func (e *Engine) checkUpdate(p Platform, msg *Message, channel updatechannel.Channel, directID string) {
 	view := newUpdateView(e, p, msg)
 	if CurrentVersion == "" || CurrentVersion == "dev" {
 		e.reply(p, msg.ReplyCtx, e.i18n.T(MsgUpgradeDevBuild))
@@ -17634,6 +17647,14 @@ func (e *Engine) cmdUpgrade(p Platform, msg *Message, args []string) {
 		return
 	}
 	defer finishCheck()
+	var directTag string
+	if directID != "" {
+		directTag = e.updateIntents.takeDirectCard(p.Name(), msg.UserID, channel, directID)
+		if directTag == "" {
+			view.show(e.updateStateCard("expired", "", "", time.Time{}, "", false), false)
+			return
+		}
+	}
 	view.show(e.updateStateCard("checking", "", "", time.Time{}, checkToken, true), true)
 	plan, err := service.Prepare(ctx)
 	if ctx.Err() != nil {
@@ -17661,6 +17682,12 @@ func (e *Engine) cmdUpgrade(p Platform, msg *Message, args []string) {
 	pending.View = view
 	e.updatePlans[token] = pending
 	e.updateServiceMu.Unlock()
+	// A newer release may have appeared since delivery. Never extend the
+	// click to a different release: show the normal review in that case.
+	if directTag != "" && plan.Release.TagName == directTag && plan.Release.Channel == string(channel) {
+		e.installPreparedUpdate(p, msg, token, plan, service, view)
+		return
+	}
 	if err := view.render(e.updateReviewCard(plan, token), false); err != nil {
 		slog.Warn("update review presentation failed", "error", err)
 		e.clearUpdatePlan(msg.SessionKey, msg.UserID, token)
@@ -17700,7 +17727,7 @@ func (e *Engine) cmdUpgradeConfirmForChannel(p Platform, msg *Message, token str
 	e.updateServiceMu.Lock()
 	view := e.updatePlans[token].View
 	e.updateServiceMu.Unlock()
-	e.installReviewedUpdate(p, msg, token, plan, service, view)
+	e.installPreparedUpdate(p, msg, token, plan, service, view)
 }
 
 func (e *Engine) cmdConfigReload(p Platform, msg *Message) {

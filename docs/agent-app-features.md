@@ -61,11 +61,17 @@ CLI or network calls. Other adapters degrade through the optional interface.
 
 ## Updates
 
-The daemon notice is discovery only. `/upgrade` prepares an immutable Plan,
-shows a short summary of that Release and its restart impact, and retains the Plan under
-an opaque session/user token. The token-bearing action applies only that Plan
-without resolving latest again; a generic confirmation is rejected when more
-than one Plan is pending.
+The private reminder lets administrators choose **Update now** or **Review
+update**. Both actions prepare an immutable Plan. **Update now** applies it
+without a second click only when its version and channel match the reminder
+and the channel is still configured. A newer release opens review instead.
+
+The shortcut is bound to the recipient and can be used once. A replacement reminder or service restart invalidates it. Use `/upgrade` to review again.
+
+**Review update** and `/upgrade` show the release summary and restart impact.
+An opaque session/user token binds confirmation to the exact Plan without
+resolving latest again. Generic confirmation is rejected when more than one
+Plan is pending.
 
 - Stable standalone macOS/Linux uses the Foundation checksum, staging, two
   version probes, per-target lock, no-clobber backup, replacement, and rollback.

@@ -7,6 +7,13 @@
 - Restore the original website and preserve language switching and keyboard navigation in the conversation demo.
 
 
+## v0.3.9 (2026-12-27)
+
+- Add **Update now** alongside **Review update** on private administrator reminders. One click installs only the advertised release after active tasks finish. A newer release opens review.
+- Bind each shortcut to its recipient and channel, reject repeated clicks after cancellation, and preserve progress and restart receipts on the same card.
+- Fix the Feishu setup lint errors and report receipt write failures without losing an existing binding.
+- See [release notes](changelogs/v0.3.9.md).
+
 ## v0.3.8 (2026-12-26)
 
 - Streamline explicit CLI `cc-connect-next feishu setup` for first-time project setup and QR onboarding, keep repeated same-App-ID `feishu setup` runs read-only without changing permissions, and require explicit `feishu bind` to rotate or replace credentials (#277).

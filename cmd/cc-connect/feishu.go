@@ -198,9 +198,13 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 		if plat == "" {
 			plat = "feishu"
 		}
-		printFeishuSetupReceipt(out, config.ConfigPath, target.project, target.appID, plat, setupBot{}, target.allowFrom, true, false)
+		if err := printFeishuSetupReceipt(out, config.ConfigPath, target.project, target.appID, plat, setupBot{}, target.allowFrom, true, false); err != nil {
+			return fmt.Errorf("write Feishu setup receipt: %w", err)
+		}
 		if resolvedAppID != "" {
-			fmt.Fprintln(out, "ℹ️  To rotate or update credentials for this bot, run `cc-connect-next feishu bind` explicitly.")
+			if _, err := fmt.Fprintln(out, "ℹ️  To rotate or update credentials for this bot, run `cc-connect-next feishu bind` explicitly."); err != nil {
+				return fmt.Errorf("write Feishu bind hint: %w", err)
+			}
 		}
 		if *recommended {
 			applyRecommendedFeishuProfile(out, in, target.project, *platformIndex, true, true, false)
@@ -243,7 +247,9 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 			AppSecret: resolvedAppSecret,
 			Platform:  finalPlatformType,
 		}
-		fmt.Fprintf(out, "Credentials verified for app_id %s.\n", resolvedAppID)
+		if _, err := fmt.Fprintf(out, "Credentials verified for app_id %s.\n", resolvedAppID); err != nil {
+			return fmt.Errorf("write Feishu verification result: %w", err)
+		}
 
 	case feishuSetupModeNew:
 		result, err := deps.register(registrationFlowOptions{
@@ -310,12 +316,17 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 	if bot.soleVisibleUser != "" && saveResult.AllowFrom == "*" {
 		profileDecided, profileApply = true, true
 	}
-	printFeishuSetupReceipt(out, config.ConfigPath, saveResult.ProjectName, resolvedAppID, saveResult.PlatformType, bot, saveResult.AllowFrom, false, rebound)
+	if err := printFeishuSetupReceipt(out, config.ConfigPath, saveResult.ProjectName, resolvedAppID, saveResult.PlatformType, bot, saveResult.AllowFrom, false, rebound); err != nil {
+		return fmt.Errorf("bot saved, but writing the Feishu setup receipt failed: %w", err)
+	}
 
 	if target.newProject && target.agent == config.StarterAgentType {
-		fmt.Fprintln(out, "Codex: Full Access (yolo)")
+		summary := "Codex: Full Access (yolo)\n"
 		if !*noRecommended {
-			fmt.Fprintln(out, "Feishu: @mentions only in groups, with recent group or topic context.")
+			summary += "Feishu: @mentions only in groups, with recent group or topic context.\n"
+		}
+		if _, err := io.WriteString(out, summary); err != nil {
+			return fmt.Errorf("bot saved, but writing the project defaults failed: %w", err)
 		}
 	} else if profileDecided || interactive {
 		applyRecommendedFeishuProfile(
@@ -356,8 +367,10 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 			return nil
 		},
 	); err != nil {
-		fmt.Fprintf(out, "⚠️  飞书机器人已配置，但 lark-cli companion 未完成：%v\n", err)
-		fmt.Fprintf(out, "   稍后运行：cc-connect-next lark-cli setup --config %s --project %s\n\n", config.ConfigPath, saveResult.ProjectName)
+		if _, writeErr := fmt.Fprintf(out, "⚠️  飞书机器人已配置，但 lark-cli companion 未完成：%v\n"+
+			"   稍后运行：cc-connect-next lark-cli setup --config %s --project %s\n\n", err, config.ConfigPath, saveResult.ProjectName); writeErr != nil {
+			return fmt.Errorf("write lark-cli setup warning: %w", errors.Join(err, writeErr))
+		}
 	}
 
 	return nil
@@ -546,7 +559,7 @@ func soleVisibleFeishuUser(client *http.Client, base, appID, token string) strin
 	if err != nil {
 		return ""
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	var result struct {
 		Code *int `json:"code"`
 		Data struct {

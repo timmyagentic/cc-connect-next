@@ -197,7 +197,7 @@ func TestUpdateNotice_PartialFailureRetriesAllAcrossNotifierRestart(t *testing.T
 
 func TestUpdateNotice_DirectConsentWindowDoesNotApplyInGroup(t *testing.T) {
 	e := NewEngine("test", &stubAgent{}, nil, "", LangEnglish)
-	e.updateIntents.recordDirectNotice("feishu", "ou_admin")
+	e.updateIntents.recordDirectNotice("feishu", "ou_admin", directUpdateCard{})
 	direct := &Message{Platform: "feishu", UserID: "ou_admin", SessionKey: "feishu:oc_dm:ou_admin", IsDirect: true}
 	group := &Message{Platform: "feishu", UserID: "ou_admin", SessionKey: "feishu:oc_group:ou_admin"}
 	if !e.updateNoticeActiveForMessage(direct) {

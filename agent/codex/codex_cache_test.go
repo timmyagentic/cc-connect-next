@@ -104,6 +104,7 @@ func TestAvailableModels_UsesModelCatalog(t *testing.T) {
 func TestReadCodexModelCatalog_NoConfigFile(t *testing.T) {
 	tmp := t.TempDir()
 	t.Setenv("CODEX_HOME", tmp)
+	t.Setenv("OPENAI_API_KEY", "")
 
 	a := &Agent{}
 	models := a.AvailableModels(context.Background())

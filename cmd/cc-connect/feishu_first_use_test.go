@@ -4,6 +4,8 @@ package main
 
 import (
 	"bytes"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -571,4 +573,28 @@ app_secret = "fixture"
 			t.Fatalf("explicit bind did not update app_secret: got %v", got)
 		}
 	})
+}
+
+func TestFeishuSetup_ReportsReceiptWriteFailureWithoutRebinding(t *testing.T) {
+	path, _ := firstSetupTestDir(t)
+	scans := 0
+	deps := feishuSetupDeps{
+		register: func(registrationFlowOptions) (*registrationFlowResult, error) {
+			scans++
+			return &registrationFlowResult{AppID: "cli_shop", AppSecret: "fixture", OwnerOpenID: "ou_owner", Platform: "feishu"}, nil
+		},
+	}
+	reader, out := io.Pipe()
+	if err := reader.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []string{"first setup", "retry"} {
+		err := executeFeishuSetup([]string{"--no-lark-cli"}, feishuSetupModeAuto, out, strings.NewReader(""), deps)
+		if !errors.Is(err, io.ErrClosedPipe) {
+			t.Fatalf("%s: expected receipt error, got %v", step, err)
+		}
+		if _, err := config.Load(path); err != nil || scans != 1 {
+			t.Fatalf("%s: losing output must preserve the saved binding, scans=%d, err=%v", step, scans, err)
+		}
+	}
 }

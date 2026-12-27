@@ -79,6 +79,8 @@ Manifest 会保留不支持的运行态能力条目，而不是静默删除。�
 
 ## 权限与副作用是真实运行契约
 
+`direct_update` 沿用 `/upgrade` 的管理员权限和副作用。项目须明确指定管理员，且只有一个平台支持私聊投递。私聊卡片的「直接更新」仅限收件人使用一次，只能安装卡片所示通道和版本。管理员也可以通过 `/upgrade` 查看并确认。
+
 内置命令权限直接遵循 Engine dispatch：
 
 - `/shell`、`/show`、`/dir`、`/diff`、`/web`、`/upgrade`、`/restart` 需要 `projects.admin_from`；

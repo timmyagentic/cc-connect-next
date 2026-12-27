@@ -417,3 +417,30 @@ func findRuntimeFeature(t *testing.T, capabilities []RuntimeFeatureCapability, i
 	t.Fatalf("runtime capability %q not found", id)
 	return RuntimeFeatureCapability{}
 }
+
+func TestAgentCapabilityManifest_DirectUpdateUsesUpgradePolicy(t *testing.T) {
+	p := updateTestPlatform()
+	e := NewEngine("test", &stubAgent{}, []Platform{p}, "", LangEnglish)
+	e.markPlatformReady(p)
+	for _, tc := range []struct {
+		admin    string
+		disabled []string
+		want     CapabilityAvailabilityState
+	}{
+		{"*", nil, CapabilityUnavailable},
+		{"admin", nil, CapabilityConditional},
+		{"admin", []string{"upgrade"}, CapabilityUnavailable},
+	} {
+		e.SetAdminFrom(tc.admin)
+		e.SetDisabledCommands(tc.disabled)
+		m := e.QueryAgentCapabilityManifest("", "", false)
+		command := findManifestCommand(t, m.Commands, "upgrade")
+		adapter := findRuntimeAdapter(t, m.Runtime, "platform", p.Name())
+		direct := findRuntimeFeature(t, adapter.Capabilities, "direct_update")
+		if direct.Availability.State != tc.want || direct.Permission != CapabilityPermissionAdmin ||
+			direct.ReadOnly == nil || *direct.ReadOnly || direct.Fallback.Mode != "review" ||
+			!slices.Equal(direct.SideEffects, command.SideEffects) || !hasManifestEffect(direct.SideEffects, "process_control") {
+			t.Fatalf("incorrect direct update contract: %#v", direct)
+		}
+	}
+}

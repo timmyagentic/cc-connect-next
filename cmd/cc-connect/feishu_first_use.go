@@ -206,7 +206,8 @@ func botAppLink(appID, platform string) string {
 	return "https://" + host + "/client/bot/open?appId=" + appID
 }
 
-func printFeishuSetupReceipt(out io.Writer, configPath, project, appID, platform string, bot setupBot, allowFrom string, existing, rebound bool) {
+func printFeishuSetupReceipt(dest io.Writer, configPath, project, appID, platform string, bot setupBot, allowFrom string, existing, rebound bool) error {
+	out := new(strings.Builder)
 	if existing {
 		fmt.Fprintf(out, "Project %q is already connected to Feishu/Lark (%s).\n", project, appID)
 	} else {
@@ -248,4 +249,6 @@ func printFeishuSetupReceipt(out io.Writer, configPath, project, appID, platform
 		fmt.Fprintf(out, "      Or install background service: cc-connect-next daemon install --config %q\n", configPath)
 		fmt.Fprintln(out, "   2. Open the bot private chat above and send your first private message.")
 	}
+	_, err := io.WriteString(dest, out.String())
+	return err
 }

@@ -662,10 +662,10 @@ const (
 
 	// Proactive update notice (daemon-side)
 	MsgUpdateNoticeAvailable MsgKey = "update_notice_available"
-	// ...Action variants accompany a tappable button and therefore carry no
-	// "reply X" instruction: one message, one call to action.
+	// Keep typed reply instructions in the footnote on interactive cards.
 	MsgUpdateNoticeAvailableAction MsgKey = "update_notice_available_action"
 	MsgUpdateBtnNow                MsgKey = "update_btn_now"
+	MsgUpdateBtnDirect             MsgKey = "update_btn_direct"
 	MsgUpdateBtnChangelog          MsgKey = "update_btn_changelog"
 	// Hint footnotes: shown alongside a button to make the
 	// natural-language route discoverable without competing with it.
@@ -4625,6 +4625,13 @@ var messages = map[MsgKey]map[Language]string{
 		LangTraditionalChinese: "查看更新",
 		LangJapanese:           "更新を確認",
 		LangSpanish:            "Revisar actualización",
+	},
+	MsgUpdateBtnDirect: {
+		LangEnglish:            "Update now",
+		LangChinese:            "直接更新",
+		LangTraditionalChinese: "直接更新",
+		LangJapanese:           "今すぐ更新",
+		LangSpanish:            "Actualizar ahora",
 	},
 	MsgUpdateHintReplyUpdate: {
 		LangEnglish:            "or reply “update” to review the update",

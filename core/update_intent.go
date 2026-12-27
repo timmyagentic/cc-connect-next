@@ -99,9 +99,10 @@ func matchUpdateIntent(content string) updateIntent {
 // upgrade prompt was last shown. In-memory only: a daemon restart (which an
 // upgrade performs anyway) simply closes the consent windows.
 type updateIntentState struct {
-	mu       sync.Mutex
-	noticeAt map[string]time.Time
-	askAt    map[string]time.Time
+	mu          sync.Mutex
+	noticeAt    map[string]time.Time
+	askAt       map[string]time.Time
+	directCards map[string]directUpdateCard
 }
 
 func (s *updateIntentState) recordNotice(sessionKey string) {
@@ -123,10 +124,6 @@ func directUpdateNoticeKey(platform, userID string) string {
 		return ""
 	}
 	return "direct-user:" + platform + ":" + userID
-}
-
-func (s *updateIntentState) recordDirectNotice(platform, userID string) {
-	s.recordNotice(directUpdateNoticeKey(platform, userID))
 }
 
 func (s *updateIntentState) recordAsk(sessionKey string) {

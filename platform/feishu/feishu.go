@@ -1443,7 +1443,9 @@ func (p *Platform) onCardAction(event *callback.CardActionTriggerEvent) (*callba
 		cmdText := strings.TrimPrefix(actionVal, "cmd:")
 		rctx := replyContext{messageID: messageID, chatID: chatID, sessionKey: sessionKey, directUserID: directUserID}
 
-		slog.Info(p.tag()+": card action dispatched as command", "cmd", cmdText, "user", userID)
+		// Arguments can contain a one-time update or confirmation ID.
+		cmdName, _, _ := strings.Cut(cmdText, " ")
+		slog.Info(p.tag()+": card action dispatched as command", "cmd", cmdName, "user", userID)
 
 		go p.dispatchCoreMessage(&core.Message{
 			SessionKey:   sessionKey,

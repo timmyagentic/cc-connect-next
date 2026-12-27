@@ -2690,7 +2690,7 @@ func TestCmdAction_DirectRecipientBypassesGroupAllowChat(t *testing.T) {
 	}
 	select {
 	case msg := <-msgCh:
-		if msg.Content != "/upgrade stable" || msg.UserID != "ou_admin" {
+		if msg.Content != "/upgrade stable" || msg.UserID != "ou_admin" || !msg.IsDirect || !msg.IsCardAction {
 			t.Fatalf("direct card dispatch = %#v", msg)
 		}
 	case <-time.After(2 * time.Second):

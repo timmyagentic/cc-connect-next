@@ -1,13 +1,23 @@
 # Chat update experience
 
-Administrators can open the update reminder or send `/upgrade`. The confirmation
-shows the current and target versions, a short release summary, any explicit
-upgrade warnings, and the effect of restarting the shared service. Installation
-requires **Update and restart** (or **Update when tasks finish**). The full release
-notes remain a separate link. `/upgrade stable` and `/upgrade beta` select a
-channel; confirmation always applies the exact reviewed plan.
+The private Feishu reminder shows the current and target versions, release
+highlights, any explicit upgrade warnings, and the effect of restarting the
+shared service. Administrators have two choices.
 
-On Feishu, the reminder, check, confirmation, progress, and recovered result edit
+- **Update now** checks the configured channel and installs the version shown
+  on the reminder once existing tasks finish. If a newer version has appeared,
+  the card opens its review for confirmation. A change to the configured
+  channel invalidates the shortcut.
+- **Review update** opens the confirmation card. Choose **Update and restart**
+  or **Update when tasks finish** to install the reviewed version.
+
+Replying “update” to the reminder or sending `/upgrade` also opens review.
+`/upgrade stable` and `/upgrade beta` select a channel for review. Both paths
+apply the exact prepared plan. The full release notes remain a separate link.
+
+Each private shortcut is single-use and bound to its recipient. Cancelling, receiving a replacement card, or restarting the service invalidates it. **Check again** opens review. Plain text never acts as a one-click shortcut.
+
+On Feishu, the check, optional confirmation, progress, and recovered result edit
 the same message. Progress uses actual installer events and elapsed time, without
 invented percentages or estimates. npm reports its installation process and the
 subsequent installed-version verification; standalone installs additionally
