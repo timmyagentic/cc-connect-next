@@ -122,9 +122,14 @@ Use the [first-install task](docs/getting-started.md) or run the following comma
 cc-connect-next feishu setup
 ```
 
-For a fresh install or untouched starter, setup checks Codex before showing the QR code. After scanning, it saves the bot, prepares the Lark tools and starts a user-level background service. The link appears when the current project and its platform are ready. Send your first task in the chat. Keep the configuration private.
+For a fresh install or untouched starter, setup checks Codex before showing the QR code. After scanning, it saves the bot and starts a user-level background service. The link appears when the current project and its platform are ready. Send your first task in the chat. Keep the configuration private.
 
-If a service already exists, setup leaves it in place. The Web console runs inside an existing service and retains its restart controls. See [Feishu setup](#4-configure-feishu) for tool behavior and existing bots.
+If a service already exists, setup leaves it in place. The Web console runs inside an existing service and retains its restart controls.
+
+For Feishu, `cc-connect-next feishu setup` fills the credentials, applies the
+profile to new Codex projects, and then offers the official `lark-cli`
+companion — see [section 4](#4-configure-feishu). In unattended setup, add
+`--lark-cli` explicitly; otherwise no external CLI is installed or configured.
 
 ### Migrate official CC Connect
 
@@ -207,22 +212,26 @@ Configuration paths follow official CC Connect's `${NAME}` placeholder semantics
 
 ## 4. Configure Feishu
 
-To bind existing credentials instead of creating a bot by QR, use the explicit binding command in a private terminal.
+If you already have bot credentials, bind them in place of the QR step. Skip this command after a successful scan.
 
 ```bash
-cc-connect-next feishu bind --project my-project --app cli_xxx:sec_xxx
+cc-connect-next feishu setup --project my-project --app cli_xxx:sec_xxx
 ```
 
 New Codex projects use Full Access (`yolo`) and the recommended Feishu profile
 even in unattended setup. Use `--no-recommended` to skip the profile. Existing
 projects keep their execution mode. Applying `--recommended` fills missing
-settings and preserves explicit values.
+settings and preserves explicit values. Use `--lark-cli` to enable the companion
+in unattended setup.
 
 ### Reuse the same bot in the official lark-cli
 
-New Codex QR projects automatically reuse an existing profile for the same app or create an isolated bot profile. When needed, setup attempts to install the official CLI using npm. This step is time-limited and cannot block basic chat indefinitely. The verified profile is scoped to the project's agent environment via `LARKSUITE_CLI_PROFILE`. Existing logins, the global profile and its default identity are preserved. Use `--no-lark-cli` to skip this step.
-
-On an existing project, explicit `--lark-cli` or the standalone command below selects the bot as the global default. Existing profiles remain available.
+The companion uses the bot already selected by cc-connect-next. It creates an
+isolated profile such as `cc-connect-next-my-project`, makes it the default, and
+sets its default identity to `bot`. A profile for the same App is reused. A
+same-name profile for another App is preserved and a collision-free name is
+created. The previous default profile and every existing user OAuth login remain
+available; `lark-cli profile use -` switches back.
 
 The companion passes the App Secret to
 `lark-cli profile add --app-secret-stdin`, never through a child argv, inherited
@@ -233,7 +242,7 @@ Bot operations use the permissions already published for that Feishu App; user
 calendar, Drive, mail, and other personal resources still require a separate,
 explicit user OAuth flow.
 
-To deliberately switch the global default to this bot, run the following command.
+Run or repair the companion independently at any time:
 
 ```bash
 cc-connect-next lark-cli setup --project my-project
@@ -370,7 +379,7 @@ cc-connect daemon start
 
 ## Agent completion checklist
 
-An installing agent should report each item separately:
+For a fresh QR setup, give the user the chat link once the connection is ready. For an official CC Connect migration, report these items separately.
 
 - exact cc-connect-next version and installation source;
 - target OS and architecture;

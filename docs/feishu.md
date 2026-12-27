@@ -45,12 +45,13 @@ cc-connect-next feishu setup
 - 写回配置时仅定点更新目标字段（`app_id`、`app_secret`、`allow_from` 等），尽量保留原有注释与排版。
 - 首次命令行扫码接入前会检查 Codex 登录状态。扫码成功后自动安装用户级后台服务，确认当前项目和飞书连接就绪后显示机器人私聊链接。第一条消息可以直接交代工作。已有服务不会被强制替换或重启。
 - 该流程会回填凭证；通过扫码新建时，飞书通常会同时预配权限与事件订阅。
-- 新建 Codex 项目扫码后，默认复用或安装官方 `lark-cli`，使用同一应用的配置，缺失时为机器人单独创建。仅给当前项目设置 `LARKSUITE_CLI_PROFILE`，不切换现有默认配置或用户登录。使用已有权限，工具准备失败时仍继续启动聊天。显式传入 `--no-lark-cli` 可跳过。
+- 交互式 setup 会询问是否安装官方 `lark-cli` 并复用这个机器人；脚本使用
+  `--lark-cli` 显式启用，`--no-lark-cli` 显式跳过。
 - 仍建议在开放平台核验：应用已发布、权限状态正常、可用范围符合预期。
 
 ### 可选：把同一个机器人设为 lark-cli 默认 profile
 
-在已有项目显式选择 `--lark-cli` 或单独运行下方命令时，cc-connect-next 会在缺失时运行官方安装器，为这个 App 创建或复用独立
+确认后，cc-connect-next 会在缺失时运行官方安装器，为这个 App 创建或复用独立
 profile，并将它设为默认 profile、默认身份设为 `bot`。已有 profile 和用户 OAuth
 不会删除；同 App profile 直接复用，同名但属于其他 App 的 profile 不会被覆盖。
 companion 只通过 `--app-secret-stdin` 传递 App Secret，不放进 lark-cli 子进程
@@ -69,6 +70,8 @@ cc-connect-next lark-cli setup --project my-project
 执行 `lark-cli event consume`，否则第二条事件连接会与 Next 争抢事件。
 
 ---
+
+> **以下八步仅用于手动接入。** 扫码后已显示后台连接就绪的用户可以直接[开始使用](#使用示例)。
 
 ## 第一步：创建飞书企业自建应用
 

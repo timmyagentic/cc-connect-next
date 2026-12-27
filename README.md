@@ -38,13 +38,11 @@
 <summary><strong>通过编程 Agent 安装</strong></summary>
 
 ```text
-请把当前项目的 Codex 接到飞书或 Lark。先检查本机 Codex 登录状态和已有配置、机器人、服务。优先复用，不覆盖、不迁移。
+请把当前项目的 Codex 接入飞书或 Lark。保留已有机器人、服务和登录。
 
-首次安装用 npm install -g cc-connect-next@latest。在项目目录运行 cc-connect-next feishu setup，保留新项目的 Full Access 默认值。展示二维码并等我扫码，不要输出密钥。
+首次安装用 npm install -g cc-connect-next@latest，在项目目录运行 cc-connect-next feishu setup。保留 Full Access 默认值，展示二维码等我扫码，别输出密钥。复用或安装 lark-cli，仅用已有权限，保留默认身份。工具不可用时继续接通聊天。
 
-复用或安装 lark-cli，仅使用已有权限，保留已有登录和默认身份。旧版若询问是否切换默认身份，请选否。工具未就绪时继续接通基本聊天。
-
-若旧版未自动启动，且没有冲突服务，请用刚保存的配置安装并启动后台服务。核对当前项目、后台运行状态和飞书连接。就绪后给我机器人名称和打开私聊的链接，我会直接发任务。未实际收发的环节标为未验证。
+若旧版未自动启动且无冲突，请启动后台服务。核对项目和飞书连接，就绪后给我私聊链接，第一条消息我直接发任务。
 ```
 </details>
 
@@ -57,7 +55,7 @@ npm install -g cc-connect-next@latest
 cc-connect-next feishu setup
 ```
 
-首次接入会检查 Codex 登录状态，自动准备飞书工具并启动后台服务。连接就绪后打开私聊链接，直接发第一条任务，例如「看看这个项目的登录流程，找出相关代码」。
+首次接入会检查 Codex 登录状态并启动后台服务。连接就绪后打开私聊链接，直接发第一条任务，例如「看看这个项目的登录流程，找出相关代码」。
 
 新项目默认使用 **Full Access**。当飞书确认应用仅扫码人可见且机器人未被其他项目复用时，群成员 @ 它也能发起任务，近期讨论会随问题发给模型。只加入可信的群。[首次安装和旧版兼容](docs/getting-started.zh-CN.md) · [飞书接入说明](docs/feishu.md)
 

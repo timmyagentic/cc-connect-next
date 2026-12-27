@@ -35,7 +35,7 @@ cc-connect-next update
 cc-connect-next feishu setup
 ```
 
-Scan the QR code and open the chat link once the background connection is ready. Send a task directly. First-time setup prepares the official lark-cli with existing permissions, preserving your current profile and login. See [the install guide](https://github.com/timmyagentic/cc-connect-next/blob/main/docs/getting-started.md) for older releases and service checks.
+Scan the QR code and open the chat link once the background connection is ready. Send a task directly. See [the install guide](https://github.com/timmyagentic/cc-connect-next/blob/main/docs/getting-started.md) for older releases and service checks.
 
 The starter config uses Codex app-server over stdio with native busy-message
 steering enabled. Set `backend = "exec"` explicitly if you need the legacy

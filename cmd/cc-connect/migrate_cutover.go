@@ -274,35 +274,44 @@ func waitForMigrationRuntimeDisarmedWithin(mgr daemon.Manager, configPath string
 		return fmt.Errorf("migrated config path is empty")
 	}
 	deadline := time.Now().Add(timeout)
-	dataDir := filepath.Dir(configPath)
-	var lastErr error
 	for {
-		status, err := mgr.Status()
-		switch {
-		case err != nil:
-			lastErr = err
-		case status == nil:
-			lastErr = fmt.Errorf("daemon status is unavailable")
-		case status.Installed || status.Running:
-			lastErr = fmt.Errorf("service is still installed or running: %+v", status)
-		default:
-			ctx, cancel := context.WithTimeout(context.Background(), migrationHealthProbeTimeout)
-			reachable, socketErr := runtimeAPIReachable(ctx, resolveSocketPath(dataDir))
-			cancel()
-			if socketErr != nil {
-				lastErr = socketErr
-			} else if reachable {
-				lastErr = fmt.Errorf("runtime API socket still answers")
-			} else if lock, lockErr := AcquireInstanceLock(configPath); lockErr != nil {
-				lastErr = lockErr
-			} else {
-				lock.Release()
-				return nil
-			}
+		_, err := checkRuntimeStopped(mgr, configPath, filepath.Dir(configPath))
+		if err == nil {
+			return nil
 		}
 		if time.Now().After(deadline) {
-			return fmt.Errorf("timed out after %s: %w", timeout, lastErr)
+			return fmt.Errorf("timed out after %s: %w", timeout, err)
 		}
 		time.Sleep(poll)
 	}
+}
+
+// Both migration rollback and first install require an unused service,
+// data directory and config. Return the lock path to verify the new PID.
+func checkRuntimeStopped(mgr daemon.Manager, configPath, dataDir string) (string, error) {
+	status, err := mgr.Status()
+	if err != nil {
+		return "", err
+	}
+	if status == nil {
+		return "", fmt.Errorf("daemon status is unavailable")
+	}
+	if status.Installed || status.Running || status.PID > 0 {
+		return "", fmt.Errorf("service is still installed or running")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), migrationHealthProbeTimeout)
+	defer cancel()
+	reachable, err := runtimeAPIReachable(ctx, resolveSocketPath(dataDir))
+	if err != nil {
+		return "", err
+	}
+	if reachable {
+		return "", fmt.Errorf("runtime API socket still answers")
+	}
+	lock, err := AcquireInstanceLock(configPath)
+	if err != nil {
+		return "", err
+	}
+	lock.Release()
+	return lock.Path(), nil
 }

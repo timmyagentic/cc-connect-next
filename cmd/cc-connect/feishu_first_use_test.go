@@ -5,7 +5,6 @@ package main
 import (
 	"bytes"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -84,7 +83,7 @@ func TestFeishuSetup_FirstQRStartsOnceAfterBindingAndRetryIsReadOnly(t *testing.
 					}
 					return nil
 				},
-				startService: func(file, project, platform string) error {
+				start: func(file, project, platform string) error {
 					starts++
 					if file != path || project != "shop-web" || platform != "feishu" {
 						t.Fatal("service started for the wrong binding")
@@ -576,84 +575,32 @@ app_secret = "fixture"
 	})
 }
 
-func TestFirstFeishuTaskNeedsNoDiagnosticsOrProfileSwitch(t *testing.T) {
-	for _, scenario := range []string{"ready", "signed out", "lark-cli failed", "not connected"} {
-		t.Run(scenario, func(t *testing.T) {
-			path, _ := firstSetupTestDir(t)
-			tools := &fakeLarkCLIProcess{lookPaths: []string{"lark-cli"}, lookErrs: []error{nil}, results: []fakeLarkCLIResult{
-				{stdout: `[{"name":"personal","appId":"cli_old","active":true},{"name":"team","appId":"cli_demo"}]`},
-				{stdout: `{"profile":"team","appId":"cli_demo","identity":"bot","available":true}`},
-			}}
-			if scenario == "lark-cli failed" {
-				tools.results[1] = fakeLarkCLIResult{err: errors.New("fixture secret")}
-			}
-			var out bytes.Buffer
-			scans, starts := 0, 0
-			deps := feishuSetupDeps{
-				interactive: func() bool { return true }, tools: tools,
-				checkCodex: func(string, bool) error {
-					if scenario == "signed out" {
-						return errors.New("not signed in")
-					}
-					return nil
-				},
-				register: func(registrationFlowOptions) (*registrationFlowResult, error) {
-					scans++
-					return &registrationFlowResult{AppID: "cli_demo", AppSecret: "fixture secret", Platform: "lark", OwnerOpenID: "ou_user"}, nil
-				},
-				botInfo: func(_, _, _ string, _ bool) setupBot {
-					return setupBot{openID: "ou_bot", name: "Team", soleVisibleUser: "ou_user"}
-				},
-				startService: func(file, name, platform string) error {
-					starts++
-					if file != path || name != "shop-web" || platform != "lark" || strings.Contains(out.String(), "/client/bot/open") {
-						t.Fatal("wrong service target or chat offered prematurely")
-					}
-					cfg, err := config.Load(file)
-					if err != nil {
-						t.Fatal(err)
-					}
-					opts := buildAgentOptions(cfg.DataDir, cfg.Projects[0])
-					env, _ := opts["env"].(map[string]any)
-					if scenario == "lark-cli failed" {
-						if env["LARKSUITE_CLI_PROFILE"] != nil {
-							t.Fatal("unverified profile selected")
-						}
-					} else if env["LARKSUITE_CLI_PROFILE"] != "team" || !strings.Contains(fmt.Sprint(opts["append_system_prompt"]), "--as bot") {
-						t.Fatal("Codex did not receive the verified tool profile")
-					}
-					if scenario == "not connected" {
-						return errors.New("timeout")
-					}
-					return nil
-				},
-			}
-			err := executeFeishuSetup(nil, feishuSetupModeAuto, &out, strings.NewReader(""), deps)
-			if scenario == "signed out" {
-				if err == nil || scans+starts+len(tools.calls) != 0 {
-					t.Fatal("registration began before Codex was ready")
-				}
-				if _, statErr := os.Stat(path); !os.IsNotExist(statErr) {
-					t.Fatal("setup wrote a configuration before login")
-				}
-				return
-			}
-			if scans != 1 || starts != 1 || len(tools.calls) != 2 {
-				t.Fatalf("scans %d, service %d, CLI calls %d", scans, starts, len(tools.calls))
-			}
-			for _, s := range []string{"/whoami", "/version", "fixture secret", "daemon install", "[Y/n]", "[y/N]"} {
-				if strings.Contains(out.String(), s) {
-					t.Fatalf("unexpected first-run output containing %q", s)
-				}
-			}
-			link := strings.Contains(out.String(), "https://applink.larksuite.com/client/bot/open?appId=cli_demo")
-			if (err == nil) != link || link != (scenario != "not connected") {
-				t.Fatalf("wrong readiness output %q, error %v", out.String(), err)
-			}
-			if scenario == "lark-cli failed" && !strings.Contains(out.String(), core.NewI18n(core.LangChinese).T(core.MsgSetupToolsUnavailable)) {
-				t.Fatal("partial tool setup was hidden")
-			}
-		})
+func TestFirstQRDoesNotPromiseChatBeforeReady(t *testing.T) {
+	path, _ := firstSetupTestDir(t)
+	var out bytes.Buffer
+	failed := errors.New("not ready")
+	deps := feishuSetupDeps{
+		checkCodex: func(string, bool) error { return failed },
+		register: func(registrationFlowOptions) (*registrationFlowResult, error) {
+			return &registrationFlowResult{AppID: "cli_demo", AppSecret: "fixture", Platform: "lark", OwnerOpenID: "ou_user"}, nil
+		},
+		botInfo: func(_, _, _ string, _ bool) setupBot { return setupBot{openID: "ou_bot"} },
+		start:   func(string, string, string) error { return failed },
+	}
+	run := func() {
+		err := executeFeishuSetup([]string{"--no-lark-cli"}, feishuSetupModeAuto, &out, strings.NewReader(""), deps)
+		if !errors.Is(err, failed) || strings.Contains(out.String(), "/client/bot/open") {
+			t.Fatalf("unexpected receipt %q, error %v", out.String(), err)
+		}
+	}
+	run()
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatal("signed-out Codex must stop before registration")
+	}
+	deps.checkCodex = func(string, bool) error { return nil }
+	run()
+	if _, err := config.Load(path); err != nil {
+		t.Fatalf("service failure lost the binding: %v", err)
 	}
 }
 
@@ -661,9 +608,9 @@ func TestFeishuSetup_ReportsReceiptWriteFailureWithoutRebinding(t *testing.T) {
 	path, _ := firstSetupTestDir(t)
 	scans := 0
 	deps := feishuSetupDeps{
-		checkCodex:   func(string, bool) error { return nil },
-		startService: func(string, string, string) error { return nil },
-		botInfo:      func(_, _, _ string, _ bool) setupBot { return setupBot{openID: "ou_bot"} },
+		checkCodex: func(string, bool) error { return nil },
+		start:      func(string, string, string) error { return nil },
+		botInfo:    func(_, _, _ string, _ bool) setupBot { return setupBot{openID: "ou_bot"} },
 		register: func(registrationFlowOptions) (*registrationFlowResult, error) {
 			scans++
 			return &registrationFlowResult{AppID: "cli_shop", AppSecret: "fixture", OwnerOpenID: "ou_owner", Platform: "feishu"}, nil

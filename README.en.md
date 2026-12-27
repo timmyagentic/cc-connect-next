@@ -38,13 +38,11 @@ Feishu and Lark use an outbound connection with no public IP or reverse proxy re
 <summary><strong>Let a coding agent set it up</strong> · Expand to copy the prompt</summary>
 
 ```text
-Connect Codex in this project to Lark or Feishu. Check local Codex sign-in and reuse existing settings, bots and services. Do not overwrite or migrate them.
+Connect this Codex project to Lark or Feishu. Keep existing bots, services and logins.
 
-For a first install, use npm install -g cc-connect-next@latest. Run cc-connect-next feishu setup from the project directory. Keep the new project’s Full Access default. Show the QR code and wait for me to scan. Keep credentials private.
+For a fresh install, run npm install -g cc-connect-next@latest, then cc-connect-next feishu setup in this project. Keep Full Access, show me the QR code and keep secrets private. Reuse or install lark-cli with existing permissions, without changing the default profile. Continue chat setup if the tool is unavailable.
 
-Reuse or install lark-cli with existing permissions. Preserve existing logins and the default profile. Decline any older prompt to switch the default. Continue basic chat setup if the tool is unavailable.
-
-If an older version skips automatic startup and no service conflicts, install and start the background service with the saved configuration. Check the project, service status and Lark connection. When ready, give me the bot name and chat link for my first task. Mark untested message delivery as unverified.
+If an older version skips automatic startup and no service conflicts, start the background service. Verify the project and connection, then give me the chat link for my first task.
 ```
 </details>
 
@@ -57,7 +55,7 @@ npm install -g cc-connect-next@latest
 cc-connect-next feishu setup
 ```
 
-First-time setup checks Codex sign-in, prepares the Lark tools and starts the background service. When the connection is ready, open the chat link and send your first task, such as “Trace the sign-in flow in this project and show me the relevant code.”
+First-time setup checks Codex sign-in and starts the background service. When the connection is ready, open the chat link and send your first task, such as “Trace the sign-in flow in this project and show me the relevant code.”
 
 New projects use **Full Access**. If the app is visible only to the scanner and is exclusive to this project, any group member can mention the bot to run a task with recent context. Only add it to trusted groups. [First install and older releases](docs/getting-started.md) · [Feishu setup](docs/feishu.md)
 

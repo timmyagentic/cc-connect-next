@@ -26,7 +26,12 @@ func (m *firstServiceManager) Install(cfg daemon.Config) error {
 
 func firstServiceFixture(t *testing.T) (firstFeishuService, *firstServiceManager, string) {
 	t.Helper()
-	home := t.TempDir()
+	// Stay below the Unix socket length limit even for long test names.
+	home, err := os.MkdirTemp("", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(home) })
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 	t.Setenv("CC_DATA_DIR", filepath.Join(home, "other"))
@@ -50,12 +55,6 @@ allow_from = "ou_owner"
 	s := firstFeishuService{
 		manager:    m,
 		checkUnits: func(string) error { return nil },
-		socketActive: func(_ context.Context, socket string) (bool, error) {
-			if socket != filepath.Join(home, "state", "run", "api.sock") {
-				t.Fatalf("wrong socket %s", socket)
-			}
-			return false, nil
-		},
 		waitReady: func(manager daemon.Manager, dir string) (*daemon.Status, core.RuntimeHealth, error) {
 			if dir != filepath.Join(home, "state") {
 				t.Fatalf("wrong runtime directory %s", dir)
@@ -69,16 +68,19 @@ allow_from = "ou_owner"
 	return s, m, path
 }
 
-func TestFirstServiceChecksRegistrationAndRuntimeOnRetry(t *testing.T) {
+func TestFirstServiceVerifiesNewRegistration(t *testing.T) {
 	t.Setenv("CODEX_HOME", t.TempDir())
 	t.Setenv("HTTPS_PROXY", "http://user:example@proxy.invalid")
 	s, m, path := firstServiceFixture(t)
 	wait := s.waitReady
-	s.waitReady = func(daemon.Manager, string) (*daemon.Status, core.RuntimeHealth, error) {
-		return nil, core.RuntimeHealth{}, context.DeadlineExceeded
+	s.waitReady = func(mgr daemon.Manager, dir string) (*daemon.Status, core.RuntimeHealth, error) {
+		if err := os.WriteFile(filepath.Join(filepath.Dir(path), ".app.toml.lock"), []byte("4242"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		return wait(mgr, dir)
 	}
-	if err := s.ensure(path, "shop", "lark"); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("expected runtime timeout, got %v", err)
+	if err := s.ensure(path, "shop", "lark"); err != nil {
+		t.Fatal(err)
 	}
 	if !m.installed.NoCaptureSecrets || m.installed.EnvExtra["HTTPS_PROXY"] != "" || m.installed.EnvExtra["CODEX_HOME"] != os.Getenv("CODEX_HOME") {
 		t.Fatal("unsafe or incomplete daemon environment")
@@ -87,23 +89,13 @@ func TestFirstServiceChecksRegistrationAndRuntimeOnRetry(t *testing.T) {
 	if err != nil || meta.ConfigPath != path || meta.DataDir != filepath.Join(filepath.Dir(path), "state") {
 		t.Fatalf("wrong metadata: %v", err)
 	}
-	s.waitReady = wait
-	if err := s.ensure(path, "shop", "lark"); err == nil {
-		t.Fatal("accepted healthy service with different config lock owner")
-	}
-	if err := os.WriteFile(filepath.Join(filepath.Dir(path), ".app.toml.lock"), []byte("4242"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.ensure(path, "shop", "lark"); err != nil {
-		t.Fatal(err)
-	}
-	if strings.Count(strings.Join(*m.events, " "), "next-install") != 1 {
-		t.Fatal("setup reinstalled the service")
+	if err = s.ensure(path, "shop", "lark"); err == nil || strings.Count(strings.Join(*m.events, " "), "next-install") != 1 {
+		t.Fatal("setup must not reuse or replace a running service")
 	}
 }
 
 func TestFirstServiceLeavesExistingProcessesAlone(t *testing.T) {
-	for _, tc := range []string{"foreground", "busy socket", "installer busy", "stopped", "other unit", "system scope", "unknown owner", "other config", "official overlap", "wrong project", "wrong platform", "standby"} {
+	for _, tc := range []string{"foreground", "installer busy", "stopped", "other unit", "system scope", "running", "official overlap"} {
 		t.Run(tc, func(t *testing.T) {
 			s, m, path := firstServiceFixture(t)
 			switch tc {
@@ -117,8 +109,6 @@ func TestFirstServiceLeavesExistingProcessesAlone(t *testing.T) {
 					t.Fatal(err)
 				}
 				defer lock.Release()
-			case "busy socket":
-				s.socketActive = func(context.Context, string) (bool, error) { return true, nil }
 			case "stopped":
 				m.status.Installed = true
 			case "other unit":
@@ -127,30 +117,8 @@ func TestFirstServiceLeavesExistingProcessesAlone(t *testing.T) {
 				m.status.Platform = "systemd (system)"
 			case "official overlap":
 				s.official = officialInstallState{AppIDs: []string{"cli_test"}, Running: true}
-			default:
+			case "running":
 				m.status = daemon.Status{Installed: true, Running: true}
-				target := path
-				if tc == "other config" {
-					target += ".other"
-				}
-				if tc != "unknown owner" {
-					if err := daemon.SaveMeta(&daemon.Meta{ConfigPath: target}); err != nil {
-						t.Fatal(err)
-					}
-				}
-				wait := s.waitReady
-				s.waitReady = func(m daemon.Manager, dir string) (*daemon.Status, core.RuntimeHealth, error) {
-					st, h, err := wait(m, dir)
-					switch tc {
-					case "wrong project":
-						h.Projects[0].Name = "other"
-					case "wrong platform":
-						h.Projects[0].Platforms[0].Name = "feishu"
-					case "standby":
-						h.Projects[0].Platforms[0].State = core.RuntimePlatformStandby
-					}
-					return st, h, err
-				}
 			}
 			if err := s.ensure(path, "shop", "lark"); err == nil {
 				t.Fatal("unexpectedly reported ready")
@@ -159,6 +127,35 @@ func TestFirstServiceLeavesExistingProcessesAlone(t *testing.T) {
 				if event != "next-status" {
 					t.Fatalf("unexpected service action %s", event)
 				}
+			}
+		})
+	}
+}
+
+func TestFirstServiceRejectsUnrelatedOrUnreadyRuntime(t *testing.T) {
+	for _, tc := range []string{"timeout", "wrong pid", "wrong project", "wrong platform", "standby"} {
+		t.Run(tc, func(t *testing.T) {
+			s, _, path := firstServiceFixture(t)
+			wait := s.waitReady
+			s.waitReady = func(mgr daemon.Manager, dir string) (*daemon.Status, core.RuntimeHealth, error) {
+				st, h, err := wait(mgr, dir)
+				st.PID = 0
+				switch tc {
+				case "timeout":
+					err = context.DeadlineExceeded
+				case "wrong pid":
+					st.PID = 4242
+				case "wrong project":
+					h.Projects[0].Name = "other"
+				case "wrong platform":
+					h.Projects[0].Platforms[0].Name = "feishu"
+				case "standby":
+					h.Projects[0].Platforms[0].State = core.RuntimePlatformStandby
+				}
+				return st, h, err
+			}
+			if err := s.ensure(path, "shop", "lark"); err == nil {
+				t.Fatal("reported an unrelated or unready runtime as connected")
 			}
 		})
 	}

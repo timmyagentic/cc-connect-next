@@ -596,13 +596,12 @@ const (
 	MsgUpgradeInstalledUnverified MsgKey = "upgrade_installed_unverified"
 	MsgUpgradeDevBuild            MsgKey = "upgrade_dev_build"
 
-	MsgSetupCheckCodex       MsgKey = "setup_check_codex"
-	MsgSetupScanProject      MsgKey = "setup_scan_project"
-	MsgSetupMissingOwner     MsgKey = "setup_missing_owner"
-	MsgSetupToolsUnavailable MsgKey = "setup_tools_unavailable"
-	MsgSetupServiceFailed    MsgKey = "setup_service_failed"
-	MsgSetupChatReady        MsgKey = "setup_chat_ready"
-	MsgSetupGroupAccess      MsgKey = "setup_group_access"
+	MsgSetupCheckCodex    MsgKey = "setup_check_codex"
+	MsgSetupScanProject   MsgKey = "setup_scan_project"
+	MsgSetupMissingOwner  MsgKey = "setup_missing_owner"
+	MsgSetupServiceFailed MsgKey = "setup_service_failed"
+	MsgSetupChatReady     MsgKey = "setup_chat_ready"
+	MsgSetupGroupAccess   MsgKey = "setup_group_access"
 
 	MsgWebNotSupported MsgKey = "web_not_supported"
 	MsgWebNotEnabled   MsgKey = "web_not_enabled"
@@ -4233,11 +4232,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Antes de escanear, comprueba que Codex esté instalado y que hayas iniciado sesión.",
 	},
 	MsgSetupScanProject: {
-		LangEnglish:            "Connecting %s with Codex Full Access. Setup will prepare lark-cli and start the background service.",
-		LangChinese:            "即将以 Codex Full Access 连接项目 %s，扫码后自动准备飞书工具并启动后台服务。",
-		LangTraditionalChinese: "即將以 Codex Full Access 連接專案 %s，掃碼後自動準備飛書工具並啟動背景服務。",
-		LangJapanese:           "Codex Full Access で %s を接続します。スキャン後、ツールを準備し、バックグラウンドサービスを起動します。",
-		LangSpanish:            "Se conectará %s con Codex Full Access. Al escanear se prepararán las herramientas y se iniciará el servicio en segundo plano.",
+		LangEnglish:            "Connecting %s with Codex Full Access. Setup will start the background service.",
+		LangChinese:            "即将以 Codex Full Access 连接项目 %s，扫码后自动启动后台服务。",
+		LangTraditionalChinese: "即將以 Codex Full Access 連接專案 %s，掃碼後自動啟動背景服務。",
+		LangJapanese:           "Codex Full Access で %s を接続します。スキャン後、バックグラウンドサービスを起動します。",
+		LangSpanish:            "Se conectará %s con Codex Full Access. Al escanear se iniciará el servicio en segundo plano.",
 	},
 	MsgSetupMissingOwner: {
 		LangEnglish:            "Bot saved in %s. The scanner’s identity could not be verified. Access remains closed and the service has not started.",
@@ -4245,13 +4244,6 @@ var messages = map[MsgKey]map[Language]string{
 		LangTraditionalChinese: "機器人已儲存到 %s。無法確認掃碼者身分，使用權限保持關閉，背景服務尚未啟動。",
 		LangJapanese:           "ボットを %s に保存しました。本人確認ができなかったため、アクセスは無効でサービスは未起動です。",
 		LangSpanish:            "Bot guardado en %s. No se pudo verificar quién escaneó el código. El acceso sigue cerrado y el servicio no se ha iniciado.",
-	},
-	MsgSetupToolsUnavailable: {
-		LangEnglish:            "lark-cli is unavailable. Chat setup will continue. Feishu document and history tools may be limited.",
-		LangChinese:            "飞书工具暂未就绪，文档和消息检索可能受限。继续连接聊天。",
-		LangTraditionalChinese: "飛書工具尚未就緒，文件與訊息搜尋可能受限。繼續連接聊天。",
-		LangJapanese:           "lark-cli を利用できません。文書や履歴の検索は制限されますが、チャットの設定を続けます。",
-		LangSpanish:            "lark-cli no está disponible. La búsqueda de documentos y mensajes puede estar limitada. Continúa la configuración del chat.",
 	},
 	MsgSetupServiceFailed: {
 		LangEnglish:            "Bot saved in %s. Could not confirm the background connection. Keep this bot and check the service before retrying.",

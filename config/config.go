@@ -2527,7 +2527,6 @@ type EnsureProjectWithFeishuResult struct {
 
 // FeishuCredentialUpdateResult describes where credentials were written.
 type FeishuCredentialUpdateResult struct {
-	Created          bool // this call created a project
 	ProjectName      string
 	ProjectIndex     int
 	PlatformAbsIndex int // absolute index in projects[i].platforms
@@ -2565,11 +2564,7 @@ func ConfigureFeishuProject(project EnsureProjectWithFeishuOptions, credentials 
 	if !result.Created {
 		project.QRSoleUserID = ""
 	}
-	saved, err := saveFeishuCredentials(credentials, draft, project.QRSoleUserID)
-	if err == nil {
-		saved.Created = result.Created
-	}
-	return saved, err
+	return saveFeishuCredentials(credentials, draft, project.QRSoleUserID)
 }
 
 func prepareFeishuProject(opts EnsureProjectWithFeishuOptions, write func(string) error) (*EnsureProjectWithFeishuResult, error) {
