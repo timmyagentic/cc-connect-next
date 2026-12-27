@@ -317,3 +317,43 @@ func insertProjectSubTable(lines []string, span rawProjectSpan, header string) [
 	}
 	return insertLines(lines, insertAt, block)
 }
+
+// SaveFeishuToolProfile scopes a verified CLI profile to one newly created
+// project. Recheck the binding after the external installer has returned.
+func SaveFeishuToolProfile(project, appID, profile string) error {
+	configMu.Lock()
+	defer configMu.Unlock()
+	if strings.TrimSpace(profile) == "" || strings.ContainsAny(profile, "\r\n\x00") || strings.Contains(profile, "${") {
+		return fmt.Errorf("invalid lark-cli profile name")
+	}
+	data, err := os.ReadFile(ConfigPath)
+	if err != nil {
+		return err
+	}
+	var cfg Config
+	if err := toml.Unmarshal(data, &cfg); err != nil {
+		return err
+	}
+	for i, p := range cfg.Projects {
+		if p.Name != project {
+			continue
+		}
+		if p.Agent.Type != StarterAgentType || len(p.Platforms) != 1 || firstFeishuPlatformIndex(p.Platforms) != 0 ||
+			p.Platforms[0].Options["app_id"] != appID || p.Agent.Options["env"] != nil || p.Agent.Options["append_system_prompt"] != nil {
+			break
+		}
+		lines, trailing := splitConfigLines(string(data))
+		spans := buildRawProjectSpans(lines)
+		if i >= len(spans) || spans[i].agentOptionsStart < 0 {
+			break
+		}
+		// Keep both settings on this project. Existing projects may have their
+		// own Lark identity and instructions, even when using the same CLI.
+		lines = insertLines(lines, spans[i].agentOptionsStart+1, []string{
+			"env.LARKSUITE_CLI_PROFILE = " + quoteTomlString(profile),
+			`append_system_prompt = "For Feishu or Lark tasks, use lark-cli with --as bot and the project profile in LARKSUITE_CLI_PROFILE. Verify whoami --as bot matches the project's current app before use. Use existing permissions only. Never switch identities or start event consume."`,
+		})
+		return writeRawConfig(joinConfigLines(lines, trailing))
+	}
+	return fmt.Errorf("project %q changed during lark-cli setup", project)
+}

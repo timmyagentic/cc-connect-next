@@ -1301,7 +1301,7 @@ func main() {
 			if platType == "" {
 				platType = "feishu"
 			}
-			_, err := config.ConfigureFeishuProject(config.EnsureProjectWithFeishuOptions{
+			saved, err := config.ConfigureFeishuProject(config.EnsureProjectWithFeishuOptions{
 				ProjectName:  req.ProjectName,
 				PlatformType: platType,
 				QRSoleUserID: webQRSoleUser(req, platType),
@@ -1315,6 +1315,12 @@ func main() {
 				OwnerOpenID:     req.OwnerOpenID,
 				FailClosedOwner: true,
 			})
+			if err == nil && saved.Created && req.AgentType == config.StarterAgentType && config.IsFeishuOwner(req.OwnerOpenID) {
+				target := larkCLITarget{ProjectName: saved.ProjectName, PlatformType: platType, PlatformIndex: 1, AppID: req.AppID, AppSecret: req.AppSecret}
+				if toolErr := prepareProjectTools(target, realLarkCLIProcess{}); toolErr != nil {
+					slog.Warn("lark-cli unavailable for new project", "project", saved.ProjectName)
+				}
+			}
 			return err
 		})
 		mgmtSrv.SetSetupWeixinSave(func(req core.WeixinSetupSaveRequest) error {

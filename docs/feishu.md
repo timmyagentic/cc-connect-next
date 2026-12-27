@@ -49,13 +49,12 @@ cc-connect-next feishu bind --project my-project --app cli_xxx:sec_xxx
 - 写回配置时仅定点更新目标字段（`app_id`、`app_secret`、`allow_from` 等），尽量保留原有注释与排版。
 - 保存完成后按终端提示手动前台启动（`cc-connect-next --config ...`）或安装后台服务（`cc-connect-next daemon install --config ...`），再打开终端输出的机器人私聊链接发送第一条私聊。
 - 该流程会回填凭证；通过扫码新建时，飞书通常会同时预配权限与事件订阅。
-- 交互式 setup 会询问是否安装官方 `lark-cli` 并复用这个机器人；脚本使用
-  `--lark-cli` 显式启用，`--no-lark-cli` 显式跳过。
+- 新建 Codex 项目扫码后，默认复用或安装官方 `lark-cli`，使用同一应用的配置，缺失时为机器人单独创建。仅给当前项目设置 `LARKSUITE_CLI_PROFILE`，不切换现有默认配置或用户登录。使用已有权限，工具准备失败时仍继续启动聊天。显式传入 `--no-lark-cli` 可跳过。
 - 仍建议在开放平台核验：应用已发布、权限状态正常、可用范围符合预期。
 
 ### 可选：把同一个机器人设为 lark-cli 默认 profile
 
-确认后，cc-connect-next 会在缺失时运行官方安装器，为这个 App 创建或复用独立
+在已有项目显式选择 `--lark-cli` 或单独运行下方命令时，cc-connect-next 会在缺失时运行官方安装器，为这个 App 创建或复用独立
 profile，并将它设为默认 profile、默认身份设为 `bot`。已有 profile 和用户 OAuth
 不会删除；同 App profile 直接复用，同名但属于其他 App 的 profile 不会被覆盖。
 companion 只通过 `--app-secret-stdin` 传递 App Secret，不放进 lark-cli 子进程

@@ -18,6 +18,7 @@ import (
 
 	qrterminal "github.com/mdp/qrterminal/v3"
 	"github.com/timmyagentic/cc-connect-next/config"
+	"github.com/timmyagentic/cc-connect-next/core"
 	"rsc.io/qr"
 )
 
@@ -109,6 +110,7 @@ func runFeishu(args []string) {
 
 func runFeishuSetup(args []string, requestedMode string) {
 	if err := executeFeishuSetup(args, requestedMode, os.Stdout, os.Stdin, feishuSetupDeps{
+		tools:       realLarkCLIProcess{},
 		register:    runRegistrationFlow,
 		validateApp: validateAppCredentials,
 		botInfo:     fetchSetupBot,
@@ -120,6 +122,7 @@ func runFeishuSetup(args []string, requestedMode string) {
 }
 
 type feishuSetupDeps struct {
+	tools       larkCLIProcess
 	register    func(registrationFlowOptions) (*registrationFlowResult, error)
 	validateApp func(appID, appSecret, platformType string) (string, error)
 	botInfo     setupBotLookup
@@ -141,7 +144,7 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 	setAllowFromEmpty := fs.Bool("set-allow-from-empty", false, "merge owner open_id into allow_from when onboarding returns it (preserves *)")
 	recommended := fs.Bool("recommended", false, "apply the recommended Feishu configuration without asking")
 	noRecommended := fs.Bool("no-recommended", false, "skip the recommended Feishu configuration without asking")
-	withLarkCLI := fs.Bool("lark-cli", false, "install/bind official lark-cli and make this bot its default bot profile")
+	withLarkCLI := fs.Bool("lark-cli", false, "prepare lark-cli (keeps defaults on new Codex QR projects)")
 	withoutLarkCLI := fs.Bool("no-lark-cli", false, "skip lark-cli installation/binding without asking")
 	debug := fs.Bool("debug", false, "print debug logs for onboarding requests")
 	if err := fs.Parse(args); err != nil {
@@ -351,7 +354,12 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 		AppID:         resolvedAppID,
 		AppSecret:     resolvedAppSecret,
 	}
-	if err := maybeSetupLarkCLICompanion(
+	if saveResult.Created && target.agent == config.StarterAgentType && effectiveMode == feishuSetupModeNew {
+		if !*withoutLarkCLI && verifiedOwner != "" && prepareProjectTools(larkTarget, deps.tools) != nil {
+			lang, _, _ := strings.Cut(os.Getenv("LANG"), ".")
+			_, _ = fmt.Fprintln(out, core.NewI18n(configLanguage(lang)).T(core.MsgSetupToolsUnavailable))
+		}
+	} else if err := maybeSetupLarkCLICompanion(
 		out,
 		in,
 		*withLarkCLI,
@@ -604,15 +612,15 @@ Options:
   --set-allow-from-empty      Merge owner open_id into allow_from when available (default: false)
   --recommended               Apply the recommended Feishu configuration without asking
   --no-recommended            Skip the recommended Feishu configuration without asking
-  --lark-cli                  Install/bind official lark-cli and make this bot its default bot profile
+  --lark-cli                  Prepare lark-cli (keeps defaults on new Codex QR projects)
   --no-lark-cli               Skip lark-cli installation/binding without asking
   --debug                     Print onboarding debug logs
 
 New Codex projects use Full Access and the recommended Feishu profile.
 Use --no-recommended to skip the profile. On existing projects, --recommended
-fills missing profile settings and preserves explicit choices. Interactive
-setup also offers the official lark-cli companion; non-interactive setup only
-enables it with --lark-cli. Existing lark-cli profiles and OAuth logins remain.
+fills missing profile settings and preserves explicit choices.
+New Codex QR projects prepare lark-cli without switching your default profile.
+Use --no-lark-cli to skip. For existing bindings, --lark-cli changes the default.
 
 Examples:
   # First-time setup from your project directory (QR onboarding or existing credentials)
