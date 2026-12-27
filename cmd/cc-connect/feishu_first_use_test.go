@@ -83,9 +83,9 @@ func TestFeishuSetup_FirstQRStartsOnceAfterBindingAndRetryIsReadOnly(t *testing.
 					}
 					return nil
 				},
-				start: func(file, project, platform, appID string) error {
+				start: func(file string, target feishuSetupTarget) error {
 					starts++
-					if file != path || project != "shop-web" || platform != "feishu" || appID != "cli_shop" {
+					if file != path || target.project != "shop-web" || target.platform != "feishu" || target.appID != "cli_shop" {
 						t.Fatal("service started for the wrong binding")
 					}
 					if _, err := config.Load(file); err != nil {
@@ -147,7 +147,7 @@ func TestFeishuSetup_FirstQRStartsOnceAfterBindingAndRetryIsReadOnly(t *testing.
 				t.Fatalf("unexpected group options: %+v", opts)
 			}
 
-			// Re-running setup on an already-configured project is read-only and still prints the bot link & steps.
+			// Completed and unverified-owner setups stay read-only on retry.
 			priorStarts := starts
 			beforeRetry, err := os.ReadFile(path)
 			if err != nil {
@@ -585,7 +585,7 @@ func TestFirstQRDoesNotPromiseChatBeforeReady(t *testing.T) {
 			return &registrationFlowResult{AppID: "cli_demo", AppSecret: "fixture", Platform: "lark", OwnerOpenID: "ou_user"}, nil
 		},
 		botInfo: func(_, _, _ string, _ bool) setupBot { return setupBot{openID: "ou_bot"} },
-		start:   func(string, string, string, string) error { return failed },
+		start:   func(string, feishuSetupTarget) error { return failed },
 	}
 	run := func() {
 		err := executeFeishuSetup([]string{"--no-lark-cli"}, feishuSetupModeAuto, &out, strings.NewReader(""), deps)
@@ -609,7 +609,7 @@ func TestFeishuSetup_ReportsReceiptWriteFailureWithoutRebinding(t *testing.T) {
 	scans := 0
 	deps := feishuSetupDeps{
 		checkCodex: func(string, bool) error { return nil },
-		start:      func(string, string, string, string) error { return nil },
+		start:      func(string, feishuSetupTarget) error { return nil },
 		botInfo:    func(_, _, _ string, _ bool) setupBot { return setupBot{openID: "ou_bot"} },
 		register: func(registrationFlowOptions) (*registrationFlowResult, error) {
 			scans++
@@ -722,5 +722,67 @@ append_system_prompt = "Keep this."
 				})
 			}
 		})
+	}
+}
+
+func TestFeishuSetup_ResumeInterruptedFirstQR(t *testing.T) {
+	path, _ := firstSetupTestDir(t)
+	// The second invocation must use the saved binding without registering again.
+	checks, scans, starts := 0, 0, 0
+	deps := feishuSetupDeps{
+		checkCodex: func(string, bool) error {
+			checks++
+			return nil
+		},
+		register: func(registrationFlowOptions) (*registrationFlowResult, error) {
+			scans++
+			return &registrationFlowResult{AppID: "cli_demo", AppSecret: "fixture", Platform: "lark", OwnerOpenID: "ou_owner"}, nil
+		},
+		botInfo: func(_, _, _ string, _ bool) setupBot { return setupBot{openID: "ou_bot"} },
+		start: func(file string, target feishuSetupTarget) error {
+			starts++
+			if file != path || target.project != "shop-web" || target.platform != "lark" || target.appID != "cli_demo" {
+				t.Fatal("wrong binding on retry")
+			}
+			if starts == 1 {
+				return errors.New("interrupted")
+			}
+			return nil
+		},
+	}
+	var out bytes.Buffer
+	run := func() error {
+		out.Reset()
+		return executeFeishuSetup([]string{"--no-lark-cli"}, feishuSetupModeAuto, &out, strings.NewReader(""), deps)
+	}
+	if run() == nil || starts != 1 || strings.Contains(out.String(), "/client/bot/open") {
+		t.Fatal("expected an interrupted first start without a link")
+	}
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A stale marker must not start a different bot with the same config path.
+	changed := bytes.Replace(before, []byte("cli_demo"), []byte("cli_other"), 1)
+	if err := os.WriteFile(path, changed, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := run(); err != nil || starts != 1 || strings.Contains(out.String(), "后台已连接") {
+		t.Fatal("retried an unrelated binding")
+	}
+	if err := os.WriteFile(path, before, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := run(); err != nil || starts != 2 || !strings.Contains(out.String(), "https://applink.larksuite.com/client/bot/open?appId=cli_demo") || strings.Contains(out.String(), "daemon install") {
+		t.Fatalf("retry did not finish startup: starts=%d err=%v receipt=%s", starts, err, &out)
+	}
+	if err := run(); err != nil || scans != 1 || starts != 2 || checks != 2 {
+		t.Fatalf("expected one scan and two checked starts: scans=%d starts=%d checks=%d err=%v", scans, starts, checks, err)
+	}
+	if strings.Contains(out.String(), "already connected") || strings.Contains(out.String(), "daemon install") {
+		t.Fatal("a saved config alone cannot prove readiness or authorize reinstallation")
+	}
+	if after, err := os.ReadFile(path); err != nil || !bytes.Equal(before, after) {
+		t.Fatal("config changed on retry")
 	}
 }

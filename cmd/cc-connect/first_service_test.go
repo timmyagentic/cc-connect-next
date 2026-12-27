@@ -42,6 +42,8 @@ data_dir = "state"
 name = "shop"
 [projects.agent]
 type = "codex"
+[projects.agent.options]
+work_dir = "/shop"
 [[projects.platforms]]
 type = "lark"
 [projects.platforms.options]
@@ -68,6 +70,10 @@ allow_from = "ou_owner"
 	return s, m, path
 }
 
+func firstServiceTarget(app string) feishuSetupTarget {
+	return feishuSetupTarget{first: true, project: "shop", agent: "codex", platform: "lark", workDir: "/shop", allowFrom: "ou_owner", appID: app}
+}
+
 func TestFirstServiceVerifiesNewRegistration(t *testing.T) {
 	t.Setenv("CODEX_HOME", t.TempDir())
 	t.Setenv("HTTPS_PROXY", "http://user:example@proxy.invalid")
@@ -79,7 +85,7 @@ func TestFirstServiceVerifiesNewRegistration(t *testing.T) {
 		}
 		return wait(mgr, dir)
 	}
-	if err := s.ensure(path, "shop", "lark", "cli_test"); err != nil {
+	if err := s.ensure(path, firstServiceTarget("cli_test")); err != nil {
 		t.Fatal(err)
 	}
 	if !m.installed.NoCaptureSecrets || m.installed.EnvExtra["HTTPS_PROXY"] != "" || m.installed.EnvExtra["CODEX_HOME"] != os.Getenv("CODEX_HOME") {
@@ -89,7 +95,7 @@ func TestFirstServiceVerifiesNewRegistration(t *testing.T) {
 	if err != nil || meta.ConfigPath != path || meta.DataDir != filepath.Join(filepath.Dir(path), "state") {
 		t.Fatalf("wrong metadata: %v", err)
 	}
-	if err = s.ensure(path, "shop", "lark", "cli_test"); err == nil || strings.Count(strings.Join(*m.events, " "), "next-install") != 1 {
+	if err = s.ensure(path, firstServiceTarget("cli_test")); err == nil || strings.Count(strings.Join(*m.events, " "), "next-install") != 1 {
 		t.Fatal("setup must not reuse or replace a running service")
 	}
 }
@@ -120,7 +126,7 @@ func TestFirstServiceLeavesExistingProcessesAlone(t *testing.T) {
 			case "running":
 				m.status = daemon.Status{Installed: true, Running: true}
 			}
-			if err := s.ensure(path, "shop", "lark", "cli_test"); err == nil {
+			if err := s.ensure(path, firstServiceTarget("cli_test")); err == nil {
 				t.Fatal("unexpectedly reported ready")
 			}
 			for _, event := range *m.events {
@@ -158,7 +164,7 @@ func TestFirstServiceRejectsUnrelatedOrUnreadyRuntime(t *testing.T) {
 				}
 				return st, h, err
 			}
-			if err := s.ensure(path, "shop", "lark", "cli_test"); err == nil {
+			if err := s.ensure(path, firstServiceTarget("cli_test")); err == nil {
 				t.Fatal("reported an unrelated or unready runtime as connected")
 			}
 		})
@@ -181,14 +187,31 @@ func TestFirstServiceRejectsRebindingWhileStarting(t *testing.T) {
 		}
 		return wait(mgr, dir)
 	}
-	if err := s.ensure(path, "shop", "lark", "cli_test"); err == nil || m.installed.ConfigPath == "" {
+	if err := s.ensure(path, firstServiceTarget("cli_test")); err == nil || m.installed.ConfigPath == "" {
 		t.Fatal("a matching PID and platform cannot confirm a bot that was rebound during startup")
 	}
 }
 
 func TestFirstServiceRejectsRebindingBeforeInstall(t *testing.T) {
 	s, m, path := firstServiceFixture(t)
-	if err := s.ensure(path, "shop", "lark", "cli_original"); err == nil || m.installed.ConfigPath != "" {
+	if err := s.ensure(path, firstServiceTarget("cli_original")); err == nil || m.installed.ConfigPath != "" {
 		t.Fatal("must not start a service for a different bot on the same project")
+	}
+}
+
+func TestFirstServiceRechecksAccessBeforeInstall(t *testing.T) {
+	s, m, path := firstServiceFixture(t)
+	target := firstServiceTarget("cli_test")
+	target.first = false
+	target.markPendingStart(path)
+	s.checkUnits = func(string) error {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return os.WriteFile(path, []byte(strings.Replace(string(data), "ou_owner", "*", 1)), 0600)
+	}
+	if err := s.ensure(path, target); err == nil || m.installed.ConfigPath != "" || !target.hasPendingStart(path) {
+		t.Fatal("installed or cleared the pending start after the sender scope changed")
 	}
 }

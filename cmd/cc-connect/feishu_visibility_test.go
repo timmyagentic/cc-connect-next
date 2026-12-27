@@ -43,7 +43,7 @@ func TestFeishuQRGroupMentionsRequireSoleOwner(t *testing.T) {
 			lookups := 0
 			deps := feishuSetupDeps{
 				checkCodex: func(string, bool) error { return nil },
-				start:      func(string, string, string, string) error { return nil },
+				start:      func(string, feishuSetupTarget) error { return nil },
 				register: func(registrationFlowOptions) (*registrationFlowResult, error) {
 					return &registrationFlowResult{AppID: "cli_test", AppSecret: "fixture", OwnerOpenID: "ou_owner", Platform: "feishu"}, nil
 				},

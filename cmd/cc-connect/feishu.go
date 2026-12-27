@@ -130,7 +130,7 @@ type feishuSetupDeps struct {
 	botInfo     setupBotLookup
 	interactive func() bool
 	checkCodex  func(string, bool) error
-	start       func(string, string, string, string) error
+	start       func(string, feishuSetupTarget) error
 }
 
 func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in io.Reader, deps feishuSetupDeps) error {
@@ -199,21 +199,29 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 	interactive := deps.interactive != nil && deps.interactive()
 	i18n := core.NewI18n(target.lang)
 	firstQR := target.first && effectiveMode == feishuSetupModeNew
-	if firstQR {
+	plainRetry := target.configured && requestedMode == feishuSetupModeAuto && resolvedAppID == "" && !*recommended && !*withLarkCLI
+	// A completed setup is read-only, including after a lost terminal receipt.
+	if plainRetry && target.serviceReady(configPath) {
+		// The status probe can race a rebind. Never report the old snapshot.
+		if _, err := target.loadBinding(configPath); err != nil {
+			return fmt.Errorf("%s (%w)", i18n.Tf(core.MsgSetupServiceFailed, configPath), err)
+		}
+		return target.chatReady(out, configPath, "")
+	}
+	resume := plainRetry && target.workDir == workDir && target.hasPendingStart(configPath)
+	if firstQR || resume {
 		if err := deps.checkCodex(target.workDir, target.privacy); err != nil {
 			return fmt.Errorf("%s (%w)", i18n.T(core.MsgSetupCheckCodex), err)
+		}
+		if resume {
+			return target.startAndReport(deps, out, configPath, "")
 		}
 		_, _ = fmt.Fprintln(out, i18n.Tf(core.MsgSetupScanProject, target.workDir))
 	}
 
-	// An ordinary `feishu setup` on an already-configured bot is read-only so
-	// repeated runs never accidentally overwrite working credentials or touch services.
 	if target.configured && requestedMode == feishuSetupModeAuto && (resolvedAppID == "" || resolvedAppID == target.appID) {
-		plat := target.platform
-		if plat == "" {
-			plat = "feishu"
-		}
-		if err := printFeishuSetupReceipt(out, config.ConfigPath, target.project, target.appID, plat, setupBot{}, target.allowFrom, true, false); err != nil {
+		notice := i18n.Tf(core.MsgSetupServiceFailed, configPath)
+		if err := printFeishuSetupReceipt(out, configPath, target.project, target.appID, target.platform, setupBot{}, target.allowFrom, notice, false); err != nil {
 			return fmt.Errorf("write Feishu setup receipt: %w", err)
 		}
 		if resolvedAppID != "" {
@@ -326,11 +334,18 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 		return fmt.Errorf("update config failed: %w", err)
 	}
 
-	if firstQR && verifiedOwner == "" {
-		return errors.New(i18n.Tf(core.MsgSetupMissingOwner, configPath))
-	}
-	if !firstQR {
-		if err := printFeishuSetupReceipt(out, configPath, saveResult.ProjectName, resolvedAppID, saveResult.PlatformType, bot, saveResult.AllowFrom, false, rebound); err != nil {
+	if firstQR {
+		if verifiedOwner == "" {
+			return errors.New(i18n.Tf(core.MsgSetupMissingOwner, configPath))
+		}
+		target.project, target.platform = saveResult.ProjectName, saveResult.PlatformType
+		target.appID, target.allowFrom = resolvedAppID, saveResult.AllowFrom
+		target.markPendingStart(configPath)
+	} else {
+		if target.configured {
+			target.clearPendingStart(configPath)
+		}
+		if err := printFeishuSetupReceipt(out, configPath, saveResult.ProjectName, resolvedAppID, saveResult.PlatformType, bot, saveResult.AllowFrom, "", rebound); err != nil {
 			return fmt.Errorf("bot saved, but writing the Feishu setup receipt failed: %w", err)
 		}
 		if target.newProject && target.agent == config.StarterAgentType {
@@ -387,21 +402,7 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 	if !firstQR {
 		return nil
 	}
-	if err := deps.start(configPath, saveResult.ProjectName, saveResult.PlatformType, resolvedAppID); err != nil {
-		return fmt.Errorf("%s (%w)", i18n.Tf(core.MsgSetupServiceFailed, configPath), err)
-	}
-	name := sanitizeBotName(bot.name)
-	if name == "" {
-		name = resolvedAppID
-	}
-	receipt := i18n.Tf(core.MsgSetupChatReady, name, botAppLink(resolvedAppID, saveResult.PlatformType))
-	if saveResult.AllowFrom == "*" {
-		receipt += "\n" + i18n.T(core.MsgSetupGroupAccess)
-	}
-	if _, err := fmt.Fprintln(out, receipt); err != nil {
-		return fmt.Errorf("write Feishu setup receipt: %w", err)
-	}
-	return nil
+	return target.startAndReport(deps, out, configPath, bot.name)
 }
 
 // resolveRecommendedProfileFlags reports whether the command line already
@@ -616,7 +617,7 @@ func printFeishuUsage() {
 Commands:
   setup   First-time QR setup checks Codex and starts the user service.
           Supply --app to bind credentials instead of scanning.
-          On an already-configured project, print its bot link and next steps without overwriting.
+          Rerun to finish an interrupted first start. Existing services are left unchanged.
   new     Force QR onboarding to create a new bot (rejects --app/--app-id; replaces if already configured).
   bind    Explicitly bind or replace a project's bot using app_id/app_secret.
 
