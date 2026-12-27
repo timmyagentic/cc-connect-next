@@ -7,6 +7,12 @@
 - Restore the original website and preserve language switching and keyboard navigation in the conversation demo.
 
 
+## v0.3.10-beta.1 (2026-12-27)
+
+- First-time Codex QR setup now checks sign-in, starts the user service and verifies the scanned bot against both the saved configuration and the running adapter before showing a chat link (#287).
+- New Codex QR projects prepare Lark CLI tools without switching existing profiles. Rebinding clears the automatic association and preserves manual environment settings and instructions (#288).
+- See [release notes](changelogs/v0.3.10-beta.1.md).
+
 ## v0.3.9 (2026-12-27)
 
 - Add **Update now** alongside **Review update** on private administrator reminders. One click installs only the advertised release after active tasks finish. A newer release opens review.
