@@ -50,6 +50,7 @@ cc-connect-next feishu bind --project my-project --app cli_xxx:sec_xxx
 - 保存完成后按终端提示手动前台启动（`cc-connect-next --config ...`）或安装后台服务（`cc-connect-next daemon install --config ...`），再打开终端输出的机器人私聊链接发送第一条私聊。
 - 该流程会回填凭证；通过扫码新建时，飞书通常会同时预配权限与事件订阅。
 - 新建 Codex 项目扫码后，默认复用或安装官方 `lark-cli`，使用同一应用的配置，缺失时为机器人单独创建。仅给当前项目设置 `LARKSUITE_CLI_PROFILE`，不切换现有默认配置或用户登录。使用已有权限，工具准备失败时仍继续启动聊天。显式传入 `--no-lark-cli` 可跳过。
+- 换绑到其他应用时会解除项目自动关联的工具配置，保留本机已有的 CLI 登录、手填的环境变量和项目指令。重启时会再次核对当前 App ID。若手动指定过工具身份，请自行核对该身份是否适用于新机器人。
 - 仍建议在开放平台核验：应用已发布、权限状态正常、可用范围符合预期。
 
 ### 可选：把同一个机器人设为 lark-cli 默认 profile

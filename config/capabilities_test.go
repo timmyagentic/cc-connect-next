@@ -368,3 +368,18 @@ func TestCapabilityCatalog_ScheduledProgressHookIsDiscoverable(t *testing.T) {
 		t.Fatal("scheduled progress hook options missing from catalog")
 	}
 }
+
+func TestCapabilityCatalog_LarkCLIProjectBinding(t *testing.T) {
+	for _, query := range []string{"飞书工具", "Lark CLI"} {
+		result := core.SearchConfigCatalog(CapabilityCatalog("v-test"), query)
+		found := map[string]bool{}
+		for _, opt := range result.Options {
+			if opt.ApplyMode == core.ConfigApplyRestart && opt.Requirement == core.ConfigRequirementConditional {
+				found[opt.Path] = true
+			}
+		}
+		if !found["projects.lark_cli_app_id"] || !found["projects.lark_cli_profile"] {
+			t.Fatalf("missing project tool binding for %q", query)
+		}
+	}
+}

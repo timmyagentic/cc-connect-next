@@ -227,6 +227,8 @@ settings and preserves explicit values.
 
 New Codex QR projects automatically reuse an existing profile for the same app or create an isolated bot profile. When needed, setup attempts to install the official CLI using npm. This step is time-limited and cannot block basic chat indefinitely. The verified profile is scoped to the project's agent environment via `LARKSUITE_CLI_PROFILE`. Existing logins, the global profile and its default identity are preserved. Use `--no-lark-cli` to skip this step.
 
+Binding a different app clears the automatic tool association on that project. Startup checks the current app ID before injecting the profile. Manually configured environment variables and project instructions stay intact. Check any custom tool identity when changing bots.
+
 On an existing project, explicit `--lark-cli` or the standalone command below selects the bot as the global default. Existing profiles remain available.
 
 The companion passes the App Secret to

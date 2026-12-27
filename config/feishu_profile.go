@@ -318,13 +318,28 @@ func insertProjectSubTable(lines []string, span rawProjectSpan, header string) [
 	return insertLines(lines, insertAt, block)
 }
 
+func validLarkCLIProfile(profile string) bool {
+	return strings.TrimSpace(profile) != "" && !strings.ContainsAny(profile, "\r\n\x00") && !strings.Contains(profile, "${")
+}
+
+// FeishuToolProfile also checks the active binding at startup, covering
+// manual config edits and a delayed profile write from an older setup.
+func (p ProjectConfig) FeishuToolProfile() string {
+	if p.Agent.Type != StarterAgentType || p.LarkCLIAppID == "" || !validLarkCLIProfile(p.LarkCLIProfile) ||
+		len(p.Platforms) != 1 || firstFeishuPlatformIndex(p.Platforms) != 0 || p.Platforms[0].Options["app_id"] != p.LarkCLIAppID ||
+		p.Agent.Options["env"] != nil || p.Agent.Options["append_system_prompt"] != nil {
+		return ""
+	}
+	return p.LarkCLIProfile
+}
+
 // SaveFeishuToolProfile scopes a verified CLI profile to one newly created
 // project. Recheck the binding after the external installer has returned.
 func SaveFeishuToolProfile(project, appID, profile string) error {
 	configMu.Lock()
 	defer configMu.Unlock()
-	if strings.TrimSpace(profile) == "" || strings.ContainsAny(profile, "\r\n\x00") || strings.Contains(profile, "${") {
-		return fmt.Errorf("invalid lark-cli profile name")
+	if strings.TrimSpace(appID) == "" || !validLarkCLIProfile(profile) {
+		return fmt.Errorf("invalid lark-cli binding")
 	}
 	data, err := os.ReadFile(ConfigPath)
 	if err != nil {
@@ -338,20 +353,21 @@ func SaveFeishuToolProfile(project, appID, profile string) error {
 		if p.Name != project {
 			continue
 		}
-		if p.Agent.Type != StarterAgentType || len(p.Platforms) != 1 || firstFeishuPlatformIndex(p.Platforms) != 0 ||
-			p.Platforms[0].Options["app_id"] != appID || p.Agent.Options["env"] != nil || p.Agent.Options["append_system_prompt"] != nil {
+		if p.LarkCLIAppID != "" || p.LarkCLIProfile != "" {
+			break
+		}
+		p.LarkCLIAppID, p.LarkCLIProfile = appID, profile
+		if p.FeishuToolProfile() == "" {
 			break
 		}
 		lines, trailing := splitConfigLines(string(data))
 		spans := buildRawProjectSpans(lines)
-		if i >= len(spans) || spans[i].agentOptionsStart < 0 {
+		if i >= len(spans) {
 			break
 		}
-		// Keep both settings on this project. Existing projects may have their
-		// own Lark identity and instructions, even when using the same CLI.
-		lines = insertLines(lines, spans[i].agentOptionsStart+1, []string{
-			"env.LARKSUITE_CLI_PROFILE = " + quoteTomlString(profile),
-			`append_system_prompt = "For Feishu or Lark tasks, use lark-cli with --as bot and the project profile in LARKSUITE_CLI_PROFILE. Verify whoami --as bot matches the project's current app before use. Use existing permissions only. Never switch identities or start event consume."`,
+		lines = insertLines(lines, spans[i].start+1, []string{
+			"lark_cli_app_id = " + quoteTomlString(appID),
+			"lark_cli_profile = " + quoteTomlString(profile),
 		})
 		return writeRawConfig(joinConfigLines(lines, trailing))
 	}

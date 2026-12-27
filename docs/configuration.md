@@ -3052,6 +3052,38 @@ Prepend platform sender identity to prompts delivered to the Agent.
 - Takes effect: `reload`
 - Example: `inject_sender = false`
 
+### `projects.lark_cli_app_id`
+
+App ID verified by QR setup for the project's Lark CLI profile. A different bot cannot inherit it.
+
+- Source: `toml`
+- Placement: `[[projects]]`
+- Scope: `project`
+- Type: `string`
+- Requirement: `conditional`
+- Default: `unset`
+- Default source: `unset`
+- Takes effect: `restart`
+- Required when: `projects.lark_cli_profile is set`
+- Requires: `projects.lark_cli_profile`
+- Example: `lark_cli_app_id = "cli_example"`
+
+### `projects.lark_cli_profile`
+
+Verified bot profile for a single matching Codex Feishu or Lark binding. Explicit agent env or appended instructions take precedence.
+
+- Source: `toml`
+- Placement: `[[projects]]`
+- Scope: `project`
+- Type: `string`
+- Requirement: `conditional`
+- Default: `unset`
+- Default source: `unset`
+- Takes effect: `restart`
+- Required when: `projects.lark_cli_app_id is set`
+- Requires: `projects.lark_cli_app_id`
+- Example: `lark_cli_profile = "cc-connect-next-shop"`
+
 ### `projects.mode`
 
 Enable fixed-workspace or multi-workspace project routing.

@@ -669,6 +669,26 @@ append_system_prompt = "Keep this."
 			} else if opts["env"].(map[string]any)["LARKSUITE_CLI_PROFILE"] != "project" || !strings.Contains(opts["append_system_prompt"].(string), "--as bot") {
 				t.Fatal("verified profile missing on the new project")
 			}
+			if tc == "reuse" {
+				t.Run("rebind drops previous bot profile", func(t *testing.T) {
+					deps.validateApp = func(_, _, _ string) (string, error) { return "feishu", nil }
+					args := []string{"--project", "alpha", "--app", "cli_new:fixture", "--no-lark-cli", "--no-recommended"}
+					if err := executeFeishuSetup(args, feishuSetupModeBind, &out, strings.NewReader(""), deps); err != nil {
+						t.Fatal(err)
+					}
+					rebound, err := config.Load(path)
+					if err != nil {
+						t.Fatal(err)
+					}
+					agent := buildAgentOptions(rebound.DataDir, rebound.Projects[1])
+					if rebound.Projects[1].Platforms[0].Options["app_id"] != "cli_new" || agent["env"] != nil || agent["append_system_prompt"] != nil {
+						t.Fatal("new bot inherited the previous bot's automatic tool identity or instructions")
+					}
+					if len(proc.calls) != 2 {
+						t.Fatal("rebinding with --no-lark-cli must not run tools")
+					}
+				})
+			}
 		})
 	}
 }

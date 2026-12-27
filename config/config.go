@@ -614,6 +614,9 @@ type ProjectConfig struct {
 	Mode    string `toml:"mode,omitempty"`     // "" or "multi-workspace"
 	BaseDir string `toml:"base_dir,omitempty"` // parent dir for workspaces
 	SkipGit *bool  `toml:"skip_git,omitempty"`
+	// Setup owns this pair. User-provided Agent env and prompts stay independent.
+	LarkCLIAppID   string `toml:"lark_cli_app_id,omitempty"`
+	LarkCLIProfile string `toml:"lark_cli_profile,omitempty"`
 	// WorkspaceInitAllowLocalPaths allows /workspace init and the conversational
 	// init flow to bind existing local directories. Default false keeps init
 	// limited to git URLs; use /workspace bind or /workspace route for explicit
@@ -1406,6 +1409,11 @@ func (c *Config) validateInternal(permissive bool) error {
 		}
 		if proj.Agent.Type == "" {
 			return fmt.Errorf("config: %s.agent.type is required", prefix)
+		}
+		if proj.LarkCLIAppID != "" || proj.LarkCLIProfile != "" {
+			if strings.TrimSpace(proj.LarkCLIAppID) == "" || !validLarkCLIProfile(proj.LarkCLIProfile) {
+				return fmt.Errorf("config: %s.lark_cli_app_id and lark_cli_profile must be set together with a valid profile name", prefix)
+			}
 		}
 		if proj.Heartbeat.Enabled != nil && *proj.Heartbeat.Enabled && strings.TrimSpace(proj.Heartbeat.SessionKey) == "" {
 			return fmt.Errorf("config: %s.heartbeat.session_key is required when heartbeat.enabled = true", prefix)
@@ -2762,6 +2770,7 @@ func saveFeishuCredentials(opts FeishuCredentialUpdateOptions, data []byte, qrSo
 	absIdx := candidates[targetPos]
 	platform := &proj.Platforms[absIdx]
 	oldID := strings.TrimSpace(stringOption(platform.Options["app_id"]))
+	rebound := oldID != strings.TrimSpace(opts.AppID) || (opts.PlatformType != "" && opts.PlatformType != platform.Type)
 	if opts.ProtectExisting && oldID != "" && oldID != PlaceholderFeishuAppID {
 		return nil, fmt.Errorf("project %q already has a configured bot", opts.ProjectName)
 	}
@@ -2864,6 +2873,15 @@ func saveFeishuCredentials(opts FeishuCredentialUpdateOptions, data []byte, qrSo
 		lines = upsertTomlStringKey(lines, agent.agentOptionsStart+1, agent.agentOptionsEnd, "work_dir", opts.WorkDir)
 	}
 
+	// Detach only the managed pair, in the same atomic write as the rebind.
+	// Never remove user-authored Agent settings or change the CLI's profiles.
+	if rebound && proj.LarkCLIAppID != "" && proj.LarkCLIAppID == oldID {
+		for i := spans[projectIdx].start + 1; i < len(lines) && !isAnyTableHeader(lines[i]); i++ {
+			if matchTomlStringKey(lines[i], "lark_cli_app_id") || matchTomlStringKey(lines[i], "lark_cli_profile") {
+				lines[i] = ""
+			}
+		}
+	}
 	if err := writeRawConfig(joinConfigLines(lines, hadTrailing)); err != nil {
 		return nil, err
 	}

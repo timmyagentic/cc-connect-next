@@ -2121,6 +2121,10 @@ func buildAgentOptions(dataDir string, proj config.ProjectConfig) map[string]any
 	}
 	opts["cc_data_dir"] = dataDir
 	opts["cc_project"] = proj.Name
+	if profile := proj.FeishuToolProfile(); profile != "" {
+		opts["env"] = map[string]any{"LARKSUITE_CLI_PROFILE": profile}
+		opts["append_system_prompt"] = "For Feishu or Lark tasks, use lark-cli with --as bot and the project profile in LARKSUITE_CLI_PROFILE. Verify whoami --as bot matches the project's current app before use. Use existing permissions only. Never switch identities or start event consume."
+	}
 	return opts
 }
 
