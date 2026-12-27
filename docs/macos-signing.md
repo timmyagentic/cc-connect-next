@@ -14,7 +14,7 @@ same cross-build checks before distribution.
 
 ## Release flow
 
-The tag-only Release workflow keeps validation on Ubuntu. Build and publication
+The tag-triggered Release workflow keeps validation on Ubuntu. Build and publication
 run on hosted macOS runners so every publication path can use Apple's verifier:
 
 1. Build the Web assets and all six native binaries.
@@ -26,14 +26,9 @@ run on hosted macOS runners so every publication path can use Apple's verifier:
 5. Extract and verify the archive signatures before artifact upload, after
    download, when reusing an immutable Release, and after public download.
 
-Before those builds, the CI wrapper imports the pinned public Apple Developer ID
-G2 intermediate certificate, temporarily adds its keychain to the existing user
-search list, resolves the one valid product-team identity to its fingerprint,
-and signs/verifies a small probe. `--keychain` alone does not supply the search
-list used to construct the certificate chain. The original list is restored on
-success, import/identity failure, or child-command failure, including paths with
-spaces and quotes. The public intermediate is not installed as a trust anchor;
-the system's Apple root still validates the chain.
+CI submits each Darwin binary to the private signing service for Developer ID
+signing and Apple notarization. Both returned binaries must pass architecture,
+notarization and designated requirement checks before the archives are created.
 
 Signature failure or missing credentials stops publication. Historical unsigned
 assets cannot be made acceptable by rerunning the workflow or overwriting them;
@@ -53,26 +48,14 @@ hosts the normal checker verifies archive structure/checksums and explicitly
 reports that it did not verify signatures. Passing `--require-macos-signatures`
 on another host fails; it cannot stand in for the macOS publication gate.
 
-## CI certificate setup
+## CI authorization
 
-An authorized maintainer must provision these repository Actions Secrets through
-the GitHub UI or a secure local secret-management flow:
-
-- `MACOS_CERTIFICATE_P12_BASE64`: the Developer ID Application identity, including
-  its private key, exported as a password-protected PKCS#12 and Base64 encoded.
-- `MACOS_CERTIFICATE_PASSWORD`: the non-empty PKCS#12 password.
-
-Do not put the exported identity or password in an issue, PR, log, or repository.
-The trusted release job imports the identity into a temporary keychain, limits
-key access to Apple signing tools, and deletes the keychain and export on success
-or failure. Child build commands do not inherit the certificate or password.
-The certificate is never uploaded as a build artifact. Do not expose signing
-Secrets to pull-request workflows or untrusted refs.
-
-Developer ID signing and notarization are separate. This change establishes
-stable code identity; it does not claim notarization or Gatekeeper acceptance.
-For a notarized distribution, submit the signed code using Apple's notarization
-workflow before final packaging/checksums, then run the same artifact checks.
+The request-signing environment supplies only a GitHub App client ID and private
+key scoped to Actions on the signing service. Keep Apple keys out of this repository.
+The service verifies the repository, workflow digest, release ref and artifact.
+Review changes to release.yml with the signing service and register its new digest.
+Dispatch Release manually from main to check both architectures and the npm installer
+without publishing. Only a release tag push can publish GitHub assets or npm packages.
 
 ## Validation and real-device acceptance
 

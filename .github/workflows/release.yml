@@ -1,6 +1,7 @@
 name: Release
 
 on:
+  workflow_dispatch:
   push:
     tags:
       - 'v*'
@@ -14,6 +15,7 @@ permissions:
 
 jobs:
   validate:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -84,6 +86,10 @@ jobs:
           sudo "${RUNNER_TEMP}/daemon-systemd.test" -test.run '^TestSystemdWorkingDirectoryRegression$' -test.v -test.timeout=90s
 
   build-assets:
+    if: |
+      !cancelled() && ((github.event_name == 'push' && needs.validate.result == 'success') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    environment: request-signing
     runs-on: macos-latest
     needs: validate
     steps:
@@ -116,16 +122,52 @@ jobs:
       - name: Verify macOS signature rejection and keychain cleanup
         run: node --test scripts/macos-signing.test.js
 
-      - name: Build, sign, and verify six release archives
-        env:
-          MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
-          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
-          MACOS_SIGN_IDENTITY: Developer ID Application
+      - name: Compile all six targets before signing
         run: |
           set -euo pipefail
-          node scripts/check-release-version.js "${GITHUB_REF_NAME}"
-          bash scripts/with-macos-signing-keychain.sh make release-all
+          tag=$(node scripts/check-release-version.js)
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then test "$tag" = "$GITHUB_REF_NAME"; fi
+          make release-binaries
+          for arch in arm64 amd64; do
+            cp "dist/cc-connect-next-$tag-darwin-$arch" "$RUNNER_TEMP/cc-connect-next-$arch"
+          done
+
+      - uses: ./.github/actions/central-sign
+        id: arm
+        with:
+          profile: arm64
+          product: ${{ runner.temp }}/cc-connect-next-arm64
+          client-id: ${{ secrets.DISPATCH_CLIENT_ID }}
+          private-key: ${{ secrets.DISPATCH_PRIVATE_KEY }}
+      - uses: ./.github/actions/central-sign
+        id: intel
+        with:
+          profile: amd64
+          product: ${{ runner.temp }}/cc-connect-next-amd64
+          client-id: ${{ secrets.DISPATCH_CLIENT_ID }}
+          private-key: ${{ secrets.DISPATCH_PRIVATE_KEY }}
+
+      - name: Verify identity and notarization before packaging
+        env:
+          ARM: ${{ steps.arm.outputs.file }}
+          INTEL: ${{ steps.intel.outputs.file }}
+        run: |
+          set -euo pipefail
+          tag=$(node scripts/check-release-version.js)
+          mkdir "$RUNNER_TEMP/verified"
+          for arch in arm64 amd64; do
+            archive="$ARM"; cpu=arm64
+            if [[ "$arch" == amd64 ]]; then archive="$INTEL"; cpu=x86_64; fi
+            ditto -x -k "$archive" "$RUNNER_TEMP/verified"
+            file="$RUNNER_TEMP/verified/cc-connect-next-$arch"
+            test "$(lipo -archs "$file")" = "$cpu"
+            codesign --verify --strict --check-notarization "$file"
+            mv "$file" "dist/cc-connect-next-$tag-darwin-$arch"
+          done
+          node -e "require('./scripts/macos-signing').verifyCompatibleMacOSBinaries(...process.argv.slice(1))" dist/*-darwin-*
+          make release-archives
           node scripts/check-release-assets.js dist --require-macos-signatures
+          CCN_TEST_MACOS_RELEASE_DIR="$PWD/dist" node --test scripts/macos-signing.test.js
 
       - name: Upload verified release archives
         uses: actions/upload-artifact@v7
@@ -139,6 +181,7 @@ jobs:
             dist/checksums.txt
 
   publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     # Recheck signatures after artifact transfer, public download, and release reuse.
     runs-on: macos-latest
     needs: build-assets
