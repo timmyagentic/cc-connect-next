@@ -4,6 +4,12 @@
 
 CC-Connect is a bridge that connects AI coding agents (Claude Code, Codex, Gemini CLI, Cursor, etc.) with messaging platforms (Feishu/Lark, Telegram, Discord, Slack, DingTalk, WeChat Work, QQ, LINE). Users interact with their coding agent through their preferred messaging app.
 
+## Product knowledge (Tingjun Workspace only)
+
+- Before working on positioning, feature or UX decisions, or public messaging, read `design/products/cc-connect-next/PRODUCT.md` at the Workspace root. Skip this section if the file is absent. Keep the file local to the Workspace.
+- When the user confirms, revises or rules out a lasting product choice, proactively update the file within the current write scope. Leave it untouched during read-only work or preliminary discussion. Check for missed decisions before delivery.
+- Fold corrections and their stated reasons into existing guidance. Replace outdated decisions and distinguish agreed goals from verified behavior. Omit tentative ideas, one-off requests, temporary permissions and sensitive data.
+
 ## Repository Workflow and Branch Protection
 
 - Before local changes, confirm the GitHub default branch (currently `main`) and fetch it. Keep the primary checkout read-only. Reuse the matching worktree or create an isolated one on a new `codex/` branch from that base.
