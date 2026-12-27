@@ -114,6 +114,30 @@ func (s firstFeishuService) ensure(configPath, project, platform, appID string) 
 	if err != nil {
 		return fmt.Errorf("wait for background service readiness: %w", err)
 	}
+	if err := verifyFeishuRuntime(st, health, lockPath, project, platform, appID); err != nil {
+		return err
+	}
+	_, err = loadBinding()
+	return err
+}
+
+// A previous attempt may have started the bot but exited before readiness.
+func (t feishuSetupTarget) serviceReady(path string) bool {
+	meta, err := daemon.LoadMeta()
+	if err != nil || meta.ConfigPath != path || t.allowFrom == config.PlaceholderFeishuAllowFrom {
+		return false
+	}
+	mgr, err := daemon.NewManager()
+	if err != nil {
+		return false
+	}
+	dir := resolveDaemonDataDir(meta.DataDir, meta.WorkDir)
+	st, health, err := waitForMigrationRuntimeReadyWithin(mgr, dir, 0, 0)
+	lockPath := filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".lock")
+	return err == nil && verifyFeishuRuntime(st, health, lockPath, t.project, t.platform, t.appID) == nil
+}
+
+func verifyFeishuRuntime(st *daemon.Status, health core.RuntimeHealth, lockPath, project, platform, appID string) error {
 	if st == nil || !st.Installed || !st.Running || !health.Ready ||
 		(st.PID > 0 && st.PID != readPIDFromLockFile(lockPath)) {
 		return fmt.Errorf("cannot verify the running service owns this config")
@@ -128,6 +152,5 @@ func (s firstFeishuService) ensure(configPath, project, platform, appID string) 
 	if platforms[0].BindingFingerprint != core.BindingFingerprint(appID) {
 		return fmt.Errorf("cannot verify that the running service loaded the scanned bot")
 	}
-	_, err = loadBinding()
-	return err
+	return nil
 }

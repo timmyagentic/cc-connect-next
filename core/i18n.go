@@ -4227,11 +4227,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "⚠️ Compilación de desarrollo — la verificación de versión no está disponible. Compile desde el código fuente o instale una versión publicada.",
 	},
 	MsgSetupCheckCodex: {
-		LangEnglish:            "Check that Codex is installed and signed in before scanning.",
-		LangChinese:            "请先确认本机 Codex 已安装并登录，再扫码。",
-		LangTraditionalChinese: "請先確認本機 Codex 已安裝並登入，再掃碼。",
-		LangJapanese:           "スキャン前にローカルの Codex のインストールとログインを確認してください。",
-		LangSpanish:            "Antes de escanear, comprueba que Codex esté instalado y que hayas iniciado sesión.",
+		LangEnglish:            "Check that Codex is installed and signed in, then retry setup.",
+		LangChinese:            "请确认本机 Codex 已安装并登录，再重试安装。",
+		LangTraditionalChinese: "請確認本機 Codex 已安裝並登入，再重試安裝。",
+		LangJapanese:           "ローカルの Codex のインストールとログインを確認し、セットアップを再試行してください。",
+		LangSpanish:            "Comprueba que Codex esté instalado y que hayas iniciado sesión. Luego, vuelve a intentar la configuración.",
 	},
 	MsgSetupScanProject: {
 		LangEnglish:            "Connecting %s with Codex Full Access. Setup will start the background service.",

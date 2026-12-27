@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -15,6 +16,7 @@ import (
 	"github.com/BurntSushi/toml"
 	"github.com/timmyagentic/cc-connect-next/config"
 	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/cc-connect-next/daemon"
 )
 
 type feishuSetupTarget struct {
@@ -236,14 +238,69 @@ func botAppLink(appID, platform string) string {
 	return "https://" + host + "/client/bot/open?appId=" + appID
 }
 
-func printFeishuSetupReceipt(dest io.Writer, configPath, project, appID, platform string, bot setupBot, allowFrom string, existing, rebound bool) error {
+// Keep the retry marker in the user's state directory, never in an
+// arbitrary checkout. It identifies one verified binding without credentials.
+func (t feishuSetupTarget) pendingStartPath(path string) string {
+	key := strings.Join([]string{path, t.project, t.workDir, t.platform, t.appID, t.allowFrom}, "\x00")
+	return filepath.Join(daemon.DefaultDataDir(), ".feishu-start-"+core.BindingFingerprint(key))
+}
+
+func (t feishuSetupTarget) markPendingStart(path string) {
+	file := t.pendingStartPath(path)
+	err := os.MkdirAll(filepath.Dir(file), 0700)
+	if err == nil {
+		err = core.AtomicWriteFile(file, nil, 0600)
+	}
+	if err != nil {
+		slog.Warn("cannot record unfinished Feishu setup", "error", err)
+	}
+}
+
+func (t feishuSetupTarget) hasPendingStart(path string) bool {
+	info, err := os.Lstat(t.pendingStartPath(path))
+	return err == nil && info.Mode().IsRegular() && t.agent == config.StarterAgentType
+}
+
+func (t feishuSetupTarget) clearPendingStart(path string) {
+	if err := os.Remove(t.pendingStartPath(path)); err != nil && !os.IsNotExist(err) {
+		slog.Warn("cannot clear unfinished Feishu setup", "error", err)
+	}
+}
+
+func (t feishuSetupTarget) startAndReport(deps feishuSetupDeps, out io.Writer, path, name string) error {
+	if err := deps.start(path, t.project, t.platform, t.appID); err != nil {
+		return fmt.Errorf("%s (%w)", core.NewI18n(t.lang).Tf(core.MsgSetupServiceFailed, path), err)
+	}
+	return t.chatReady(out, path, name)
+}
+
+func (t feishuSetupTarget) chatReady(out io.Writer, path, name string) error {
+	name = sanitizeBotName(name)
+	if name == "" {
+		name = t.appID
+	}
+	i18n := core.NewI18n(t.lang)
+	receipt := i18n.Tf(core.MsgSetupChatReady, name, botAppLink(t.appID, t.platform))
+	if t.first || t.hasPendingStart(path) {
+		t.clearPendingStart(path)
+		if t.allowFrom == "*" {
+			receipt += "\n" + i18n.T(core.MsgSetupGroupAccess)
+		}
+	}
+	if _, err := fmt.Fprintln(out, receipt); err != nil {
+		return fmt.Errorf("write Feishu setup receipt: %w", err)
+	}
+	return nil
+}
+
+func printFeishuSetupReceipt(dest io.Writer, configPath, project, appID, platform string, bot setupBot, allowFrom, savedNotice string, rebound bool) error {
 	out := new(strings.Builder)
-	if existing {
-		fmt.Fprintf(out, "Project %q is already connected to Feishu/Lark (%s).\n", project, appID)
+	if savedNotice != "" {
+		fmt.Fprintln(out, savedNotice)
 	} else {
 		fmt.Fprintf(out, "✅ Feishu/Lark bot saved for project %q (%s)\n", project, appID)
+		fmt.Fprintf(out, "   Config:   %s\n", configPath)
 	}
-	fmt.Fprintf(out, "   Config:   %s\n", configPath)
 	fmt.Fprintf(out, "   Platform: %s\n", platform)
 	if name := sanitizeBotName(bot.name); name != "" {
 		fmt.Fprintf(out, "   Bot:      %s\n", name)
@@ -262,7 +319,7 @@ func printFeishuSetupReceipt(dest io.Writer, configPath, project, appID, platfor
 		fmt.Fprintf(out, "   Edit %s and replace allow_from = %q with your Feishu/Lark open_id (ou_...) so this bot accepts your private messages.\n", configPath, config.PlaceholderFeishuAllowFrom)
 	case rebound && allowFrom != "":
 		fmt.Fprintln(out, "ℹ️  Feishu open_id values are scoped per app. Verify allow_from matches your open_id for this bot before restarting.")
-	case allowFrom == "*" && bot.soleVisibleUser != "" && !existing && !rebound:
+	case allowFrom == "*" && bot.soleVisibleUser != "" && !rebound:
 		fmt.Fprintln(out, "Group members can @ the bot. Private access follows the app’s Feishu/Lark availability.")
 	case config.IsFeishuOwner(allowFrom):
 		fmt.Fprintf(out, "🔒 Private chat access is limited to %s.\n", allowFrom)
@@ -273,7 +330,7 @@ func printFeishuSetupReceipt(dest io.Writer, configPath, project, appID, platfor
 		fmt.Fprintf(out, "   1. Restart your service after active tasks finish: cc-connect-next daemon restart\n")
 		fmt.Fprintf(out, "      Or run in the foreground: cc-connect-next --config %q\n", configPath)
 		fmt.Fprintln(out, "   2. Open the bot private chat above and send your first message.")
-	} else {
+	} else if savedNotice == "" {
 		fmt.Fprintln(out, "Next steps:")
 		fmt.Fprintf(out, "   1. Start foreground test: cc-connect-next --config %q\n", configPath)
 		fmt.Fprintf(out, "      Or install background service: cc-connect-next daemon install --config %q\n", configPath)
