@@ -214,12 +214,18 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 			return fmt.Errorf("%s (%w)", i18n.T(core.MsgSetupCheckCodex), err)
 		}
 		if resume {
+			if target.allowFrom == config.PlaceholderFeishuAllowFrom {
+				return target.resumeQROwner(deps, out, configPath, *noRecommended, *withoutLarkCLI)
+			}
 			return target.startAndReport(deps, out, configPath, "")
 		}
 		_, _ = fmt.Fprintln(out, i18n.Tf(core.MsgSetupScanProject, target.workDir))
 	}
 
 	if target.configured && requestedMode == feishuSetupModeAuto && (resolvedAppID == "" || resolvedAppID == target.appID) {
+		if target.allowFrom == config.PlaceholderFeishuAllowFrom {
+			return errors.New(i18n.Tf(core.MsgSetupMissingOwner, configPath))
+		}
 		notice := i18n.Tf(core.MsgSetupServiceFailed, configPath)
 		if err := printFeishuSetupReceipt(out, configPath, target.project, target.appID, target.platform, setupBot{}, target.allowFrom, notice, false); err != nil {
 			return fmt.Errorf("write Feishu setup receipt: %w", err)
@@ -303,8 +309,12 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 	if deps.botInfo != nil {
 		checkVisibility := target.newProject && effectiveMode == feishuSetupModeNew && !*noRecommended && config.IsFeishuOwner(rawResult.OwnerOpenID)
 		bot = deps.botInfo(resolvedAppID, resolvedAppSecret, provisionType, checkVisibility)
+		// A new bot may not be queryable yet. Only repeat the identity lookup.
+		if firstQR && config.IsFeishuOwner(rawResult.OwnerOpenID) && !config.IsFeishuOwner(bot.openID) {
+			bot = deps.botInfo(resolvedAppID, resolvedAppSecret, provisionType, checkVisibility)
+		}
 	}
-	verifiedOwner := verifiedRegistrationOwner(rawResult, bot)
+	verifiedOwner := verifiedRegistrationOwner(rawResult.OwnerOpenID, bot)
 
 	rebound := target.configured && target.appID != resolvedAppID
 	saveResult, err := config.ConfigureFeishuProject(
@@ -335,11 +345,14 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 	}
 
 	if firstQR {
-		if verifiedOwner == "" {
-			return errors.New(i18n.Tf(core.MsgSetupMissingOwner, configPath))
-		}
 		target.project, target.platform = saveResult.ProjectName, saveResult.PlatformType
 		target.appID, target.allowFrom = resolvedAppID, saveResult.AllowFrom
+		if verifiedOwner == "" {
+			if !config.IsFeishuOwner(bot.openID) && config.IsFeishuOwner(rawResult.OwnerOpenID) {
+				return target.savePendingOwner(configPath, rawResult.OwnerOpenID, *noRecommended, *withoutLarkCLI)
+			}
+			return errors.New(i18n.Tf(core.MsgSetupMissingOwner, configPath))
+		}
 		target.markPendingStart(configPath)
 	} else {
 		if target.configured {
@@ -373,9 +386,8 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 		AppSecret:     resolvedAppSecret,
 	}
 	if saveResult.Created && target.agent == config.StarterAgentType && effectiveMode == feishuSetupModeNew {
-		if !*withoutLarkCLI && verifiedOwner != "" && prepareProjectTools(larkTarget, deps.tools) != nil {
-			lang, _, _ := strings.Cut(os.Getenv("LANG"), ".")
-			_, _ = fmt.Fprintln(out, core.NewI18n(configLanguage(lang)).T(core.MsgSetupToolsUnavailable))
+		if !*withoutLarkCLI && verifiedOwner != "" {
+			prepareQRTools(out, i18n, larkTarget, deps.tools)
 		}
 	} else if err := maybeSetupLarkCLICompanion(
 		out,
@@ -539,7 +551,7 @@ func fetchSetupBot(appID, appSecret, platformType string, checkVisibility bool) 
 	data, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 
 	var tokenResp tenantTokenResponse
-	if err := json.Unmarshal(data, &tokenResp); err != nil || tokenResp.TenantAccessToken == "" {
+	if resp.StatusCode != http.StatusOK || json.Unmarshal(data, &tokenResp) != nil || tokenResp.Code != 0 || tokenResp.TenantAccessToken == "" {
 		return setupBot{}
 	}
 
@@ -563,7 +575,7 @@ func fetchSetupBot(appID, appSecret, platformType string, checkVisibility bool) 
 			AppName string `json:"app_name"`
 		} `json:"bot"`
 	}
-	if err := json.Unmarshal(botData, &result); err != nil || result.Code != 0 {
+	if botResp.StatusCode != http.StatusOK || json.Unmarshal(botData, &result) != nil || result.Code != 0 {
 		return setupBot{}
 	}
 	bot := setupBot{openID: result.Bot.OpenID, name: result.Bot.AppName}

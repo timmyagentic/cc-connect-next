@@ -2703,6 +2703,22 @@ func SaveFeishuPlatformCredentials(opts FeishuCredentialUpdateOptions) (*FeishuC
 	return saveFeishuCredentials(opts, nil, "")
 }
 
+// ConfirmFeishuOwner finishes a first registration only if the saved
+// configuration is still exactly the one awaiting verification.
+func ConfirmFeishuOwner(opts FeishuCredentialUpdateOptions, soleUser, fingerprint string) (*FeishuCredentialUpdateResult, error) {
+	configMu.Lock()
+	defer configMu.Unlock()
+	data, err := os.ReadFile(ConfigPath)
+	if err != nil {
+		return nil, err
+	}
+	if !IsFeishuOwner(opts.OwnerOpenID) || core.BindingFingerprint(string(data)) != fingerprint {
+		return nil, fmt.Errorf("configuration changed during Feishu owner verification")
+	}
+	opts.FailClosedOwner = true
+	return saveFeishuCredentials(opts, data, soleUser)
+}
+
 func saveFeishuCredentials(opts FeishuCredentialUpdateOptions, data []byte, qrSoleUserID string) (*FeishuCredentialUpdateResult, error) {
 	if ConfigPath == "" {
 		return nil, fmt.Errorf("config path not set")
