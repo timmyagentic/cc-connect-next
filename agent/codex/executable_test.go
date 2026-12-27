@@ -266,3 +266,28 @@ func TestStartSession_UsesConfiguredCLIForBothBackendsAndMetadata(t *testing.T) 
 		})
 	}
 }
+
+func TestFirstUseChecksLoginInProjectWithoutPrintingAccountData(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell fixture")
+	}
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "codex")
+	if err := os.WriteFile(bin, []byte(`#!/bin/sh
+if [ "$1" = --version ]; then echo "codex-cli 0.177.0"; exit 0; fi
+echo "sensitive account detail" >&2
+[ "$*" = "login status" ] && [ -f "signed-in" ]
+`), 0700); err != nil {
+		t.Fatal(err)
+	}
+	a := &Agent{cmd: bin, workDir: dir}
+	if err := a.CheckFirstUse(t.Context(), true); err == nil || strings.Contains(err.Error(), "sensitive") {
+		t.Fatal("expected a private login failure")
+	}
+	if err := os.WriteFile(filepath.Join(dir, "signed-in"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.CheckFirstUse(t.Context(), true); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -1301,7 +1301,7 @@ func main() {
 			if platType == "" {
 				platType = "feishu"
 			}
-			_, err := config.ConfigureFeishuProject(config.EnsureProjectWithFeishuOptions{
+			saved, err := config.ConfigureFeishuProject(config.EnsureProjectWithFeishuOptions{
 				ProjectName:  req.ProjectName,
 				PlatformType: platType,
 				QRSoleUserID: webQRSoleUser(req, platType),
@@ -1315,6 +1315,12 @@ func main() {
 				OwnerOpenID:     req.OwnerOpenID,
 				FailClosedOwner: true,
 			})
+			if err == nil && saved.Created && req.AgentType == config.StarterAgentType && config.IsFeishuOwner(req.OwnerOpenID) {
+				target := larkCLITarget{ProjectName: saved.ProjectName, PlatformType: platType, PlatformIndex: 1, AppID: req.AppID, AppSecret: req.AppSecret}
+				if toolErr := prepareProjectTools(target, realLarkCLIProcess{}); toolErr != nil {
+					slog.Warn("lark-cli unavailable for new project", "project", saved.ProjectName)
+				}
+			}
 			return err
 		})
 		mgmtSrv.SetSetupWeixinSave(func(req core.WeixinSetupSaveRequest) error {
@@ -2115,6 +2121,15 @@ func buildAgentOptions(dataDir string, proj config.ProjectConfig) map[string]any
 	}
 	opts["cc_data_dir"] = dataDir
 	opts["cc_project"] = proj.Name
+	// The CLI profile is project-scoped. Always use the bot identity explicitly,
+	// including when the profile also holds a user's login.
+	env, _ := opts["env"].(map[string]any)
+	if profile, _ := env["LARKSUITE_CLI_PROFILE"].(string); profile != "" && proj.Agent.Type == config.StarterAgentType && len(proj.Platforms) == 1 {
+		if id, _ := proj.Platforms[0].Options["app_id"].(string); feishuAppLinkIDPattern.MatchString(id) {
+			prompt, _ := opts["append_system_prompt"].(string)
+			opts["append_system_prompt"] = strings.TrimSpace(prompt + "\nFor Feishu or Lark tasks use lark-cli with --as bot and the project profile from LARKSUITE_CLI_PROFILE. Check whoami against app " + id + " before use. If it differs, stop. Use existing permissions only. Never start event consume or switch identities on your own.")
+		}
+	}
 	return opts
 }
 

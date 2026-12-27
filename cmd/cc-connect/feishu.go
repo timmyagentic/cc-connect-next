@@ -18,6 +18,7 @@ import (
 
 	qrterminal "github.com/mdp/qrterminal/v3"
 	"github.com/timmyagentic/cc-connect-next/config"
+	"github.com/timmyagentic/cc-connect-next/core"
 	"rsc.io/qr"
 )
 
@@ -109,10 +110,13 @@ func runFeishu(args []string) {
 
 func runFeishuSetup(args []string, requestedMode string) {
 	if err := executeFeishuSetup(args, requestedMode, os.Stdout, os.Stdin, feishuSetupDeps{
-		register:    runRegistrationFlow,
-		validateApp: validateAppCredentials,
-		botInfo:     fetchSetupBot,
-		interactive: stdinIsInteractive,
+		register:     runRegistrationFlow,
+		validateApp:  validateAppCredentials,
+		botInfo:      fetchSetupBot,
+		interactive:  stdinIsInteractive,
+		checkCodex:   checkFirstCodex,
+		startService: ensureFirstFeishuService,
+		tools:        realLarkCLIProcess{},
 	}); err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
@@ -120,10 +124,13 @@ func runFeishuSetup(args []string, requestedMode string) {
 }
 
 type feishuSetupDeps struct {
-	register    func(registrationFlowOptions) (*registrationFlowResult, error)
-	validateApp func(appID, appSecret, platformType string) (string, error)
-	botInfo     setupBotLookup
-	interactive func() bool
+	register     func(registrationFlowOptions) (*registrationFlowResult, error)
+	validateApp  func(appID, appSecret, platformType string) (string, error)
+	botInfo      setupBotLookup
+	interactive  func() bool
+	checkCodex   func(string, bool) error
+	startService func(string, string, string) error
+	tools        larkCLIProcess
 }
 
 func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in io.Reader, deps feishuSetupDeps) error {
@@ -141,7 +148,7 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 	setAllowFromEmpty := fs.Bool("set-allow-from-empty", false, "merge owner open_id into allow_from when onboarding returns it (preserves *)")
 	recommended := fs.Bool("recommended", false, "apply the recommended Feishu configuration without asking")
 	noRecommended := fs.Bool("no-recommended", false, "skip the recommended Feishu configuration without asking")
-	withLarkCLI := fs.Bool("lark-cli", false, "install/bind official lark-cli and make this bot its default bot profile")
+	withLarkCLI := fs.Bool("lark-cli", false, "prepare official lark-cli (selects the global default only for existing bindings)")
 	withoutLarkCLI := fs.Bool("no-lark-cli", false, "skip lark-cli installation/binding without asking")
 	debug := fs.Bool("debug", false, "print debug logs for onboarding requests")
 	if err := fs.Parse(args); err != nil {
@@ -190,6 +197,14 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 	}
 
 	interactive := deps.interactive != nil && deps.interactive()
+	i18n := core.NewI18n(target.lang)
+	firstQR := target.first && effectiveMode == feishuSetupModeNew
+	if firstQR {
+		if err := deps.checkCodex(target.workDir, target.privacy); err != nil {
+			return fmt.Errorf("%s (%w)", i18n.T(core.MsgSetupCheckCodex), err)
+		}
+		_, _ = fmt.Fprintln(out, i18n.Tf(core.MsgSetupScanProject, target.workDir))
+	}
 
 	// An ordinary `feishu setup` on an already-configured bot is read-only so
 	// repeated runs never accidentally overwrite working credentials or touch services.
@@ -311,16 +326,26 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 		return fmt.Errorf("update config failed: %w", err)
 	}
 
-	// The legacy profile prompt advertises mention-free replies. The new
-	// binding already pins mentions and context in the credential write.
-	if bot.soleVisibleUser != "" && saveResult.AllowFrom == "*" {
-		profileDecided, profileApply = true, true
+	larkTarget := larkCLITarget{
+		ProjectName:   saveResult.ProjectName,
+		PlatformType:  saveResult.PlatformType,
+		PlatformIndex: max(1, *platformIndex),
+		AppID:         resolvedAppID,
+		AppSecret:     resolvedAppSecret,
 	}
+	if firstQR {
+		if verifiedOwner == "" {
+			return errors.New(i18n.Tf(core.MsgSetupMissingOwner, configPath))
+		}
+		return finishFirstFeishuSetup(out, i18n, deps, larkTarget, bot, saveResult.AllowFrom, *withoutLarkCLI)
+	}
+
+	newCodex := target.newProject && target.agent == config.StarterAgentType
 	if err := printFeishuSetupReceipt(out, config.ConfigPath, saveResult.ProjectName, resolvedAppID, saveResult.PlatformType, bot, saveResult.AllowFrom, false, rebound); err != nil {
 		return fmt.Errorf("bot saved, but writing the Feishu setup receipt failed: %w", err)
 	}
 
-	if target.newProject && target.agent == config.StarterAgentType {
+	if newCodex {
 		summary := "Codex: Full Access (yolo)\n"
 		if !*noRecommended {
 			summary += "Feishu: @mentions only in groups, with recent group or topic context.\n"
@@ -329,35 +354,16 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 			return fmt.Errorf("bot saved, but writing the project defaults failed: %w", err)
 		}
 	} else if profileDecided || interactive {
-		applyRecommendedFeishuProfile(
-			out,
-			in,
-			saveResult.ProjectName,
-			*platformIndex,
-			profileDecided,
-			profileApply,
-			interactive,
-		)
+		applyRecommendedFeishuProfile(out, in, saveResult.ProjectName, *platformIndex, profileDecided, profileApply, interactive)
 	}
 
-	larkPlatformIndex := *platformIndex
-	if larkPlatformIndex == 0 {
-		larkPlatformIndex = 1
+	if newCodex && effectiveMode == feishuSetupModeNew {
+		if !*withoutLarkCLI && verifiedOwner != "" {
+			return reportToolSetup(out, i18n, larkTarget, deps.tools)
+		}
+		return nil
 	}
-	larkTarget := larkCLITarget{
-		ProjectName:   saveResult.ProjectName,
-		PlatformType:  saveResult.PlatformType,
-		PlatformIndex: larkPlatformIndex,
-		AppID:         resolvedAppID,
-		AppSecret:     resolvedAppSecret,
-	}
-	if err := maybeSetupLarkCLICompanion(
-		out,
-		in,
-		*withLarkCLI,
-		*withoutLarkCLI,
-		interactive,
-		larkTarget,
+	if err := maybeSetupLarkCLICompanion(out, in, *withLarkCLI, *withoutLarkCLI, interactive, larkTarget,
 		func(target larkCLITarget) error {
 			result, err := setupLarkCLICompanion(context.Background(), target, larkCLISetupOptions{InstallIfMissing: true}, realLarkCLIProcess{})
 			if err != nil {
@@ -365,10 +371,9 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 			}
 			reportLarkCLISetupResult(out, result)
 			return nil
-		},
-	); err != nil {
+		}); err != nil {
 		if _, writeErr := fmt.Fprintf(out, "⚠️  飞书机器人已配置，但 lark-cli companion 未完成：%v\n"+
-			"   稍后运行：cc-connect-next lark-cli setup --config %s --project %s\n\n", err, config.ConfigPath, saveResult.ProjectName); writeErr != nil {
+			"   稍后运行：cc-connect-next lark-cli setup --config %s --project %s\n\n", err, configPath, saveResult.ProjectName); writeErr != nil {
 			return fmt.Errorf("write lark-cli setup warning: %w", errors.Join(err, writeErr))
 		}
 	}
@@ -376,9 +381,45 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 	return nil
 }
 
-// resolveRecommendedProfileFlags reports whether the command line already
-// decided about the recommended profile, so the prompt is only shown when the
-// user has not answered in advance.
+func finishFirstFeishuSetup(out io.Writer, i18n *core.I18n, deps feishuSetupDeps, target larkCLITarget, bot setupBot, allowFrom string, skipTools bool) error {
+	var outputErr error
+	if !skipTools {
+		outputErr = reportToolSetup(out, i18n, target, deps.tools)
+	}
+	if err := deps.startService(config.ConfigPath, target.ProjectName, target.PlatformType); err != nil {
+		return fmt.Errorf("%s (%w)", i18n.Tf(core.MsgSetupServiceFailed, config.ConfigPath), err)
+	}
+	name := sanitizeBotName(bot.name)
+	if name == "" {
+		name = target.AppID
+	}
+	receipt := i18n.Tf(core.MsgSetupChatReady, name, botAppLink(target.AppID, target.PlatformType))
+	if allowFrom == "*" {
+		receipt += "\n" + i18n.T(core.MsgSetupGroupAccess)
+	}
+	if _, err := fmt.Fprintln(out, receipt); err != nil {
+		return fmt.Errorf("write Feishu setup receipt: %w", err)
+	}
+	return outputErr
+}
+
+func reportToolSetup(out io.Writer, i18n *core.I18n, target larkCLITarget, proc larkCLIProcess) error {
+	if err := prepareProjectTools(target, proc); err != nil {
+		if _, writeErr := fmt.Fprintln(out, i18n.T(core.MsgSetupToolsUnavailable)); writeErr != nil {
+			return fmt.Errorf("write tool setup warning: %w", writeErr)
+		}
+	}
+	return nil
+}
+
+func prepareProjectTools(target larkCLITarget, proc larkCLIProcess) error {
+	result, err := prepareFirstLarkCLI(context.Background(), target, proc)
+	if err != nil {
+		return err
+	}
+	return config.SaveFeishuToolProfile(target.ProjectName, target.AppID, result.ProfileName)
+}
+
 func resolveRecommendedProfileFlags(yes, no bool) (decided, apply bool, err error) {
 	if yes && no {
 		return false, false, fmt.Errorf("--recommended and --no-recommended cannot be combined")
@@ -604,15 +645,16 @@ Options:
   --set-allow-from-empty      Merge owner open_id into allow_from when available (default: false)
   --recommended               Apply the recommended Feishu configuration without asking
   --no-recommended            Skip the recommended Feishu configuration without asking
-  --lark-cli                  Install/bind official lark-cli and make this bot its default bot profile
+  --lark-cli                  Prepare official lark-cli (keeps defaults on new Codex QR projects)
   --no-lark-cli               Skip lark-cli installation/binding without asking
   --debug                     Print onboarding debug logs
 
-New Codex projects use Full Access and the recommended Feishu profile.
+From your project, run feishu setup and scan. First-time QR setup checks
+Codex, prepares lark-cli without switching defaults and verifies the background
+connection before showing the chat link. New Codex projects use Full Access.
 Use --no-recommended to skip the profile. On existing projects, --recommended
-fills missing profile settings and preserves explicit choices. Interactive
-setup also offers the official lark-cli companion; non-interactive setup only
-enables it with --lark-cli. Existing lark-cli profiles and OAuth logins remain.
+fills missing profile settings and preserves explicit choices. Use --no-lark-cli
+to skip tool setup. For an existing bot, --lark-cli changes the default profile.
 
 Examples:
   # First-time setup from your project directory (QR onboarding or existing credentials)
@@ -917,7 +959,7 @@ func (c *registrationClient) registrationCall(action string, params map[string]s
 		return err
 	}
 	if c.debug {
-		fmt.Fprintf(os.Stderr, "[debug] registration action=%s status=%d body=%s\n", action, resp.StatusCode, strings.TrimSpace(string(body)))
+		fmt.Fprintf(os.Stderr, "[debug] registration action=%s status=%d\n", action, resp.StatusCode)
 	}
 	if err := json.Unmarshal(body, out); err != nil {
 		return fmt.Errorf("decode response: %w", err)

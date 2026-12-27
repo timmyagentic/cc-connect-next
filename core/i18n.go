@@ -596,6 +596,14 @@ const (
 	MsgUpgradeInstalledUnverified MsgKey = "upgrade_installed_unverified"
 	MsgUpgradeDevBuild            MsgKey = "upgrade_dev_build"
 
+	MsgSetupCheckCodex       MsgKey = "setup_check_codex"
+	MsgSetupScanProject      MsgKey = "setup_scan_project"
+	MsgSetupMissingOwner     MsgKey = "setup_missing_owner"
+	MsgSetupToolsUnavailable MsgKey = "setup_tools_unavailable"
+	MsgSetupServiceFailed    MsgKey = "setup_service_failed"
+	MsgSetupChatReady        MsgKey = "setup_chat_ready"
+	MsgSetupGroupAccess      MsgKey = "setup_group_access"
+
 	MsgWebNotSupported MsgKey = "web_not_supported"
 	MsgWebNotEnabled   MsgKey = "web_not_enabled"
 	MsgWebSetupSuccess MsgKey = "web_setup_success"
@@ -4216,6 +4224,55 @@ var messages = map[MsgKey]map[Language]string{
 		LangTraditionalChinese: "⚠️ 當前為開發版本，無法檢查更新。請從源碼構建或安裝正式發佈版本。",
 		LangJapanese:           "⚠️ 開発ビルドのため、バージョン確認ができません。ソースからビルドするか、リリース版をインストールしてください。",
 		LangSpanish:            "⚠️ Compilación de desarrollo — la verificación de versión no está disponible. Compile desde el código fuente o instale una versión publicada.",
+	},
+	MsgSetupCheckCodex: {
+		LangEnglish:            "Check that Codex is installed and signed in before scanning.",
+		LangChinese:            "请先确认本机 Codex 已安装并登录，再扫码。",
+		LangTraditionalChinese: "請先確認本機 Codex 已安裝並登入，再掃碼。",
+		LangJapanese:           "スキャン前にローカルの Codex のインストールとログインを確認してください。",
+		LangSpanish:            "Antes de escanear, comprueba que Codex esté instalado y que hayas iniciado sesión.",
+	},
+	MsgSetupScanProject: {
+		LangEnglish:            "Connecting %s with Codex Full Access. Setup will prepare lark-cli and start the background service.",
+		LangChinese:            "即将以 Codex Full Access 连接项目 %s，扫码后自动准备飞书工具并启动后台服务。",
+		LangTraditionalChinese: "即將以 Codex Full Access 連接專案 %s，掃碼後自動準備飛書工具並啟動背景服務。",
+		LangJapanese:           "Codex Full Access で %s を接続します。スキャン後、ツールを準備し、バックグラウンドサービスを起動します。",
+		LangSpanish:            "Se conectará %s con Codex Full Access. Al escanear se prepararán las herramientas y se iniciará el servicio en segundo plano.",
+	},
+	MsgSetupMissingOwner: {
+		LangEnglish:            "Bot saved in %s. The scanner’s identity could not be verified. Access remains closed and the service has not started.",
+		LangChinese:            "机器人已保存到 %s。无法确认扫码人身份，使用权限保持关闭，后台服务尚未启动。",
+		LangTraditionalChinese: "機器人已儲存到 %s。無法確認掃碼者身分，使用權限保持關閉，背景服務尚未啟動。",
+		LangJapanese:           "ボットを %s に保存しました。本人確認ができなかったため、アクセスは無効でサービスは未起動です。",
+		LangSpanish:            "Bot guardado en %s. No se pudo verificar quién escaneó el código. El acceso sigue cerrado y el servicio no se ha iniciado.",
+	},
+	MsgSetupToolsUnavailable: {
+		LangEnglish:            "lark-cli is unavailable. Chat setup will continue. Feishu document and history tools may be limited.",
+		LangChinese:            "飞书工具暂未就绪，文档和消息检索可能受限。继续连接聊天。",
+		LangTraditionalChinese: "飛書工具尚未就緒，文件與訊息搜尋可能受限。繼續連接聊天。",
+		LangJapanese:           "lark-cli を利用できません。文書や履歴の検索は制限されますが、チャットの設定を続けます。",
+		LangSpanish:            "lark-cli no está disponible. La búsqueda de documentos y mensajes puede estar limitada. Continúa la configuración del chat.",
+	},
+	MsgSetupServiceFailed: {
+		LangEnglish:            "Bot saved in %s. Could not confirm the background connection. Keep this bot and check the service before retrying.",
+		LangChinese:            "机器人已保存到 %s，暂时无法确认后台连接。请保留当前机器人，检查服务状态，无需重新扫码。",
+		LangTraditionalChinese: "機器人已儲存到 %s，暫時無法確認背景連線。請保留目前的機器人，檢查服務狀態，無需重新掃碼。",
+		LangJapanese:           "ボットを %s に保存しました。接続は未確認です。再スキャンせずにサービスの状態を確認してください。",
+		LangSpanish:            "Bot guardado en %s. No se pudo confirmar la conexión. Comprueba el servicio sin volver a escanear.",
+	},
+	MsgSetupChatReady: {
+		LangEnglish:            "Connected in the background. Open %s and send your first task.\n%s",
+		LangChinese:            "后台已连接。打开「%s」私聊，直接交代第一件事。\n%s",
+		LangTraditionalChinese: "背景服務已連接。開啟「%s」私訊，直接交辦第一個任務。\n%s",
+		LangJapanese:           "接続しました。%s を開いて最初の依頼を送ってください。\n%s",
+		LangSpanish:            "Conexión lista. Abre %s y envía tu primera tarea.\n%s",
+	},
+	MsgSetupGroupAccess: {
+		LangEnglish:            "Only add the bot to trusted groups. Anyone there can mention it to run a task with recent context. Private access follows the app’s availability.",
+		LangChinese:            "只加入可信的群。群成员 @ 机器人即可发起任务，近期讨论会发送给模型。私聊范围由飞书应用的可用范围决定。",
+		LangTraditionalChinese: "只加入可信群組。成員 @ 機器人即可發起任務，近期討論會傳送給模型。私訊範圍依應用程式可用範圍而定。",
+		LangJapanese:           "信頼できるグループにのみ追加してください。全員がメンションで依頼でき、直近の会話がモデルに送られます。個別チャットはアプリの公開範囲に従います。",
+		LangSpanish:            "Añade el bot solo a grupos de confianza. Todos sus miembros pueden mencionarlo para enviar tareas con contexto reciente. Los mensajes privados dependen de la disponibilidad de la aplicación.",
 	},
 	MsgWebNotSupported: {
 		LangEnglish:            "⚠️ Web admin is not available in this build. Rebuild without the `no_web` tag to enable it.",

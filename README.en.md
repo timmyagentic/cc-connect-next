@@ -38,38 +38,28 @@ Feishu and Lark use an outbound connection with no public IP or reverse proxy re
 <summary><strong>Let a coding agent set it up</strong> · Expand to copy the prompt</summary>
 
 ```text
-Install stable cc-connect-next for this project so I can chat with local Codex from Lark or Feishu.
-First read https://github.com/timmyagentic/cc-connect-next/blob/main/docs/getting-started.md
-Inspect existing installations, configs and services. Preserve them. Do not migrate or rebind bots.
-I will sign in and scan the QR code. Use the absolute project path, Codex app_server, stdio and
-suggest mode. Skip lark-cli for basic chat. Before startup, verify the app audience and allow_from
-restrict access to me. Stop if you cannot confirm this.
-Help me test /version, /whoami and a project question in a DM. Ask before installing a daemon.
-Report the version, config path and test results. Mark any unconfirmed replies UNVERIFIED.
+Connect Codex in this project to Lark or Feishu. Check local Codex sign-in and reuse existing settings, bots and services. Do not overwrite or migrate them.
+
+For a first install, use npm install -g cc-connect-next@latest. Run cc-connect-next feishu setup from the project directory. Keep the new project’s Full Access default. Show the QR code and wait for me to scan. Keep credentials private.
+
+Reuse or install lark-cli with existing permissions. Preserve existing logins and the default profile. Decline any older prompt to switch the default. Continue basic chat setup if the tool is unavailable.
+
+If an older version skips automatic startup and no service conflicts, install and start the background service with the saved configuration. Check the project, service status and Lark connection. When ready, give me the bot name and chat link for my first task. Mark untested message delivery as unverified.
 ```
 </details>
 
-### 1. Install and bind a project
+### Install from a terminal
 
-Run these commands from the project directory and scan the QR code with Lark or Feishu. First-time setup sets `work_dir` to the current directory and prints the configuration path and a direct chat link. `--no-lark-cli` skips the optional Lark CLI.
+Run these commands in the project directory and scan the code with Lark or Feishu.
 
 ```bash
 npm install -g cc-connect-next@latest
-cc-connect-next feishu setup --no-lark-cli
+cc-connect-next feishu setup
 ```
 
-### 2. Check permissions and start
+First-time setup checks Codex sign-in, prepares the Lark tools and starts the background service. When the connection is ready, open the chat link and send your first task, such as “Trace the sign-in flow in this project and show me the relevant code.”
 
-New Codex projects default to `yolo` (Full Access). For a first test, set `mode = "suggest"` under `[projects.agent.options]`. For personal access, set `allow_from` under `[projects.platforms.options]` to your own `open_id` for this app. See the [Feishu setup guide](docs/feishu.md).
-
-Use the configuration path printed during setup. These examples use the macOS/Linux default.
-
-```bash
-cc-connect-next doctor --config ~/.cc-connect-next/config.toml
-cc-connect-next --config ~/.cc-connect-next/config.toml
-```
-
-Send `/version` and `/whoami` in a private chat to check connectivity and identity. Ask a project-specific question to verify agent execution. [Run as a background service](docs/usage.md#daemon-mode)
+New projects use **Full Access**. If the app is visible only to the scanner and is exclusive to this project, any group member can mention the bot to run a task with recent context. Only add it to trusted groups. [First install and older releases](docs/getting-started.md) · [Feishu setup](docs/feishu.md)
 
 ### Common chat commands
 

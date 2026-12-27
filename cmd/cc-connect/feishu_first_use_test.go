@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -21,6 +22,7 @@ func firstSetupTestDir(t *testing.T) (string, string) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
+	t.Setenv("LANG", "zh_CN.UTF-8")
 	dir := filepath.Join(home, "shop-web")
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		t.Fatal(err)
@@ -33,7 +35,7 @@ func firstSetupTestDir(t *testing.T) (string, string) {
 	return config.ConfigPath, dir
 }
 
-func TestFeishuSetup_FirstRunAndRetryPrintBotLinkAndManualStartWithoutAutoDaemon(t *testing.T) {
+func TestFeishuSetup_FirstQRStartsOnceAfterBindingAndRetryIsReadOnly(t *testing.T) {
 	for _, tc := range []struct {
 		name           string
 		seedStarter    bool
@@ -54,7 +56,7 @@ func TestFeishuSetup_FirstRunAndRetryPrintBotLinkAndManualStartWithoutAutoDaemon
 			wantAllowFrom: "ou_owner",
 		},
 		{
-			name:           "unverified bot open_id falls back to fail-closed placeholder with manual binding guidance",
+			name:           "unverified owner stays closed without starting",
 			seedStarter:    false,
 			ownerOpenID:    "ou_bot", // same as bot open_id -> untrusted
 			wantAllowFrom:  config.PlaceholderFeishuAllowFrom,
@@ -74,8 +76,24 @@ func TestFeishuSetup_FirstRunAndRetryPrintBotLinkAndManualStartWithoutAutoDaemon
 				}
 			}
 
-			scans := 0
+			scans, starts := 0, 0
 			deps := feishuSetupDeps{
+				checkCodex: func(workDir string, privacy bool) error {
+					if workDir != dir || !privacy || scans != 0 {
+						t.Fatal("Codex check must precede registration in the project directory")
+					}
+					return nil
+				},
+				startService: func(file, project, platform string) error {
+					starts++
+					if file != path || project != "shop-web" || platform != "feishu" {
+						t.Fatal("service started for the wrong binding")
+					}
+					if _, err := config.Load(file); err != nil {
+						t.Fatal(err)
+					}
+					return nil
+				},
 				register: func(registrationFlowOptions) (*registrationFlowResult, error) {
 					scans++
 					return &registrationFlowResult{
@@ -92,8 +110,9 @@ func TestFeishuSetup_FirstRunAndRetryPrintBotLinkAndManualStartWithoutAutoDaemon
 			}
 
 			var firstOut bytes.Buffer
-			if err := executeFeishuSetup([]string{"--no-lark-cli"}, feishuSetupModeAuto, &firstOut, strings.NewReader(""), deps); err != nil {
-				t.Fatalf("first setup failed: %v", err)
+			err := executeFeishuSetup([]string{"--no-lark-cli"}, feishuSetupModeAuto, &firstOut, strings.NewReader(""), deps)
+			if (err != nil) != tc.wantManualBind {
+				t.Fatalf("unexpected setup result: %v", err)
 			}
 			if scans != 1 {
 				t.Fatalf("scans = %d, want 1", scans)
@@ -102,35 +121,16 @@ func TestFeishuSetup_FirstRunAndRetryPrintBotLinkAndManualStartWithoutAutoDaemon
 			if raw, _ := os.ReadFile(localCfg); string(raw) != "title = 'local website'\n" {
 				t.Fatal("unrelated local config.toml was modified")
 			}
-			// Verify no background daemon metadata was auto-installed.
-			if _, err := daemon.LoadMeta(); err == nil {
-				t.Fatal("feishu setup must not auto-install a background daemon")
-			}
-
 			outStr := firstOut.String()
-			if strings.Contains(outStr, "是否套用以上推荐配置") || !strings.Contains(outStr, "Full Access") {
-				t.Fatal("new Codex setup should report its defaults without a profile prompt")
-			}
-			for _, want := range []string{
-				"Shop Bot",
-				"https://applink.feishu.cn/client/bot/open?appId=cli_shop",
-				"cc-connect-next --config",
-				"cc-connect-next daemon install --config",
-			} {
-				if !strings.Contains(outStr, want) {
-					t.Fatalf("missing %q in setup output:\n%s", want, outStr)
-				}
-			}
-			if strings.Contains(outStr, "后台已连接") || strings.Contains(outStr, "Connected in the background") {
-				t.Fatalf("must not claim background service is connected:\n%s", outStr)
+			if strings.Contains(outStr, "是否套用以上推荐配置") || !strings.Contains(outStr, "Full Access") || strings.Contains(outStr, "daemon install") {
+				t.Fatal("first use should not require setup decisions")
 			}
 			if tc.wantManualBind {
-				if !strings.Contains(outStr, "allow_from") {
-					t.Fatalf("expected manual allow_from binding guidance:\n%s", outStr)
+				if starts != 0 || strings.Contains(outStr, "/client/bot/open") || core.AllowList(config.PlaceholderFeishuAllowFrom, "ou_anyone") {
+					t.Fatal("unverified owner must not start or offer a live chat")
 				}
-				if core.AllowList(config.PlaceholderFeishuAllowFrom, "ou_anyone") {
-					t.Fatal("fail-closed allow_from placeholder must never permit any user")
-				}
+			} else if starts != 1 || !strings.Contains(outStr, "Shop Bot") || !strings.Contains(outStr, "https://applink.feishu.cn/client/bot/open?appId=cli_shop") {
+				t.Fatalf("expected a ready link after service startup: %s", outStr)
 			}
 
 			cfg, err := config.Load(path)
@@ -149,6 +149,7 @@ func TestFeishuSetup_FirstRunAndRetryPrintBotLinkAndManualStartWithoutAutoDaemon
 			}
 
 			// Re-running setup on an already-configured project is read-only and still prints the bot link & steps.
+			priorStarts := starts
 			beforeRetry, err := os.ReadFile(path)
 			if err != nil {
 				t.Fatal(err)
@@ -157,7 +158,7 @@ func TestFeishuSetup_FirstRunAndRetryPrintBotLinkAndManualStartWithoutAutoDaemon
 			if err := executeFeishuSetup(nil, feishuSetupModeAuto, &retryOut, strings.NewReader(""), deps); err != nil {
 				t.Fatalf("retry setup failed: %v", err)
 			}
-			if scans != 1 {
+			if scans != 1 || starts != priorStarts {
 				t.Fatalf("retry must not re-run QR registration, got scans=%d", scans)
 			}
 			afterRetry, _ := os.ReadFile(path)
@@ -575,10 +576,94 @@ app_secret = "fixture"
 	})
 }
 
+func TestFirstFeishuTaskNeedsNoDiagnosticsOrProfileSwitch(t *testing.T) {
+	for _, scenario := range []string{"ready", "signed out", "lark-cli failed", "not connected"} {
+		t.Run(scenario, func(t *testing.T) {
+			path, _ := firstSetupTestDir(t)
+			tools := &fakeLarkCLIProcess{lookPaths: []string{"lark-cli"}, lookErrs: []error{nil}, results: []fakeLarkCLIResult{
+				{stdout: `[{"name":"personal","appId":"cli_old","active":true},{"name":"team","appId":"cli_demo"}]`},
+				{stdout: `{"profile":"team","appId":"cli_demo","identity":"bot","available":true}`},
+			}}
+			if scenario == "lark-cli failed" {
+				tools.results[1] = fakeLarkCLIResult{err: errors.New("fixture secret")}
+			}
+			var out bytes.Buffer
+			scans, starts := 0, 0
+			deps := feishuSetupDeps{
+				interactive: func() bool { return true }, tools: tools,
+				checkCodex: func(string, bool) error {
+					if scenario == "signed out" {
+						return errors.New("not signed in")
+					}
+					return nil
+				},
+				register: func(registrationFlowOptions) (*registrationFlowResult, error) {
+					scans++
+					return &registrationFlowResult{AppID: "cli_demo", AppSecret: "fixture secret", Platform: "lark", OwnerOpenID: "ou_user"}, nil
+				},
+				botInfo: func(_, _, _ string, _ bool) setupBot {
+					return setupBot{openID: "ou_bot", name: "Team", soleVisibleUser: "ou_user"}
+				},
+				startService: func(file, name, platform string) error {
+					starts++
+					if file != path || name != "shop-web" || platform != "lark" || strings.Contains(out.String(), "/client/bot/open") {
+						t.Fatal("wrong service target or chat offered prematurely")
+					}
+					cfg, err := config.Load(file)
+					if err != nil {
+						t.Fatal(err)
+					}
+					opts := buildAgentOptions(cfg.DataDir, cfg.Projects[0])
+					env, _ := opts["env"].(map[string]any)
+					if scenario == "lark-cli failed" {
+						if env["LARKSUITE_CLI_PROFILE"] != nil {
+							t.Fatal("unverified profile selected")
+						}
+					} else if env["LARKSUITE_CLI_PROFILE"] != "team" || !strings.Contains(fmt.Sprint(opts["append_system_prompt"]), "--as bot") {
+						t.Fatal("Codex did not receive the verified tool profile")
+					}
+					if scenario == "not connected" {
+						return errors.New("timeout")
+					}
+					return nil
+				},
+			}
+			err := executeFeishuSetup(nil, feishuSetupModeAuto, &out, strings.NewReader(""), deps)
+			if scenario == "signed out" {
+				if err == nil || scans+starts+len(tools.calls) != 0 {
+					t.Fatal("registration began before Codex was ready")
+				}
+				if _, statErr := os.Stat(path); !os.IsNotExist(statErr) {
+					t.Fatal("setup wrote a configuration before login")
+				}
+				return
+			}
+			if scans != 1 || starts != 1 || len(tools.calls) != 2 {
+				t.Fatalf("scans %d, service %d, CLI calls %d", scans, starts, len(tools.calls))
+			}
+			for _, s := range []string{"/whoami", "/version", "fixture secret", "daemon install", "[Y/n]", "[y/N]"} {
+				if strings.Contains(out.String(), s) {
+					t.Fatalf("unexpected first-run output containing %q", s)
+				}
+			}
+			link := strings.Contains(out.String(), "https://applink.larksuite.com/client/bot/open?appId=cli_demo")
+			if (err == nil) != link || link != (scenario != "not connected") {
+				t.Fatalf("wrong readiness output %q, error %v", out.String(), err)
+			}
+			if scenario == "lark-cli failed" && !strings.Contains(out.String(), core.NewI18n(core.LangChinese).T(core.MsgSetupToolsUnavailable)) {
+				t.Fatal("partial tool setup was hidden")
+			}
+		})
+	}
+}
+
 func TestFeishuSetup_ReportsReceiptWriteFailureWithoutRebinding(t *testing.T) {
 	path, _ := firstSetupTestDir(t)
 	scans := 0
 	deps := feishuSetupDeps{
+		checkCodex:   func(string, bool) error { return nil },
+		startService: func(string, string, string) error { return nil },
+		botInfo:      func(_, _, _ string, _ bool) setupBot { return setupBot{openID: "ou_bot"} },
 		register: func(registrationFlowOptions) (*registrationFlowResult, error) {
 			scans++
 			return &registrationFlowResult{AppID: "cli_shop", AppSecret: "fixture", OwnerOpenID: "ou_owner", Platform: "feishu"}, nil

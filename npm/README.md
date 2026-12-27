@@ -31,13 +31,11 @@ cc-connect-next update
 ## Usage
 
 ```bash
-# Create ~/.cc-connect-next/config.toml
-cc-connect-next
-
-# Replace every REPLACE value, then run
-cc-connect-next
-cc-connect-next --config /path/to/config.toml
+# Run from your project directory with Codex signed in
+cc-connect-next feishu setup
 ```
+
+Scan the QR code and open the chat link once the background connection is ready. Send a task directly. First-time setup prepares the official lark-cli with existing permissions, preserving your current profile and login. See [the install guide](https://github.com/timmyagentic/cc-connect-next/blob/main/docs/getting-started.md) for older releases and service checks.
 
 The starter config uses Codex app-server over stdio with native busy-message
 steering enabled. Set `backend = "exec"` explicitly if you need the legacy

@@ -317,3 +317,27 @@ func insertProjectSubTable(lines []string, span rawProjectSpan, header string) [
 	}
 	return insertLines(lines, insertAt, block)
 }
+
+// SaveFeishuToolProfile scopes a verified CLI profile to one newly created
+// project. Recheck the binding after the external installer has returned.
+func SaveFeishuToolProfile(project, appID, profile string) error {
+	configMu.Lock()
+	defer configMu.Unlock()
+	if strings.TrimSpace(profile) == "" || strings.ContainsAny(profile, "\r\n\x00") || strings.Contains(profile, "${") {
+		return fmt.Errorf("invalid lark-cli profile name")
+	}
+	var cfg Config
+	if _, err := toml.DecodeFile(ConfigPath, &cfg); err != nil {
+		return err
+	}
+	for _, p := range cfg.Projects {
+		if p.Name != project {
+			continue
+		}
+		if p.Agent.Type != StarterAgentType || len(p.Platforms) != 1 || p.Platforms[0].Options["app_id"] != appID || p.Agent.Options["env"] != nil {
+			break
+		}
+		return patchProjectAgentOption(project, "env.LARKSUITE_CLI_PROFILE", profile)
+	}
+	return fmt.Errorf("project %q changed during lark-cli setup", project)
+}
