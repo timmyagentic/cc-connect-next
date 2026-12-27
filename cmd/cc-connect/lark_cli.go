@@ -250,7 +250,13 @@ func setupLarkCLICompanion(ctx context.Context, target larkCLITarget, opts larkC
 		installed = true
 	}
 
-	stdout, stderr, err := process.Run(ctx, binary, []string{"profile", "list"}, "", target.AppSecret)
+	listArgs := []string{"profile", "list"}
+	stdout, stderr, err := process.Run(ctx, binary, listArgs, "", target.AppSecret)
+	// If npm skipped postinstall, the first launch can prefix JSON with an
+	// install banner. Retry only this read and keep profile decoding strict.
+	if err == nil && !json.Valid([]byte(stdout)) {
+		stdout, stderr, err = process.Run(ctx, binary, listArgs, "", target.AppSecret)
+	}
 	if err != nil {
 		return larkCLISetupResult{}, larkCLICommandError("profile list", stderr, err, target.AppSecret)
 	}

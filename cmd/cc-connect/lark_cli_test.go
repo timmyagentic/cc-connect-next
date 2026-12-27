@@ -421,11 +421,12 @@ func TestRunLarkCLISetupHelpUsesCompanionUsage(t *testing.T) {
 	}
 }
 
-func TestPrepareFirstLarkCLIInstallsOnlyCLIAndAddsWithoutSwitching(t *testing.T) {
+func TestPrepareFirstLarkCLIRetriesOnlyProfileListAfterInstallBanner(t *testing.T) {
 	proc := &fakeLarkCLIProcess{
 		lookPaths: []string{"", "lark-cli"}, lookErrs: []error{errors.New("missing"), nil},
 		results: []fakeLarkCLIResult{
 			{},
+			{stdout: "lark-cli v1.0.102 installed successfully\n[]\n"},
 			{stdout: `[{"name":"personal","appId":"cli_personal","active":true}]`},
 			{},
 			{stdout: `{"profile":"cc-connect-next-alpha","appId":"cli_alpha","identity":"bot","available":true}`},
@@ -436,10 +437,15 @@ func TestPrepareFirstLarkCLIInstallsOnlyCLIAndAddsWithoutSwitching(t *testing.T)
 	if err != nil || !result.Installed || result.Reused || result.ProfileName != "cc-connect-next-alpha" {
 		t.Fatalf("result = %+v err = %v", result, err)
 	}
-	if len(proc.calls) != 4 || proc.calls[0].name != "npm" || !slices.Contains(proc.calls[0].args, "@larksuite/cli") {
-		t.Fatal("expected CLI-only install, list, add and verify")
+	if len(proc.calls) != 5 || proc.calls[0].name != "npm" || !slices.Contains(proc.calls[0].args, "@larksuite/cli") {
+		t.Fatal("expected CLI-only install, two lists, add and verify")
 	}
-	add := proc.calls[2]
+	for _, call := range proc.calls[1:3] {
+		if call.name != "lark-cli" || !slices.Equal(call.args, []string{"profile", "list"}) {
+			t.Fatal("only the read-only profile list may be retried")
+		}
+	}
+	add := proc.calls[3]
 	if add.stdin != target.AppSecret+"\n" || !slices.Equal(add.args, []string{
 		"profile", "add", "--name", result.ProfileName, "--app-id", target.AppID, "--app-secret-stdin", "--brand", "lark",
 	}) {
@@ -449,6 +455,8 @@ func TestPrepareFirstLarkCLIInstallsOnlyCLIAndAddsWithoutSwitching(t *testing.T)
 
 func TestPrepareFirstLarkCLIFailsClosedOnUnknownProfileOrUnavailableBot(t *testing.T) {
 	for _, results := range [][]fakeLarkCLIResult{
+		{{err: errors.New("list failed")}},
+		{{stdout: "invalid"}, {stdout: "still invalid"}},
 		{{stdout: `{"ok":true,"data":{}}`}},
 		{{stdout: `[{"name":"project","appId":"cli_alpha"}]`}, {stdout: `{"profile":"project","appId":"cli_alpha","identity":"bot","available":false}`}},
 	} {
