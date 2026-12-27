@@ -87,9 +87,10 @@ const (
 )
 
 type RuntimePlatformHealth struct {
-	Name   string               `json:"name"`
-	State  RuntimePlatformState `json:"state"`
-	Reason string               `json:"reason,omitempty"`
+	BindingFingerprint string               `json:"binding_fingerprint,omitempty"`
+	Name               string               `json:"name"`
+	State              RuntimePlatformState `json:"state"`
+	Reason             string               `json:"reason,omitempty"`
 }
 
 type RuntimeProjectHealth struct {
@@ -181,7 +182,7 @@ func (s *APIServer) handleHealth(w http.ResponseWriter, r *http.Request) {
 		statuses := engines[name].PlatformStatuses()
 		project := RuntimeProjectHealth{Name: name, Ready: PlatformsReady(statuses), Platforms: make([]RuntimePlatformHealth, 0, len(statuses))}
 		for _, status := range statuses {
-			platform := RuntimePlatformHealth{Name: status.Name, State: RuntimePlatformStarting}
+			platform := RuntimePlatformHealth{Name: status.Name, State: RuntimePlatformStarting, BindingFingerprint: status.BindingFingerprint}
 			switch {
 			case status.Usable():
 				platform.State = RuntimePlatformReady

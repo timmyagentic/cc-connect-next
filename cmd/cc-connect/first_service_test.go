@@ -61,7 +61,7 @@ allow_from = "ou_owner"
 			}
 			status, err := manager.Status()
 			return status, core.RuntimeHealth{Ready: true, Projects: []core.RuntimeProjectHealth{{
-				Name: "shop", Ready: true, Platforms: []core.RuntimePlatformHealth{{Name: "lark", State: core.RuntimePlatformReady}},
+				Name: "shop", Ready: true, Platforms: []core.RuntimePlatformHealth{{Name: "lark", State: core.RuntimePlatformReady, BindingFingerprint: core.BindingFingerprint("cli_test")}},
 			}}}, err
 		},
 	}
@@ -79,7 +79,7 @@ func TestFirstServiceVerifiesNewRegistration(t *testing.T) {
 		}
 		return wait(mgr, dir)
 	}
-	if err := s.ensure(path, "shop", "lark"); err != nil {
+	if err := s.ensure(path, "shop", "lark", "cli_test"); err != nil {
 		t.Fatal(err)
 	}
 	if !m.installed.NoCaptureSecrets || m.installed.EnvExtra["HTTPS_PROXY"] != "" || m.installed.EnvExtra["CODEX_HOME"] != os.Getenv("CODEX_HOME") {
@@ -89,7 +89,7 @@ func TestFirstServiceVerifiesNewRegistration(t *testing.T) {
 	if err != nil || meta.ConfigPath != path || meta.DataDir != filepath.Join(filepath.Dir(path), "state") {
 		t.Fatalf("wrong metadata: %v", err)
 	}
-	if err = s.ensure(path, "shop", "lark"); err == nil || strings.Count(strings.Join(*m.events, " "), "next-install") != 1 {
+	if err = s.ensure(path, "shop", "lark", "cli_test"); err == nil || strings.Count(strings.Join(*m.events, " "), "next-install") != 1 {
 		t.Fatal("setup must not reuse or replace a running service")
 	}
 }
@@ -120,7 +120,7 @@ func TestFirstServiceLeavesExistingProcessesAlone(t *testing.T) {
 			case "running":
 				m.status = daemon.Status{Installed: true, Running: true}
 			}
-			if err := s.ensure(path, "shop", "lark"); err == nil {
+			if err := s.ensure(path, "shop", "lark", "cli_test"); err == nil {
 				t.Fatal("unexpectedly reported ready")
 			}
 			for _, event := range *m.events {
@@ -133,7 +133,7 @@ func TestFirstServiceLeavesExistingProcessesAlone(t *testing.T) {
 }
 
 func TestFirstServiceRejectsUnrelatedOrUnreadyRuntime(t *testing.T) {
-	for _, tc := range []string{"timeout", "wrong pid", "wrong project", "wrong platform", "standby"} {
+	for _, tc := range []string{"timeout", "wrong pid", "wrong project", "wrong platform", "wrong bot", "unknown bot", "standby"} {
 		t.Run(tc, func(t *testing.T) {
 			s, _, path := firstServiceFixture(t)
 			wait := s.waitReady
@@ -149,14 +149,46 @@ func TestFirstServiceRejectsUnrelatedOrUnreadyRuntime(t *testing.T) {
 					h.Projects[0].Name = "other"
 				case "wrong platform":
 					h.Projects[0].Platforms[0].Name = "feishu"
+				case "wrong bot":
+					h.Projects[0].Platforms[0].BindingFingerprint = core.BindingFingerprint("cli_other")
+				case "unknown bot":
+					h.Projects[0].Platforms[0].BindingFingerprint = ""
 				case "standby":
 					h.Projects[0].Platforms[0].State = core.RuntimePlatformStandby
 				}
 				return st, h, err
 			}
-			if err := s.ensure(path, "shop", "lark"); err == nil {
+			if err := s.ensure(path, "shop", "lark", "cli_test"); err == nil {
 				t.Fatal("reported an unrelated or unready runtime as connected")
 			}
 		})
+	}
+}
+
+func TestFirstServiceRejectsRebindingWhileStarting(t *testing.T) {
+	s, m, path := firstServiceFixture(t)
+	wait := s.waitReady
+	s.waitReady = func(mgr daemon.Manager, dir string) (*daemon.Status, core.RuntimeHealth, error) {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(strings.Replace(string(data), "cli_test", "cli_rebound", 1)), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(filepath.Dir(path), ".app.toml.lock"), []byte("4242"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		return wait(mgr, dir)
+	}
+	if err := s.ensure(path, "shop", "lark", "cli_test"); err == nil || m.installed.ConfigPath == "" {
+		t.Fatal("a matching PID and platform cannot confirm a bot that was rebound during startup")
+	}
+}
+
+func TestFirstServiceRejectsRebindingBeforeInstall(t *testing.T) {
+	s, m, path := firstServiceFixture(t)
+	if err := s.ensure(path, "shop", "lark", "cli_original"); err == nil || m.installed.ConfigPath != "" {
+		t.Fatal("must not start a service for a different bot on the same project")
 	}
 }

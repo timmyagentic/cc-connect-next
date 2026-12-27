@@ -20,7 +20,7 @@ If an older version skips automatic startup and no service conflicts, start the 
 
 1. Run `cc-connect-next feishu setup` in the project directory. A fresh install or an untouched starter checks the local Codex executable and sign-in before registration.
 2. Setup saves the bot before starting a user service. Preserve existing Lark tool settings. Decline any older prompt to switch the default profile.
-3. Setup checks the user service, current project and platform connection. Open the chat and send a task. Only an actual reply verifies message delivery. The installing agent should not send test messages.
+3. Setup checks that the saved configuration and the running service both use the bot you scanned. If the binding changes during setup, it withholds the chat link. Open the chat and send a task. Only an actual reply verifies message delivery. The installing agent should not send test messages.
 
 **Existing installs and older releases.** Plain setup keeps an existing bot and service unchanged. Older builds such as v0.3.8 only print startup instructions. After verifying the scanner binding and ruling out a conflicting service, the installing agent can run `cc-connect-next daemon install --config <saved-config-path> --no-capture-secrets` and check `cc-connect-next daemon status`. If the connection is not ready, keep the saved configuration and inspect the logs. Avoid another scan or a forced reinstall.
 

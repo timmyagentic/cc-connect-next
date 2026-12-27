@@ -502,6 +502,12 @@ type PlatformLifecycleHandler interface {
 // Connection loss or listener failures must use ordinary errors instead.
 var ErrPlatformStandby = errors.New("waiting for first client")
 
+// PlatformBinding identifies the application loaded by an adapter. Only
+// non-secret application identifiers may be used, never credentials.
+type PlatformBinding interface {
+	RuntimeBindingID() string
+}
+
 // PlatformHealth is an optional interface for platforms whose connection can
 // fail after Start returned successfully.
 //

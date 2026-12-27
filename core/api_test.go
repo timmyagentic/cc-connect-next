@@ -661,3 +661,24 @@ func TestSetMaxAttachmentSize_ConcurrentSafe(t *testing.T) {
 	}
 	<-done
 }
+
+type boundHealthPlatform struct{ stubPlatformEngine }
+
+func (*boundHealthPlatform) RuntimeBindingID() string { return "test-app-binding" }
+
+func TestHandleHealthMatchesLoadedBindingWithoutExposingID(t *testing.T) {
+	p := &boundHealthPlatform{stubPlatformEngine{n: "test"}}
+	e := NewEngine("project", &stubAgent{}, []Platform{p}, "", LangEnglish)
+	e.markPlatformReady(p)
+	api := &APIServer{engines: map[string]*Engine{"project": e}}
+	rec := httptest.NewRecorder()
+	api.handleHealth(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	var h RuntimeHealth
+	if err := json.Unmarshal(rec.Body.Bytes(), &h); err != nil {
+		t.Fatal(err)
+	}
+	if !h.Ready || h.Projects[0].Platforms[0].BindingFingerprint != BindingFingerprint(p.RuntimeBindingID()) ||
+		strings.Contains(rec.Body.String(), p.RuntimeBindingID()) || BindingFingerprint("") != "" {
+		t.Fatal("health must identify the loaded application without returning its ID")
+	}
+}

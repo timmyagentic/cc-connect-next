@@ -128,7 +128,7 @@ type feishuSetupDeps struct {
 	botInfo     setupBotLookup
 	interactive func() bool
 	checkCodex  func(string, bool) error
-	start       func(string, string, string) error
+	start       func(string, string, string, string) error
 }
 
 func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in io.Reader, deps feishuSetupDeps) error {
@@ -380,7 +380,7 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 	if !firstQR {
 		return nil
 	}
-	if err := deps.start(configPath, target.project, saveResult.PlatformType); err != nil {
+	if err := deps.start(configPath, saveResult.ProjectName, saveResult.PlatformType, resolvedAppID); err != nil {
 		return fmt.Errorf("%s (%w)", i18n.Tf(core.MsgSetupServiceFailed, configPath), err)
 	}
 	name := sanitizeBotName(bot.name)

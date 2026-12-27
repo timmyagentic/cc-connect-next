@@ -13,7 +13,7 @@ import (
 
 // This path runs only for a fresh QR registration. An existing service
 // could still be connected to another bot even if the config path matches.
-func startFirstFeishuService(configPath, project, platform string) error {
+func startFirstFeishuService(configPath, project, platform, appID string) error {
 	mgr, err := daemon.NewManager()
 	if err != nil {
 		return fmt.Errorf("prepare background service: %w", err)
@@ -23,7 +23,7 @@ func startFirstFeishuService(configPath, project, platform string) error {
 		official:   probeOfficialInstall(defaultOfficialProbe()),
 		checkUnits: checkMigrationSuccessorRegistrations,
 		waitReady:  waitForMigrationRuntimeReady,
-	}.ensure(configPath, project, platform)
+	}.ensure(configPath, project, platform, appID)
 }
 
 type firstFeishuService struct {
@@ -33,19 +33,31 @@ type firstFeishuService struct {
 	waitReady  func(daemon.Manager, string) (*daemon.Status, core.RuntimeHealth, error)
 }
 
-func (s firstFeishuService) ensure(configPath, project, platform string) error {
+func (s firstFeishuService) ensure(configPath, project, platform, appID string) error {
 	cfg := daemon.Config{ConfigPath: configPath, WorkDir: filepath.Dir(configPath), NoCaptureSecrets: true}
 	if err := daemon.Resolve(&cfg); err != nil {
 		return fmt.Errorf("resolve background service: %w", err)
 	}
-	settings, err := config.Load(cfg.ConfigPath)
-	if err != nil {
-		return fmt.Errorf("check service config: %w", err)
+	// QR setup may spend time preparing tools. Another setup can rebind
+	// this same project and platform while we wait or while the daemon starts.
+	loadBinding := func() (*config.Config, error) {
+		settings, err := config.Load(cfg.ConfigPath)
+		if err != nil {
+			return nil, fmt.Errorf("check service config: %w", err)
+		}
+		if len(settings.Projects) != 1 || settings.Projects[0].Name != project ||
+			len(settings.Projects[0].Platforms) != 1 || settings.Projects[0].Platforms[0].Type != platform ||
+			len(config.FindStarterPlaceholders(settings)) > 0 {
+			return nil, fmt.Errorf("automatic setup requires a single configured project and platform")
+		}
+		if appID == "" || settings.Projects[0].Platforms[0].Options["app_id"] != appID {
+			return nil, fmt.Errorf("bot binding changed during setup")
+		}
+		return settings, nil
 	}
-	if len(settings.Projects) != 1 || settings.Projects[0].Name != project ||
-		len(settings.Projects[0].Platforms) != 1 || settings.Projects[0].Platforms[0].Type != platform ||
-		len(config.FindStarterPlaceholders(settings)) > 0 {
-		return fmt.Errorf("automatic setup requires a single configured project and platform")
+	settings, err := loadBinding()
+	if err != nil {
+		return err
 	}
 	opts := settings.Projects[0].Platforms[0].Options
 	if opts["allow_from"] == config.PlaceholderFeishuAllowFrom {
@@ -88,6 +100,9 @@ func (s firstFeishuService) ensure(configPath, project, platform string) error {
 			cfg.EnvExtra[key] = path
 		}
 	}
+	if _, err := loadBinding(); err != nil {
+		return err
+	}
 	if err := s.manager.Install(cfg); err != nil {
 		return fmt.Errorf("install background service: %w", err)
 	}
@@ -110,5 +125,9 @@ func (s firstFeishuService) ensure(configPath, project, platform string) error {
 	if len(platforms) != 1 || platforms[0].Name != platform || platforms[0].State != core.RuntimePlatformReady {
 		return fmt.Errorf("the running service has not connected %s for project %q", platform, project)
 	}
-	return nil
+	if platforms[0].BindingFingerprint != core.BindingFingerprint(appID) {
+		return fmt.Errorf("cannot verify that the running service loaded the scanned bot")
+	}
+	_, err = loadBinding()
+	return err
 }
