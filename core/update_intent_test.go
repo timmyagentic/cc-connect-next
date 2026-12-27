@@ -355,9 +355,7 @@ func TestReleaseBodyForLanguageFallsBackToOriginal(t *testing.T) {
 	}
 }
 
-// A message must carry exactly one call to action: when a button is present
-// the copy must not also instruct the user to type a reply, or they cannot
-// tell which one is expected.
+// Keep the typed reply hint subordinate to the card actions.
 func TestUpdateNotice_CardCopyHasNoTypedReplyInstruction(t *testing.T) {
 	p := &stubCardPlatform{stubPlatformEngine: stubPlatformEngine{n: "feishu"}}
 	e := NewEngine("test", &stubAgent{}, []Platform{p}, "", LangChinese)
@@ -386,8 +384,11 @@ func TestUpdateNotice_CardCopyHasNoTypedReplyInstruction(t *testing.T) {
 	if !strings.Contains(body, "v9.9.9") {
 		t.Fatalf("card copy lost the version: %s", body)
 	}
-	if labels := cardButtonLabels(cards[0]); len(labels) != 2 {
-		t.Fatalf("card buttons = %v, want [查看并更新 查看变更]", labels)
+	if labels := strings.Join(cardButtonLabels(cards[0]), "|"); labels != "查看更新|直接更新|完整更新说明" {
+		t.Fatalf("unexpected notice actions without a release link: %s", labels)
+	}
+	if !strings.Contains(body, "重启") {
+		t.Fatalf("notice omitted restart impact: %s", body)
 	}
 	// The natural-language route stays discoverable, but as a footnote:
 	// subordinate to the button, never a second competing instruction.

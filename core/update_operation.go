@@ -244,7 +244,7 @@ func readUpdateRecord(dataDir string) (updateRecord, error) {
 	return records[0], nil
 }
 
-func (e *Engine) installReviewedUpdate(p Platform, msg *Message, token string, plan PreparedUpdate, service UpdateService, view *updateView) {
+func (e *Engine) installPreparedUpdate(p Platform, msg *Message, token string, plan PreparedUpdate, service UpdateService, view *updateView) {
 	if view == nil {
 		view = newUpdateView(e, p, msg)
 	}

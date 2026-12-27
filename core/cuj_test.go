@@ -2716,7 +2716,9 @@ func TestCUJ_J2_UpdateReviewAppliesExactPlanOnce(t *testing.T) {
 		t.Fatalf("repeated confirm was not rejected: calls=%d sent=%v", service.applyCalls, env.plat.getSent())
 	}
 
-	t.Run("shared tasks and same card across restart", testCUJUpdateDrainAndRecovery)
+	t.Run("shared tasks and same card across restart", func(t *testing.T) {
+		testCUJUpdateDrainAndRecovery(t, false)
+	})
 
 	t.Run("npm script policy blocks installation", func(t *testing.T) {
 		blocked := newCUJEnv(t)
@@ -2768,6 +2770,12 @@ func TestCUJ_J2_UpdateReviewAppliesExactPlanOnce(t *testing.T) {
 		default:
 		}
 	})
+}
+
+// CUJ-J4 · A private reminder can install without a second click, but must
+// still drain other projects and recover the same card after restart.
+func TestCUJ_J4_DirectUpdateDrainsAndRecovers(t *testing.T) {
+	testCUJUpdateDrainAndRecovery(t, true)
 }
 
 // CUJ-G5 · Tool call failure: agent emits EventError mid-turn (e.g. bash

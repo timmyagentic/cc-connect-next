@@ -574,6 +574,27 @@ func (e *Engine) platformRuntimeCapabilities(platform Platform, status PlatformS
 	notification.SideEffects = expandSideEffects([]string{"persistent_state", "network", "external_message"})
 	result.Capabilities = append(result.Capabilities, notification)
 
+	directAvailability := platformAvailability(directUser && directUserCard)
+	if directUser && directUserCard && state == CapabilityAvailable {
+		_, _, unique := e.directUserNoticePlatform()
+		disabled, _ := e.capabilityProjectPolicy()
+		switch {
+		case !unique || len(e.explicitAdminUserIDs()) == 0:
+			directAvailability = unavailable("Requires explicit administrators and exactly one private delivery platform.", "需要明确指定管理员，且只能有一个支持私聊投递的平台。")
+		case disabled["upgrade"]:
+			directAvailability = unavailable("The project disables /upgrade.", "项目已禁用 /upgrade。")
+		default:
+			directAvailability = conditional("Requires a fresh private reminder, its authorized recipient and a matching release and channel.", "仅限私聊提醒的授权收件人使用，提醒须有效且版本和通道匹配。")
+		}
+	}
+	upgrade, _ := builtinCommandByID("upgrade")
+	directUpdate := feature("direct_update", "Install the advertised release from a private reminder after tasks finish, then restart the service.", "从私聊提醒一键升级，等待任务结束后安装所示版本并重启服务。",
+		directAvailability, CapabilityFallback{Mode: "review", Description: "Use /upgrade to review and confirm when permitted.", DescriptionZH: "有权限时用 /upgrade 查看并确认更新。"})
+	directUpdate.Permission = commandPermission(upgrade)
+	directUpdate.ReadOnly = &upgrade.readOnly
+	directUpdate.SideEffects = expandSideEffects(upgrade.effects)
+	result.Capabilities = append(result.Capabilities, directUpdate)
+
 	_, acceptsCardHooks := platform.(CardActionHookSource)
 	cardHookAvailability := platformAvailability(acceptsCardHooks)
 	if acceptsCardHooks && state == CapabilityAvailable {

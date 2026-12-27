@@ -2585,7 +2585,7 @@ func prepareFeishuProject(opts EnsureProjectWithFeishuOptions, write func(string
 	}
 
 	data, err := os.ReadFile(ConfigPath)
-	if err != nil && !(opts.CreateOnly && os.IsNotExist(err)) {
+	if err != nil && (!opts.CreateOnly || !os.IsNotExist(err)) {
 		return nil, fmt.Errorf("read config: %w", err)
 	}
 	if opts.CreateOnly && IsUnusedFeishuStarter(string(data)) {

@@ -418,7 +418,7 @@ func TestUpdateExperience_PersistenceFailureNeverInstalls(t *testing.T) {
 	}
 }
 
-func testCUJUpdateDrainAndRecovery(t *testing.T) {
+func testCUJUpdateDrainAndRecovery(t *testing.T, direct bool) {
 	if runtime.GOOS == "windows" {
 		t.Skip("uses a POSIX shell task; admission and recovery tests are platform-independent")
 	}
@@ -441,15 +441,24 @@ func testCUJUpdateDrainAndRecovery(t *testing.T) {
 	// 1. Another project accepts actual shell work.
 	other.userSends("admin", "/shell while [ ! -f '"+release+"' ]; do sleep 0.02; done; echo task-finished")
 	waitUpdate(t, func() bool { return c.activeCount() > 0 })
-	service := &stubCoreUpdateService{plan: PreparedUpdate{Release: ReleaseInfo{TagName: "v1.1.0", Body: "Short highlights"}, Available: true, token: "reviewed"}, result: UpdateResult{Updated: true, Release: ReleaseInfo{TagName: "v1.1.0"}}}
+	version := ReleaseInfo{TagName: "v1.1.0", Channel: "stable", Body: "Short highlights"}
+	service := &stubCoreUpdateService{plan: PreparedUpdate{Release: version, Available: true, token: "exact"}, result: UpdateResult{Updated: true, Release: version}}
 	e.SetUpdateService(service)
 	send := func(engine *Engine, content string) {
-		engine.ReceiveMessage(p, &Message{SessionKey: "test:admin", Platform: "test", MessageID: content, UserID: "admin", Content: content, ReplyCtx: "original-card", IsCardAction: true})
+		engine.ReceiveMessage(p, &Message{SessionKey: "test:admin", Platform: "test", MessageID: content, UserID: "admin", Content: content, ReplyCtx: "original-card", IsCardAction: true, IsDirect: direct})
 	}
-	// 2. Review, 3. confirm; the card must show waiting and allow cancellation.
-	send(e, "/upgrade")
+	// 2. Open review or click the private reminder. Both must wait for other work.
+	action := "/upgrade confirm"
+	if direct {
+		if !e.NotifyUpdateAvailable(&version) || len(p.sentCards) != 1 {
+			t.Fatal("no private reminder")
+		}
+		action = updateButtonCommand(t, p.sentCards[0], e.i18n.T(MsgUpdateBtnDirect))
+	} else {
+		send(e, "/upgrade")
+	}
 	done := make(chan struct{})
-	go func() { send(e, "/upgrade confirm"); close(done) }()
+	go func() { send(e, action); close(done) }()
 	waitUpdate(t, func() bool {
 		p.mu.Lock()
 		defer p.mu.Unlock()
@@ -480,8 +489,11 @@ func testCUJUpdateDrainAndRecovery(t *testing.T) {
 	restored.markPlatformReady(p)
 	t.Cleanup(func() { _ = restored.Stop() })
 	restored.RecoverUpdateResult()
-	// 5. Clicking the old consumed confirmation shows the saved completion.
-	send(restored, "/upgrade confirm "+request.UpdateID)
+	// 5. The restart receipt must be on the original card, including when
+	// there was no separate confirmation to click again.
+	if !direct {
+		send(restored, "/upgrade confirm "+request.UpdateID)
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.edits[len(p.edits)-1].Header.Title != restored.i18n.T(MsgUpdateCompleteState) || p.replacements != 0 || len(p.repliedCards) != 0 {
@@ -540,5 +552,196 @@ func TestUpdateExperience_TextFallbackProvidesExecutableCancelAndRetryCommands(t
 	text := strings.Join(p.getSent(), "\n")
 	if !strings.Contains(text, "/upgrade cancel bound-token") || !strings.Contains(text, "Check again: /upgrade") {
 		t.Fatalf("text controls are not executable: %s", text)
+	}
+}
+
+func TestUpdateExperience_NoticeActions(t *testing.T) {
+	withCurrentVersion(t, "v1.0.0")
+	for _, tc := range []struct {
+		name, button, channel, advertised, target string
+		install                                   bool
+	}{
+		{"direct stable", "直接更新", "stable", "v1.1.0", "v1.1.0", true},
+		{"direct beta", "直接更新", "beta", "v1.1.0-beta.1", "v1.1.0-beta.1", true},
+		{"review first", "查看更新", "stable", "v1.1.0", "v1.1.0", false},
+		{"newer release requires review", "直接更新", "stable", "v1.1.0", "v1.2.0", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			drainTestRestartRequests()
+			t.Cleanup(drainTestRestartRequests)
+			p := updateTestPlatform()
+			e := NewEngine("test", &stubAgent{}, []Platform{p}, "", LangChinese)
+			e.SetAdminFrom("admin")
+			e.SetUpdateChannel(tc.channel)
+			release := ReleaseInfo{
+				TagName: tc.advertised, Channel: tc.channel, Prerelease: tc.channel == "beta",
+				HTMLURL: "https://example.com/release", Body: "### 升级注意\n请先备份",
+			}
+			service := &stubCoreUpdateService{
+				plan:   PreparedUpdate{Release: release, Available: true, token: "exact-plan"},
+				result: UpdateResult{Release: release, Updated: true},
+			}
+			service.plan.Release.TagName = tc.target
+			e.SetUpdateService(service)
+			if !e.NotifyUpdateAvailable(&release) || len(p.sentCards) != 1 {
+				t.Fatal("expected one private reminder")
+			}
+			card := p.sentCards[0]
+			if !strings.Contains(cardMarkdown(card), "请先备份") || !strings.Contains(cardMarkdown(card), release.HTMLURL) {
+				t.Fatalf("notice lost warning or release link: %s", card.RenderText())
+			}
+			action := updateButtonCommand(t, card, tc.button)
+			if !strings.HasPrefix(action, "/upgrade "+tc.channel) {
+				t.Fatalf("wrong action for %s: %q", tc.channel, action)
+			}
+			msg := &Message{SessionKey: "test:admin", Platform: "test", UserID: "admin", ReplyCtx: "notice",
+				IsDirect: true, IsCardAction: true, Content: action}
+			e.ReceiveMessage(p, msg)
+			if service.prepareCalls != 1 || len(p.edits) < 2 || len(p.repliedCards) != 0 {
+				t.Fatalf("expected one check and same-card updates: checks=%d edits=%d replies=%d", service.prepareCalls, len(p.edits), len(p.repliedCards))
+			}
+			last := p.edits[len(p.edits)-1]
+			if !tc.install {
+				if service.applyCalls != 0 || last.Header.Title != e.i18n.T(MsgUpdateReviewTitle) || !strings.Contains(last.RenderText(), tc.target) {
+					t.Fatalf("expected review of %s without installing: %s", tc.target, last.RenderText())
+				}
+				return
+			}
+			if service.applyCalls != 1 || service.appliedPlan.token != "exact-plan" || last.Header.Title != e.i18n.T(MsgUpdateRestartingState) {
+				t.Fatalf("one click did not install the exact plan: %s", last.RenderText())
+			}
+			for _, edit := range p.edits {
+				if edit.Header.Title == e.i18n.T(MsgUpdateReviewTitle) {
+					t.Fatal("direct update still prompted for confirmation")
+				}
+			}
+			e.ReceiveMessage(p, msg)
+			if service.prepareCalls != 1 || service.applyCalls != 1 {
+				t.Fatal("duplicate click started another update before restart")
+			}
+		})
+	}
+}
+
+func TestUpdateExperience_DirectRequiresPrivateAdminCard(t *testing.T) {
+	withCurrentVersion(t, "v1.0.0")
+	p := updateTestPlatform()
+	e := NewEngine("test", &stubAgent{}, []Platform{p}, "", LangEnglish)
+	e.SetAdminFrom("admin")
+	service := &stubCoreUpdateService{}
+	e.SetUpdateChannel("beta")
+	e.SetUpdateService(service)
+	e.SetUpdateChannel("stable")
+	e.SetUpdateService(service)
+	if !e.NotifyUpdateAvailable(&ReleaseInfo{TagName: "v1.1.0", Channel: "stable"}) {
+		t.Fatal("no private reminder")
+	}
+	action := updateButtonCommand(t, p.sentCards[0], "Update now")
+	reject := func(user, command string, direct, card bool) {
+		t.Helper()
+		e.ReceiveMessage(p, &Message{SessionKey: "test:" + user, Platform: "test", UserID: user,
+			Content: command, IsDirect: direct, IsCardAction: card, ReplyCtx: "notice"})
+		if service.prepareCalls != 0 || service.applyCalls != 0 {
+			t.Fatal("invalid direct action reached updater")
+		}
+	}
+	reject("admin", action, true, false)
+	reject("admin", action, false, true)
+	reject("other", action, true, true)
+	reject("admin", "/upgrade stable direct", true, true)
+	reject("admin", "/upgrade direct v1.1.0", true, true)
+	reject("admin", strings.Replace(action, "stable", "beta", 1), true, true)
+	e.SetUpdateChannel("beta")
+	reject("admin", action, true, true)
+	e.SetUpdateChannel("stable")
+	e.SetDisabledCommands([]string{"upgrade"})
+	reject("admin", action, true, true)
+}
+
+func updateButtonCommand(t *testing.T, card *Card, label string) string {
+	t.Helper()
+	for _, el := range card.Elements {
+		if actions, ok := el.(CardActions); ok {
+			for _, b := range actions.Buttons {
+				if b.Text == label && strings.HasPrefix(b.Value, "cmd:") {
+					return strings.TrimPrefix(b.Value, "cmd:")
+				}
+			}
+		}
+	}
+	t.Fatalf("missing %q on %s", label, card.RenderText())
+	return ""
+}
+
+func TestUpdateExperience_DirectRequiresDeliveredCardForExactRecipientAndVersion(t *testing.T) {
+	withCurrentVersion(t, "v1.0.0")
+	p := updateTestPlatform()
+	e := NewEngine("test", &stubAgent{}, []Platform{p}, "", LangEnglish)
+	e.SetAdminFrom("admin")
+	release := ReleaseInfo{TagName: "v1.1.0", Channel: "stable"}
+	service := &stubCoreUpdateService{plan: PreparedUpdate{Release: release, Available: true}}
+	e.SetUpdateService(service)
+	if !e.NotifyUpdateAvailable(&release) {
+		t.Fatal("no private reminder")
+	}
+	action := updateButtonCommand(t, p.sentCards[0], "Update now")
+	e.SetAdminFrom("admin,other")
+	click := func(user, content string) {
+		e.ReceiveMessage(p, &Message{SessionKey: "test:" + user, Platform: "test", UserID: user,
+			IsCardAction: true, IsDirect: true, Content: content, ReplyCtx: "notice"})
+	}
+	click("other", action)
+	click("admin", "/upgrade stable direct v1.2.0")
+	if service.prepareCalls != 0 {
+		t.Fatal("a different recipient or unadvertised version reached the updater")
+	}
+	click("admin", action)
+	if service.applyCalls != 1 {
+		t.Fatal("original recipient could not install the advertised release")
+	}
+}
+
+func TestUpdateExperience_DirectCancelDoesNotReinstallOnDelayedClick(t *testing.T) {
+	withCurrentVersion(t, "v1.0.0")
+	p := updateTestPlatform()
+	e := NewEngine("test", &stubAgent{}, []Platform{p}, "", LangEnglish)
+	e.SetAdminFrom("admin")
+	release := ReleaseInfo{TagName: "v1.1.0", Channel: "stable"}
+	service := &stubCoreUpdateService{plan: PreparedUpdate{Release: release, Available: true}}
+	e.SetUpdateService(service)
+	if !e.NotifyUpdateAvailable(&release) {
+		t.Fatal("no private reminder")
+	}
+	action := updateButtonCommand(t, p.sentCards[0], "Update now")
+	click := func(content string) {
+		e.ReceiveMessage(p, &Message{SessionKey: "test:admin", Platform: "test", UserID: "admin",
+			IsCardAction: true, IsDirect: true, Content: content, ReplyCtx: "notice"})
+	}
+	finishTask, err := e.beginUpdateWork()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer finishTask()
+	done := make(chan struct{})
+	go func() { defer close(done); click(action) }()
+	var waiting *Card
+	waitUpdate(t, func() bool {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		if n := len(p.edits); n > 0 {
+			waiting = p.edits[n-1]
+			return waiting.Header.Title == e.i18n.T(MsgUpdateWaitingState)
+		}
+		return false
+	})
+	click(updateButtonCommand(t, waiting, e.i18n.T(MsgUpdateCancel)))
+	<-done
+	finishTask()
+	if p.edits[len(p.edits)-1].Header.Title != e.i18n.T(MsgUpdateCancelledState) {
+		t.Fatal("waiting update was not cancelled")
+	}
+	click(action)
+	if service.applyCalls != 0 || service.prepareCalls != 1 {
+		t.Fatalf("replayed callback after cancellation: prepare=%d apply=%d", service.prepareCalls, service.applyCalls)
 	}
 }

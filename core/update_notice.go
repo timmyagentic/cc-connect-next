@@ -301,10 +301,8 @@ func (e *Engine) updateNoticeTargets() []updateNoticeTarget {
 // the project/version unfinished, so the next notifier pass retries every
 // explicit administrator rather than maintaining per-recipient state.
 //
-// The notice is actionable: platforms with cards or inline buttons get an
-// [review update] button, and the delivered session opens a natural-language
-// discovery window so a plain "更新" reply prepares the exact Plan. A second
-// action is still required before installation.
+// Private cards offer review or direct installation of the advertised release.
+// A plain "更新" reply still opens review before installation.
 func (e *Engine) NotifyUpdateAvailable(release *ReleaseInfo) bool {
 	if release == nil || release.TagName == "" {
 		return false
@@ -315,18 +313,15 @@ func (e *Engine) NotifyUpdateAvailable(release *ReleaseInfo) bool {
 	}
 	channel := updatechannel.Channel(release.Channel).Effective()
 	text := e.i18n.Tf(MsgUpdateNoticeAvailable, release.TagName, channel, CurrentVersion)
-	action := e.i18n.Tf(MsgUpdateNoticeAvailableAction, release.TagName, channel, CurrentVersion)
-	if summary := updateSummary(release.Body, e.i18n.CurrentLang()); summary != "" {
-		action += "\n\n" + summary
-	}
-	detailsLink := releaseNotesLink(*release, e.i18n.T(MsgUpdateDetails))
 	delivered := 0
 	for _, target := range targets {
-		if err := e.sendUpdateNoticeTarget(target, channel, action, text, detailsLink); err != nil {
+		shortcut, err := e.sendUpdateNoticeTarget(target, *release, channel, text)
+		if err != nil {
 			slog.Debug("update notice: admin private send failed",
 				"project", e.name, "platform", target.platform.Name(), "error", err)
 			continue
 		}
+		e.updateIntents.recordDirectNotice(target.platform.Name(), target.userID, shortcut)
 		delivered++
 	}
 	if delivered != len(targets) {
@@ -340,29 +335,71 @@ func (e *Engine) NotifyUpdateAvailable(release *ReleaseInfo) bool {
 	return true
 }
 
-func (e *Engine) sendUpdateNoticeTarget(target updateNoticeTarget, channel updatechannel.Channel, actionCopy, textCopy, detailsLink string) error {
-	if err := e.sendDirectUpdateNotice(target.platform, target.sender, target.userID, channel, actionCopy, textCopy, detailsLink); err != nil {
-		return err
+func (e *Engine) updateNoticeCard(release ReleaseInfo, channel updatechannel.Channel, id string) *Card {
+	lang := e.i18n.CurrentLang()
+	command := "cmd:/upgrade " + string(channel)
+	buttons := []CardButton{
+		DefaultBtn(e.i18n.T(MsgUpdateBtnNow), command),
+		PrimaryBtn(e.i18n.T(MsgUpdateBtnDirect), command+" direct "+id),
 	}
-	e.updateIntents.recordDirectNotice(target.platform.Name(), target.userID)
-	return nil
+	details := releaseNotesLink(release, e.i18n.T(MsgUpdateDetails))
+	if details == "" {
+		buttons = append(buttons, DefaultBtn(e.i18n.T(MsgUpdateDetails), "nav:/upgrade"))
+	}
+	return NewCard().
+		Markdown(e.i18n.Tf(MsgUpdateNoticeAvailableAction, release.TagName, channel, CurrentVersion)).
+		Markdown(updateSummary(release.Body, lang)).
+		Markdown(updateImportantNotes(release.Body, lang)).
+		Markdown(e.i18n.T(MsgUpdateImpact)).
+		Buttons(buttons...).Markdown(details).Note(e.i18n.T(MsgUpdateHintReplyUpdate)).Build()
 }
 
-func (e *Engine) sendDirectUpdateNotice(platform Platform, sender DirectUserSender, userID string, channel updatechannel.Channel, actionCopy, textCopy, detailsLink string) error {
-	if cards, ok := platform.(DirectUserCardSender); ok {
-		btnNow := e.i18n.T(MsgUpdateBtnNow)
-		hint := e.i18n.T(MsgUpdateHintReplyUpdate)
-		buttons := []CardButton{PrimaryBtn(btnNow, "cmd:/upgrade "+string(channel.Effective()))}
-		if detailsLink == "" {
-			buttons = append(buttons, DefaultBtn(e.i18n.T(MsgUpdateDetails), "nav:/upgrade"))
+// Only the last successfully delivered card per recipient can skip review.
+// Consuming its ID before checking also covers delayed callbacks after cancel.
+type directUpdateCard struct {
+	id, tag string
+	channel updatechannel.Channel
+}
+
+func (s *updateIntentState) recordDirectNotice(platform, userID string, card directUpdateCard) {
+	key := directUpdateNoticeKey(platform, userID)
+	s.recordNotice(key)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if card.id == "" {
+		delete(s.directCards, key)
+		return
+	}
+	if s.directCards == nil {
+		s.directCards = make(map[string]directUpdateCard)
+	}
+	s.directCards[key] = card
+}
+
+func (s *updateIntentState) takeDirectCard(platform, userID string, channel updatechannel.Channel, id string) string {
+	key := directUpdateNoticeKey(platform, userID)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	card, ok := s.directCards[key]
+	if !ok || card.channel != channel || card.id != id {
+		return ""
+	}
+	delete(s.directCards, key)
+	return card.tag
+}
+
+func (e *Engine) sendUpdateNoticeTarget(target updateNoticeTarget, release ReleaseInfo, channel updatechannel.Channel, text string) (directUpdateCard, error) {
+	if cards, ok := target.platform.(DirectUserCardSender); ok {
+		id, err := newPendingActionToken()
+		if err != nil {
+			return directUpdateCard{}, err
 		}
-		card := e.renderCardForPlatform(platform, NewCard().Markdown(actionCopy).
-			Buttons(buttons...).Markdown(detailsLink).Note(hint).Build())
-		if err := cards.SendDirectUserCard(e.ctx, userID, card); err == nil {
-			return nil
+		card := e.updateNoticeCard(release, channel, id)
+		if err := cards.SendDirectUserCard(e.ctx, target.userID, e.renderCardForPlatform(target.platform, card)); err == nil {
+			return directUpdateCard{id: id, tag: release.TagName, channel: channel}, nil
 		}
 	}
-	return sender.SendDirectUser(e.ctx, userID, textCopy)
+	return directUpdateCard{}, target.sender.SendDirectUser(e.ctx, target.userID, text)
 }
 
 // notifyMostRecentSessionFn invokes deliver for candidates ordered by recent

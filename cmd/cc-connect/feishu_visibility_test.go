@@ -35,7 +35,9 @@ func TestFeishuQRGroupMentionsRequireSoleOwner(t *testing.T) {
 				if r.Method != "GET" || r.URL.Path != "/open-apis/application/v2/app/visibility" || r.URL.Query().Get("app_id") != "cli_test" || r.Header.Get("Authorization") != "Bearer test" {
 					t.Error("wrong availability request")
 				}
-				w.Write([]byte(tc.body))
+				if _, err := w.Write([]byte(tc.body)); err != nil {
+					t.Errorf("write visibility response: %v", err)
+				}
 			}))
 			defer srv.Close()
 			lookups := 0
