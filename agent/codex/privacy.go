@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -229,7 +230,17 @@ func checkPrivacyRuntime(ctx context.Context, bin, workDir string, extraEnv []st
 	if err != nil {
 		return fmt.Errorf("codex macOS privacy: cannot verify CLI version: %w", err)
 	}
-	return validatePrivacyVersion(string(output))
+	// Only this embedded prerelease passed native enforcement tests.
+	// A version string alone must never opt a custom CLI into the exception.
+	version := strings.TrimSpace(string(output))
+	if runtime.GOOS == "darwin" && version == "codex-cli 0.180.0-alpha.5.1" && bin == desktopCodexBinary(bin, desktopApplications) {
+		const requirement = `anchor apple generic and identifier "codex" and certificate leaf[subject.OU] = "2DC432GLL2"`
+		if err := exec.CommandContext(ctx, "/usr/bin/codesign", "--verify", "--strict", "-R="+requirement, bin).Run(); err != nil {
+			return fmt.Errorf("codex macOS privacy: verify desktop CLI signature: %w", err)
+		}
+		return nil
+	}
+	return validatePrivacyVersion(version)
 }
 
 func privacyWorkspaceMode(mode string) bool {

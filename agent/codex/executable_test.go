@@ -16,7 +16,6 @@ import (
 	"github.com/timmyagentic/cc-connect-next/core"
 )
 
-const modernCodexLayout = "Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"
 const legacyCodexLayout = "Contents/Resources/codex"
 
 func desktopExecutableFixture(t *testing.T, path string) string {
@@ -289,5 +288,55 @@ echo "sensitive account detail" >&2
 	}
 	if err := a.CheckFirstUse(t.Context(), true); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestFindCodexExecutable_DesktopLauncherResolvesToEmbeddedCLI(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("macOS launcher symlinks")
+	}
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := filepath.Join(root, "ChatGPT.app")
+	want := desktopExecutableFixture(t, filepath.Join(app, modernCodexLayout))
+	launcher := desktopExecutableFixture(t, filepath.Join(app, "Contents/Resources/codex-cli/bin/codex"))
+	if err := os.Symlink(launcher, filepath.Join(root, "codex")); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", root)
+	for _, command := range []string{"", launcher, want} {
+		got, err := findCodexExecutable(command, "darwin", []string{app})
+		if err != nil || got != want {
+			t.Fatalf("command %q: got %q, %v; want %q", command, got, err, want)
+		}
+	}
+}
+
+func TestFirstUse_RejectsUnsignedAndUnrecognizedDesktopBuilds(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("macOS signature verification")
+	}
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	apps := desktopApplications
+	desktopApplications = []string{filepath.Join(root, "ChatGPT.app")}
+	t.Cleanup(func() { desktopApplications = apps })
+	embedded := desktopExecutableFixture(t, filepath.Join(desktopApplications[0], modernCodexLayout))
+	for _, tc := range []struct{ path, version, want string }{
+		{embedded, "0.180.0-alpha.5.1", "signature"},
+		{embedded, "0.180.0-alpha.5.2", "unsupported"},
+		{filepath.Join(root, "codex"), "0.180.0-alpha.5.1", "unsupported"},
+	} {
+		if err := os.WriteFile(tc.path, []byte("#!/bin/sh\necho codex-cli "+tc.version+"\n"), 0700); err != nil {
+			t.Fatal(err)
+		}
+		a := &Agent{cmd: tc.path, workDir: root}
+		if err := a.CheckFirstUse(t.Context(), true); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s %s: expected %q, got %v", tc.path, tc.version, tc.want, err)
+		}
 	}
 }
