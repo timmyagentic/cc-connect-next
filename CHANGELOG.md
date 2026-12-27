@@ -7,6 +7,13 @@
 - Restore the original website and preserve language switching and keyboard navigation in the conversation demo.
 
 
+## v0.3.10-beta.2 (2026-12-27)
+
+- Retry the read-only Lark CLI profile lookup once when the first successful command prints an installation banner instead of clean JSON (#292).
+- Resume an interrupted first Feishu or Lark QR setup in the original directory without another scan. Recheck the bot, project, work directory and sender access before installation and before confirming readiness (#293).
+- Recognize a running service after a missing metadata write using its config lock and local health endpoint. Existing and deliberately stopped services stay intact.
+- See [release notes](changelogs/v0.3.10-beta.2.md).
+
 ## v0.3.10-beta.1 (2026-12-27)
 
 - First-time Codex QR setup now checks sign-in, starts the user service and verifies the scanned bot against both the saved configuration and the running adapter before showing a chat link (#287).
