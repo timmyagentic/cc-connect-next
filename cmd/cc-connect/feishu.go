@@ -130,7 +130,7 @@ type feishuSetupDeps struct {
 	botInfo     setupBotLookup
 	interactive func() bool
 	checkCodex  func(string, bool) error
-	start       func(string, string, string, string) error
+	start       func(string, feishuSetupTarget) error
 }
 
 func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in io.Reader, deps feishuSetupDeps) error {
@@ -202,6 +202,10 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 	plainRetry := target.configured && requestedMode == feishuSetupModeAuto && resolvedAppID == "" && !*recommended && !*withLarkCLI
 	// A completed setup is read-only, including after a lost terminal receipt.
 	if plainRetry && target.serviceReady(configPath) {
+		// The status probe can race a rebind. Never report the old snapshot.
+		if _, err := target.loadBinding(configPath); err != nil {
+			return fmt.Errorf("%s (%w)", i18n.Tf(core.MsgSetupServiceFailed, configPath), err)
+		}
 		return target.chatReady(out, configPath, "")
 	}
 	resume := plainRetry && target.workDir == workDir && target.hasPendingStart(configPath)

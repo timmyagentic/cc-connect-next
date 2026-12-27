@@ -144,7 +144,8 @@ func planFeishuSetup(path, project, workDir string, index int) (feishuSetupTarge
 		}
 		t.newProject = false
 		t.agent = proj.Agent.Type
-		if wd, _ := proj.Agent.Options["work_dir"].(string); wd != "" && wd != config.PlaceholderWorkDir {
+		wd, _ := proj.Agent.Options["work_dir"].(string)
+		if wd != "" && wd != config.PlaceholderWorkDir {
 			t.workDir = config.ExpandUserPath(wd)
 		}
 		n := 0
@@ -160,6 +161,11 @@ func planFeishuSetup(path, project, workDir string, index int) (feishuSetupTarge
 			t.appID, _ = p.Options["app_id"].(string)
 			t.allowFrom, _ = p.Options["allow_from"].(string)
 			t.configured = t.appID != "" && t.appID != config.PlaceholderFeishuAppID
+		}
+		// Only a saved directory can match an interrupted installation.
+		// Codex defaults an omitted work_dir to the daemon's own directory.
+		if t.configured && wd == "" {
+			t.workDir = ""
 		}
 		if index > max(n, 1) {
 			return t, errors.New("platform index out of range")
@@ -268,7 +274,13 @@ func (t feishuSetupTarget) clearPendingStart(path string) {
 }
 
 func (t feishuSetupTarget) startAndReport(deps feishuSetupDeps, out io.Writer, path, name string) error {
-	if err := deps.start(path, t.project, t.platform, t.appID); err != nil {
+	// A retry may have been revoked while waiting for Codex sign-in.
+	if !t.first {
+		if err := t.checkStart(path); err != nil {
+			return fmt.Errorf("%s (%w)", core.NewI18n(t.lang).Tf(core.MsgSetupServiceFailed, path), err)
+		}
+	}
+	if err := deps.start(path, t); err != nil {
 		return fmt.Errorf("%s (%w)", core.NewI18n(t.lang).Tf(core.MsgSetupServiceFailed, path), err)
 	}
 	return t.chatReady(out, path, name)

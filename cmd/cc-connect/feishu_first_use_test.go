@@ -83,9 +83,9 @@ func TestFeishuSetup_FirstQRStartsOnceAfterBindingAndRetryIsReadOnly(t *testing.
 					}
 					return nil
 				},
-				start: func(file, project, platform, appID string) error {
+				start: func(file string, target feishuSetupTarget) error {
 					starts++
-					if file != path || project != "shop-web" || platform != "feishu" || appID != "cli_shop" {
+					if file != path || target.project != "shop-web" || target.platform != "feishu" || target.appID != "cli_shop" {
 						t.Fatal("service started for the wrong binding")
 					}
 					if _, err := config.Load(file); err != nil {
@@ -585,7 +585,7 @@ func TestFirstQRDoesNotPromiseChatBeforeReady(t *testing.T) {
 			return &registrationFlowResult{AppID: "cli_demo", AppSecret: "fixture", Platform: "lark", OwnerOpenID: "ou_user"}, nil
 		},
 		botInfo: func(_, _, _ string, _ bool) setupBot { return setupBot{openID: "ou_bot"} },
-		start:   func(string, string, string, string) error { return failed },
+		start:   func(string, feishuSetupTarget) error { return failed },
 	}
 	run := func() {
 		err := executeFeishuSetup([]string{"--no-lark-cli"}, feishuSetupModeAuto, &out, strings.NewReader(""), deps)
@@ -609,7 +609,7 @@ func TestFeishuSetup_ReportsReceiptWriteFailureWithoutRebinding(t *testing.T) {
 	scans := 0
 	deps := feishuSetupDeps{
 		checkCodex: func(string, bool) error { return nil },
-		start:      func(string, string, string, string) error { return nil },
+		start:      func(string, feishuSetupTarget) error { return nil },
 		botInfo:    func(_, _, _ string, _ bool) setupBot { return setupBot{openID: "ou_bot"} },
 		register: func(registrationFlowOptions) (*registrationFlowResult, error) {
 			scans++
@@ -739,9 +739,9 @@ func TestFeishuSetup_ResumeInterruptedFirstQR(t *testing.T) {
 			return &registrationFlowResult{AppID: "cli_demo", AppSecret: "fixture", Platform: "lark", OwnerOpenID: "ou_owner"}, nil
 		},
 		botInfo: func(_, _, _ string, _ bool) setupBot { return setupBot{openID: "ou_bot"} },
-		start: func(file, project, platform, app string) error {
+		start: func(file string, target feishuSetupTarget) error {
 			starts++
-			if file != path || project != "shop-web" || platform != "lark" || app != "cli_demo" {
+			if file != path || target.project != "shop-web" || target.platform != "lark" || target.appID != "cli_demo" {
 				t.Fatal("wrong binding on retry")
 			}
 			if starts == 1 {
