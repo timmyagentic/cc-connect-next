@@ -1301,7 +1301,7 @@ func main() {
 			if platType == "" {
 				platType = "feishu"
 			}
-			_, err := config.ConfigureFeishuProject(config.EnsureProjectWithFeishuOptions{
+			saved, err := config.ConfigureFeishuProject(config.EnsureProjectWithFeishuOptions{
 				ProjectName:  req.ProjectName,
 				PlatformType: platType,
 				QRSoleUserID: webQRSoleUser(req, platType),
@@ -1315,6 +1315,12 @@ func main() {
 				OwnerOpenID:     req.OwnerOpenID,
 				FailClosedOwner: true,
 			})
+			if err == nil && saved.Created && req.AgentType == config.StarterAgentType && config.IsFeishuOwner(req.OwnerOpenID) {
+				target := larkCLITarget{ProjectName: saved.ProjectName, PlatformType: platType, PlatformIndex: 1, AppID: req.AppID, AppSecret: req.AppSecret}
+				if toolErr := prepareProjectTools(target, realLarkCLIProcess{}); toolErr != nil {
+					slog.Warn("lark-cli unavailable for new project", "project", saved.ProjectName)
+				}
+			}
 			return err
 		})
 		mgmtSrv.SetSetupWeixinSave(func(req core.WeixinSetupSaveRequest) error {
@@ -2115,6 +2121,10 @@ func buildAgentOptions(dataDir string, proj config.ProjectConfig) map[string]any
 	}
 	opts["cc_data_dir"] = dataDir
 	opts["cc_project"] = proj.Name
+	if profile := proj.FeishuToolProfile(); profile != "" {
+		opts["env"] = map[string]any{"LARKSUITE_CLI_PROFILE": profile}
+		opts["append_system_prompt"] = "For Feishu or Lark tasks, use lark-cli with --as bot and the project profile in LARKSUITE_CLI_PROFILE. Verify whoami --as bot matches the project's current app before use. Use existing permissions only. Never switch identities or start event consume."
+	}
 	return opts
 }
 

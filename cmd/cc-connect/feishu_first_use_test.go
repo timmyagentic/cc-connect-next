@@ -630,3 +630,97 @@ func TestFeishuSetup_ReportsReceiptWriteFailureWithoutRebinding(t *testing.T) {
 		}
 	}
 }
+
+func TestFeishuSetup_ProjectLarkCLI(t *testing.T) {
+	for _, tc := range []string{"reuse", "unavailable", "skipped"} {
+		t.Run(tc, func(t *testing.T) {
+			path, _ := firstSetupTestDir(t)
+			writeMigrationFixture(t, path, `[[projects]]
+name = "existing"
+[projects.agent]
+type = "codex"
+[projects.agent.options]
+env.LARKSUITE_CLI_PROFILE = "personal"
+append_system_prompt = "Keep this."
+`)
+			proc := &fakeLarkCLIProcess{
+				lookPaths: []string{"lark-cli"}, lookErrs: []error{nil},
+				results: []fakeLarkCLIResult{
+					{stdout: `[{"name":"personal","appId":"cli_personal","active":true},{"name":"project","appId":"cli_alpha","user":"Test","tokenStatus":"valid"}]`},
+					{stdout: `{"profile":"project","appId":"cli_alpha","identity":"bot","available":true,"defaultAs":"user"}`},
+				},
+			}
+			args := []string{"--project", "alpha"}
+			switch tc {
+			case "skipped":
+				args = append(args, "--no-lark-cli")
+			case "unavailable":
+				proc.results[1].err = errors.New("fixture-secret")
+			}
+			t.Setenv("LANG", "en_US.UTF-8")
+			deps := feishuSetupDeps{
+				tools:       proc,
+				interactive: func() bool { return true },
+				register: func(registrationFlowOptions) (*registrationFlowResult, error) {
+					return &registrationFlowResult{AppID: "cli_alpha", AppSecret: "fixture-secret", OwnerOpenID: "ou_owner", Platform: "feishu"}, nil
+				},
+				botInfo: func(_, _, _ string, _ bool) setupBot { return setupBot{openID: "ou_bot"} },
+			}
+			var out bytes.Buffer
+			if err := executeFeishuSetup(args, feishuSetupModeAuto, &out, strings.NewReader(""), deps); err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(out.String(), "是否现在安装") || strings.Contains(out.String(), "fixture-secret") {
+				t.Fatal("unexpected prompt or secret in receipt")
+			}
+			if strings.Contains(out.String(), "lark-cli is unavailable") != (tc == "unavailable") {
+				t.Fatal("tool warning must appear only when preparation fails")
+			}
+			cfg, err := config.Load(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			old := buildAgentOptions(cfg.DataDir, cfg.Projects[0])
+			if old["append_system_prompt"] != "Keep this." || old["env"].(map[string]any)["LARKSUITE_CLI_PROFILE"] != "personal" {
+				t.Fatal("existing options changed")
+			}
+			opts := buildAgentOptions(cfg.DataDir, cfg.Projects[1])
+			if tc == "skipped" {
+				if len(proc.calls) != 0 || opts["env"] != nil {
+					t.Fatal("explicit opt-out ignored")
+				}
+				return
+			}
+			if len(proc.calls) != 2 || strings.Join(proc.calls[0].args, " ") != "profile list" || strings.Join(proc.calls[1].args, " ") != "--profile project whoami --as bot" {
+				t.Fatal("reuse should only list profiles and verify the selected bot")
+			}
+			if tc == "unavailable" {
+				if opts["env"] != nil || opts["append_system_prompt"] != nil {
+					t.Fatal("attached an unverified profile")
+				}
+			} else if opts["env"].(map[string]any)["LARKSUITE_CLI_PROFILE"] != "project" || !strings.Contains(opts["append_system_prompt"].(string), "--as bot") {
+				t.Fatal("verified profile missing on the new project")
+			}
+			if tc == "reuse" {
+				t.Run("rebind drops previous bot profile", func(t *testing.T) {
+					deps.validateApp = func(_, _, _ string) (string, error) { return "feishu", nil }
+					args := []string{"--project", "alpha", "--app", "cli_new:fixture", "--no-lark-cli", "--no-recommended"}
+					if err := executeFeishuSetup(args, feishuSetupModeBind, &out, strings.NewReader(""), deps); err != nil {
+						t.Fatal(err)
+					}
+					rebound, err := config.Load(path)
+					if err != nil {
+						t.Fatal(err)
+					}
+					agent := buildAgentOptions(rebound.DataDir, rebound.Projects[1])
+					if rebound.Projects[1].Platforms[0].Options["app_id"] != "cli_new" || agent["env"] != nil || agent["append_system_prompt"] != nil {
+						t.Fatal("new bot inherited the previous bot's automatic tool identity or instructions")
+					}
+					if len(proc.calls) != 2 {
+						t.Fatal("rebinding with --no-lark-cli must not run tools")
+					}
+				})
+			}
+		})
+	}
+}

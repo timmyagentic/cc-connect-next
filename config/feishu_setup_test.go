@@ -249,3 +249,74 @@ group_reply_all = true
 		t.Fatal("explicit settings lost or missing defaults not filled")
 	}
 }
+
+func TestFeishuToolProfileFollowsOnlyTheVerifiedBinding(t *testing.T) {
+	prev := ConfigPath
+	t.Cleanup(func() { ConfigPath = prev })
+	ConfigPath = filepath.Join(t.TempDir(), "config.toml")
+	credentials := FeishuCredentialUpdateOptions{ProjectName: "shop", PlatformType: "feishu", AppID: "cli_first", AppSecret: "fixture"}
+	if _, err := ConfigureFeishuProject(EnsureProjectWithFeishuOptions{
+		ProjectName: "shop", WorkDir: t.TempDir(), CreateOnly: true,
+	}, credentials); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveFeishuToolProfile("shop", "cli_first", "shop-tools"); err != nil {
+		t.Fatal(err)
+	}
+	load := func() *Config {
+		t.Helper()
+		cfg, err := Load(ConfigPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cfg
+	}
+	cfg := load()
+	if got := cfg.Projects[0].FeishuToolProfile(); got != "shop-tools" {
+		t.Fatalf("verified profile = %q", got)
+	}
+	cfg.Projects[0].Platforms[0].Options["app_id"] = "cli_edited"
+	if cfg.Projects[0].FeishuToolProfile() != "" {
+		t.Fatal("editing app_id must invalidate the old profile at startup")
+	}
+	credentials.AppSecret = "rotated"
+	if _, err := SaveFeishuPlatformCredentials(credentials); err != nil {
+		t.Fatal(err)
+	}
+	cfg = load()
+	if cfg.Projects[0].FeishuToolProfile() != "shop-tools" {
+		t.Fatal("same-app credential rotation lost the profile")
+	}
+	cfg.Projects[0].Agent.Options["env"] = map[string]any{"LARKSUITE_CLI_PROFILE": "manual", "OTHER": "keep"}
+	cfg.Projects[0].Agent.Options["append_system_prompt"] = "Keep my instructions."
+	if cfg.Projects[0].FeishuToolProfile() != "" {
+		t.Fatal("manual settings must take precedence")
+	}
+	if err := saveConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+	credentials.AppID = "cli_second"
+	if _, err := SaveFeishuPlatformCredentials(credentials); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveFeishuToolProfile("shop", "cli_first", "late-result"); err == nil {
+		t.Fatal("accepted a delayed result after the bot changed")
+	}
+	p := load().Projects[0]
+	if p.LarkCLIAppID != "" || p.LarkCLIProfile != "" || p.FeishuToolProfile() != "" {
+		t.Fatal("the rebind must remove the managed tool binding")
+	}
+	env, _ := p.Agent.Options["env"].(map[string]any)
+	if env["LARKSUITE_CLI_PROFILE"] != "manual" || env["OTHER"] != "keep" || p.Agent.Options["append_system_prompt"] != "Keep my instructions." {
+		t.Fatal("rebind changed user settings")
+	}
+}
+
+func TestFeishuToolProfileRejectsIncompleteConfig(t *testing.T) {
+	for _, pair := range [][2]string{{"cli_test", ""}, {"", "shop"}, {"cli_test", "a\nb"}} {
+		cfg := &Config{Projects: []ProjectConfig{{Name: "shop", Agent: AgentConfig{Type: StarterAgentType}, LarkCLIAppID: pair[0], LarkCLIProfile: pair[1]}}}
+		if err := cfg.Validate(); err == nil || !strings.Contains(err.Error(), "lark_cli") {
+			t.Fatalf("incomplete tool binding: %v", err)
+		}
+	}
+}

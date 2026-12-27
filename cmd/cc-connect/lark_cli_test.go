@@ -420,3 +420,43 @@ func TestRunLarkCLISetupHelpUsesCompanionUsage(t *testing.T) {
 		t.Fatalf("stderr = %q", stderr.String())
 	}
 }
+
+func TestPrepareFirstLarkCLIInstallsOnlyCLIAndAddsWithoutSwitching(t *testing.T) {
+	proc := &fakeLarkCLIProcess{
+		lookPaths: []string{"", "lark-cli"}, lookErrs: []error{errors.New("missing"), nil},
+		results: []fakeLarkCLIResult{
+			{},
+			{stdout: `[{"name":"personal","appId":"cli_personal","active":true}]`},
+			{},
+			{stdout: `{"profile":"cc-connect-next-alpha","appId":"cli_alpha","identity":"bot","available":true}`},
+		},
+	}
+	target := larkCLITarget{ProjectName: "alpha", PlatformType: "lark", AppID: "cli_alpha", AppSecret: "fixture"}
+	result, err := prepareFirstLarkCLI(t.Context(), target, proc)
+	if err != nil || !result.Installed || result.Reused || result.ProfileName != "cc-connect-next-alpha" {
+		t.Fatalf("result = %+v err = %v", result, err)
+	}
+	if len(proc.calls) != 4 || proc.calls[0].name != "npm" || !slices.Contains(proc.calls[0].args, "@larksuite/cli") {
+		t.Fatal("expected CLI-only install, list, add and verify")
+	}
+	add := proc.calls[2]
+	if add.stdin != target.AppSecret+"\n" || !slices.Equal(add.args, []string{
+		"profile", "add", "--name", result.ProfileName, "--app-id", target.AppID, "--app-secret-stdin", "--brand", "lark",
+	}) {
+		t.Fatal("profile must be added with a secret on stdin and without --use")
+	}
+}
+
+func TestPrepareFirstLarkCLIFailsClosedOnUnknownProfileOrUnavailableBot(t *testing.T) {
+	for _, results := range [][]fakeLarkCLIResult{
+		{{stdout: `{"ok":true,"data":{}}`}},
+		{{stdout: `[{"name":"project","appId":"cli_alpha"}]`}, {stdout: `{"profile":"project","appId":"cli_alpha","identity":"bot","available":false}`}},
+	} {
+		proc := &fakeLarkCLIProcess{lookPaths: []string{"lark-cli"}, lookErrs: []error{nil}, results: results}
+		target := larkCLITarget{ProjectName: "alpha", PlatformType: "feishu", AppID: "cli_alpha", AppSecret: "fixture"}
+		result, err := prepareFirstLarkCLI(t.Context(), target, proc)
+		if err == nil || result.ProfileName != "" || len(proc.calls) != len(results) {
+			t.Fatal("unknown profile state or failed verification must not select a bot")
+		}
+	}
+}

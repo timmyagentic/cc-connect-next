@@ -3052,6 +3052,38 @@ enabled = true`
 - 生效方式：`reload`
 - 示例: `inject_sender = false`
 
+### `projects.lark_cli_app_id`
+
+扫码时核验的飞书工具应用 ID。换绑其他机器人后停用原配置。
+
+- 来源：`toml`
+- 配置位置：`[[projects]]`
+- 作用域：`project`
+- 类型：`string`
+- 要求：`条件必填`
+- 默认值：`unset`
+- 默认值来源：`unset`
+- 生效方式：`restart`
+- 必填条件: `projects.lark_cli_profile is set`
+- 依赖: `projects.lark_cli_profile`
+- 示例: `lark_cli_app_id = "cli_example"`
+
+### `projects.lark_cli_profile`
+
+单个 Codex 飞书或 Lark 绑定核验过的工具配置名。仅对匹配的应用生效，优先保留手动设置的环境或追加指令。
+
+- 来源：`toml`
+- 配置位置：`[[projects]]`
+- 作用域：`project`
+- 类型：`string`
+- 要求：`条件必填`
+- 默认值：`unset`
+- 默认值来源：`unset`
+- 生效方式：`restart`
+- 必填条件: `projects.lark_cli_app_id is set`
+- 依赖: `projects.lark_cli_app_id`
+- 示例: `lark_cli_profile = "cc-connect-next-shop"`
+
 ### `projects.mode`
 
 选择固定工作区或多工作区项目路由。

@@ -609,6 +609,8 @@ const (
 	MsgWebNeedRestart  MsgKey = "web_need_restart"
 	MsgWebStatus       MsgKey = "web_status"
 
+	MsgSetupToolsUnavailable MsgKey = "setup_tools_unavailable"
+
 	MsgAliasEmpty      MsgKey = "alias_empty"
 	MsgAliasListHeader MsgKey = "alias_list_header"
 	MsgAliasAdded      MsgKey = "alias_added"
@@ -4310,6 +4312,13 @@ var messages = map[MsgKey]map[Language]string{
 		LangTraditionalChinese: "🌐 **Web 管理後台**\n\n網址：%s",
 		LangJapanese:           "🌐 **Web管理画面**\n\nURL: %s",
 		LangSpanish:            "🌐 **Administración Web**\n\nURL: %s",
+	},
+	MsgSetupToolsUnavailable: {
+		LangEnglish:            "lark-cli is unavailable. Chat setup will continue. Feishu document and history tools may be limited.",
+		LangChinese:            "飞书工具暂未就绪，文档和消息检索可能受限。继续连接聊天。",
+		LangTraditionalChinese: "飛書工具尚未就緒，文件與訊息搜尋可能受限。繼續連接聊天。",
+		LangJapanese:           "lark-cli を利用できません。文書や履歴の検索は制限されますが、チャットの設定を続けます。",
+		LangSpanish:            "lark-cli no está disponible. La búsqueda de documentos y mensajes puede estar limitada. Continúa la configuración del chat.",
 	},
 	MsgAliasEmpty: {
 		LangEnglish:            "No aliases configured. Use `/alias add <trigger> <command>` to create one.",

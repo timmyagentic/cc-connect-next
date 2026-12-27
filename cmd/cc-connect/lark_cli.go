@@ -13,9 +13,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
 	ccconfig "github.com/timmyagentic/cc-connect-next/config"
+	"github.com/timmyagentic/cc-connect-next/internal/processgroup"
 )
 
 const larkCLIProfilePrefix = "cc-connect-next-"
@@ -30,6 +32,7 @@ type larkCLITarget struct {
 
 type larkCLISetupOptions struct {
 	InstallIfMissing bool
+	PreserveDefaults bool
 	ProfileName      string
 }
 
@@ -69,6 +72,12 @@ func (realLarkCLIProcess) LookPath(name string) (string, error) {
 
 func (realLarkCLIProcess) Run(ctx context.Context, name string, args []string, stdin string, secrets ...string) (string, string, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
+	// npm and the lark-cli launcher both spawn subprocesses.
+	if ctx.Done() != nil {
+		processgroup.Prepare(cmd)
+		cmd.Cancel = func() error { return processgroup.Kill(cmd) }
+		cmd.WaitDelay = time.Second
+	}
 	cmd.Env = append(filterLarkCLIChildEnv(os.Environ(), secrets...),
 		"LARKSUITE_CLI_NO_UPDATE_NOTIFIER=1",
 		"LARKSUITE_CLI_NO_SKILLS_NOTIFIER=1",
@@ -192,6 +201,25 @@ func collectLarkCLITargetCandidates(cfg *ccconfig.Config, projectName string) ([
 	return candidates, projectFound
 }
 
+func prepareProjectTools(target larkCLITarget, proc larkCLIProcess) error {
+	result, err := prepareFirstLarkCLI(context.Background(), target, proc)
+	if err != nil {
+		return err
+	}
+	return ccconfig.SaveFeishuToolProfile(target.ProjectName, target.AppID, result.ProfileName)
+}
+
+// prepareFirstLarkCLI verifies the project's bot without switching the user's
+// active profile or changing a reusable profile's default identity.
+func prepareFirstLarkCLI(ctx context.Context, target larkCLITarget, proc larkCLIProcess) (larkCLISetupResult, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	return setupLarkCLICompanion(ctx, target, larkCLISetupOptions{
+		InstallIfMissing: true,
+		PreserveDefaults: true,
+	}, proc)
+}
+
 func setupLarkCLICompanion(ctx context.Context, target larkCLITarget, opts larkCLISetupOptions, process larkCLIProcess) (larkCLISetupResult, error) {
 	if process == nil {
 		return larkCLISetupResult{}, errors.New("lark-cli process runner is unavailable")
@@ -206,7 +234,12 @@ func setupLarkCLICompanion(ctx context.Context, target larkCLITarget, opts larkC
 		if !opts.InstallIfMissing {
 			return larkCLISetupResult{}, errors.New("lark-cli is not installed; rerun with installation enabled")
 		}
-		_, stderr, installErr := process.Run(ctx, "npx", []string{"@larksuite/cli@latest", "install"}, "", target.AppSecret)
+		installer, args := "npx", []string{"@larksuite/cli@latest", "install"}
+		if opts.PreserveDefaults {
+			// Install only the CLI. Its setup wizard also installs global skills.
+			installer, args = "npm", []string{"install", "-g", "--no-audit", "--no-fund", "@larksuite/cli"}
+		}
+		_, stderr, installErr := process.Run(ctx, installer, args, "", target.AppSecret)
 		if installErr != nil {
 			return larkCLISetupResult{}, larkCLICommandError("install", stderr, installErr, target.AppSecret)
 		}
@@ -239,22 +272,26 @@ func setupLarkCLICompanion(ctx context.Context, target larkCLITarget, opts larkC
 			"--app-id", target.AppID,
 			"--app-secret-stdin",
 			"--brand", target.PlatformType,
-			"--use",
+		}
+		if !opts.PreserveDefaults {
+			args = append(args, "--use")
 		}
 		_, stderr, err = process.Run(ctx, binary, args, target.AppSecret+"\n", target.AppSecret)
 		if err != nil {
 			return larkCLISetupResult{}, larkCLICommandError("profile add", stderr, err, target.AppSecret)
 		}
-	} else if !larkCLIProfileIsActive(profiles, profileName) {
+	} else if !opts.PreserveDefaults && !larkCLIProfileIsActive(profiles, profileName) {
 		_, stderr, err = process.Run(ctx, binary, []string{"profile", "use", profileName}, "", target.AppSecret)
 		if err != nil {
 			return larkCLISetupResult{}, larkCLICommandError("profile use", stderr, err, target.AppSecret)
 		}
 	}
 
-	_, stderr, err = process.Run(ctx, binary, []string{"--profile", profileName, "config", "default-as", "bot"}, "", target.AppSecret)
-	if err != nil {
-		return larkCLISetupResult{}, larkCLICommandError("set default identity", stderr, err, target.AppSecret)
+	if !opts.PreserveDefaults {
+		_, stderr, err = process.Run(ctx, binary, []string{"--profile", profileName, "config", "default-as", "bot"}, "", target.AppSecret)
+		if err != nil {
+			return larkCLISetupResult{}, larkCLICommandError("set default identity", stderr, err, target.AppSecret)
+		}
 	}
 
 	stdout, stderr, err = process.Run(ctx, binary, []string{"--profile", profileName, "whoami", "--as", "bot"}, "", target.AppSecret)
@@ -276,7 +313,7 @@ func setupLarkCLICompanion(ctx context.Context, target larkCLITarget, opts larkC
 func decodeLarkCLIProfiles(raw string) ([]larkCLIProfile, error) {
 	raw = strings.TrimSpace(raw)
 	var profiles []larkCLIProfile
-	if err := json.Unmarshal([]byte(raw), &profiles); err == nil {
+	if err := json.Unmarshal([]byte(raw), &profiles); err == nil && profiles != nil {
 		return profiles, nil
 	}
 
@@ -287,13 +324,13 @@ func decodeLarkCLIProfiles(raw string) ([]larkCLIProfile, error) {
 	if err := json.Unmarshal([]byte(raw), &envelope); err != nil || !envelope.OK {
 		return nil, errors.New("unexpected JSON output")
 	}
-	if err := json.Unmarshal(envelope.Data, &profiles); err == nil {
+	if err := json.Unmarshal(envelope.Data, &profiles); err == nil && profiles != nil {
 		return profiles, nil
 	}
 	var data struct {
 		Profiles []larkCLIProfile `json:"profiles"`
 	}
-	if err := json.Unmarshal(envelope.Data, &data); err != nil {
+	if err := json.Unmarshal(envelope.Data, &data); err != nil || data.Profiles == nil {
 		return nil, errors.New("success output did not contain profiles")
 	}
 	return data.Profiles, nil
