@@ -16,19 +16,15 @@
 
 ## 快速配置（推荐）
 
-如果你已经装好 `cc-connect-next`，可以直接用内置命令完成“新建机器人/关联已有机器人”，并自动写回 `config.toml`：
+在已登录 Codex 的项目目录运行以下命令，用飞书或 Lark 扫码。
 
 ```bash
-# 推荐：统一入口
-cc-connect-next feishu setup --project my-project
-cc-connect-next feishu setup --project my-project --app cli_xxx:sec_xxx
-
-# 强制模式（一般不需要）
-cc-connect-next feishu new --project my-project
-cc-connect-next feishu bind --project my-project --app cli_xxx:sec_xxx
+cc-connect-next feishu setup
 ```
 
-三者区别：
+首次接入显示后台已连接后，打开私聊链接就能发送任务。[安装提示词与旧版说明](getting-started.zh-CN.md)
+
+### 已有机器人与其他命令
 
 | 命令 | 作用 | 何时用 |
 |------|------|--------|
@@ -43,11 +39,11 @@ cc-connect-next feishu bind --project my-project --app cli_xxx:sec_xxx
 - 此时私聊由飞书的应用可用范围控制。**以后如果扩大可用范围，新增用户也能私聊使用。** 本地不会持续查询。管理命令仍受原有 `admin_from` 限制。
 - 查询失败、结果不完整或范围更大时，保留扫码人的限制。无法确认人类身份时，CLI 写入拒绝所有真实用户的占位值 `your-feishu-open-id`。`group_only = true` 且没有有效使用者时拒绝保存。手动绑定、换绑和已有项目不会自动放宽范围。
 - 已配置的项目重跑 `feishu setup` 不会重新扫码，只打印机器人私聊链接与启动指引，不会覆盖已有机器人，也不会自动安装或重启后台服务；需要换绑时显式使用 `feishu bind` 或 `feishu new`，多机器人项目可用 `--platform-index` 指定目标平台。
-- 未配置项目首次执行 `setup --app ...` 会直接绑定凭证；若项目已配置机器人，`setup --app` 会拒绝误覆盖，需显式使用 `bind --app ...` 换绑。
+- 未配置项目可通过 `setup --app ...` 绑定已有机器人。手动绑定和换绑不会自动安装或重启服务。已配置项目传入相同 App ID 时只读，替换凭证需要显式执行 `bind`。
 - 首次 `setup`（未提供凭证时）或 `new` 会在终端打印二维码和 URL，使用飞书/Lark 手机 App 扫码完成创建。
 - `--project` 不存在时会自动创建该项目；若项目存在但没有 `feishu/lark` 平台，也会自动补一个。
 - 写回配置时仅定点更新目标字段（`app_id`、`app_secret`、`allow_from` 等），尽量保留原有注释与排版。
-- 保存完成后按终端提示手动前台启动（`cc-connect-next --config ...`）或安装后台服务（`cc-connect-next daemon install --config ...`），再打开终端输出的机器人私聊链接发送第一条私聊。
+- 首次命令行扫码接入前会检查 Codex 登录状态。扫码成功后自动安装用户级后台服务，确认当前项目和飞书连接就绪后显示机器人私聊链接。第一条消息可以直接交代工作。已有服务不会被强制替换或重启。
 - 该流程会回填凭证；通过扫码新建时，飞书通常会同时预配权限与事件订阅。
 - 交互式 setup 会询问是否安装官方 `lark-cli` 并复用这个机器人；脚本使用
   `--lark-cli` 显式启用，`--no-lark-cli` 显式跳过。
@@ -74,6 +70,8 @@ cc-connect-next lark-cli setup --project my-project
 执行 `lark-cli event consume`，否则第二条事件连接会与 Next 争抢事件。
 
 ---
+
+> **以下八步仅用于手动接入。** 扫码后已显示后台连接就绪的用户可以直接[开始使用](#使用示例)。
 
 ## 第一步：创建飞书企业自建应用
 

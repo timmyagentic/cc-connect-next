@@ -116,17 +116,15 @@ process-lifetime even with stable signing; signing alone cannot prevent it.
 
 ### New installation
 
-For an Agent-led installation, use the [first-install task](docs/getting-started.md). Prepare the selected agent CLI and login, then have the installing agent set the generated config's `work_dir` to the real absolute project path. `feishu setup` fills bot credentials, not an existing project's working directory.
-
-Run the binary once. It creates `~/.cc-connect-next/config.toml` with directory mode `0700` and file mode `0600`:
+Use the [first-install task](docs/getting-started.md) or run the following command in your project directory with Codex signed in.
 
 ```bash
-cc-connect-next
+cc-connect-next feishu setup
 ```
 
-The generated file already carries the [recommended Feishu configuration](#the-recommended-feishu-configuration) — it is rendered from the same definition `feishu setup` applies, so the two cannot drift apart. Run `cc-connect-next feishu setup` from the project directory to fill in the working directory and Feishu credentials. Do not commit the configuration.
+For a fresh install or untouched starter, setup checks Codex before showing the QR code. After scanning, it saves the bot and starts a user-level background service. The link appears when the current project and its platform are ready. Send your first task in the chat. Keep the configuration private.
 
-Startup refuses to run while any starter placeholder is still in place, and names both the key and the step that resolves it. That refusal is deliberate: with placeholder credentials the process would otherwise print `platform ready`, `engine started` and `cc-connect-next is running`, and only then fail to connect.
+If a service already exists, setup leaves it in place. The Web console runs inside an existing service and retains its restart controls.
 
 For Feishu, `cc-connect-next feishu setup` fills the credentials, applies the
 profile to new Codex projects, and then offers the official `lark-cli`
@@ -214,7 +212,7 @@ Configuration paths follow official CC Connect's `${NAME}` placeholder semantics
 
 ## 4. Configure Feishu
 
-Connect the bot and let setup offer the recommended configuration:
+If you already have bot credentials, bind them in place of the QR step. Skip this command after a successful scan.
 
 ```bash
 cc-connect-next feishu setup --project my-project --app cli_xxx:sec_xxx
@@ -381,7 +379,7 @@ cc-connect daemon start
 
 ## Agent completion checklist
 
-An installing agent should report each item separately:
+For a fresh QR setup, give the user the chat link once the connection is ready. For an official CC Connect migration, report these items separately.
 
 - exact cc-connect-next version and installation source;
 - target OS and architecture;

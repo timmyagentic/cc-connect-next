@@ -274,9 +274,20 @@ func (e *Engine) lookupReadyPlatform(platformName string) Platform {
 	return nil
 }
 
+// BindingFingerprint lets local setup compare an application binding without
+// exposing its identifier in status responses. Missing identity stays unknown.
+func BindingFingerprint(id string) string {
+	if id == "" {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(id))
+	return hex.EncodeToString(sum[:])
+}
+
 // PlatformStatus is one platform's post-start state.
 type PlatformStatus struct {
-	Name string
+	Name               string
+	BindingFingerprint string
 	// Ready is true once the platform reported readiness. Platforms that
 	// connect asynchronously stay false until their recovery loop succeeds.
 	Ready bool
@@ -326,6 +337,9 @@ func (e *Engine) PlatformStatuses() []PlatformStatus {
 	statuses := make([]PlatformStatus, 0, len(platforms))
 	for i, p := range platforms {
 		status := PlatformStatus{Name: p.Name(), Ready: ready[i]}
+		if binding, ok := p.(PlatformBinding); ok {
+			status.BindingFingerprint = BindingFingerprint(binding.RuntimeBindingID())
+		}
 		if health, ok := p.(PlatformHealth); ok {
 			status.Err = health.ConnectionError()
 		}

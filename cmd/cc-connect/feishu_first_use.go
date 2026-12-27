@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -8,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/BurntSushi/toml"
@@ -24,6 +26,9 @@ type feishuSetupTarget struct {
 	platform   string
 	configured bool
 	newProject bool
+	first      bool
+	lang       core.Language
+	privacy    bool
 }
 
 type setupBot struct {
@@ -99,6 +104,13 @@ func planFeishuSetup(path, project, workDir string, index int) (feishuSetupTarge
 		}
 	}
 
+	t.first = len(cfg.Projects) == 0
+	lang := cfg.Language
+	if lang == "" {
+		lang, _, _ = strings.Cut(os.Getenv("LANG"), ".")
+	}
+	t.lang = configLanguage(lang)
+	t.privacy = cfg.MacOSPrivacy.Enabled == nil || *cfg.MacOSPrivacy.Enabled
 	if t.project == "" {
 		switch len(cfg.Projects) {
 		case 0:
@@ -183,6 +195,24 @@ func webQRSoleUser(req core.FeishuSetupSaveRequest, platform string) string {
 		return ""
 	}
 	return fetchSetupBot(req.AppID, req.AppSecret, platform, true).soleVisibleUser
+}
+
+// Use the same registered adapter and executable discovery as doctor and startup.
+func checkFirstCodex(dir string, privacy bool) error {
+	agent, err := core.CreateAgent(config.StarterAgentType, map[string]any{"work_dir": dir})
+	if err != nil {
+		return err
+	}
+	defer func() { _ = agent.Stop() }()
+	check, ok := agent.(interface {
+		CheckFirstUse(context.Context, bool) error
+	})
+	if !ok {
+		return errors.New("codex setup check unavailable")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	return check.CheckFirstUse(ctx, privacy)
 }
 
 func sanitizeBotName(raw string) string {

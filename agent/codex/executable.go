@@ -1,7 +1,9 @@
 package codex
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"os/exec"
 	"path/filepath"
 	"runtime"
@@ -57,3 +59,20 @@ func (a *Agent) CLIBinaryName() string {
 }
 
 func (a *Agent) CLIDisplayName() string { return "Codex" }
+
+// CheckFirstUse checks the default local Codex installation before a QR code
+// is issued. No model turn is needed and login output stays private.
+func (a *Agent) CheckFirstUse(ctx context.Context, privacy bool) error {
+	bin, dir := a.CLIBinaryName(), a.GetWorkDir()
+	if privacy && runtime.GOOS == "darwin" {
+		if err := checkPrivacyRuntime(ctx, bin, dir, nil); err != nil {
+			return err
+		}
+	}
+	cmd := exec.CommandContext(ctx, bin, "login", "status")
+	cmd.Dir = dir
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("codex login status: %w", err)
+	}
+	return nil
+}

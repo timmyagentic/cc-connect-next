@@ -38,37 +38,26 @@
 <summary><strong>通过编程 Agent 安装</strong></summary>
 
 ```text
-在当前项目安装 cc-connect-next 稳定版，让我能从飞书或 Lark 私聊本机 Codex。
-先读 https://github.com/timmyagentic/cc-connect-next/blob/main/docs/getting-started.zh-CN.md
-检查现有安装、配置和服务，保留已有内容，不迁移或换绑。由我登录和扫码。
-用当前项目的绝对路径，采用 Codex app_server、stdio 和 suggest。只做基本聊天，
-跳过 lark-cli。启动前确认机器人只对我开放，核对 allow_from，未确认就停在这一步。
-引导我私聊测试 /version、/whoami 和一次项目提问，再问我是否装后台服务。
-报告版本、配置路径和验证结果，未收到真实回复的环节标为 UNVERIFIED。
+请把当前项目的 Codex 接入飞书或 Lark。保留已有机器人、服务和登录。
+
+首次安装用 npm install -g cc-connect-next@latest，在项目目录运行 cc-connect-next feishu setup。保留 Full Access 默认值，展示二维码等我扫码，别输出密钥。复用或安装 lark-cli，仅用已有权限，保留默认身份。工具不可用时继续接通聊天。
+
+若旧版未自动启动且无冲突，请启动后台服务。核对项目和飞书连接，就绪后给我私聊链接，第一条消息我直接发任务。
 ```
 </details>
 
-### 1. 安装并绑定项目
+### 自己安装
 
-在目标项目目录执行以下命令，使用飞书或 Lark 扫码。首次接入会将当前目录写入 `work_dir`，并输出配置路径和机器人私聊链接。`--no-lark-cli` 跳过可选的 Lark CLI 安装。
+在当前项目目录执行以下命令，用飞书或 Lark 扫码。
 
 ```bash
 npm install -g cc-connect-next@latest
-cc-connect-next feishu setup --no-lark-cli
+cc-connect-next feishu setup
 ```
 
-### 2. 检查权限并启动
+首次接入会检查 Codex 登录状态并启动后台服务。连接就绪后打开私聊链接，直接发第一条任务，例如「看看这个项目的登录流程，找出相关代码」。
 
-新建 Codex 项目默认采用 `yolo`（Full Access）。首次试用可将 `[projects.agent.options]` 下的 `mode` 改为 `"suggest"`。仅限个人使用时，将 `[projects.platforms.options]` 下的 `allow_from` 设为本人在该应用中的 `open_id`。详见[飞书接入指南](docs/feishu.md)。
-
-使用上一步输出的配置路径。以下为 macOS / Linux 默认路径。
-
-```bash
-cc-connect-next doctor --config ~/.cc-connect-next/config.toml
-cc-connect-next --config ~/.cc-connect-next/config.toml
-```
-
-在机器人私聊中发送 `/version` 和 `/whoami`，验证连接和身份。再发送一条项目查询，确认本机 Agent 正常响应。[安装后台服务](docs/usage.zh-CN.md#守护进程模式)
+新项目默认使用 **Full Access**。当飞书确认应用仅扫码人可见且机器人未被其他项目复用时，群成员 @ 它也能发起任务，近期讨论会随问题发给模型。只加入可信的群。[首次安装和旧版兼容](docs/getting-started.zh-CN.md) · [飞书接入说明](docs/feishu.md)
 
 ### 常用聊天命令
 

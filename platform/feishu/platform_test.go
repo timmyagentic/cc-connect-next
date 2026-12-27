@@ -2980,3 +2980,16 @@ func TestCmdAction_WithAfterClick_SessionKeyRoutes(t *testing.T) {
 		t.Fatal("expected command to be dispatched with correct session key")
 	}
 }
+
+func TestRuntimeBindingIdentifiesConfiguredApp(t *testing.T) {
+	for _, cards := range []bool{false, true} {
+		p, err := New(map[string]any{"app_id": "cli_fixture", "app_secret": "fixture", "enable_feishu_card": cards})
+		if err != nil {
+			t.Fatal(err)
+		}
+		binding, ok := p.(core.PlatformBinding)
+		if !ok || binding.RuntimeBindingID() != "cli_fixture" {
+			t.Fatal("missing runtime binding")
+		}
+	}
+}

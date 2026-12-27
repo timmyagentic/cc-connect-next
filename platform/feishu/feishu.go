@@ -698,6 +698,8 @@ func newPlatform(name, domain string, opts map[string]any) (core.Platform, error
 
 func (p *Platform) Name() string { return p.platformName }
 
+func (p *Platform) RuntimeBindingID() string { return p.appID }
+
 func (p *Platform) BindProject(name string) {
 	p.mu.Lock()
 	p.projectName = strings.TrimSpace(name)

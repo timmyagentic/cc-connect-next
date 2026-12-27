@@ -18,6 +18,7 @@ import (
 
 	qrterminal "github.com/mdp/qrterminal/v3"
 	"github.com/timmyagentic/cc-connect-next/config"
+	"github.com/timmyagentic/cc-connect-next/core"
 	"rsc.io/qr"
 )
 
@@ -113,6 +114,8 @@ func runFeishuSetup(args []string, requestedMode string) {
 		validateApp: validateAppCredentials,
 		botInfo:     fetchSetupBot,
 		interactive: stdinIsInteractive,
+		checkCodex:  checkFirstCodex,
+		start:       startFirstFeishuService,
 	}); err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
@@ -124,6 +127,8 @@ type feishuSetupDeps struct {
 	validateApp func(appID, appSecret, platformType string) (string, error)
 	botInfo     setupBotLookup
 	interactive func() bool
+	checkCodex  func(string, bool) error
+	start       func(string, string, string, string) error
 }
 
 func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in io.Reader, deps feishuSetupDeps) error {
@@ -190,6 +195,14 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 	}
 
 	interactive := deps.interactive != nil && deps.interactive()
+	i18n := core.NewI18n(target.lang)
+	firstQR := target.first && effectiveMode == feishuSetupModeNew
+	if firstQR {
+		if err := deps.checkCodex(target.workDir, target.privacy); err != nil {
+			return fmt.Errorf("%s (%w)", i18n.T(core.MsgSetupCheckCodex), err)
+		}
+		_, _ = fmt.Fprintln(out, i18n.Tf(core.MsgSetupScanProject, target.workDir))
+	}
 
 	// An ordinary `feishu setup` on an already-configured bot is read-only so
 	// repeated runs never accidentally overwrite working credentials or touch services.
@@ -311,33 +324,24 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 		return fmt.Errorf("update config failed: %w", err)
 	}
 
-	// The legacy profile prompt advertises mention-free replies. The new
-	// binding already pins mentions and context in the credential write.
-	if bot.soleVisibleUser != "" && saveResult.AllowFrom == "*" {
-		profileDecided, profileApply = true, true
+	if firstQR && verifiedOwner == "" {
+		return errors.New(i18n.Tf(core.MsgSetupMissingOwner, configPath))
 	}
-	if err := printFeishuSetupReceipt(out, config.ConfigPath, saveResult.ProjectName, resolvedAppID, saveResult.PlatformType, bot, saveResult.AllowFrom, false, rebound); err != nil {
-		return fmt.Errorf("bot saved, but writing the Feishu setup receipt failed: %w", err)
-	}
-
-	if target.newProject && target.agent == config.StarterAgentType {
-		summary := "Codex: Full Access (yolo)\n"
-		if !*noRecommended {
-			summary += "Feishu: @mentions only in groups, with recent group or topic context.\n"
+	if !firstQR {
+		if err := printFeishuSetupReceipt(out, configPath, saveResult.ProjectName, resolvedAppID, saveResult.PlatformType, bot, saveResult.AllowFrom, false, rebound); err != nil {
+			return fmt.Errorf("bot saved, but writing the Feishu setup receipt failed: %w", err)
 		}
-		if _, err := io.WriteString(out, summary); err != nil {
-			return fmt.Errorf("bot saved, but writing the project defaults failed: %w", err)
+		if target.newProject && target.agent == config.StarterAgentType {
+			summary := "Codex: Full Access (yolo)\n"
+			if !*noRecommended {
+				summary += "Feishu: @mentions only in groups, with recent group or topic context.\n"
+			}
+			if _, err := io.WriteString(out, summary); err != nil {
+				return fmt.Errorf("bot saved, but writing the project defaults failed: %w", err)
+			}
+		} else if profileDecided || interactive {
+			applyRecommendedFeishuProfile(out, in, saveResult.ProjectName, *platformIndex, profileDecided, profileApply, interactive)
 		}
-	} else if profileDecided || interactive {
-		applyRecommendedFeishuProfile(
-			out,
-			in,
-			saveResult.ProjectName,
-			*platformIndex,
-			profileDecided,
-			profileApply,
-			interactive,
-		)
 	}
 
 	larkPlatformIndex := *platformIndex
@@ -373,6 +377,23 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 		}
 	}
 
+	if !firstQR {
+		return nil
+	}
+	if err := deps.start(configPath, saveResult.ProjectName, saveResult.PlatformType, resolvedAppID); err != nil {
+		return fmt.Errorf("%s (%w)", i18n.Tf(core.MsgSetupServiceFailed, configPath), err)
+	}
+	name := sanitizeBotName(bot.name)
+	if name == "" {
+		name = resolvedAppID
+	}
+	receipt := i18n.Tf(core.MsgSetupChatReady, name, botAppLink(resolvedAppID, saveResult.PlatformType))
+	if saveResult.AllowFrom == "*" {
+		receipt += "\n" + i18n.T(core.MsgSetupGroupAccess)
+	}
+	if _, err := fmt.Fprintln(out, receipt); err != nil {
+		return fmt.Errorf("write Feishu setup receipt: %w", err)
+	}
 	return nil
 }
 
@@ -586,8 +607,9 @@ func printFeishuUsage() {
 	fmt.Println(`Usage: cc-connect-next feishu <command> [options]
 
 Commands:
-  setup   Configure an unconfigured project (QR if no credentials, or bind with --app);
-          on an already-configured project, print its bot link and next steps without overwriting.
+  setup   First-time QR setup checks Codex and starts the user service.
+          Supply --app to bind credentials instead of scanning.
+          On an already-configured project, print its bot link and next steps without overwriting.
   new     Force QR onboarding to create a new bot (rejects --app/--app-id; replaces if already configured).
   bind    Explicitly bind or replace a project's bot using app_id/app_secret.
 
@@ -917,7 +939,7 @@ func (c *registrationClient) registrationCall(action string, params map[string]s
 		return err
 	}
 	if c.debug {
-		fmt.Fprintf(os.Stderr, "[debug] registration action=%s status=%d body=%s\n", action, resp.StatusCode, strings.TrimSpace(string(body)))
+		fmt.Fprintf(os.Stderr, "[debug] registration action=%s status=%d\n", action, resp.StatusCode)
 	}
 	if err := json.Unmarshal(body, out); err != nil {
 		return fmt.Errorf("decode response: %w", err)
