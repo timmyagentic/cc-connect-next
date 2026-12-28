@@ -240,7 +240,7 @@ func providerImportCommand(args []string, stdout, stderr io.Writer) int {
 	}
 	importType, err := ccSwitchImportAppType(*appType)
 	if err != nil {
-		fmt.Fprintf(stderr, "Error: %v\n", err)
+		_, _ = fmt.Fprintf(stderr, "Error: %v\n", err)
 		return 2
 	}
 
@@ -251,16 +251,16 @@ func providerImportCommand(args []string, stdout, stderr io.Writer) int {
 	if db == "" {
 		db = findCCSwitchDB()
 		if db == "" {
-			fmt.Fprintln(stderr, "Error: cc-switch database not found. Searched:")
+			_, _ = fmt.Fprintln(stderr, "Error: cc-switch database not found. Searched:")
 			for _, p := range ccSwitchDBCandidates() {
-				fmt.Fprintf(stderr, "  - %s\n", p)
+				_, _ = fmt.Fprintf(stderr, "  - %s\n", p)
 			}
-			fmt.Fprintln(stderr, "\nSpecify manually with --db-path")
+			_, _ = fmt.Fprintln(stderr, "\nSpecify manually with --db-path")
 			return 1
 		}
 	}
 	if _, err := os.Stat(db); err != nil {
-		fmt.Fprintf(stderr, "Error: database not found at %s\n", db)
+		_, _ = fmt.Fprintf(stderr, "Error: database not found at %s\n", db)
 		return 1
 	}
 
@@ -269,35 +269,35 @@ func providerImportCommand(args []string, stdout, stderr io.Writer) int {
 	if targetProject == "" {
 		projects, err := config.ListProjects()
 		if err != nil {
-			fmt.Fprintf(stderr, "Error reading config: %v\n", err)
+			_, _ = fmt.Fprintf(stderr, "Error reading config: %v\n", err)
 			return 1
 		}
 		switch len(projects) {
 		case 1:
 			targetProject = projects[0]
 		case 0:
-			fmt.Fprintln(stderr, "Error: no projects in config file")
+			_, _ = fmt.Fprintln(stderr, "Error: no projects in config file")
 			return 1
 		default:
-			fmt.Fprintln(stderr, "Error: multiple projects found, specify one with --project:")
+			_, _ = fmt.Fprintln(stderr, "Error: multiple projects found, specify one with --project:")
 			for _, p := range projects {
-				fmt.Fprintf(stderr, "  - %s\n", p)
+				_, _ = fmt.Fprintf(stderr, "  - %s\n", p)
 			}
 			return 1
 		}
 	}
 
-	fmt.Fprintf(stdout, "Importing from: %s\n", db)
-	fmt.Fprintf(stdout, "Target project: %s\n\n", targetProject)
+	_, _ = fmt.Fprintf(stdout, "Importing from: %s\n", db)
+	_, _ = fmt.Fprintf(stdout, "Target project: %s\n\n", targetProject)
 
 	rows, err := queryCCSwitchDB(db, importType)
 	if err != nil {
-		fmt.Fprintf(stderr, "Error querying database: %v\n", err)
+		_, _ = fmt.Fprintf(stderr, "Error querying database: %v\n", err)
 		return 1
 	}
 
 	if len(rows) == 0 {
-		fmt.Fprintln(stdout, "No Codex providers found in cc-switch database.")
+		_, _ = fmt.Fprintln(stdout, "No Codex providers found in cc-switch database.")
 		return 0
 	}
 
@@ -306,16 +306,16 @@ func providerImportCommand(args []string, stdout, stderr io.Writer) int {
 	for _, row := range rows {
 		provider, err := convertCCSwitchProvider(row)
 		if err != nil {
-			fmt.Fprintf(stdout, "  ⚠ Skip %q (%s): %v\n", row.Name, row.AppType, err)
+			_, _ = fmt.Fprintf(stdout, "  ⚠ Skip %q (%s): %v\n", row.Name, row.AppType, err)
 			skipped++
 			continue
 		}
 
 		if err := config.AddProviderToConfig(targetProject, provider); err != nil {
 			if strings.Contains(err.Error(), "already exists") {
-				fmt.Fprintf(stdout, "  ⏭ Skip %q: already exists\n", provider.Name)
+				_, _ = fmt.Fprintf(stdout, "  ⏭ Skip %q: already exists\n", provider.Name)
 			} else {
-				fmt.Fprintf(stderr, "  ✗ Failed to add %q: %v\n", provider.Name, err)
+				_, _ = fmt.Fprintf(stderr, "  ✗ Failed to add %q: %v\n", provider.Name, err)
 			}
 			skipped++
 			continue
@@ -325,13 +325,13 @@ func providerImportCommand(args []string, stdout, stderr io.Writer) int {
 		if row.IsCurrent == 1 {
 			activeTag = " (was active in cc-switch)"
 		}
-		fmt.Fprintf(stdout, "  ✅ %s [%s] → %s%s\n", row.Name, row.AppType, provider.Name, activeTag)
+		_, _ = fmt.Fprintf(stdout, "  ✅ %s [%s] → %s%s\n", row.Name, row.AppType, provider.Name, activeTag)
 		imported++
 	}
 
-	fmt.Fprintf(stdout, "\nDone: %d imported, %d skipped\n", imported, skipped)
+	_, _ = fmt.Fprintf(stdout, "\nDone: %d imported, %d skipped\n", imported, skipped)
 	if imported > 0 {
-		fmt.Fprintln(stdout, "\nActivate a provider with: /provider switch <name> in chat")
+		_, _ = fmt.Fprintln(stdout, "\nActivate a provider with: /provider switch <name> in chat")
 	}
 	return 0
 }
