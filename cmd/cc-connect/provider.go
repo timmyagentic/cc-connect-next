@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -50,13 +51,13 @@ Commands:
   add      Add a new API provider to a project
   list     List providers for a project
   remove   Remove a provider from a project
-  import   Import providers from cc-switch
+  import   Import Codex providers from cc-switch
   presets  Browse recommended provider presets
   global   Manage global shared providers
 
 Examples:
   cc-connect-next provider add --project my-backend --name relay --api-key sk-xxx
-  cc-connect-next provider add --project my-backend --name bedrock --env CLAUDE_CODE_USE_BEDROCK=1,AWS_PROFILE=bedrock
+  cc-connect-next provider add --project my-backend --name gateway --base-url https://gateway.example.com/v1 --model gpt-5.4
   cc-connect-next provider list --project my-backend
   cc-connect-next provider remove --project my-backend --name relay
   cc-connect-next provider import --project my-backend
@@ -205,12 +206,43 @@ func runProviderRemove(args []string) {
 // ── Import from cc-switch ──────────────────────────────────────
 
 func runProviderImport(args []string) {
-	fs := flag.NewFlagSet("provider import", flag.ExitOnError)
+	if code := providerImportCommand(args, os.Stdout, os.Stderr); code != 0 {
+		os.Exit(code)
+	}
+}
+
+// ccSwitchImportAppType resolves the cc-switch app type to import. Codex on
+// Lark only runs the Codex Agent, so only Codex providers are importable; any
+// other explicit type is rejected before the database or config is touched.
+func ccSwitchImportAppType(raw string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "", ccSwitchCodexAppType:
+		return ccSwitchCodexAppType, nil
+	default:
+		return "", fmt.Errorf("unsupported --type %q: only %s providers can be imported", raw, ccSwitchCodexAppType)
+	}
+}
+
+const ccSwitchCodexAppType = "codex"
+
+func providerImportCommand(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("provider import", flag.ContinueOnError)
+	fs.SetOutput(stderr)
 	configFile := fs.String("config", "", "path to config file")
 	project := fs.String("project", "", "target project name (auto-detect if only one)")
 	dbPath := fs.String("db-path", "", "path to cc-switch database (auto-detect)")
-	appType := fs.String("type", "", "filter by agent type: claude or codex (imports all if empty)")
-	_ = fs.Parse(args)
+	appType := fs.String("type", ccSwitchCodexAppType, "cc-switch provider type to import (only codex is supported)")
+	if err := fs.Parse(args); err != nil {
+		if err == flag.ErrHelp {
+			return 0
+		}
+		return 2
+	}
+	importType, err := ccSwitchImportAppType(*appType)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "Error: %v\n", err)
+		return 2
+	}
 
 	initConfigPath(*configFile)
 
@@ -219,17 +251,17 @@ func runProviderImport(args []string) {
 	if db == "" {
 		db = findCCSwitchDB()
 		if db == "" {
-			fmt.Fprintln(os.Stderr, "Error: cc-switch database not found. Searched:")
+			_, _ = fmt.Fprintln(stderr, "Error: cc-switch database not found. Searched:")
 			for _, p := range ccSwitchDBCandidates() {
-				fmt.Fprintf(os.Stderr, "  - %s\n", p)
+				_, _ = fmt.Fprintf(stderr, "  - %s\n", p)
 			}
-			fmt.Fprintln(os.Stderr, "\nSpecify manually with --db-path")
-			os.Exit(1)
+			_, _ = fmt.Fprintln(stderr, "\nSpecify manually with --db-path")
+			return 1
 		}
 	}
 	if _, err := os.Stat(db); err != nil {
-		fmt.Fprintf(os.Stderr, "Error: database not found at %s\n", db)
-		os.Exit(1)
+		_, _ = fmt.Fprintf(stderr, "Error: database not found at %s\n", db)
+		return 1
 	}
 
 	// Resolve target project
@@ -237,35 +269,36 @@ func runProviderImport(args []string) {
 	if targetProject == "" {
 		projects, err := config.ListProjects()
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "Error reading config: %v\n", err)
-			os.Exit(1)
+			_, _ = fmt.Fprintf(stderr, "Error reading config: %v\n", err)
+			return 1
 		}
-		if len(projects) == 1 {
+		switch len(projects) {
+		case 1:
 			targetProject = projects[0]
-		} else if len(projects) == 0 {
-			fmt.Fprintln(os.Stderr, "Error: no projects in config file")
-			os.Exit(1)
-		} else {
-			fmt.Fprintln(os.Stderr, "Error: multiple projects found, specify one with --project:")
+		case 0:
+			_, _ = fmt.Fprintln(stderr, "Error: no projects in config file")
+			return 1
+		default:
+			_, _ = fmt.Fprintln(stderr, "Error: multiple projects found, specify one with --project:")
 			for _, p := range projects {
-				fmt.Fprintf(os.Stderr, "  - %s\n", p)
+				_, _ = fmt.Fprintf(stderr, "  - %s\n", p)
 			}
-			os.Exit(1)
+			return 1
 		}
 	}
 
-	fmt.Printf("Importing from: %s\n", db)
-	fmt.Printf("Target project: %s\n\n", targetProject)
+	_, _ = fmt.Fprintf(stdout, "Importing from: %s\n", db)
+	_, _ = fmt.Fprintf(stdout, "Target project: %s\n\n", targetProject)
 
-	rows, err := queryCCSwitchDB(db, *appType)
+	rows, err := queryCCSwitchDB(db, importType)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error querying database: %v\n", err)
-		os.Exit(1)
+		_, _ = fmt.Fprintf(stderr, "Error querying database: %v\n", err)
+		return 1
 	}
 
 	if len(rows) == 0 {
-		fmt.Println("No providers found in cc-switch database.")
-		return
+		_, _ = fmt.Fprintln(stdout, "No Codex providers found in cc-switch database.")
+		return 0
 	}
 
 	imported := 0
@@ -273,19 +306,18 @@ func runProviderImport(args []string) {
 	for _, row := range rows {
 		provider, err := convertCCSwitchProvider(row)
 		if err != nil {
-			fmt.Printf("  ⚠ Skip %q (%s): %v\n", row.Name, row.AppType, err)
+			_, _ = fmt.Fprintf(stdout, "  ⚠ Skip %q (%s): %v\n", row.Name, row.AppType, err)
 			skipped++
 			continue
 		}
 
 		if err := config.AddProviderToConfig(targetProject, provider); err != nil {
 			if strings.Contains(err.Error(), "already exists") {
-				fmt.Printf("  ⏭ Skip %q: already exists\n", provider.Name)
-				skipped++
+				_, _ = fmt.Fprintf(stdout, "  ⏭ Skip %q: already exists\n", provider.Name)
 			} else {
-				fmt.Fprintf(os.Stderr, "  ✗ Failed to add %q: %v\n", provider.Name, err)
-				skipped++
+				_, _ = fmt.Fprintf(stderr, "  ✗ Failed to add %q: %v\n", provider.Name, err)
 			}
+			skipped++
 			continue
 		}
 
@@ -293,14 +325,15 @@ func runProviderImport(args []string) {
 		if row.IsCurrent == 1 {
 			activeTag = " (was active in cc-switch)"
 		}
-		fmt.Printf("  ✅ %s [%s] → %s%s\n", row.Name, row.AppType, provider.Name, activeTag)
+		_, _ = fmt.Fprintf(stdout, "  ✅ %s [%s] → %s%s\n", row.Name, row.AppType, provider.Name, activeTag)
 		imported++
 	}
 
-	fmt.Printf("\nDone: %d imported, %d skipped\n", imported, skipped)
+	_, _ = fmt.Fprintf(stdout, "\nDone: %d imported, %d skipped\n", imported, skipped)
 	if imported > 0 {
-		fmt.Println("\nActivate a provider with: /provider switch <name> in chat")
+		_, _ = fmt.Fprintln(stdout, "\nActivate a provider with: /provider switch <name> in chat")
 	}
+	return 0
 }
 
 type ccSwitchRow struct {
@@ -312,7 +345,7 @@ type ccSwitchRow struct {
 }
 
 // queryCCSwitchDB opens the cc-switch SQLite database and returns provider rows.
-// appTypeFilter can be empty (return all) or "claude"/"codex".
+// appTypeFilter can be empty (return all rows) or an exact app_type.
 func queryCCSwitchDB(dbPath, appTypeFilter string) ([]ccSwitchRow, error) {
 	db, err := sql.Open("sqlite", dbPath+"?mode=ro")
 	if err != nil {
@@ -354,50 +387,10 @@ func convertCCSwitchProvider(row ccSwitchRow) (config.ProviderConfig, error) {
 		Name: strings.ToLower(strings.ReplaceAll(strings.TrimSpace(row.Name), " ", "-")),
 	}
 
-	switch row.AppType {
-	case "claude":
-		return convertClaudeProvider(p, sc)
-	case "codex":
-		return convertCodexProvider(p, sc)
-	default:
-		return config.ProviderConfig{}, fmt.Errorf("unsupported app_type %q (only claude and codex are supported)", row.AppType)
+	if row.AppType != ccSwitchCodexAppType {
+		return config.ProviderConfig{}, fmt.Errorf("unsupported app_type %q (only %s is supported)", row.AppType, ccSwitchCodexAppType)
 	}
-}
-
-func convertClaudeProvider(p config.ProviderConfig, sc map[string]any) (config.ProviderConfig, error) {
-	env, _ := sc["env"].(map[string]any)
-	if env == nil {
-		return p, fmt.Errorf("no env in settings_config")
-	}
-
-	if key, ok := env["ANTHROPIC_AUTH_TOKEN"].(string); ok && key != "" {
-		p.APIKey = key
-	}
-	if url, ok := env["ANTHROPIC_BASE_URL"].(string); ok && url != "" {
-		p.BaseURL = url
-	}
-	if model, ok := env["ANTHROPIC_MODEL"].(string); ok && model != "" {
-		p.Model = model
-	}
-
-	// Carry over any extra env vars (e.g. ANTHROPIC_DEFAULT_HAIKU_MODEL)
-	extra := make(map[string]string)
-	known := map[string]bool{"ANTHROPIC_AUTH_TOKEN": true, "ANTHROPIC_BASE_URL": true, "ANTHROPIC_MODEL": true}
-	for k, v := range env {
-		if !known[k] {
-			if s, ok := v.(string); ok && s != "" {
-				extra[k] = s
-			}
-		}
-	}
-	if len(extra) > 0 {
-		p.Env = extra
-	}
-
-	if p.APIKey == "" && len(p.Env) == 0 {
-		return p, fmt.Errorf("no API key or env found")
-	}
-	return p, nil
+	return convertCodexProvider(p, sc)
 }
 
 func convertCodexProvider(p config.ProviderConfig, sc map[string]any) (config.ProviderConfig, error) {
@@ -492,7 +485,7 @@ func listCCSwitchProvidersForWeb() ([]core.CCSwitchProviderInfo, error) {
 		return nil, fmt.Errorf("cc-switch database not found")
 	}
 
-	rows, err := queryCCSwitchDB(dbPath, "")
+	rows, err := queryCCSwitchDB(dbPath, ccSwitchCodexAppType)
 	if err != nil {
 		return nil, err
 	}

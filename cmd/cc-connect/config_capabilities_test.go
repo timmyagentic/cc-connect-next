@@ -202,10 +202,6 @@ func TestFeishuThreadIsolationCatalogMatchesRuntimeAndProfileDefaults(t *testing
 		}
 	}
 
-	discord := findCatalogOption(t, core.PlatformConfigOptions("discord"), "thread_isolation")
-	if discord.Default != "false" || strings.Contains(discord.Description, "Starter") {
-		t.Fatalf("Feishu-specific default leaked into Discord metadata: %#v", discord)
-	}
 	if !strings.Contains(config.StarterConfigTOML(), `thread_isolation = "topics_only"`) {
 		t.Fatal("generated Starter config no longer writes thread_isolation = topics_only")
 	}
@@ -365,7 +361,6 @@ func TestWriteConfigCapabilities_CommonNaturalLanguageIntentsReachExactOptions(t
 		{query: "启动后执行 hook", path: "hooks.event"},
 		{query: "确认后执行自定义操作", path: "hooks.name"},
 		{query: "Hook JSON 输入", path: "hooks.input"},
-		{query: "微信发送次数限制", path: "projects.platforms.options.burst_limit"},
 		{query: "日志文件最大多大", path: "CC_LOG_MAX_SIZE"},
 		{query: "daemon 安装时不要保存环境密钥", path: "CC_DAEMON_NO_CAPTURE_SECRETS"},
 		{query: "Codex home 放在哪里", path: "CODEX_HOME"},
@@ -373,8 +368,6 @@ func TestWriteConfigCapabilities_CommonNaturalLanguageIntentsReachExactOptions(t
 		{query: "完成通知私聊", path: "projects.platforms.options.completion_notify"},
 		{query: "completion notification users", path: "projects.platforms.options.completion_notify_users"},
 		{query: "未读提醒等待时长", path: "projects.platforms.options.unread_reminder_delay_mins"},
-		{query: "企业微信 websocket 模式需要什么凭证", path: "projects.platforms.options.bot_id"},
-		{query: "钉钉工作通知 Agent ID", path: "projects.platforms.options.agent_id"},
 		{query: "多工作区和 work_dir 冲突", path: "projects.base_dir"},
 		{query: "自定义命令 prompt 和 exec 二选一", path: "commands.prompt"},
 	}
@@ -459,15 +452,11 @@ func TestRegisteredPluginConfigSchemasMatchDirectRuntimeTypes(t *testing.T) {
 }
 
 func TestReviewedPlatformOptionTypesMatchConstructors(t *testing.T) {
-	for _, owner := range []string{"feishu", "lark", "line", "wecom"} {
+	for _, owner := range []string{"feishu", "lark"} {
 		port := findCatalogOption(t, core.PlatformConfigOptions(owner), "port")
 		if port.Type != "string" {
 			t.Errorf("%s port type = %q, want string", owner, port.Type)
 		}
-	}
-	interval := findCatalogOption(t, core.PlatformConfigOptions("max"), "webhook_resubscribe_interval")
-	if interval.Type != "string" || interval.Default != "5m" || !strings.Contains(interval.Example, `"5m"`) {
-		t.Fatalf("MAX resubscribe interval metadata = %#v", interval)
 	}
 }
 
@@ -503,16 +492,14 @@ func TestCompiledAdapterContractsAreActionable(t *testing.T) {
 		owner, key, wantType string
 		wantRequirement      core.ConfigRequirement
 	}{
-		{owner: "dingtalk", key: "agent_id", wantType: "integer", wantRequirement: core.ConfigRequirementConditional},
-		{owner: "discord", key: "group_reply_all_guilds", wantType: "string", wantRequirement: core.ConfigRequirementOptional},
-		{owner: "claudecode", key: "plugin_dir", wantType: "string | string[]", wantRequirement: core.ConfigRequirementOptional},
-		{owner: "tmux", key: "session", wantType: "string", wantRequirement: core.ConfigRequirementRequired},
-		{owner: "telegram", key: "token", wantType: "string", wantRequirement: core.ConfigRequirementRequired},
-		{owner: "slack", key: "bot_token", wantType: "string", wantRequirement: core.ConfigRequirementRequired},
-		{owner: "wecom", key: "bot_id", wantType: "string", wantRequirement: core.ConfigRequirementConditional},
+		{owner: "codex", key: "mode", wantType: "string", wantRequirement: core.ConfigRequirementOptional},
+		{owner: "codex", key: "backend", wantType: "string", wantRequirement: core.ConfigRequirementOptional},
+		{owner: "feishu", key: "app_id", wantType: "string", wantRequirement: core.ConfigRequirementRequired},
+		{owner: "feishu", key: "group_reply_all_chats", wantType: "string | string[]", wantRequirement: core.ConfigRequirementOptional},
+		{owner: "lark", key: "app_secret", wantType: "string", wantRequirement: core.ConfigRequirementRequired},
 	} {
 		registry := platforms
-		if tc.owner == "claudecode" || tc.owner == "tmux" {
+		if tc.owner == "codex" {
 			registry = agents
 		}
 		option := findCatalogOption(t, registry[tc.owner], tc.key)
@@ -523,22 +510,10 @@ func TestCompiledAdapterContractsAreActionable(t *testing.T) {
 }
 
 func TestCompiledAdapterContractsEncodeEveryRuntimeRequirement(t *testing.T) {
-	agents, platforms := core.RegisteredConfigOptions()
+	_, platforms := core.RegisteredConfigOptions()
 	required := map[string][]string{
-		"dingtalk":   {"client_id", "client_secret"},
-		"discord":    {"token"},
-		"feishu":     {"app_id", "app_secret"},
-		"lark":       {"app_id", "app_secret"},
-		"line":       {"channel_secret", "channel_token"},
-		"matrix":     {"homeserver", "access_token"},
-		"max":        {"token"},
-		"qqbot":      {"app_id", "app_secret"},
-		"slack":      {"bot_token", "app_token"},
-		"telegram":   {"token"},
-		"webex":      {"token"},
-		"weibo":      {"app_id", "app_secret"},
-		"weixin":     {"token"},
-		"wps-xiezuo": {"app_id", "app_secret"},
+		"feishu": {"app_id", "app_secret"},
+		"lark":   {"app_id", "app_secret"},
 	}
 	for owner, keys := range required {
 		for _, key := range keys {
@@ -548,53 +523,30 @@ func TestCompiledAdapterContractsEncodeEveryRuntimeRequirement(t *testing.T) {
 			}
 		}
 	}
-	for _, key := range []string{"corp_id", "corp_secret", "agent_id", "callback_token", "callback_aes_key", "bot_id", "bot_secret"} {
-		option := findCatalogOption(t, platforms["wecom"], key)
-		if option.Requirement != core.ConfigRequirementConditional || len(option.RequiredWhen) == 0 {
-			t.Errorf("wecom.%s conditional contract = %#v", key, option)
-		}
-	}
-	for _, key := range []string{"cmd", "cli_path", "command"} {
-		option := findCatalogOption(t, agents["acp"], key)
-		if option.Requirement != core.ConfigRequirementConditional || len(option.RequiredWhen) == 0 {
-			t.Errorf("acp.%s command requirement = %#v", key, option)
-		}
-	}
-	if option := findCatalogOption(t, agents["tmux"], "session"); option.Requirement != core.ConfigRequirementRequired {
-		t.Errorf("tmux.session required contract = %#v", option)
-	}
 }
 
 func TestCompiledAdapterCatalogDefaultsMatchConstructors(t *testing.T) {
-	_, platforms := core.RegisteredConfigOptions()
-	wants := map[string]map[string]string{
-		"dingtalk":   {"robot_code": "client_id", "reaction_emoji": "🤔Thinking", "card_template_key": "content", "card_throttle_ms": "300"},
-		"discord":    {"progress_style": "compact", "group_reply_all_guilds": "empty"},
-		"line":       {"port": "8080", "callback_path": "/callback"},
-		"max":        {"api_base": "https://platform-api.max.ru", "webhook_path": "/webhook", "webhook_resubscribe_interval": "5m"},
-		"qq":         {"ws_url": "ws://127.0.0.1:3001"},
-		"qqbot":      {"intents": "100663296", "sandbox": "false", "markdown_support": "false"},
-		"telegram":   {"progress_style": "compact"},
-		"wecom":      {"mode": "callback", "port": "8081", "callback_path": "/wecom/callback", "api_base_url": "https://qyapi.weixin.qq.com", "enable_markdown": "false"},
-		"weibo":      {"name": "weibo", "token_endpoint": "https://open-im.api.weibo.com/open/auth/ws_token", "ws_endpoint": "ws://open-im.api.weibo.com/ws/stream"},
-		"weixin":     {"base_url": "https://ilinkai.weixin.qq.com", "cdn_base_url": "https://novac2c.cdn.weixin.qq.com/c2c", "burst_limit": "4", "burst_window_secs": "86400", "long_poll_timeout_ms": "35000"},
-		"wps-xiezuo": {"base_url": "https://openapi.wps.cn", "clean_reply": "false"},
-	}
-	for owner, values := range wants {
-		for key, want := range values {
+	agents, platforms := core.RegisteredConfigOptions()
+	for owner, domain := range map[string]string{
+		"feishu": lark.FeishuBaseUrl,
+		"lark":   lark.LarkBaseUrl,
+	} {
+		for key, want := range map[string]string{
+			"domain":                   domain,
+			"port":                     "8080",
+			"callback_path":            "/feishu/webhook",
+			"enable_feishu_card":       "true",
+			"progress_style":           "legacy",
+			"share_session_in_channel": "true",
+			"thread_isolation":         "topics_only",
+		} {
 			if got := findCatalogOption(t, platforms[owner], key).Default; got != want {
 				t.Errorf("%s.%s default = %q, want %q", owner, key, got, want)
 			}
 		}
 	}
-
-	agents, _ := core.RegisteredConfigOptions()
-	for key, want := range map[string]string{
-		"auto_create": "true", "pane": "0", "poll_interval_ms": "200", "strip_input_block": "true", "window_per_session": "false",
-	} {
-		if got := findCatalogOption(t, agents["tmux"], key).Default; got != want {
-			t.Errorf("tmux.%s default = %q, want %q", key, got, want)
-		}
+	if got := findCatalogOption(t, agents["codex"], "mode").Default; got != "suggest" {
+		t.Errorf("codex.mode default = %q, want suggest", got)
 	}
 }
 
@@ -645,10 +597,8 @@ func TestEnvironmentContractDefaultsMatchRuntimeConstants(t *testing.T) {
 func TestCompiledCatalogIncludesOwnedEnvironmentContracts(t *testing.T) {
 	catalog := config.CapabilityCatalog("v-test")
 	wants := map[string]string{
-		"CODEX_HOME":                    "codex",
-		"CLAUDE_CONFIG_DIR":             "claudecode",
-		"PI_CODING_AGENT_DIR":           "pi",
-		"MATRIX_CROSS_SIGNING_PASSWORD": "matrix",
+		"CODEX_HOME":     "codex",
+		"CODEX_CLI_PATH": "codex",
 	}
 	for path, owner := range wants {
 		found := false
@@ -660,6 +610,13 @@ func TestCompiledCatalogIncludesOwnedEnvironmentContracts(t *testing.T) {
 		}
 		if !found {
 			t.Errorf("compiled catalog missing %s owner=%s", path, owner)
+		}
+	}
+	for _, removed := range []string{"CLAUDE_CONFIG_DIR", "PI_CODING_AGENT_DIR", "MATRIX_CROSS_SIGNING_PASSWORD"} {
+		for _, option := range catalog.Options {
+			if option.Path == removed {
+				t.Errorf("compiled catalog still declares removed env contract %s", removed)
+			}
 		}
 	}
 }

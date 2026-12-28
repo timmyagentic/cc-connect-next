@@ -3521,11 +3521,11 @@ func TestProcessInteractiveEvents_RichCardRendersWorkspaceReferences(t *testing.
 
 func TestProcessInteractiveEvents_RichCardPreservesNumbersAndDistinctLinks(t *testing.T) {
 	p := &stubRichCardSilentPlatform{stubPlatformEngine: stubPlatformEngine{n: "feishu"}}
-	a := &namedStubModelModeAgent{name: "claudecode"}
+	a := &namedStubModelModeAgent{name: "codex"}
 	e := NewEngine("test", a, []Platform{p}, "", LangEnglish)
 	e.SetDisplayConfig(DisplayCfg{Mode: "compact", CardMode: "rich"})
 	e.SetReferenceConfig(ReferenceRenderCfg{
-		NormalizeAgents: []string{"claudecode"},
+		NormalizeAgents: []string{"codex"},
 		RenderPlatforms: []string{"feishu"},
 		DisplayPath:     "smart",
 		MarkerStyle:     "emoji",
@@ -8851,85 +8851,6 @@ func TestCmdSkills_UsesLegacyTextOnPlatformWithoutCardSupport(t *testing.T) {
 	}
 	if strings.Contains(p.sent[0], "[← Back]") {
 		t.Fatalf("skills text = %q, should not be card fallback text", p.sent[0])
-	}
-}
-
-func TestCmdSkills_UsesTelegramSafeNamesOnTelegramPlatform(t *testing.T) {
-	p := &stubPlatformEngine{n: "telegram"}
-	e := NewEngine("test", &stubAgent{}, []Platform{p}, "", LangEnglish)
-	temp := t.TempDir()
-	skillDir := temp + "/telegram-codex-bot"
-	if err := os.Mkdir(skillDir, 0o755); err != nil {
-		t.Fatalf("mkdir skill dir: %v", err)
-	}
-	if err := os.WriteFile(skillDir+"/SKILL.md", []byte("---\ndescription: Demo skill\n---\nDo demo"), 0o644); err != nil {
-		t.Fatalf("write skill file: %v", err)
-	}
-	e.skills.SetDirs([]string{temp})
-
-	e.cmdSkills(p, &Message{SessionKey: "telegram:user1", ReplyCtx: "ctx"})
-
-	if len(p.sent) != 1 {
-		t.Fatalf("sent messages = %d, want 1", len(p.sent))
-	}
-	if !strings.Contains(p.sent[0], "/telegram_codex_bot") {
-		t.Fatalf("skills text = %q, want Telegram-safe skill command", p.sent[0])
-	}
-	if strings.Contains(p.sent[0], "/telegram-codex-bot") {
-		t.Fatalf("skills text = %q, should not show raw hyphenated command", p.sent[0])
-	}
-}
-
-func TestMenuCommandsForPlatform_TelegramOmitsAllSkillsWhenMenuWouldOverflow(t *testing.T) {
-	e := NewEngine("test", &stubAgent{}, nil, "", LangEnglish)
-	temp := t.TempDir()
-	for i := 0; i < 80; i++ {
-		name := fmt.Sprintf("skill-%02d", i)
-		skillDir := filepath.Join(temp, name)
-		if err := os.MkdirAll(skillDir, 0o755); err != nil {
-			t.Fatalf("mkdir skill dir: %v", err)
-		}
-		if err := os.WriteFile(filepath.Join(skillDir, "SKILL.md"), []byte("---\ndescription: Demo skill\n---\nDo demo"), 0o644); err != nil {
-			t.Fatalf("write skill file: %v", err)
-		}
-	}
-	e.skills.SetDirs([]string{temp})
-
-	commands, skillsOmitted := e.menuCommandsForPlatform("telegram")
-
-	if !skillsOmitted {
-		t.Fatalf("expected Telegram menu planner to omit skill commands when command menu overflows")
-	}
-	for _, cmd := range commands {
-		if cmd.IsSkill {
-			t.Fatalf("menu commands should omit skills when overflowed, got %+v", cmd)
-		}
-	}
-}
-
-func TestCmdSkills_TelegramShowsManualInvocationHintWhenSkillsAreOmittedFromMenu(t *testing.T) {
-	p := &stubPlatformEngine{n: "telegram"}
-	e := NewEngine("test", &stubAgent{}, []Platform{p}, "", LangEnglish)
-	temp := t.TempDir()
-	for i := 0; i < 80; i++ {
-		name := fmt.Sprintf("skill-%02d", i)
-		skillDir := filepath.Join(temp, name)
-		if err := os.MkdirAll(skillDir, 0o755); err != nil {
-			t.Fatalf("mkdir skill dir: %v", err)
-		}
-		if err := os.WriteFile(filepath.Join(skillDir, "SKILL.md"), []byte("---\ndescription: Demo skill\n---\nDo demo"), 0o644); err != nil {
-			t.Fatalf("write skill file: %v", err)
-		}
-	}
-	e.skills.SetDirs([]string{temp})
-
-	e.cmdSkills(p, &Message{SessionKey: "telegram:user1", ReplyCtx: "ctx"})
-
-	if len(p.sent) != 1 {
-		t.Fatalf("sent messages = %d, want 1", len(p.sent))
-	}
-	if !strings.Contains(p.sent[0], "command menu is full") {
-		t.Fatalf("skills text = %q, want Telegram overflow hint", p.sent[0])
 	}
 }
 
@@ -16137,47 +16058,6 @@ func TestExtractSessionKeyParts(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestSetObserveConfig(t *testing.T) {
-	e := NewEngine("test", &stubAgent{}, nil, "", LangEnglish)
-	e.SetObserveConfig("/tmp/test-project", "slack:C123:U456")
-	if !e.observeEnabled {
-		t.Fatal("observe should be enabled")
-	}
-	if e.observeProjectDir != "/tmp/test-project" {
-		t.Fatalf("unexpected project dir: %s", e.observeProjectDir)
-	}
-}
-
-func TestObserveStartsOnlyWithSlack(t *testing.T) {
-	stub := &stubPlatformWithObserve{stubPlatform: stubPlatform{n: "slack"}}
-	e := NewEngine("test", &stubAgent{}, []Platform{stub}, "", LangEnglish)
-	e.SetObserveConfig("/tmp/fake-project", "slack:C123:U456")
-
-	target := e.findObserverTarget()
-	if target == nil {
-		t.Fatal("expected to find observer target for Slack")
-	}
-}
-
-func TestObserveNoTargetWithoutSlack(t *testing.T) {
-	stub := &stubPlatform{n: "telegram"}
-	e := NewEngine("test", &stubAgent{}, []Platform{stub}, "", LangEnglish)
-	e.SetObserveConfig("/tmp/fake-project", "slack:C123:U456")
-
-	target := e.findObserverTarget()
-	if target != nil {
-		t.Fatal("expected no observer target without Slack")
-	}
-}
-
-type stubPlatformWithObserve struct {
-	stubPlatform
-}
-
-func (s *stubPlatformWithObserve) SendObservation(_ context.Context, _, _ string) error {
-	return nil
 }
 
 // --- Instant Reply tests ---

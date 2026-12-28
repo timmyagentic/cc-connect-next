@@ -105,7 +105,7 @@ func TestUnifiedManifestAllIncludesEveryCompiledAdapterContract(t *testing.T) {
 	if len(manifest.CompiledAgents) != len(catalog.Agents) || len(manifest.CompiledPlatforms) != len(catalog.Platforms) {
 		t.Fatalf("compiled inventory = %d/%d, want %d/%d", len(manifest.CompiledAgents), len(manifest.CompiledPlatforms), len(catalog.Agents), len(catalog.Platforms))
 	}
-	if len(manifest.Configuration.Options) != len(catalog.Options) || len(manifest.Configuration.Options) < 500 {
+	if len(manifest.Configuration.Options) != len(catalog.Options) || len(manifest.Configuration.Options) < 250 {
 		t.Fatalf("all-adapter configuration options = %d, catalog = %d", len(manifest.Configuration.Options), len(catalog.Options))
 	}
 	foundInactivePlatform := false

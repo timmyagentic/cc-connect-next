@@ -235,8 +235,8 @@ func fileModTime(path string) int64 {
 func printAgentSIDUsage() {
 	fmt.Println(`Usage: cc-connect-next agent-sid [options]
 
-Print the agent session ID (e.g. Claude Code, Codex, Gemini CLI) for the
-current session. This is the ID used for --resume.
+Print the Codex session ID for the current session. This is the ID used for
+resuming the conversation.
 
 The command reads from the persisted session file; no running cc-connect-next
 instance is required.
@@ -249,5 +249,5 @@ Options:
 
 Examples:
   cc-connect-next agent-sid                         Auto-detect from env (inside a session)
-  cc-connect-next agent-sid -p mybot -s "discord:123:456"`)
+  cc-connect-next agent-sid -p mybot -s "feishu:oc_xxx:ou_yyy"`)
 }

@@ -487,8 +487,8 @@ app_secret = "fixture-secret"
 		SourceVersion: "v1.5.0-beta.3",
 		DryRun:        true,
 	})
-	if err == nil || !strings.Contains(err.Error(), `option "rpc"`) || !strings.Contains(err.Error(), "preserve bytes but not behavior") {
-		t.Fatalf("unimplemented pi rpc option error = %v", err)
+	if err == nil || !strings.Contains(err.Error(), `uses agent "pi"`) || !strings.Contains(err.Error(), "does not provide") {
+		t.Fatalf("unsupported pi agent error = %v", err)
 	}
 	if _, statErr := os.Stat(target); !os.IsNotExist(statErr) {
 		t.Fatalf("target was written after gated-option failure: %v", statErr)
@@ -529,7 +529,7 @@ app_secret = "fixture-secret"
 	}
 }
 
-func TestPrepareLegacyMigration_AcceptsImplementedWeixinBurstOptions(t *testing.T) {
+func TestPrepareLegacyMigration_RejectsRemovedWeixinPlatformBeforeWrites(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
 	target := filepath.Join(root, ".cc-connect-next")
@@ -545,14 +545,18 @@ burst_limit = 2
 burst_window_secs = 60
 `)
 
-	if _, err := prepareLegacyMigration(migrationOptions{
+	_, err := prepareLegacyMigration(migrationOptions{
 		Source:        source,
 		Target:        target,
 		Home:          root,
 		SourceVersion: "v1.5.0-beta.3",
 		DryRun:        true,
-	}); err != nil {
-		t.Fatalf("weixin burst options are implemented and must migrate, got error: %v", err)
+	})
+	if err == nil || !strings.Contains(err.Error(), `uses platform "weixin"`) || !strings.Contains(err.Error(), "does not provide") {
+		t.Fatalf("removed weixin platform error = %v", err)
+	}
+	if _, statErr := os.Stat(target); !os.IsNotExist(statErr) {
+		t.Fatalf("target was written after unsupported platform failure: %v", statErr)
 	}
 }
 
@@ -1521,15 +1525,15 @@ func TestKnownLegacyDataDirPathAllowsOnlyOwnedPersistentPaths(t *testing.T) {
 		{rel: "sessions", isDir: true, want: true},
 		{rel: "sessions/demo.json", want: true},
 		{rel: "projects/demo.state.json", want: true},
-		{rel: "projects/demo-0123456789abcdef.opencode-models.json", want: true},
+		{rel: "projects/demo-0123456789abcdef.opencode-models.json", want: false},
 		{rel: "crons/jobs.json", want: true},
 		{rel: "timers/jobs.json", want: true},
 		{rel: "config/minimax.json", want: true},
 		{rel: "agent-prompts/cc-connect-system.md", want: true},
-		{rel: "weixin/demo/account/context_tokens.json", want: true},
+		{rel: "weixin/demo/account/context_tokens.json", want: false},
 		{rel: "workspace_bindings.json", want: true},
-		{rel: "matrix-crypto-DEVICE.db-wal", want: true},
-		{rel: "matrix-cross-signing-DEVICE.json", want: true},
+		{rel: "matrix-crypto-DEVICE.db-wal", want: false},
+		{rel: "matrix-cross-signing-DEVICE.json", want: false},
 		{rel: "demo.json", want: true},
 		{rel: "demo_0123abcd.sessions.json", want: true},
 		{rel: " bot _0123abcd.json", want: true},
@@ -1837,7 +1841,7 @@ func TestMigrateLegacyDataPreservesGlobalRunAsTraversalAccess(t *testing.T) {
 name = "isolated"
 run_as_user = "agent-user"
 [projects.agent]
-type = "claudecode"
+type = "codex"
 `)
 	writeMigrationFixture(t, promptFile, "shared prompt")
 	if err := os.Chmod(source, 0o755); err != nil {
@@ -1903,7 +1907,7 @@ func TestMigrateLegacyDataPreservesRunAsTraversalOnCreatedTargetParents(t *testi
 name = "isolated"
 run_as_user = "agent-user"
 [projects.agent]
-type = "claudecode"
+type = "codex"
 `)
 	writeMigrationFixture(t, filepath.Join(source, "agent-prompts", "cc-connect-system.md"), "shared prompt")
 	if err := os.Chmod(source, 0o755); err != nil {

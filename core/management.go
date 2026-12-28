@@ -50,7 +50,6 @@ type ManagementServer struct {
 	bridgeServer       *BridgeServer
 
 	setupFeishuSave      func(req FeishuSetupSaveRequest) error
-	setupWeixinSave      func(req WeixinSetupSaveRequest) error
 	addPlatformToProject func(projectName, platType string, opts map[string]any, workDir, agentType string) error
 	removeProject        func(projectName string) error
 	saveProjectSettings  func(projectName string, update ProjectSettingsUpdate) error
@@ -95,9 +94,6 @@ func (m *ManagementServer) SetHeartbeatScheduler(hs *HeartbeatScheduler) { m.hea
 func (m *ManagementServer) SetBridgeServer(bs *BridgeServer)             { m.bridgeServer = bs }
 func (m *ManagementServer) SetSetupFeishuSave(fn func(FeishuSetupSaveRequest) error) {
 	m.setupFeishuSave = fn
-}
-func (m *ManagementServer) SetSetupWeixinSave(fn func(WeixinSetupSaveRequest) error) {
-	m.setupWeixinSave = fn
 }
 
 func (m *ManagementServer) SetAddPlatformToProject(fn func(string, string, map[string]any, string, string) error) {
@@ -232,13 +228,10 @@ func (m *ManagementServer) buildHandler(mux *http.ServeMux) http.Handler {
 	mux.HandleFunc(prefix+"/cron", m.wrap(m.handleCron))
 	mux.HandleFunc(prefix+"/cron/", m.wrap(m.handleCronByID))
 
-	// Setup (QR onboarding for feishu/weixin)
+	// Setup (QR onboarding for Feishu / Lark)
 	mux.HandleFunc(prefix+"/setup/feishu/begin", m.wrap(m.handleSetupFeishuBegin))
 	mux.HandleFunc(prefix+"/setup/feishu/poll", m.wrap(m.handleSetupFeishuPoll))
 	mux.HandleFunc(prefix+"/setup/feishu/save", m.wrap(m.handleSetupFeishuSave))
-	mux.HandleFunc(prefix+"/setup/weixin/begin", m.wrap(m.handleSetupWeixinBegin))
-	mux.HandleFunc(prefix+"/setup/weixin/poll", m.wrap(m.handleSetupWeixinPoll))
-	mux.HandleFunc(prefix+"/setup/weixin/save", m.wrap(m.handleSetupWeixinSave))
 
 	// Global Providers
 	mux.HandleFunc(prefix+"/providers", m.wrap(m.handleGlobalProviders))
@@ -739,6 +732,38 @@ func (m *ManagementServer) handleProjectDetail(w http.ResponseWriter, r *http.Re
 			return
 		}
 
+		// Validate and persist before touching the running engine so a
+		// rejected request never leaves a half-applied runtime state.
+		restartRequired := false
+		if body.AgentType != nil && *body.AgentType != e.agent.Name() {
+			if !IsRegisteredAgent(*body.AgentType) {
+				mgmtError(w, http.StatusBadRequest, fmt.Sprintf("unknown agent type %q", *body.AgentType))
+				return
+			}
+			restartRequired = true
+		}
+
+		if m.saveProjectSettings != nil {
+			patch := ProjectSettingsUpdate{
+				Language:             body.Language,
+				AdminFrom:            body.AdminFrom,
+				DisabledCommands:     body.DisabledCommands,
+				WorkDir:              body.WorkDir,
+				Mode:                 body.Mode,
+				AgentType:            body.AgentType,
+				ShowContextIndicator: body.ShowContextIndicator,
+				ShowWorkdirIndicator: body.ShowWorkdirIndicator,
+				ReplyFooter:          body.ReplyFooter,
+				InjectSender:         body.InjectSender,
+				PlatformAllowFrom:    body.PlatformAllowFrom,
+			}
+			if err := m.saveProjectSettings(name, patch); err != nil {
+				slog.Warn("management: failed to persist project settings", "project", name, "error", err)
+				mgmtError(w, http.StatusBadRequest, "save project settings: "+err.Error())
+				return
+			}
+		}
+
 		if body.Language != nil {
 			// The caller's value is persisted by the config updater either way,
 			// so an unhandled spelling used to leave the running process on the
@@ -783,42 +808,6 @@ func (m *ManagementServer) handleProjectDetail(w http.ResponseWriter, r *http.Re
 		}
 		if body.InjectSender != nil {
 			e.SetInjectSender(*body.InjectSender)
-		}
-
-		restartRequired := false
-		if body.AgentType != nil && *body.AgentType != e.agent.Name() {
-			registered := ListRegisteredAgents()
-			found := false
-			for _, a := range registered {
-				if a == *body.AgentType {
-					found = true
-					break
-				}
-			}
-			if !found {
-				mgmtError(w, http.StatusBadRequest, fmt.Sprintf("unknown agent type %q", *body.AgentType))
-				return
-			}
-			restartRequired = true
-		}
-
-		if m.saveProjectSettings != nil {
-			patch := ProjectSettingsUpdate{
-				Language:             body.Language,
-				AdminFrom:            body.AdminFrom,
-				DisabledCommands:     body.DisabledCommands,
-				WorkDir:              body.WorkDir,
-				Mode:                 body.Mode,
-				AgentType:            body.AgentType,
-				ShowContextIndicator: body.ShowContextIndicator,
-				ShowWorkdirIndicator: body.ShowWorkdirIndicator,
-				ReplyFooter:          body.ReplyFooter,
-				InjectSender:         body.InjectSender,
-				PlatformAllowFrom:    body.PlatformAllowFrom,
-			}
-			if err := m.saveProjectSettings(name, patch); err != nil {
-				slog.Warn("management: failed to persist project settings", "project", name, "error", err)
-			}
 		}
 
 		resp := map[string]any{"message": "settings updated"}
@@ -1919,10 +1908,11 @@ func (m *ManagementServer) handleCCSwitchProviders(w http.ResponseWriter, r *htt
 				Model:   src.Model,
 			}
 			switch src.AppType {
-			case "claude":
-				gp.AgentTypes = []string{"claudecode"}
 			case "codex":
 				gp.AgentTypes = []string{"codex"}
+			default:
+				skipped = append(skipped, name)
+				continue
 			}
 			if err := m.addGlobalProvider(gp); err != nil {
 				skipped = append(skipped, name)

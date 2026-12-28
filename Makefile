@@ -3,7 +3,7 @@ MODULE     := github.com/timmyagentic/cc-connect-next
 CMD        := ./cmd/cc-connect
 DIST       := dist
 
-VERSION := v0.4.0
+VERSION := v0.5.0-beta.1
 COMMIT     := $(shell git rev-parse --short HEAD 2>/dev/null || echo "none")
 BUILD_TIME := $(shell date -u '+%Y-%m-%dT%H:%M:%SZ')
 
@@ -21,49 +21,18 @@ PLATFORMS := \
   windows/arm64
 
 # ---------------------------------------------------------------------------
-# Selective compilation via build tags.
+# Optional build tags.
 #
-# By default all agents and platforms are included. To build with only
-# specific ones, set AGENTS and/or PLATFORMS_INCLUDE:
-#
-#   make build AGENTS=claudecode PLATFORMS_INCLUDE=feishu,telegram
-#
-# You can also exclude specific ones:
-#
-#   make build EXCLUDE=discord,dingtalk,qq,qqbot,line
+# Codex and Feishu/Lark are always compiled in. Pass NO_WEB=1 (or use
+# `make build-noweb`) to omit the embedded Web console.
 # ---------------------------------------------------------------------------
 
-ALL_AGENTS    := acp antigravity claudecode codex copilot cursor devin gemini iflow kimi opencode pi qoder tmux
-ALL_PLATFORMS := feishu telegram discord slack dingtalk wecom weixin qq qqbot line weibo max matrix webex
-ALL_EXTRAS    := web
-
-COMMA := ,
-
-# Compute exclusion tags from AGENTS / PLATFORMS_INCLUDE / EXCLUDE variables
-_EXCLUDE_TAGS :=
-
-ifdef AGENTS
-  _WANTED_AGENTS := $(subst $(COMMA), ,$(AGENTS))
-  _EXCLUDE_AGENTS := $(filter-out $(_WANTED_AGENTS),$(ALL_AGENTS))
-  _EXCLUDE_TAGS += $(addprefix no_,$(_EXCLUDE_AGENTS))
-endif
-
-ifdef PLATFORMS_INCLUDE
-  _WANTED_PLATFORMS := $(subst $(COMMA), ,$(PLATFORMS_INCLUDE))
-  _EXCLUDE_PLATFORMS := $(filter-out $(_WANTED_PLATFORMS),$(ALL_PLATFORMS))
-  _EXCLUDE_TAGS += $(addprefix no_,$(_EXCLUDE_PLATFORMS))
-endif
-
-ifdef EXCLUDE
-  _EXCLUDE_TAGS += $(addprefix no_,$(subst $(COMMA), ,$(EXCLUDE)))
-endif
-
+_BUILD_TAGS :=
 ifdef NO_WEB
-  _EXCLUDE_TAGS += no_web
+  _BUILD_TAGS += no_web
 endif
 
-_BUILD_TAGS := $(strip $(_EXCLUDE_TAGS) goolm)
-_TAGS_FLAG  := $(if $(_BUILD_TAGS),-tags '$(_BUILD_TAGS)',)
+_TAGS_FLAG := $(if $(strip $(_BUILD_TAGS)),-tags '$(strip $(_BUILD_TAGS))',)
 
 .PHONY: build run clean test test-fast test-full test-smoke test-e2e test-release test-release-local test-feature-foundation test-performance pre-test lint release release-all web
 
@@ -75,7 +44,7 @@ build: web
 	go build $(_TAGS_FLAG) -ldflags "$(LDFLAGS)" -o $(APP) $(CMD)
 
 build-noweb:
-	go build $(_TAGS_FLAG) -tags 'no_web' -ldflags "$(LDFLAGS)" -o $(APP) $(CMD)
+	go build -tags 'no_web' -ldflags "$(LDFLAGS)" -o $(APP) $(CMD)
 
 run: build
 	./$(APP)

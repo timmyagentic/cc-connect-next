@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/core"
 	"github.com/stretchr/testify/require"
+	"github.com/timmyagentic/cc-connect-next/core"
 )
 
 const integrationSharedAgentName = "integration-shared-routing-agent"
