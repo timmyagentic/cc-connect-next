@@ -202,8 +202,8 @@ func planFeishuSetup(path, project, workDir string, index int) (feishuSetupTarge
 
 // verifiedRegistrationOwner trusts an onboarding owner open_id only when it is
 // a valid user open_id and proven distinct from the bot's own open_id.
-func verifiedRegistrationOwner(result registrationFlowResult, info setupBot) string {
-	owner := strings.TrimSpace(result.OwnerOpenID)
+func verifiedRegistrationOwner(owner string, info setupBot) string {
+	owner = strings.TrimSpace(owner)
 	bot := strings.TrimSpace(info.openID)
 	if !config.IsFeishuOwner(owner) || !config.IsFeishuOwner(bot) || strings.EqualFold(bot, owner) {
 		return ""
@@ -258,19 +258,22 @@ func botAppLink(appID, platform string) string {
 }
 
 // Keep the retry marker in the user's state directory, never in an
-// arbitrary checkout. It identifies one verified binding without credentials.
+// arbitrary checkout. Its name binds the retry to the original app and scope.
 func (t feishuSetupTarget) pendingStartPath(path string) string {
 	key := strings.Join([]string{path, t.project, t.workDir, t.platform, t.appID, t.allowFrom}, "\x00")
 	return filepath.Join(daemon.DefaultDataDir(), ".feishu-start-"+core.BindingFingerprint(key))
 }
 
-func (t feishuSetupTarget) markPendingStart(path string) {
+func (t feishuSetupTarget) writePendingStart(path string, data []byte) error {
 	file := t.pendingStartPath(path)
-	err := os.MkdirAll(filepath.Dir(file), 0700)
-	if err == nil {
-		err = core.AtomicWriteFile(file, nil, 0600)
+	if err := os.MkdirAll(filepath.Dir(file), 0700); err != nil {
+		return err
 	}
-	if err != nil {
+	return core.AtomicWriteFile(file, data, 0600)
+}
+
+func (t feishuSetupTarget) markPendingStart(path string) {
+	if err := t.writePendingStart(path, nil); err != nil {
 		slog.Warn("cannot record unfinished Feishu setup", "error", err)
 	}
 }
@@ -341,7 +344,6 @@ func printFeishuSetupReceipt(dest io.Writer, configPath, project, appID, platfor
 	switch {
 	case allowFrom == config.PlaceholderFeishuAllowFrom:
 		fmt.Fprintln(out, "⚠️  Owner identity could not be verified automatically; this bot is saved with a closed allow_from placeholder and will reject all messages until bound.")
-		fmt.Fprintf(out, "   Edit %s and replace allow_from = %q with your Feishu/Lark open_id (ou_...) so this bot accepts your private messages.\n", configPath, config.PlaceholderFeishuAllowFrom)
 	case rebound && allowFrom != "":
 		fmt.Fprintln(out, "ℹ️  Feishu open_id values are scoped per app. Verify allow_from matches your open_id for this bot before restarting.")
 	case allowFrom == "*" && bot.soleVisibleUser != "" && !rebound:

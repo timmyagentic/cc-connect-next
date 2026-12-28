@@ -600,6 +600,7 @@ const (
 
 	MsgSetupCheckCodex    MsgKey = "setup_check_codex"
 	MsgSetupScanProject   MsgKey = "setup_scan_project"
+	MsgSetupRetryOwner    MsgKey = "setup_retry_owner"
 	MsgSetupMissingOwner  MsgKey = "setup_missing_owner"
 	MsgSetupServiceFailed MsgKey = "setup_service_failed"
 	MsgSetupChatReady     MsgKey = "setup_chat_ready"
@@ -4248,6 +4249,13 @@ var messages = map[MsgKey]map[Language]string{
 		LangTraditionalChinese: "即將以 Codex Full Access 連接專案 %s，掃碼後自動啟動背景服務。",
 		LangJapanese:           "Codex Full Access で %s を接続します。スキャン後、バックグラウンドサービスを起動します。",
 		LangSpanish:            "Se conectará %s con Codex Full Access. Al escanear se iniciará el servicio en segundo plano.",
+	},
+	MsgSetupRetryOwner: {
+		LangEnglish:            "Bot saved. Could not verify the scanner yet. Retry setup in this project without scanning again.",
+		LangChinese:            "机器人已保存，暂未核实扫码人。请在原项目里重试安装，无需重新扫码。",
+		LangTraditionalChinese: "機器人已儲存，尚未核實掃碼者。請在原專案中重試安裝，無須重新掃碼。",
+		LangJapanese:           "ボットを保存しました。本人確認が完了していません。再スキャンせず、同じプロジェクトでセットアップを再試行してください。",
+		LangSpanish:            "Bot guardado. Aún no se pudo verificar quién escaneó el código. Reintenta la configuración en el mismo proyecto sin volver a escanear.",
 	},
 	MsgSetupMissingOwner: {
 		LangEnglish:            "Bot saved in %s. The scanner’s identity could not be verified. Access remains closed and the service has not started.",

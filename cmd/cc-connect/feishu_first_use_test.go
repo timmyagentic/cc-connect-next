@@ -40,7 +40,7 @@ func TestFeishuSetup_FirstQRStartsOnceAfterBindingAndRetryIsReadOnly(t *testing.
 		seedStarter    bool
 		ownerOpenID    string
 		wantAllowFrom  string
-		wantManualBind bool
+		wantUnverified bool
 	}{
 		{
 			name:          "empty home with verified owner",
@@ -55,11 +55,16 @@ func TestFeishuSetup_FirstQRStartsOnceAfterBindingAndRetryIsReadOnly(t *testing.
 			wantAllowFrom: "ou_owner",
 		},
 		{
+			name:           "missing scanner stays closed without guessing",
+			wantAllowFrom:  config.PlaceholderFeishuAllowFrom,
+			wantUnverified: true,
+		},
+		{
 			name:           "unverified owner stays closed without starting",
 			seedStarter:    false,
 			ownerOpenID:    "ou_bot", // same as bot open_id -> untrusted
 			wantAllowFrom:  config.PlaceholderFeishuAllowFrom,
-			wantManualBind: true,
+			wantUnverified: true,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -110,7 +115,7 @@ func TestFeishuSetup_FirstQRStartsOnceAfterBindingAndRetryIsReadOnly(t *testing.
 
 			var firstOut bytes.Buffer
 			err := executeFeishuSetup([]string{"--no-lark-cli"}, feishuSetupModeAuto, &firstOut, strings.NewReader(""), deps)
-			if (err != nil) != tc.wantManualBind {
+			if (err != nil) != tc.wantUnverified {
 				t.Fatalf("unexpected setup result: %v", err)
 			}
 			if scans != 1 {
@@ -124,7 +129,7 @@ func TestFeishuSetup_FirstQRStartsOnceAfterBindingAndRetryIsReadOnly(t *testing.
 			if strings.Contains(outStr, "是否套用以上推荐配置") || !strings.Contains(outStr, "Full Access") || strings.Contains(outStr, "daemon install") {
 				t.Fatal("first use should not require setup decisions")
 			}
-			if tc.wantManualBind {
+			if tc.wantUnverified {
 				if starts != 0 || strings.Contains(outStr, "/client/bot/open") || core.AllowList(config.PlaceholderFeishuAllowFrom, "ou_anyone") {
 					t.Fatal("unverified owner must not start or offer a live chat")
 				}
@@ -154,8 +159,8 @@ func TestFeishuSetup_FirstQRStartsOnceAfterBindingAndRetryIsReadOnly(t *testing.
 				t.Fatal(err)
 			}
 			var retryOut bytes.Buffer
-			if err := executeFeishuSetup(nil, feishuSetupModeAuto, &retryOut, strings.NewReader(""), deps); err != nil {
-				t.Fatalf("retry setup failed: %v", err)
+			if err := executeFeishuSetup(nil, feishuSetupModeAuto, &retryOut, strings.NewReader(""), deps); (err != nil) != tc.wantUnverified {
+				t.Fatalf("unexpected retry result: %v", err)
 			}
 			if scans != 1 || starts != priorStarts {
 				t.Fatalf("retry must not re-run QR registration, got scans=%d", scans)
@@ -164,8 +169,8 @@ func TestFeishuSetup_FirstQRStartsOnceAfterBindingAndRetryIsReadOnly(t *testing.
 			if !bytes.Equal(beforeRetry, afterRetry) {
 				t.Fatal("retry modified already-configured config.toml")
 			}
-			if !strings.Contains(retryOut.String(), "https://applink.feishu.cn/client/bot/open?appId=cli_shop") {
-				t.Fatalf("retry must still print bot link:\n%s", retryOut.String())
+			if strings.Contains(retryOut.String(), "https://applink.feishu.cn/client/bot/open?appId=cli_shop") == tc.wantUnverified {
+				t.Fatalf("only verified owners should get a chat link:\n%s", retryOut.String())
 			}
 		})
 	}
