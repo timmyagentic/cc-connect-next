@@ -59,36 +59,19 @@ export default function ProviderList() {
   };
 
   const handleAddFromPreset = (preset: ProviderPreset) => {
-    const agentTypes = Object.keys(preset.agents || {});
-    const firstAt = agentTypes[0] || 'claudecode';
-    const firstAc = preset.agents?.[firstAt];
-
-    const endpoints: Record<string, string> = {};
-    const agentModels: Record<string, string> = {};
-    const agentModelLists: Record<string, ProviderModel[]> = {};
+    const codexAc = preset.agents?.codex;
     let codex: GlobalProvider['codex'];
-
-    for (const [at, cfg] of Object.entries(preset.agents || {})) {
-      if (at !== firstAt && cfg.base_url) endpoints[at] = cfg.base_url;
-      if (at !== firstAt && cfg.model) agentModels[at] = cfg.model;
-      const models = cfg.models?.map(m => ({ model: m }));
-      if (models?.length && at !== firstAt) agentModelLists[at] = models;
-      if (at === firstAt && models?.length) { /* stored in top-level */ }
-      if (at === 'codex' && cfg.codex_config?.wire_api) {
-        codex = { wire_api: cfg.codex_config.wire_api, http_headers: cfg.codex_config.http_headers };
-      }
+    if (codexAc?.codex_config?.wire_api) {
+      codex = { wire_api: codexAc.codex_config.wire_api, http_headers: codexAc.codex_config.http_headers };
     }
 
     setEditProvider({
       name: preset.name,
-      base_url: firstAc?.base_url || '',
-      model: firstAc?.model || '',
+      base_url: codexAc?.base_url || '',
+      model: codexAc?.model || '',
       thinking: preset.thinking || '',
-      models: firstAc?.models?.map(m => ({ model: m })),
-      agent_types: agentTypes,
-      endpoints: Object.keys(endpoints).length ? endpoints : undefined,
-      agent_models: Object.keys(agentModels).length ? agentModels : undefined,
-      agent_model_lists: Object.keys(agentModelLists).length ? agentModelLists : undefined,
+      models: codexAc?.models?.map(m => ({ model: m })),
+      agent_types: ['codex'],
       codex,
       _preset: preset,
     } as any);
@@ -284,7 +267,8 @@ function PresetGrid({
   lang: string;
 }) {
   if (loading) return <p className="text-sm text-gray-400">{t('common.loading')}</p>;
-  if (presets.length === 0) {
+  const codexPresets = presets.filter(p => p.agents?.codex);
+  if (codexPresets.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-20 text-center">
         <Sparkles size={40} className="text-gray-300 dark:text-gray-600 mb-3" />
@@ -294,11 +278,12 @@ function PresetGrid({
       </div>
     );
   }
-  const sorted = [...presets].sort((a, b) => a.tier - b.tier);
+  const sorted = [...codexPresets].sort((a, b) => a.tier - b.tier);
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {sorted.map(p => {
         const added = existingNames.has(p.name);
+        const codexAc = p.agents?.codex;
         return (
           <Card key={p.name} className="relative overflow-hidden flex flex-col">
             {p.featured && (
@@ -315,13 +300,9 @@ function PresetGrid({
                   </p>
                 )}
               </div>
-              {p.agents && Object.keys(p.agents).length > 0 && (
-                <div className="flex flex-wrap gap-1">
-                  {Object.keys(p.agents).map(a => (
-                    <Badge key={a} variant="info" className="text-xs">{a}</Badge>
-                  ))}
-                </div>
-              )}
+              <div className="flex flex-wrap gap-1">
+                <Badge variant="info" className="text-xs">codex</Badge>
+              </div>
               {p.features && p.features.length > 0 && (
                 <div className="flex flex-wrap gap-1">
                   {p.features.map(f => (
@@ -329,12 +310,9 @@ function PresetGrid({
                   ))}
                 </div>
               )}
-              {(() => {
-                const firstAc = p.agents?.[Object.keys(p.agents || {})[0]];
-                return firstAc?.models && firstAc.models.length > 0 ? (
-                  <ModelBadges models={firstAc.models} limit={5} />
-                ) : null;
-              })()}
+              {codexAc?.models && codexAc.models.length > 0 ? (
+                <ModelBadges models={codexAc.models} limit={5} />
+              ) : null}
             </div>
             <div className="flex items-center justify-between mt-4 pt-3 border-t border-gray-100 dark:border-white/[0.06]">
               {p.invite_url ? (
@@ -474,129 +452,6 @@ function ModelListEditor({
   );
 }
 
-/* ── Per-agent config type (internal form state) ── */
-
-type AgentConfigEntry = { base_url: string; model: string; models: ProviderModel[]; wire_api?: string };
-
-function buildPerAgentConfigs(form: GlobalProvider): Record<string, AgentConfigEntry> {
-  const agents = form.agent_types || [];
-  const result: Record<string, AgentConfigEntry> = {};
-  for (const at of agents) {
-    result[at] = {
-      base_url: form.endpoints?.[at] || form.base_url || '',
-      model: form.agent_models?.[at] || form.model || '',
-      models: form.agent_model_lists?.[at] || form.models || [],
-      wire_api: at === 'codex' ? form.codex?.wire_api || '' : undefined,
-    };
-  }
-  return result;
-}
-
-function mergePerAgentToForm(form: GlobalProvider, configs: Record<string, AgentConfigEntry>): GlobalProvider {
-  const agents = Object.keys(configs);
-  if (agents.length === 0) return form;
-
-  const first = agents[0];
-  const base = configs[first];
-  const endpoints: Record<string, string> = {};
-  const agentModels: Record<string, string> = {};
-  const agentModelLists: Record<string, ProviderModel[]> = {};
-  let codex: GlobalProvider['codex'];
-
-  for (const at of agents) {
-    const cfg = configs[at];
-    if (at !== first) {
-      if (cfg.base_url && cfg.base_url !== base.base_url) endpoints[at] = cfg.base_url;
-      if (cfg.model && cfg.model !== base.model) agentModels[at] = cfg.model;
-      const modelsStr = JSON.stringify(cfg.models);
-      const baseModelsStr = JSON.stringify(base.models);
-      if (cfg.models.length > 0 && modelsStr !== baseModelsStr) agentModelLists[at] = cfg.models;
-    }
-    if (at === 'codex' && cfg.wire_api) {
-      codex = { wire_api: cfg.wire_api };
-    }
-  }
-
-  return {
-    ...form,
-    base_url: base.base_url,
-    model: base.model,
-    models: base.models.length > 0 ? base.models : undefined,
-    endpoints: Object.keys(endpoints).length ? endpoints : undefined,
-    agent_models: Object.keys(agentModels).length ? agentModels : undefined,
-    agent_model_lists: Object.keys(agentModelLists).length ? agentModelLists : undefined,
-    codex: codex || undefined,
-  };
-}
-
-/* ── Per-agent config editor ── */
-
-function AgentConfigEditor({
-  agentType, config, onChange, t,
-}: {
-  agentType: string;
-  config: AgentConfigEntry;
-  onChange: (cfg: AgentConfigEntry) => void;
-  t: (k: string) => string;
-}) {
-  return (
-    <div className="space-y-3 pt-2">
-      <div>
-        <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">
-          {t('globalProviders.form.baseUrl')}
-        </label>
-        <Input
-          value={config.base_url}
-          onChange={e => onChange({ ...config, base_url: e.target.value })}
-          placeholder="https://api.example.com/v1"
-        />
-      </div>
-      <div>
-        <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">
-          {t('globalProviders.form.model')}
-        </label>
-        <Input
-          value={config.model}
-          onChange={e => onChange({ ...config, model: e.target.value })}
-          placeholder="model-name"
-        />
-      </div>
-      <div>
-        <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">
-          {t('globalProviders.form.models')}
-        </label>
-        <ModelListEditor
-          models={config.models}
-          onChange={models => onChange({ ...config, models })}
-          defaultModel={config.model}
-          onSetDefault={model => onChange({ ...config, model })}
-        />
-      </div>
-      {agentType === 'codex' && (
-        <div>
-          <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">
-            {t('globalProviders.form.codexWireApi')}
-          </label>
-          <select
-            value={config.wire_api || ''}
-            onChange={e => onChange({ ...config, wire_api: e.target.value || undefined })}
-            className={cn(
-              'w-full rounded-xl border px-3 py-2 text-sm outline-none transition-colors',
-              'border-gray-200 bg-white text-gray-900',
-              'dark:border-white/10 dark:bg-white/[0.04] dark:text-white',
-              'focus:border-accent focus:ring-1 focus:ring-accent/30',
-            )}
-          >
-            <option value="">default</option>
-            <option value="responses">responses</option>
-            <option value="chat">chat</option>
-          </select>
-        </div>
-      )}
-    </div>
-  );
-}
-
 /* ── Add/Edit Form Modal ── */
 
 function ProviderFormModal({
@@ -608,53 +463,23 @@ function ProviderFormModal({
   t: (k: string) => string;
 }) {
   const isEdit = !!provider?.name;
-  const [form, setForm] = useState<GlobalProvider>(provider || { name: '' });
+  const [form, setForm] = useState<GlobalProvider>(() =>
+    provider
+      ? { ...provider, agent_types: ['codex'] }
+      : { name: '', agent_types: ['codex'] },
+  );
   const [saving, setSaving] = useState(false);
   const [showKey, setShowKey] = useState(false);
-  const [perAgent, setPerAgent] = useState<Record<string, AgentConfigEntry>>(() =>
-    provider ? buildPerAgentConfigs(provider) : {},
-  );
-  const [activeAgentTab, setActiveAgentTab] = useState<string>('');
-
-  const agents = form.agent_types || [];
-  const multiAgent = agents.length >= 2;
-
-  const updatePerAgent = (at: string, cfg: AgentConfigEntry) => {
-    setPerAgent(prev => ({ ...prev, [at]: cfg }));
-  };
 
   const set = (key: keyof GlobalProvider, value: any) => {
-    setForm(f => {
-      const next = { ...f, [key]: value };
-      if (key === 'agent_types') {
-        const newAgents = value as string[];
-        setPerAgent(prev => {
-          const updated = { ...prev };
-          for (const at of newAgents) {
-            if (!updated[at]) {
-              updated[at] = { base_url: f.base_url || '', model: f.model || '', models: [...(f.models || [])] };
-              if (at === 'codex') updated[at].wire_api = f.codex?.wire_api || '';
-            }
-          }
-          for (const at of Object.keys(updated)) {
-            if (!newAgents.includes(at)) delete updated[at];
-          }
-          return updated;
-        });
-        if (newAgents.length >= 2 && !newAgents.includes(activeAgentTab)) {
-          setActiveAgentTab(newAgents[0]);
-        }
-      }
-      return next;
-    });
+    setForm(f => ({ ...f, [key]: value }));
   };
 
   const handleSubmit = async () => {
     if (!form.name) return;
     setSaving(true);
     try {
-      const final = multiAgent ? mergePerAgentToForm(form, perAgent) : form;
-      await onSave(final);
+      await onSave({ ...form, agent_types: ['codex'] });
     } catch { /* empty */ }
     setSaving(false);
   };
@@ -699,109 +524,62 @@ function ProviderFormModal({
             </div>
           </div>
 
-          {/* Agent Types */}
+          {/* Base URL / Model / Models / Codex Wire API */}
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              {t('globalProviders.form.agentTypes')}
+              {t('globalProviders.form.baseUrl')}
             </label>
-            <div className="flex flex-wrap gap-2">
-              {['claudecode', 'codex', 'gemini', 'opencode', 'cursor', 'kimi', 'qoder', 'acp'].map(at => {
-                const selected = agents.includes(at);
-                return (
-                  <button
-                    key={at}
-                    type="button"
-                    onClick={() => {
-                      set('agent_types', selected ? agents.filter(x => x !== at) : [...agents, at]);
-                    }}
-                    className={cn(
-                      'px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors',
-                      selected
-                        ? 'bg-accent/10 text-accent border-accent/30'
-                        : 'bg-transparent text-gray-400 border-gray-200 dark:border-white/10 hover:border-gray-300',
-                    )}
-                  >
-                    {at}
-                  </button>
-                );
-              })}
-            </div>
-            <p className="mt-1 text-xs text-gray-400">{t('globalProviders.form.agentTypesHint')}</p>
+            <Input
+              value={form.base_url || ''}
+              onChange={e => set('base_url', e.target.value)}
+              placeholder="https://api.example.com/v1"
+            />
           </div>
-
-          {/* Base URL / Model / Models — flat when <= 1 agent, tabbed when >= 2 */}
-          {!multiAgent ? (
-            <>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  {t('globalProviders.form.baseUrl')}
-                </label>
-                <Input
-                  value={form.base_url || ''}
-                  onChange={e => set('base_url', e.target.value)}
-                  placeholder="https://api.example.com/v1"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  {t('globalProviders.form.model')}
-                </label>
-                <Input
-                  value={form.model || ''}
-                  onChange={e => set('model', e.target.value)}
-                  placeholder="claude-sonnet-4-20250514"
-                />
-                <p className="mt-1 text-xs text-gray-400">{t('globalProviders.form.modelHint')}</p>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  {t('globalProviders.form.models')}
-                </label>
-                <ModelListEditor
-                  models={form.models || []}
-                  onChange={models => set('models', models)}
-                  defaultModel={form.model}
-                  onSetDefault={model => set('model', model)}
-                />
-                <p className="mt-1 text-xs text-gray-400">{t('globalProviders.form.modelsHint')}</p>
-              </div>
-            </>
-          ) : (
-            <div className="rounded-xl border border-gray-200 dark:border-white/10 overflow-hidden">
-              <p className="px-3 pt-3 text-xs text-gray-400">{t('globalProviders.form.perAgentHint')}</p>
-              <div className="flex gap-1 px-3 pt-2 pb-0">
-                {agents.map(at => (
-                  <button
-                    key={at}
-                    type="button"
-                    onClick={() => setActiveAgentTab(at)}
-                    className={cn(
-                      'px-3 py-1.5 rounded-t-lg text-xs font-medium transition-colors',
-                      (activeAgentTab || agents[0]) === at
-                        ? 'bg-white dark:bg-white/10 text-gray-900 dark:text-white shadow-sm'
-                        : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300',
-                    )}
-                  >
-                    {at}
-                  </button>
-                ))}
-              </div>
-              <div className="px-3 pb-3 bg-white dark:bg-white/[0.02]">
-                {agents.map(at => {
-                  if ((activeAgentTab || agents[0]) !== at) return null;
-                  return (
-                    <AgentConfigEditor
-                      key={at}
-                      agentType={at}
-                      config={perAgent[at] || { base_url: '', model: '', models: [] }}
-                      onChange={cfg => updatePerAgent(at, cfg)}
-                      t={t}
-                    />
-                  );
-                })}
-              </div>
-            </div>
-          )}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              {t('globalProviders.form.model')}
+            </label>
+            <Input
+              value={form.model || ''}
+              onChange={e => set('model', e.target.value)}
+              placeholder="gpt-5.4"
+            />
+            <p className="mt-1 text-xs text-gray-400">{t('globalProviders.form.modelHint')}</p>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              {t('globalProviders.form.models')}
+            </label>
+            <ModelListEditor
+              models={form.models || []}
+              onChange={models => set('models', models)}
+              defaultModel={form.model}
+              onSetDefault={model => set('model', model)}
+            />
+            <p className="mt-1 text-xs text-gray-400">{t('globalProviders.form.modelsHint')}</p>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              {t('globalProviders.form.codexWireApi')}
+            </label>
+            <select
+              value={form.codex?.wire_api || ''}
+              onChange={e => {
+                const wireApi = e.target.value || undefined;
+                set('codex', wireApi || form.codex?.http_headers ? { ...form.codex, wire_api: wireApi } : undefined);
+              }}
+              className={cn(
+                'w-full rounded-xl border px-3 py-2 text-sm outline-none transition-colors',
+                'border-gray-200 bg-white text-gray-900',
+                'dark:border-white/10 dark:bg-white/[0.04] dark:text-white',
+                'focus:border-accent focus:ring-1 focus:ring-accent/30',
+              )}
+            >
+              <option value="">default</option>
+              <option value="responses">responses</option>
+              <option value="chat">chat</option>
+            </select>
+          </div>
 
           {/* Thinking */}
           <div>

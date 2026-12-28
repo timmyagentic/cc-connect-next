@@ -65,20 +65,6 @@ func TestValidateAnswerProfilesRejectsInvalidReasoningEffort(t *testing.T) {
 	assertErrContains(t, cfg.Validate(), "projects[0].agent.answer_profiles.quality.reasoning_effort must be low, medium, high, xhigh, or max")
 }
 
-func TestCloneAgentConfigCopiesAnswerProfiles(t *testing.T) {
-	original := AgentConfig{AnswerProfiles: AnswerProfilesConfig{
-		Fast:    &AnswerProfileConfig{Model: "fast-model"},
-		Quality: &AnswerProfileConfig{ReasoningEffort: "max"},
-	}}
-	clone := cloneAgentConfig(original)
-	clone.AnswerProfiles.Fast.Model = "changed"
-	clone.AnswerProfiles.Quality.ReasoningEffort = "low"
-
-	if original.AnswerProfiles.Fast.Model != "fast-model" || original.AnswerProfiles.Quality.ReasoningEffort != "max" {
-		t.Fatalf("clone mutated original profiles: %#v", original.AnswerProfiles)
-	}
-}
-
 func TestSaveAgentModelPreservesAnswerProfiles(t *testing.T) {
 	writeTestConfig(t, `
 [[projects]]

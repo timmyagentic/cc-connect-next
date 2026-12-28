@@ -9,7 +9,7 @@ const (
 type ProviderPreset struct {
 	Name          string                       `json:"name"`
 	DisplayName   string                       `json:"display_name"`
-	Agents        map[string]PresetAgentConfig `json:"agents"` // per-agent-type configuration (keys: "claudecode", "codex", "gemini", "opencode", ...)
+	Agents        map[string]PresetAgentConfig `json:"agents"` // per-agent-type configuration (e.g. "codex")
 	InviteURL     string                       `json:"invite_url,omitempty"`
 	Description   string                       `json:"description,omitempty"`
 	DescriptionZh string                       `json:"description_zh,omitempty"`
@@ -72,7 +72,45 @@ func SetPresetsURL(url string) {
 	globalPresetsCache.setURL(url)
 }
 
-// FetchProviderPresets returns cached or freshly-fetched provider presets.
+// FetchProviderPresets returns cached or freshly-fetched provider presets,
+// filtered to agents compiled into the current runtime when any are registered.
 func FetchProviderPresets() (*ProviderPresetsResponse, error) {
-	return globalPresetsCache.fetch()
+	resp, err := globalPresetsCache.fetch()
+	if err != nil {
+		return nil, err
+	}
+	return filterProviderPresetsForAgents(resp, ListRegisteredAgents()), nil
+}
+
+// filterProviderPresetsForAgents strips agent entries not present in allowed
+// and drops presets that have no matching agent entry. When allowed is empty,
+// the response is returned unchanged.
+func filterProviderPresetsForAgents(resp *ProviderPresetsResponse, allowed []string) *ProviderPresetsResponse {
+	if resp == nil || len(allowed) == 0 {
+		return resp
+	}
+	allowSet := make(map[string]struct{}, len(allowed))
+	for _, a := range allowed {
+		allowSet[a] = struct{}{}
+	}
+	filtered := make([]ProviderPreset, 0, len(resp.Providers))
+	for _, preset := range resp.Providers {
+		agents := make(map[string]PresetAgentConfig, len(preset.Agents))
+		for k, v := range preset.Agents {
+			if _, ok := allowSet[k]; ok {
+				agents[k] = v
+			}
+		}
+		if len(agents) == 0 {
+			continue
+		}
+		p := preset
+		p.Agents = agents
+		filtered = append(filtered, p)
+	}
+	return &ProviderPresetsResponse{
+		Version:   resp.Version,
+		UpdatedAt: resp.UpdatedAt,
+		Providers: filtered,
+	}
 }

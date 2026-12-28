@@ -44,6 +44,7 @@
     "injectSender": "Inject sender",
     "injectSenderHint": "Prepend sender identity to messages sent to agent",
     "platformAccess": "Platform access control",
+    "platformAccessMultiBotHint": "Multiple {{platform}} bots use different allow_from lists. Edit them individually in config.toml.",
     "deleteTitle": "Delete Project",
     "deleteConfirm": "Are you sure you want to delete project \"{{name}}\"? This will remove it from the config file.",
     "dangerZone": "Danger Zone",

@@ -144,7 +144,7 @@ Options:
 Examples:
   cc-connect-next capabilities --search "switch model"
   cc-connect-next capabilities --search "已有话题" --lang zh
-  cc-connect-next capabilities --all --search "Slack"
+  cc-connect-next capabilities --all --search "Feishu"
   cc-connect-next capabilities --format json
 `)
 }

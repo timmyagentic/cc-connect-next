@@ -56,14 +56,14 @@ func TestTransformLocalReferences_PreservesWebMarkdownLinks(t *testing.T) {
 
 func TestTransformLocalReferences_PreservesInlineCodePathRange(t *testing.T) {
 	cfg := ReferenceRenderCfg{
-		NormalizeAgents: []string{"claudecode"},
-		RenderPlatforms: []string{"weixin"},
+		NormalizeAgents: []string{"codex"},
+		RenderPlatforms: []string{"feishu"},
 		DisplayPath:     "dirname_basename",
 		MarkerStyle:     "ascii",
 		EnclosureStyle:  "code",
 	}
-	got := TransformLocalReferences("Inspect `/root/.claude/settings.json:5-10` next.", cfg, "claudecode", "weixin", "/root")
-	want := "[FILE] `.claude/settings.json:5-10`"
+	got := TransformLocalReferences("Inspect `/root/.codex/config.toml:5-10` next.", cfg, "codex", "feishu", "/root")
+	want := "[FILE] `.codex/config.toml:5-10`"
 	if !strings.Contains(got, want) {
 		t.Fatalf("TransformLocalReferences() = %q, want substring %q", got, want)
 	}
@@ -74,15 +74,15 @@ func TestTransformLocalReferences_PreservesWebMarkdownLinksAfterInlineCodeRefere
 		t.Skip("TransformLocalReferences path handling assumes Unix separators")
 	}
 	cfg := ReferenceRenderCfg{
-		NormalizeAgents: []string{"claudecode"},
+		NormalizeAgents: []string{"codex"},
 		RenderPlatforms: []string{"feishu"},
 		DisplayPath:     "relative",
 		MarkerStyle:     "emoji",
 		EnclosureStyle:  "code",
 	}
-	input := "`/root/code/.claude/settings.json:5-10`\n[OpenAI](https://openai.com/)"
-	got := TransformLocalReferences(input, cfg, "claudecode", "feishu", "/root/code")
-	want := "📄 `.claude/settings.json:5-10`\n[OpenAI](https://openai.com/)"
+	input := "`/root/code/.codex/config.toml:5-10`\n[OpenAI](https://openai.com/)"
+	got := TransformLocalReferences(input, cfg, "codex", "feishu", "/root/code")
+	want := "📄 `.codex/config.toml:5-10`\n[OpenAI](https://openai.com/)"
 	if got != want {
 		t.Fatalf("TransformLocalReferences() = %q, want %q", got, want)
 	}
@@ -159,14 +159,14 @@ func TestTransformLocalReferences_ChineseListSeparatorsDoNotMergeCandidates(t *t
 	}
 
 	cfg := ReferenceRenderCfg{
-		NormalizeAgents: []string{"claudecode"},
+		NormalizeAgents: []string{"codex"},
 		RenderPlatforms: []string{"feishu"},
 		DisplayPath:     "relative",
 		MarkerStyle:     "emoji",
 		EnclosureStyle:  "code",
 	}
 	input := "第 1 步：正在处理路径 demo-repo/README、" + profileDir + "、" + profileExtDir + "、" + specDir + "。"
-	got := TransformLocalReferences(input, cfg, "claudecode", "feishu", workspace)
+	got := TransformLocalReferences(input, cfg, "codex", "feishu", workspace)
 	want := "第 1 步：正在处理路径 📄 `demo-repo/README`、📁 `demo-repo/src/components/profile/`、📁 `demo-repo/src/components/profile.ts/`、📁 `demo-repo/docs/spec.v1/`。"
 	if got != want {
 		t.Fatalf("TransformLocalReferences() = %q, want %q", got, want)
@@ -304,8 +304,8 @@ func TestTransformLocalReferences_PreservesNumbersAndDates(t *testing.T) {
 		{"sentence", "Amount 23.34. Date 9/28.", "Amount 23.34. Date 9/28."},
 		{"compact_table", "|9/28|23.34|170,851.78|", "|9/28|23.34|170,851.78|"},
 	}
-	for _, agent := range []string{"claudecode", "codex"} {
-		for _, platform := range []string{"feishu", "weixin"} {
+	for _, agent := range []string{"codex"} {
+		for _, platform := range []string{"feishu"} {
 			for _, tc := range cases {
 				t.Run(agent+"/"+platform+"/"+tc.name, func(t *testing.T) {
 					if got := TransformLocalReferences(tc.input, cfg, agent, platform, t.TempDir()); got != tc.want {
@@ -319,7 +319,7 @@ func TestTransformLocalReferences_PreservesNumbersAndDates(t *testing.T) {
 
 func TestTransformLocalReferences_KeepsDistinctReferencesAcrossCodeSpans(t *testing.T) {
 	cfg := ReferenceRenderCfg{
-		NormalizeAgents: []string{"claudecode"},
+		NormalizeAgents: []string{"codex"},
 		RenderPlatforms: []string{"feishu"},
 		DisplayPath:     "basename",
 		MarkerStyle:     "emoji",
@@ -335,7 +335,7 @@ func TestTransformLocalReferences_KeepsDistinctReferencesAcrossCodeSpans(t *test
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := TransformLocalReferences(tc.input, cfg, "claudecode", "feishu", t.TempDir()); got != tc.want {
+			if got := TransformLocalReferences(tc.input, cfg, "codex", "feishu", t.TempDir()); got != tc.want {
 				t.Fatalf("rendered = %q, want %q", got, tc.want)
 			}
 		})
@@ -348,7 +348,7 @@ func TestTransformLocalReferences_PreservesExplicitNumericFileReferences(t *test
 		t.Fatal(err)
 	}
 	cfg := ReferenceRenderCfg{
-		NormalizeAgents: []string{"claudecode"},
+		NormalizeAgents: []string{"codex"},
 		RenderPlatforms: []string{"feishu"},
 		DisplayPath:     "basename",
 		MarkerStyle:     "emoji",
@@ -356,7 +356,7 @@ func TestTransformLocalReferences_PreservesExplicitNumericFileReferences(t *test
 	}
 	input := "23.34 `23.34` ./23.34 `./23.34` [file](23.34)"
 	want := "23.34 `23.34` 📄 `23.34` 📄 `23.34` 📄 `23.34`"
-	if got := TransformLocalReferences(input, cfg, "claudecode", "feishu", workspace); got != want {
+	if got := TransformLocalReferences(input, cfg, "codex", "feishu", workspace); got != want {
 		t.Fatalf("rendered = %q, want %q", got, want)
 	}
 	if ref, err := parseUserLocalReference("23.34", workspace); err != nil || ref.pathOriginal != "23.34" {

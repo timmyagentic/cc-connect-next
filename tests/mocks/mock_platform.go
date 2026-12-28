@@ -4,8 +4,8 @@ package mocks
 import (
 	"context"
 
-	"github.com/timmyagentic/cc-connect-next/core"
 	"github.com/stretchr/testify/mock"
+	"github.com/timmyagentic/cc-connect-next/core"
 )
 
 // MockPlatform is a mock implementation of the core.Platform interface.

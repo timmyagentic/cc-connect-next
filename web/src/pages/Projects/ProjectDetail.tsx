@@ -6,30 +6,17 @@ import {
   Trash2, Plus, Clock, ExternalLink, Link2,
 } from 'lucide-react';
 import { Card, Badge, Button, Input, Modal, EmptyState } from '@/components/ui';
-import { getProject, updateProject, deleteProject, listAgentTypes, type ProjectDetail as ProjectDetailType } from '@/api/projects';
+import { getProject, updateProject, deleteProject, type ProjectDetail as ProjectDetailType } from '@/api/projects';
 import { listProviders, addProvider, removeProvider, activateProvider, type Provider, listGlobalProviders, type GlobalProvider, saveProviderRefs } from '@/api/providers';
 import { getHeartbeat, pauseHeartbeat, resumeHeartbeat, triggerHeartbeat, setHeartbeatInterval, type HeartbeatStatus } from '@/api/heartbeat';
 import { restartSystem } from '@/api/status';
 import { formatTime, cn } from '@/lib/utils';
 import PlatformSetupQR from './PlatformSetupQR';
-import PlatformManualForm from './PlatformManualForm';
-import { platformMeta } from '@/lib/platformMeta';
-
-const PLATFORM_OPTIONS: { key: string; label: string; color: string; abbr: string; qr?: boolean }[] = [
-  { key: 'feishu', label: 'Feishu / Lark', abbr: 'FS', color: 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400', qr: true },
-  { key: 'weixin', label: 'WeChat', abbr: 'WX', color: 'bg-green-50 dark:bg-green-900/30 text-green-600 dark:text-green-400', qr: true },
-  { key: 'telegram', label: 'Telegram', abbr: 'TG', color: 'bg-sky-50 dark:bg-sky-900/30 text-sky-600 dark:text-sky-400' },
-  { key: 'discord', label: 'Discord', abbr: 'DC', color: 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400' },
-  { key: 'slack', label: 'Slack', abbr: 'SK', color: 'bg-purple-50 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400' },
-  { key: 'dingtalk', label: 'DingTalk', abbr: 'DT', color: 'bg-orange-50 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400' },
-  { key: 'wecom', label: 'WeChat Work', abbr: 'WC', color: 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400' },
-  { key: 'qq', label: 'QQ (OneBot)', abbr: 'QQ', color: 'bg-cyan-50 dark:bg-cyan-900/30 text-cyan-600 dark:text-cyan-400' },
-  { key: 'qqbot', label: 'QQ Bot (Official)', abbr: 'QB', color: 'bg-cyan-50 dark:bg-cyan-900/30 text-cyan-600 dark:text-cyan-400' },
-  { key: 'line', label: 'LINE', abbr: 'LN', color: 'bg-lime-50 dark:bg-lime-900/30 text-lime-600 dark:text-lime-400' },
-  { key: 'weibo', label: 'Weibo (微博)', abbr: 'WB', color: 'bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400' },
-];
-
-const isQRPlatform = (type: string) => type === 'feishu' || type === 'lark' || type === 'weixin';
+import {
+  buildDirtyPlatformAllowFromPatch,
+  buildPlatformAllowFromGroups,
+  type PlatformAllowFromGroup,
+} from './platformAllowFrom';
 
 type Tab = 'overview' | 'providers' | 'heartbeat' | 'settings';
 
@@ -50,12 +37,10 @@ export default function ProjectDetail() {
   const [agentMode, setAgentMode] = useState('');
   const [replyFooter, setReplyFooter] = useState(true);
   const [injectSender, setInjectSender] = useState(false);
+  const [platformAllowFromGroups, setPlatformAllowFromGroups] = useState<PlatformAllowFromGroup[]>([]);
   const [platformAllowFrom, setPlatformAllowFrom] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
-
-  // Agent type
-  const [agentTypes, setAgentTypes] = useState<string[]>([]);
-  const [selectedAgentType, setSelectedAgentType] = useState('');
+  const [saveError, setSaveError] = useState('');
 
   // Global providers & refs
   const [globalProviders, setGlobalProviders] = useState<GlobalProvider[]>([]);
@@ -72,7 +57,6 @@ export default function ProjectDetail() {
 
   // Add platform
   const [showAddPlatform, setShowAddPlatform] = useState(false);
-  const [addPlatType, setAddPlatType] = useState('');
   const [showRestartModal, setShowRestartModal] = useState(false);
 
   // Delete project
@@ -117,12 +101,11 @@ export default function ProjectDetail() {
     if (!name) return;
     try {
       setLoading(true);
-      const [proj, provs, hb, gp, at] = await Promise.allSettled([
+      const [proj, provs, hb, gp] = await Promise.allSettled([
         getProject(name),
         listProviders(name),
         getHeartbeat(name),
         listGlobalProviders(),
-        listAgentTypes(),
       ]);
       if (proj.status === 'fulfilled') {
         setProject(proj.value);
@@ -130,16 +113,18 @@ export default function ProjectDetail() {
         setAdminFrom(proj.value.settings?.admin_from || '');
         setDisabledCmds(proj.value.settings?.disabled_commands?.join(', ') || '');
         setWorkDir(proj.value.work_dir || '');
-        setAgentMode(proj.value.agent_mode || 'default');
-        setSelectedAgentType(proj.value.agent_type || '');
+        setAgentMode(proj.value.agent_mode || 'suggest');
         setReplyFooter(proj.value.reply_footer !== false);
         setInjectSender(proj.value.inject_sender === true);
         setProviderRefs(proj.value.provider_refs || []);
+        const groups = buildPlatformAllowFromGroups(proj.value.platform_configs);
+        setPlatformAllowFromGroups(groups);
         const afMap: Record<string, string> = {};
-        proj.value.platform_configs?.forEach(pc => {
-          if (pc.allow_from !== undefined) afMap[pc.type] = pc.allow_from;
+        groups.forEach(group => {
+          if (group.editable) afMap[group.type] = group.initialValue;
         });
         setPlatformAllowFrom(afMap);
+        setSaveError('');
       }
       if (provs.status === 'fulfilled') {
         setProviders(provs.value.providers || []);
@@ -150,9 +135,6 @@ export default function ProjectDetail() {
       }
       if (gp.status === 'fulfilled') {
         setGlobalProviders(gp.value.providers || []);
-      }
-      if (at.status === 'fulfilled') {
-        setAgentTypes((at.value.agents || []).sort());
       }
     } finally {
       setLoading(false);
@@ -169,24 +151,26 @@ export default function ProjectDetail() {
   const handleSaveSettings = async () => {
     if (!name) return;
     setSaving(true);
+    setSaveError('');
     try {
-      const agentTypeChanged = project && selectedAgentType !== project.agent_type;
+      const dirtyAllowFrom = buildDirtyPlatformAllowFromPatch(platformAllowFromGroups, platformAllowFrom);
       const res = await updateProject(name, {
         language,
         admin_from: adminFrom,
         disabled_commands: disabledCmds.split(',').map(s => s.trim()).filter(Boolean),
         work_dir: workDir,
         mode: agentMode,
-        ...(agentTypeChanged ? { agent_type: selectedAgentType } : {}),
         reply_footer: replyFooter,
         inject_sender: injectSender,
-        platform_allow_from: platformAllowFrom,
+        ...(dirtyAllowFrom ? { platform_allow_from: dirtyAllowFrom } : {}),
       });
       if (res && (res as any).restart_required) {
         setShowRestartModal(true);
         return;
       }
       await fetchAll();
+    } catch (e: any) {
+      setSaveError(e?.message || String(e));
     } finally {
       setSaving(false);
     }
@@ -254,7 +238,7 @@ export default function ProjectDetail() {
           <Card>
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('projects.platforms')}</h3>
-              <Button size="sm" onClick={() => { setShowAddPlatform(true); setAddPlatType(''); }}>
+              <Button size="sm" onClick={() => setShowAddPlatform(true)}>
                 <Plus size={14} /> {t('setup.addPlatform', 'Add platform')}
               </Button>
             </div>
@@ -285,7 +269,7 @@ export default function ProjectDetail() {
       {tab === 'providers' && (() => {
         const globalNames = new Set(globalProviders.map(g => g.name));
         const isGlobal = (pName: string) => globalNames.has(pName) && providerRefs.includes(pName);
-        const currentAgentType = project?.agent_type || selectedAgentType || '';
+        const currentAgentType = project?.agent_type || 'codex';
         const unlinkedGlobals = globalProviders.filter(g =>
           !providerRefs.includes(g.name) &&
           (!g.agent_types?.length || g.agent_types.includes(currentAgentType))
@@ -474,26 +458,11 @@ export default function ProjectDetail() {
         <div className="space-y-4">
         {/* Agent settings */}
         <Card>
-          <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">{t('projects.agentSettings', 'Agent')}</h3>
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('projects.agentSettings', 'Agent')}</h3>
+            <Badge variant="info">{project.agent_type}</Badge>
+          </div>
           <div className="space-y-4 max-w-lg">
-            <div>
-              <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">
-                {t('projects.agentType', 'Agent type')}
-              </label>
-              <select
-                value={selectedAgentType}
-                onChange={(e) => setSelectedAgentType(e.target.value)}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-accent/50"
-              >
-                {agentTypes.map(a => <option key={a} value={a}>{a}</option>)}
-                {selectedAgentType && !agentTypes.includes(selectedAgentType) && (
-                  <option value={selectedAgentType}>{selectedAgentType}</option>
-                )}
-              </select>
-              {selectedAgentType !== project.agent_type && (
-                <p className="text-[11px] text-amber-500 mt-1">{t('projects.agentTypeChangeHint', 'Changing agent type requires restart. Incompatible providers will be removed.')}</p>
-              )}
-            </div>
             <Input label={t('projects.workDir', 'Working directory')} value={workDir} onChange={(e) => setWorkDir(e.target.value)} placeholder="/path/to/project" />
             <div>
               <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">
@@ -504,18 +473,10 @@ export default function ProjectDetail() {
                 onChange={(e) => setAgentMode(e.target.value)}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-accent/50"
               >
-                {selectedAgentType === 'codex' ? <>
-                  <option value="suggest">suggest</option>
-                  <option value="auto-edit">auto-edit</option>
-                  <option value="full-auto">full-auto</option>
-                  <option value="yolo">Full Access (yolo)</option>
-                </> : <>
-                  <option value="default">default</option>
-                  <option value="acceptEdits">acceptEdits (edit)</option>
-                  <option value="plan">plan</option>
-                  <option value="bypassPermissions">bypassPermissions (yolo)</option>
-                  <option value="dontAsk">dontAsk</option>
-                </>}
+                <option value="suggest">suggest</option>
+                <option value="auto-edit">auto-edit</option>
+                <option value="full-auto">full-auto</option>
+                <option value="yolo">Full Access (yolo)</option>
               </select>
             </div>
           </div>
@@ -556,24 +517,47 @@ export default function ProjectDetail() {
         </Card>
 
         {/* Per-platform allow_from */}
-        {project.platform_configs && project.platform_configs.length > 0 && (
+        {platformAllowFromGroups.length > 0 && (
         <Card>
           <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">{t('projects.platformAccess', 'Platform access control')}</h3>
           <div className="space-y-3 max-w-lg">
-            {project.platform_configs.map(pc => (
-              <Input
-                key={pc.type}
-                label={`${pc.type} — ${t('fields.allowFrom')}`}
-                value={platformAllowFrom[pc.type] ?? pc.allow_from ?? ''}
-                onChange={(e) => setPlatformAllowFrom(prev => ({ ...prev, [pc.type]: e.target.value }))}
-                placeholder='user1,user2 or *'
-              />
+            {platformAllowFromGroups.map(group => (
+              group.editable ? (
+                <div key={group.type} className="space-y-1">
+                  <Input
+                    label={group.count > 1 ? `${group.type} (${group.count}) — ${t('fields.allowFrom')}` : `${group.type} — ${t('fields.allowFrom')}`}
+                    value={platformAllowFrom[group.type] ?? group.initialValue}
+                    onChange={(e) => setPlatformAllowFrom(prev => ({ ...prev, [group.type]: e.target.value }))}
+                    placeholder='user1,user2 or *'
+                  />
+                </div>
+              ) : (
+                <div key={group.type} className="space-y-2 rounded-lg border border-amber-200 dark:border-amber-500/20 bg-amber-50/50 dark:bg-amber-900/10 p-3">
+                  <p className="text-xs text-amber-700 dark:text-amber-300">
+                    {t('projects.platformAccessMultiBotHint', 'Multiple {{platform}} bots use different allow_from lists. Edit them individually in config.toml.', { platform: group.type })}
+                  </p>
+                  <div className="space-y-2">
+                    {group.entries.map(entry => (
+                      <Input
+                        key={`${group.type}-${entry.index}`}
+                        label={`${group.type} #${entry.index} — ${t('fields.allowFrom')}`}
+                        value={entry.allowFrom}
+                        disabled
+                        readOnly
+                      />
+                    ))}
+                  </div>
+                </div>
+              )
             ))}
           </div>
         </Card>
         )}
 
-        <div className="max-w-lg">
+        <div className="max-w-lg space-y-2">
+          {saveError && (
+            <p className="text-xs text-red-600 dark:text-red-400">{saveError}</p>
+          )}
           <Button loading={saving} onClick={handleSaveSettings}>{t('common.save')}</Button>
         </div>
         <Card>
@@ -608,59 +592,15 @@ export default function ProjectDetail() {
 
       {/* Add Platform Modal */}
       <Modal open={showAddPlatform} onClose={() => setShowAddPlatform(false)} title={t('setup.addPlatform', 'Add platform')}>
-        {!addPlatType ? (
-          <div className="space-y-3 py-2">
-            <p className="text-sm text-gray-500 dark:text-gray-400 mb-2">
-              {t('setup.choosePlatform', 'Choose a platform to connect:')}
-            </p>
-            <div className="grid grid-cols-2 gap-2 max-h-80 overflow-y-auto">
-              {PLATFORM_OPTIONS.map(({ key, label, color, qr, abbr }) => (
-                <button
-                  key={key}
-                  onClick={() => setAddPlatType(key)}
-                  className="flex items-center gap-2.5 p-3 rounded-xl border border-gray-200 dark:border-gray-700 hover:border-accent/50 hover:bg-accent/5 transition-all text-left"
-                >
-                  <div className={`w-9 h-9 rounded-lg ${color} flex items-center justify-center shrink-0 font-bold text-xs`}>
-                    {abbr}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-sm font-medium text-gray-900 dark:text-white truncate">{label}</div>
-                    <div className="text-[11px] text-gray-400">
-                      {qr ? t('setup.scanToConnect', 'Scan QR code') : t('setup.manualSetup', 'Manual setup')}
-                    </div>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : isQRPlatform(addPlatType) ? (
-          <PlatformSetupQR
-            platformType={addPlatType as 'feishu' | 'weixin'}
-            projectName={name!}
-            onComplete={() => {
-              setShowAddPlatform(false);
-              setShowRestartModal(true);
-            }}
-            onCancel={() => setAddPlatType('')}
-          />
-        ) : platformMeta[addPlatType] ? (
-          <PlatformManualForm
-            platformType={addPlatType}
-            projectName={name!}
-            onComplete={() => {
-              setShowAddPlatform(false);
-              setShowRestartModal(true);
-            }}
-            onCancel={() => setAddPlatType('')}
-          />
-        ) : (
-          <div className="space-y-4 py-4 text-center">
-            <p className="text-sm text-gray-600 dark:text-gray-400">
-              {t('setup.manualHint', 'For {{platform}}, please configure credentials in config.toml and restart the service.', { platform: PLATFORM_OPTIONS.find(o => o.key === addPlatType)?.label || addPlatType })}
-            </p>
-            <Button variant="secondary" onClick={() => setAddPlatType('')}>{t('common.back')}</Button>
-          </div>
-        )}
+        <PlatformSetupQR
+          projectName={name!}
+          mode="add"
+          onComplete={() => {
+            setShowAddPlatform(false);
+            setShowRestartModal(true);
+          }}
+          onCancel={() => setShowAddPlatform(false)}
+        />
       </Modal>
 
       {/* Restart Required Modal */}

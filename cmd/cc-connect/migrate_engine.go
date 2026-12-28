@@ -199,11 +199,7 @@ func normalizeMigrationSourceVersion(raw string) (string, error) {
 // behavior this build does not implement yet. A config that enables one must
 // fail preflight instead of migrating into silently different behavior.
 // An explicit boolean false is behavior-neutral and passes.
-var migrationGatedAgentOptions = map[string][]string{
-	// Official v1.5.0-beta.x pi gained a persistent RPC transport
-	// (--mode rpc). This build still runs pi one-shot in json mode.
-	"pi": {"rpc"},
-}
+var migrationGatedAgentOptions = map[string][]string{}
 
 // migrationGatedPlatformOptions is the platform-side counterpart of
 // migrationGatedAgentOptions. Currently empty: audit new official releases
@@ -272,23 +268,10 @@ func validateMigrationProjectPlugins(cfg *ccconfig.Config) error {
 	return nil
 }
 
-// migrationEnvConsumingAgents lists the agent types whose factories read the
-// env option table (directly or via core.ParseConfigEnv). devin and tmux do
-// not spawn a CLI with a caller-controlled environment and ignore env, so an
-// env table configured for them must not migrate as if it kept its behavior.
+// migrationEnvConsumingAgents lists the supported agent types whose factories
+// read the env option table (directly or via core.ParseConfigEnv).
 var migrationEnvConsumingAgents = map[string]struct{}{
-	"acp":         {},
-	"antigravity": {},
-	"claudecode":  {},
-	"codex":       {},
-	"copilot":     {},
-	"cursor":      {},
-	"gemini":      {},
-	"iflow":       {},
-	"kimi":        {},
-	"opencode":    {},
-	"pi":          {},
-	"qoder":       {},
+	"codex": {},
 }
 
 // migrationAllowedPlatformOptionTables returns the nested platform-option
@@ -1237,7 +1220,7 @@ func isKnownLegacyDataDirPath(rel string, isDir bool, cfg *ccconfig.Config) bool
 		if len(parts) != 2 || isDir {
 			return false
 		}
-		return strings.HasSuffix(parts[1], ".state.json") || strings.HasSuffix(parts[1], ".opencode-models.json")
+		return strings.HasSuffix(parts[1], ".state.json")
 	case "crons", "timers":
 		if len(parts) == 1 {
 			return isDir
@@ -1257,14 +1240,6 @@ func isKnownLegacyDataDirPath(rel string, isDir bool, cfg *ccconfig.Config) bool
 		}
 		return parts[1] == "cc-connect-system.md" ||
 			strings.HasPrefix(parts[1], "cc-connect-system-") && strings.HasSuffix(parts[1], ".md")
-	case "weixin":
-		if len(parts) <= 3 {
-			return isDir
-		}
-		if len(parts) != 4 || isDir {
-			return false
-		}
-		return parts[3] == "context_tokens.json" || parts[3] == "get_updates.buf"
 	}
 
 	if len(parts) != 1 || isDir {
@@ -1274,20 +1249,10 @@ func isKnownLegacyDataDirPath(rel string, isDir bool, cfg *ccconfig.Config) bool
 	if _, ok := legacyPersistentRootFiles[name]; ok {
 		return true
 	}
-	if isLegacyMatrixStateFile(name) || name == "sessions.json" || strings.HasSuffix(name, ".sessions.json") {
+	if name == "sessions.json" || strings.HasSuffix(name, ".sessions.json") {
 		return true
 	}
 	return false
-}
-
-func isLegacyMatrixStateFile(name string) bool {
-	if strings.HasPrefix(name, "matrix-cross-signing-") && strings.HasSuffix(name, ".json") {
-		return true
-	}
-	if !strings.HasPrefix(name, "matrix-crypto-") {
-		return false
-	}
-	return strings.HasSuffix(name, ".db") || strings.HasSuffix(name, ".db-shm") || strings.HasSuffix(name, ".db-wal") || strings.HasSuffix(name, ".db-journal")
 }
 
 func isLegacyProjectSessionPath(rel string, isDir bool, projectName string) bool {

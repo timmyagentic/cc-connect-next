@@ -211,7 +211,52 @@ func verifiedRegistrationOwner(owner string, info setupBot) string {
 	return owner
 }
 
+// saveWebFeishuSetup persists a Web QR registration. "create" only creates a
+// new Codex project (an existing name is refused, never rebound) and "add"
+// appends another bot to an existing project. Neither path rewrites an
+// existing binding; explicit rebinding remains `feishu bind --platform-index`.
+func saveWebFeishuSetup(req core.FeishuSetupSaveRequest, qrSoleUser string) (*config.FeishuCredentialUpdateResult, error) {
+	mode, err := core.NormalizeFeishuSetupMode(req.Mode)
+	if err != nil {
+		return nil, err
+	}
+	platType := req.PlatformType
+	if platType == "" {
+		platType = "feishu"
+	}
+	project := config.EnsureProjectWithFeishuOptions{
+		ProjectName:  req.ProjectName,
+		PlatformType: platType,
+		QRSoleUserID: qrSoleUser,
+		WorkDir:      req.WorkDir,
+		AgentType:    req.AgentType,
+	}
+	switch mode {
+	case core.FeishuSetupModeAdd:
+		project.AddPlatform = true
+		project.WorkDir = ""
+		project.QRSoleUserID = ""
+	default:
+		project.CreateOnly = true
+		if project.AgentType == "" {
+			project.AgentType = config.StarterAgentType
+		}
+	}
+	return config.ConfigureFeishuProject(project, config.FeishuCredentialUpdateOptions{
+		ProjectName:     req.ProjectName,
+		PlatformType:    platType,
+		AppID:           req.AppID,
+		AppSecret:       req.AppSecret,
+		OwnerOpenID:     req.OwnerOpenID,
+		FailClosedOwner: true,
+		ProtectExisting: true,
+	})
+}
+
 func webQRSoleUser(req core.FeishuSetupSaveRequest, platform string) string {
+	if mode, _ := core.NormalizeFeishuSetupMode(req.Mode); mode != core.FeishuSetupModeCreate {
+		return ""
+	}
 	if req.AgentType != config.StarterAgentType || !config.IsFeishuOwner(req.OwnerOpenID) {
 		return ""
 	}

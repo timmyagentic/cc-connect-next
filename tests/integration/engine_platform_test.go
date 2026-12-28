@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/core"
-	"github.com/timmyagentic/cc-connect-next/tests/mocks"
-	"github.com/timmyagentic/cc-connect-next/tests/mocks/fake"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/cc-connect-next/tests/mocks"
+	"github.com/timmyagentic/cc-connect-next/tests/mocks/fake"
 )
 
 // ---------------------------------------------------------------------------

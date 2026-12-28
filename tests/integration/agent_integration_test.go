@@ -13,11 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/agent/claudecode"
 	"github.com/timmyagentic/cc-connect-next/agent/codex"
-	"github.com/timmyagentic/cc-connect-next/agent/cursor"
-	"github.com/timmyagentic/cc-connect-next/agent/gemini"
-	"github.com/timmyagentic/cc-connect-next/agent/opencode"
 	"github.com/timmyagentic/cc-connect-next/core"
 )
 
@@ -33,34 +29,14 @@ func skipUnlessAgentReady(t *testing.T, agentType string) {
 		t.Skipf("skip %s: binary %q not in PATH", agentType, bin)
 	}
 	switch agentType {
-	case "claudecode":
-		if os.Getenv("ANTHROPIC_API_KEY") == "" {
-			t.Skipf("skip %s: ANTHROPIC_API_KEY not set", agentType)
-		}
 	case "codex":
 		if os.Getenv("OPENAI_API_KEY") == "" {
 			t.Skipf("skip %s: OPENAI_API_KEY not set", agentType)
 		}
-	case "cursor":
-		if os.Getenv("ANTHROPIC_API_KEY") == "" && os.Getenv("CURSOR_API_KEY") == "" {
-			t.Skipf("skip %s: ANTHROPIC_API_KEY or CURSOR_API_KEY not set", agentType)
-		}
-	case "gemini":
-		if os.Getenv("GEMINI_API_KEY") == "" && os.Getenv("GOOGLE_API_KEY") == "" {
-			t.Skipf("skip %s: GEMINI_API_KEY or GOOGLE_API_KEY not set", agentType)
-		}
-	case "opencode":
-		if os.Getenv("OPENAI_API_KEY") == "" && os.Getenv("ANTHROPIC_API_KEY") == "" {
-			t.Skipf("skip %s: OPENAI_API_KEY or ANTHROPIC_API_KEY not set", agentType)
-		}
 	}
 }
 
-var _ = claudecode.New
 var _ = codex.New
-var _ = cursor.New
-var _ = gemini.New
-var _ = opencode.New
 
 // mockPlatform records all messages sent through it for test verification.
 type mockPlatform struct {
@@ -70,15 +46,15 @@ type mockPlatform struct {
 }
 
 type mockMessage struct {
-	Content string
+	Content  string
 	ReplyCtx any
-	Images  []core.ImageAttachment
-	Audio   []core.FileAttachment
+	Images   []core.ImageAttachment
+	Audio    []core.FileAttachment
 }
 
-func (m *mockPlatform) Name() string                          { return "mock" }
-func (m *mockPlatform) Start(h core.MessageHandler) error    { return nil }
-func (m *mockPlatform) Stop() error                           { return nil }
+func (m *mockPlatform) Name() string                      { return "mock" }
+func (m *mockPlatform) Start(h core.MessageHandler) error { return nil }
+func (m *mockPlatform) Stop() error                       { return nil }
 func (m *mockPlatform) Send(ctx context.Context, replyCtx any, content string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -203,20 +179,8 @@ func (p *agentPool) release(agentType, workDir string) {
 
 func findAgentBin(agentType string) (string, error) {
 	switch agentType {
-	case "claudecode":
-		return "claude", nil
 	case "codex":
 		return "codex", nil
-	case "cursor":
-		return "cursor", nil
-	case "gemini":
-		return "gemini", nil
-	case "opencode":
-		return "opencode", nil
-	case "iflow":
-		return "iflow", nil
-	case "qoder":
-		return "qoder", nil
 	default:
 		return "", fmt.Errorf("unsupported agent type: %s", agentType)
 	}
@@ -273,31 +237,6 @@ func waitForMessageContaining(mp *mockPlatform, substr string, timeout time.Dura
 	return "", false
 }
 
-func TestNewSession_ClaudeCode(t *testing.T) {
-	t.Parallel()
-	e, mp, _, cleanup := setupIntegrationEngine(t, "claudecode")
-	defer cleanup()
-
-	msg := &core.Message{
-		SessionKey: sessionKey("user1"),
-		Platform:   "mock",
-		UserID:     "user1",
-		UserName:   "testuser",
-		Content:    "hello, just say hi briefly",
-		ReplyCtx:   "ctx1",
-	}
-
-	e.ReceiveMessage(mp, msg)
-
-	content, ok := waitForMessageContaining(mp, "hi", 30*time.Second)
-	if !ok {
-		t.Fatalf("timeout waiting for response; got messages: %v", mp.getSent())
-	}
-	if len(content) == 0 {
-		t.Fatalf("empty response")
-	}
-}
-
 func TestNewSession_Codex(t *testing.T) {
 	t.Parallel()
 	e, mp, _, cleanup := setupIntegrationEngine(t, "codex")
@@ -322,7 +261,7 @@ func TestNewSession_Codex(t *testing.T) {
 
 func TestListSessions_ShowsActiveSessions(t *testing.T) {
 	t.Parallel()
-	e, mp, _, cleanup := setupIntegrationEngine(t, "claudecode")
+	e, mp, _, cleanup := setupIntegrationEngine(t, "codex")
 	defer cleanup()
 
 	msg := &core.Message{
@@ -359,7 +298,7 @@ func TestListSessions_ShowsActiveSessions(t *testing.T) {
 
 func TestSwitchSession(t *testing.T) {
 	t.Parallel()
-	e, mp, _, cleanup := setupIntegrationEngine(t, "claudecode")
+	e, mp, _, cleanup := setupIntegrationEngine(t, "codex")
 	defer cleanup()
 
 	msg1 := &core.Message{
@@ -404,7 +343,7 @@ func TestSwitchSession(t *testing.T) {
 
 func TestStopCommand(t *testing.T) {
 	t.Parallel()
-	e, mp, _, cleanup := setupIntegrationEngine(t, "claudecode")
+	e, mp, _, cleanup := setupIntegrationEngine(t, "codex")
 	defer cleanup()
 
 	msg := &core.Message{
@@ -436,7 +375,7 @@ func TestStopCommand(t *testing.T) {
 
 func TestEventParsing_ThinkToolUse(t *testing.T) {
 	t.Parallel()
-	e, mp, _, cleanup := setupIntegrationEngine(t, "claudecode")
+	e, mp, _, cleanup := setupIntegrationEngine(t, "codex")
 	defer cleanup()
 
 	msg := &core.Message{
@@ -457,7 +396,7 @@ func TestEventParsing_ThinkToolUse(t *testing.T) {
 
 func TestMarkdownLongTextChunking(t *testing.T) {
 	t.Parallel()
-	e, mp, _, cleanup := setupIntegrationEngine(t, "claudecode")
+	e, mp, _, cleanup := setupIntegrationEngine(t, "codex")
 	defer cleanup()
 
 	longContent := strings.Repeat("# Heading\n\nThis is paragraph number ", 100)
@@ -491,7 +430,7 @@ func TestMarkdownLongTextChunking(t *testing.T) {
 
 func TestPermissionModeSwitch(t *testing.T) {
 	t.Parallel()
-	e, mp, _, cleanup := setupIntegrationEngine(t, "claudecode")
+	e, mp, _, cleanup := setupIntegrationEngine(t, "codex")
 	defer cleanup()
 
 	msg := &core.Message{
@@ -532,14 +471,14 @@ func TestPermissionModeSwitch(t *testing.T) {
 		Platform:   "mock",
 		UserID:     "user1",
 		UserName:   "testuser",
-		Content:    "/mode default",
+		Content:    "/mode suggest",
 		ReplyCtx:   "ctx1",
 	}
 	e.ReceiveMessage(mp, defaultMsg)
 
 	defaultMsgs := mp.getSent()
 	if len(defaultMsgs) == 0 {
-		t.Fatal("no response for /mode default")
+		t.Fatal("no response for /mode suggest")
 	}
 }
 
@@ -568,69 +507,6 @@ func TestAgentCodex(t *testing.T) {
 	t.Logf("codex response: %s", content[:min(100, len(content))])
 }
 
-func TestAgentCursor(t *testing.T) {
-	t.Parallel()
-	e, mp, _, cleanup := setupIntegrationEngine(t, "cursor")
-	defer cleanup()
-
-	msg := &core.Message{
-		SessionKey: sessionKey("user1"),
-		Platform:   "mock",
-		UserID:     "user1",
-		UserName:   "testuser",
-		Content:    "respond with exactly the word 'hello' and nothing else",
-		ReplyCtx:   "ctx1",
-	}
-	e.ReceiveMessage(mp, msg)
-
-	_, ok := waitForMessageContaining(mp, "hello", 30*time.Second)
-	if !ok {
-		t.Fatalf("timeout waiting for response; got: %v", mp.getSent())
-	}
-}
-
-func TestAgentGemini(t *testing.T) {
-	t.Parallel()
-	e, mp, _, cleanup := setupIntegrationEngine(t, "gemini")
-	defer cleanup()
-
-	msg := &core.Message{
-		SessionKey: sessionKey("user1"),
-		Platform:   "mock",
-		UserID:     "user1",
-		UserName:   "testuser",
-		Content:    "say hello world",
-		ReplyCtx:   "ctx1",
-	}
-	e.ReceiveMessage(mp, msg)
-
-	_, ok := waitForMessageContaining(mp, "hello", 30*time.Second)
-	if !ok {
-		t.Fatalf("timeout waiting for response; got: %v", mp.getSent())
-	}
-}
-
-func TestAgentOpencode(t *testing.T) {
-	t.Parallel()
-	e, mp, _, cleanup := setupIntegrationEngine(t, "opencode")
-	defer cleanup()
-
-	msg := &core.Message{
-		SessionKey: sessionKey("user1"),
-		Platform:   "mock",
-		UserID:     "user1",
-		UserName:   "testuser",
-		Content:    "say hello world",
-		ReplyCtx:   "ctx1",
-	}
-	e.ReceiveMessage(mp, msg)
-
-	_, ok := waitForMessageContaining(mp, "hello", 30*time.Second)
-	if !ok {
-		t.Fatalf("timeout waiting for response; got: %v", mp.getSent())
-	}
-}
-
 func min(a, b int) int {
 	if a < b {
 		return a
@@ -638,7 +514,7 @@ func min(a, b int) int {
 	return b
 }
 
-// AgentTestCase holds a named test case that runs against multiple agent types.
+// AgentTestCase holds a named test case that runs against the supported agent.
 type AgentTestCase struct {
 	Name    string
 	Prompt  string
@@ -653,7 +529,7 @@ var sharedTestCases = []AgentTestCase{
 }
 
 func TestSharedCasesAcrossAgents(t *testing.T) {
-	agents := []string{"claudecode", "codex", "cursor", "gemini", "opencode"}
+	agents := []string{"codex"}
 	for _, agentType := range agents {
 		for _, tc := range sharedTestCases {
 			tc := tc // capture range variable
@@ -691,7 +567,7 @@ func TestSharedCasesAcrossAgents(t *testing.T) {
 // cleared (via /history), not that the agent forgets all prior knowledge.
 func TestNewSessionClearsContext(t *testing.T) {
 	t.Parallel()
-	e, mp, _, cleanup := setupIntegrationEngine(t, "claudecode")
+	e, mp, _, cleanup := setupIntegrationEngine(t, "codex")
 	defer cleanup()
 
 	// Tell the agent something specific
@@ -747,7 +623,7 @@ func TestNewSessionClearsContext(t *testing.T) {
 // TestHistoryCommand verifies /history returns conversation history.
 func TestHistoryCommand(t *testing.T) {
 	t.Parallel()
-	e, mp, _, cleanup := setupIntegrationEngine(t, "claudecode")
+	e, mp, _, cleanup := setupIntegrationEngine(t, "codex")
 	defer cleanup()
 
 	// Create some conversation
@@ -799,7 +675,7 @@ func TestHistoryCommand(t *testing.T) {
 // TestLanguageSwitch verifies /lang changes the response language.
 func TestLanguageSwitch(t *testing.T) {
 	t.Parallel()
-	e, mp, _, cleanup := setupIntegrationEngine(t, "claudecode")
+	e, mp, _, cleanup := setupIntegrationEngine(t, "codex")
 	defer cleanup()
 
 	// Set language to Chinese
@@ -843,7 +719,7 @@ func TestLanguageSwitch(t *testing.T) {
 // TestEmptyMessage verifies that empty/whitespace messages are handled gracefully.
 func TestEmptyMessage(t *testing.T) {
 	t.Parallel()
-	e, mp, _, cleanup := setupIntegrationEngine(t, "claudecode")
+	e, mp, _, cleanup := setupIntegrationEngine(t, "codex")
 	defer cleanup()
 
 	// Create a session first with a real message
@@ -880,7 +756,7 @@ func TestEmptyMessage(t *testing.T) {
 // handles image-bearing messages without crash and routes them to the agent.
 func TestImageAttachmentRouting(t *testing.T) {
 	t.Parallel()
-	e, mp, _, cleanup := setupIntegrationEngine(t, "claudecode")
+	e, mp, _, cleanup := setupIntegrationEngine(t, "codex")
 	defer cleanup()
 
 	msg := &core.Message{
@@ -916,7 +792,7 @@ func TestImageAttachmentRouting(t *testing.T) {
 // TestLongTextChunking verifies that very long user input is handled without crash.
 func TestLongTextChunking(t *testing.T) {
 	t.Parallel()
-	e, mp, _, cleanup := setupIntegrationEngine(t, "claudecode")
+	e, mp, _, cleanup := setupIntegrationEngine(t, "codex")
 	defer cleanup()
 
 	// Generate a very long message (>4000 chars)
@@ -949,9 +825,9 @@ func TestLongTextChunking(t *testing.T) {
 func TestConcurrentSessionIsolation(t *testing.T) {
 	// Note: we use different workDirs implicitly by using separate engines.
 	// Each engine has its own agent pool entry.
-	e1, mp1, _, cleanup1 := setupIntegrationEngine(t, "claudecode")
+	e1, mp1, _, cleanup1 := setupIntegrationEngine(t, "codex")
 	defer cleanup1()
-	e2, mp2, _, cleanup2 := setupIntegrationEngine(t, "claudecode")
+	e2, mp2, _, cleanup2 := setupIntegrationEngine(t, "codex")
 	defer cleanup2()
 
 	// Send distinct prompts to each session
@@ -1005,7 +881,7 @@ func (m *mockPlatform) getJoined() string {
 // TestShellCommand tests /shell builtin command execution.
 func TestShellCommand(t *testing.T) {
 	t.Parallel()
-	e, mp, _, cleanup := setupIntegrationEngine(t, "claudecode")
+	e, mp, _, cleanup := setupIntegrationEngine(t, "codex")
 	defer cleanup()
 
 	// Create a session first
@@ -1055,7 +931,7 @@ func TestShellCommand(t *testing.T) {
 // TestProviderSwitch tests that /provider list works (actual switching requires config).
 func TestProviderSwitch(t *testing.T) {
 	t.Parallel()
-	e, mp, _, cleanup := setupIntegrationEngine(t, "claudecode")
+	e, mp, _, cleanup := setupIntegrationEngine(t, "codex")
 	defer cleanup()
 
 	// First create a session

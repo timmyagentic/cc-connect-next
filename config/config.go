@@ -593,12 +593,6 @@ type AutoCompressConfig struct {
 	MinGapMins *int  `toml:"min_gap_mins,omitempty"` // minimum minutes between auto-compress runs (default 30)
 }
 
-// ObserveConfig controls forwarding of native terminal Claude Code sessions to a messaging platform.
-type ObserveConfig struct {
-	Enabled bool   `toml:"enabled"`
-	Channel string `toml:"channel"`
-}
-
 // ReferenceConfig controls local file reference normalization and rendering.
 type ReferenceConfig struct {
 	NormalizeAgents []string `toml:"normalize_agents,omitempty"`
@@ -689,7 +683,6 @@ type ProjectConfig struct {
 	//   thinking_messages = false
 	//   tool_messages = false
 	Display    *DisplayConfig  `toml:"display,omitempty"`
-	Observe    *ObserveConfig  `toml:"observe,omitempty"`
 	References ReferenceConfig `toml:"references,omitempty"`
 	// FilterExternalSessions: when true, /list only shows sessions created by
 	// cc-connect-next, hiding sessions created by direct CLI usage in the same work_dir.
@@ -1571,15 +1564,31 @@ func validateDisplayConfig(prefix string, display *DisplayConfig) error {
 }
 
 var supportedReferenceAgents = map[string]struct{}{
-	"all":        {},
-	"codex":      {},
-	"claudecode": {},
+	"all":   {},
+	"codex": {},
 }
 
 var supportedReferencePlatforms = map[string]struct{}{
 	"all":    {},
 	"feishu": {},
-	"weixin": {},
+}
+
+// Reference scopes that earlier multi-adapter releases accepted. They no longer
+// match any compiled adapter, so they are accepted as inert entries instead of
+// making an otherwise valid Codex + Feishu/Lark config fail to load.
+var legacyReferenceAgents = map[string]struct{}{"claudecode": {}}
+var legacyReferencePlatforms = map[string]struct{}{"weixin": {}}
+
+// IsSupportedAgentType reports whether agentType is compiled and supported by
+// Codex on Lark.
+func IsSupportedAgentType(agentType string) bool {
+	return agentType == StarterAgentType
+}
+
+// IsSupportedPlatformType reports whether platformType is compiled and
+// supported by Codex on Lark.
+func IsSupportedPlatformType(platformType string) bool {
+	return platformType == "feishu" || platformType == "lark"
 }
 
 var supportedReferenceDisplayPaths = map[string]struct{}{
@@ -1610,13 +1619,17 @@ var supportedReferenceEnclosureStyles = map[string]struct{}{
 func validateReferenceConfig(prefix string, rc ReferenceConfig) error {
 	for _, v := range rc.NormalizeAgents {
 		key := strings.ToLower(strings.TrimSpace(v))
-		if _, ok := supportedReferenceAgents[key]; !ok {
+		_, supported := supportedReferenceAgents[key]
+		_, legacy := legacyReferenceAgents[key]
+		if !supported && !legacy {
 			return fmt.Errorf("config: %s.references.normalize_agents has unsupported value %q", prefix, v)
 		}
 	}
 	for _, v := range rc.RenderPlatforms {
 		key := strings.ToLower(strings.TrimSpace(v))
-		if _, ok := supportedReferencePlatforms[key]; !ok {
+		_, supported := supportedReferencePlatforms[key]
+		_, legacy := legacyReferencePlatforms[key]
+		if !supported && !legacy {
 			return fmt.Errorf("config: %s.references.render_platforms has unsupported value %q", prefix, v)
 		}
 	}
@@ -2514,14 +2527,14 @@ type FeishuCredentialUpdateOptions struct {
 
 // EnsureProjectWithFeishuOptions controls project auto-provisioning for Feishu/Lark setup.
 type EnsureProjectWithFeishuOptions struct {
-	ProjectName      string // required
-	PlatformType     string // optional: "feishu" or "lark", default "feishu"
-	SkipProfile      bool   // explicit --no-recommended on a new Codex project
-	CreateOnly       bool   // allow creating a new config file / replacing unused starter; refuse existing project name collision
-	CloneFromProject string // optional source project name to clone agent config from
-	WorkDir          string // optional default work_dir when creating project
-	AgentType        string // optional default agent type when no source project exists, default "codex"
-	QRSoleUserID     string // sole user returned by the app visibility API for a new QR registration
+	ProjectName  string // required
+	PlatformType string // optional: "feishu" or "lark", default "feishu"
+	SkipProfile  bool   // explicit --no-recommended on a new Codex project
+	CreateOnly   bool   // allow creating a new config file / replacing unused starter; refuse existing project name collision
+	AddPlatform  bool   // append a new Feishu/Lark bot to an existing project; never rewrite an existing binding
+	WorkDir      string // optional default work_dir when creating project
+	AgentType    string // optional agent type for a new project; only "codex" is supported
+	QRSoleUserID string // sole user returned by the app visibility API for a new QR registration
 }
 
 // EnsureProjectWithFeishuResult describes whether project provisioning created a new project.
@@ -2529,8 +2542,11 @@ type EnsureProjectWithFeishuResult struct {
 	Created          bool
 	AddedPlatform    bool
 	ProjectIndex     int
-	PlatformAbsIndex int // first feishu/lark platform in project, -1 if absent
+	PlatformAbsIndex int // target feishu/lark platform in project, -1 if absent
 	PlatformType     string
+	// FeishuPlatformIndex is the 1-based position of the target among the
+	// project's feishu/lark platforms, matching FeishuCredentialUpdateOptions.
+	FeishuPlatformIndex int
 }
 
 // FeishuCredentialUpdateResult describes where credentials were written.
@@ -2572,6 +2588,12 @@ func ConfigureFeishuProject(project EnsureProjectWithFeishuOptions, credentials 
 	}
 	if !result.Created {
 		project.QRSoleUserID = ""
+	}
+	if project.AddPlatform {
+		// The bot was appended as a new platform entry. Never let the
+		// credential writer fall back to the project's first binding.
+		credentials.PlatformIndex = result.FeishuPlatformIndex
+		credentials.ProtectExisting = true
 	}
 	saved, err := saveFeishuCredentials(credentials, draft, project.QRSoleUserID)
 	if err == nil {
@@ -2618,9 +2640,14 @@ func prepareFeishuProject(opts EnsureProjectWithFeishuOptions, write func(string
 		if opts.CreateOnly {
 			return nil, fmt.Errorf("project %q already exists", projectName)
 		}
+		if err := requireSupportedProjectAgent(cfg.Projects[i]); err != nil {
+			return nil, err
+		}
 		platformIdx := firstFeishuPlatformIndex(cfg.Projects[i].Platforms)
+		feishuIndex := 1
 		added := false
-		if platformIdx < 0 {
+		if platformIdx < 0 || opts.AddPlatform {
+			feishuIndex = countFeishuPlatforms(cfg.Projects[i].Platforms) + 1
 			lines, hadTrailing := splitConfigLines(raw)
 			spans := buildRawProjectSpans(lines)
 			if i >= len(spans) {
@@ -2646,37 +2673,22 @@ func prepareFeishuProject(opts EnsureProjectWithFeishuOptions, write func(string
 			added = true
 		}
 		return &EnsureProjectWithFeishuResult{
-			Created:          false,
-			AddedPlatform:    added,
-			ProjectIndex:     i,
-			PlatformAbsIndex: platformIdx,
-			PlatformType:     platformType,
+			Created:             false,
+			AddedPlatform:       added,
+			ProjectIndex:        i,
+			PlatformAbsIndex:    platformIdx,
+			PlatformType:        platformType,
+			FeishuPlatformIndex: feishuIndex,
 		}, nil
 	}
 
-	if strings.TrimSpace(opts.AgentType) == "" && opts.CloneFromProject == "" {
-		opts.AgentType = StarterAgentType
+	if opts.AddPlatform {
+		return nil, fmt.Errorf("project %q not found", projectName)
 	}
-	agent := pickAgentTemplateForNewProject(cfg, opts)
-	dir := strings.TrimSpace(opts.WorkDir)
-	if dir == "" {
-		dir, _ = agent.Options["work_dir"].(string)
+	if at := strings.TrimSpace(opts.AgentType); at != "" && !IsSupportedAgentType(at) {
+		return nil, fmt.Errorf("unsupported agent type %q: only %q is supported", at, StarterAgentType)
 	}
-	var block string
-	if agent.Type == StarterAgentType && opts.CloneFromProject == "" {
-		block = codexFeishuProjectTOML(projectName, dir, platformType, opts.SkipProfile, meta)
-	} else {
-		var b strings.Builder
-		fmt.Fprintf(&b, "[[projects]]\nname = %s\n[projects.agent]\ntype = %s\n[projects.agent.options]\n", quoteTomlString(projectName), quoteTomlString(agent.Type))
-		if dir != "" {
-			fmt.Fprintf(&b, "work_dir = %s\n", quoteTomlString(dir))
-		}
-		if mode, ok := agent.Options["mode"].(string); ok && mode != "" {
-			fmt.Fprintf(&b, "mode = %s\n", quoteTomlString(mode))
-		}
-		fmt.Fprintf(&b, "[[projects.platforms]]\ntype = %s\n[projects.platforms.options]\n", quoteTomlString(platformType))
-		block = b.String()
-	}
+	block := codexFeishuProjectTOML(projectName, strings.TrimSpace(opts.WorkDir), platformType, opts.SkipProfile, meta)
 	if err := write(raw + "\n" + block); err != nil {
 		return nil, err
 	}
@@ -2687,12 +2699,33 @@ func prepareFeishuProject(opts EnsureProjectWithFeishuOptions, write func(string
 	// len(cfg.Projects)-1 here panics when onboarding starts from an empty
 	// config.
 	return &EnsureProjectWithFeishuResult{
-		Created:          true,
-		AddedPlatform:    false,
-		ProjectIndex:     len(cfg.Projects),
-		PlatformAbsIndex: 0,
-		PlatformType:     platformType,
+		Created:             true,
+		AddedPlatform:       false,
+		ProjectIndex:        len(cfg.Projects),
+		PlatformAbsIndex:    0,
+		PlatformType:        platformType,
+		FeishuPlatformIndex: 1,
 	}, nil
+}
+
+// requireSupportedProjectAgent refuses to attach Feishu/Lark bindings to a
+// project whose explicit Agent type this build does not provide. The project
+// is left untouched so the operator can migrate it deliberately.
+func requireSupportedProjectAgent(proj ProjectConfig) error {
+	if at := strings.TrimSpace(proj.Agent.Type); at != "" && !IsSupportedAgentType(at) {
+		return fmt.Errorf("project %q uses unsupported agent %q: only %q is supported; no changes were written", proj.Name, at, StarterAgentType)
+	}
+	return nil
+}
+
+func countFeishuPlatforms(platforms []PlatformConfig) int {
+	n := 0
+	for _, p := range platforms {
+		if IsSupportedPlatformType(strings.ToLower(strings.TrimSpace(p.Type))) {
+			n++
+		}
+	}
+	return n
 }
 
 // SaveFeishuPlatformCredentials updates app_id/app_secret for a project's
@@ -2761,6 +2794,9 @@ func saveFeishuCredentials(opts FeishuCredentialUpdateOptions, data []byte, qrSo
 	}
 
 	proj := &cfg.Projects[projectIdx]
+	if err := requireSupportedProjectAgent(*proj); err != nil {
+		return nil, err
+	}
 	candidates := make([]int, 0, len(proj.Platforms))
 	for i := range proj.Platforms {
 		t := strings.ToLower(strings.TrimSpace(proj.Platforms[i].Type))
@@ -2784,6 +2820,11 @@ func saveFeishuCredentials(opts FeishuCredentialUpdateOptions, data []byte, qrSo
 	}
 
 	absIdx := candidates[targetPos]
+	for _, other := range candidates {
+		if other != absIdx && strings.TrimSpace(stringOption(proj.Platforms[other].Options["app_id"])) == strings.TrimSpace(opts.AppID) {
+			return nil, fmt.Errorf("project %q already binds app %q in another feishu/lark platform", opts.ProjectName, strings.TrimSpace(opts.AppID))
+		}
+	}
 	platform := &proj.Platforms[absIdx]
 	oldID := strings.TrimSpace(stringOption(platform.Options["app_id"]))
 	rebound := oldID != strings.TrimSpace(opts.AppID) || (opts.PlatformType != "" && opts.PlatformType != platform.Type)
@@ -2989,419 +3030,6 @@ func firstFeishuPlatformIndex(platforms []PlatformConfig) int {
 	return -1
 }
 
-func firstWeixinPlatformIndex(platforms []PlatformConfig) int {
-	for i := range platforms {
-		t := strings.ToLower(strings.TrimSpace(platforms[i].Type))
-		if t == "weixin" {
-			return i
-		}
-	}
-	return -1
-}
-
-// EnsureProjectWithWeixinOptions controls project auto-provisioning for Weixin (ilink) setup.
-type EnsureProjectWithWeixinOptions struct {
-	ProjectName      string
-	CloneFromProject string
-	WorkDir          string
-	AgentType        string
-}
-
-// EnsureProjectWithWeixinResult describes whether project provisioning created a new project or platform block.
-type EnsureProjectWithWeixinResult struct {
-	Created          bool
-	AddedPlatform    bool
-	ProjectIndex     int
-	PlatformAbsIndex int
-}
-
-// WeixinCredentialUpdateOptions updates token (and optional URLs) for a project's Weixin platform.
-type WeixinCredentialUpdateOptions struct {
-	ProjectName       string
-	PlatformIndex     int // 1-based index among weixin platforms; 0 = first
-	Token             string
-	BaseURL           string // optional; empty = do not change in TOML
-	CDNBaseURL        string // optional; empty = do not change
-	AccountID         string // optional ilink_bot_id → options.account_id
-	ScannedUserID     string // optional ilink_user_id for allow_from merge when SetAllowFromEmpty
-	SetAllowFromEmpty bool
-}
-
-// WeixinCredentialUpdateResult describes where credentials were written.
-type WeixinCredentialUpdateResult struct {
-	ProjectName      string
-	ProjectIndex     int
-	PlatformAbsIndex int
-	AllowFrom        string
-}
-
-// EnsureProjectWithWeixinPlatform ensures the target project exists and has a weixin platform entry.
-func EnsureProjectWithWeixinPlatform(opts EnsureProjectWithWeixinOptions) (*EnsureProjectWithWeixinResult, error) {
-	configMu.Lock()
-	defer configMu.Unlock()
-
-	if ConfigPath == "" {
-		return nil, fmt.Errorf("config path not set")
-	}
-	projectName := strings.TrimSpace(opts.ProjectName)
-	if projectName == "" {
-		return nil, fmt.Errorf("project name is required")
-	}
-
-	data, err := os.ReadFile(ConfigPath)
-	if err != nil {
-		return nil, fmt.Errorf("read config: %w", err)
-	}
-	raw := string(data)
-	cfg := &Config{}
-	if err := toml.Unmarshal(data, cfg); err != nil {
-		return nil, fmt.Errorf("parse config: %w", err)
-	}
-
-	for i := range cfg.Projects {
-		if cfg.Projects[i].Name != projectName {
-			continue
-		}
-		platformIdx := firstWeixinPlatformIndex(cfg.Projects[i].Platforms)
-		added := false
-		if platformIdx < 0 {
-			lines, hadTrailing := splitConfigLines(raw)
-			spans := buildRawProjectSpans(lines)
-			if i >= len(spans) {
-				return nil, fmt.Errorf("project %q located in parsed config but not raw file", projectName)
-			}
-			insertAt := spans[i].end + 1
-			block := make([]string, 0, 7)
-			if insertAt > 0 && strings.TrimSpace(lines[insertAt-1]) != "" {
-				block = append(block, "")
-			}
-			block = append(block, "[[projects.platforms]]")
-			block = append(block, `type = "weixin"`)
-			block = append(block, "")
-			block = append(block, "[projects.platforms.options]")
-			if insertAt < len(lines) && strings.TrimSpace(lines[insertAt]) != "" {
-				block = append(block, "")
-			}
-			lines = insertLines(lines, insertAt, block)
-			if err := writeRawConfig(joinConfigLines(lines, hadTrailing)); err != nil {
-				return nil, err
-			}
-			platformIdx = len(cfg.Projects[i].Platforms)
-			added = true
-		}
-		return &EnsureProjectWithWeixinResult{
-			Created:          false,
-			AddedPlatform:    added,
-			ProjectIndex:     i,
-			PlatformAbsIndex: platformIdx,
-		}, nil
-	}
-
-	proj := ProjectConfig{
-		Name:      projectName,
-		Agent:     pickAgentTemplateForNewProject(cfg, EnsureProjectWithFeishuOptions{CloneFromProject: opts.CloneFromProject, WorkDir: opts.WorkDir, AgentType: opts.AgentType}),
-		Platforms: []PlatformConfig{{Type: "weixin", Options: map[string]any{}}},
-	}
-	if proj.Agent.Type == "" {
-		proj.Agent.Type = "codex"
-	}
-	if proj.Agent.Options == nil {
-		proj.Agent.Options = map[string]any{}
-	}
-	workDir := strings.TrimSpace(opts.WorkDir)
-	if workDir != "" {
-		proj.Agent.Options["work_dir"] = workDir
-	}
-
-	lines, hadTrailing := splitConfigLines(raw)
-	if len(lines) > 0 && strings.TrimSpace(lines[len(lines)-1]) != "" {
-		lines = append(lines, "")
-	}
-	lines = append(lines, "[[projects]]")
-	lines = append(lines, fmt.Sprintf("name = %s", quoteTomlString(proj.Name)))
-	lines = append(lines, "")
-	lines = append(lines, "[projects.agent]")
-	lines = append(lines, fmt.Sprintf("type = %s", quoteTomlString(proj.Agent.Type)))
-	lines = append(lines, "")
-	lines = append(lines, "[projects.agent.options]")
-	if wd, ok := proj.Agent.Options["work_dir"].(string); ok && strings.TrimSpace(wd) != "" {
-		lines = append(lines, fmt.Sprintf("work_dir = %s", quoteTomlString(wd)))
-	}
-	if mode, ok := proj.Agent.Options["mode"].(string); ok && strings.TrimSpace(mode) != "" {
-		lines = append(lines, fmt.Sprintf("mode = %s", quoteTomlString(mode)))
-	}
-	lines = append(lines, "")
-	lines = append(lines, "[[projects.platforms]]")
-	lines = append(lines, `type = "weixin"`)
-	lines = append(lines, "")
-	lines = append(lines, "[projects.platforms.options]")
-	if err := writeRawConfig(joinConfigLines(lines, hadTrailing)); err != nil {
-		return nil, err
-	}
-
-	return &EnsureProjectWithWeixinResult{
-		Created:          true,
-		AddedPlatform:    false,
-		ProjectIndex:     len(cfg.Projects),
-		PlatformAbsIndex: 0,
-	}, nil
-}
-
-// SaveWeixinPlatformCredentials updates token (and optional fields) for a project's Weixin platform.
-func SaveWeixinPlatformCredentials(opts WeixinCredentialUpdateOptions) (*WeixinCredentialUpdateResult, error) {
-	configMu.Lock()
-	defer configMu.Unlock()
-
-	if ConfigPath == "" {
-		return nil, fmt.Errorf("config path not set")
-	}
-	if strings.TrimSpace(opts.ProjectName) == "" {
-		return nil, fmt.Errorf("project name is required")
-	}
-	if strings.TrimSpace(opts.Token) == "" {
-		return nil, fmt.Errorf("token is required")
-	}
-	if opts.PlatformIndex < 0 {
-		return nil, fmt.Errorf("platform index must be >= 0")
-	}
-
-	data, err := os.ReadFile(ConfigPath)
-	if err != nil {
-		return nil, fmt.Errorf("read config: %w", err)
-	}
-	raw := string(data)
-	cfg := &Config{}
-	if err := toml.Unmarshal(data, cfg); err != nil {
-		return nil, fmt.Errorf("parse config: %w", err)
-	}
-
-	projectIdx := -1
-	for i := range cfg.Projects {
-		if cfg.Projects[i].Name == opts.ProjectName {
-			projectIdx = i
-			break
-		}
-	}
-	if projectIdx < 0 {
-		return nil, fmt.Errorf("project %q not found", opts.ProjectName)
-	}
-
-	proj := &cfg.Projects[projectIdx]
-	candidates := make([]int, 0, len(proj.Platforms))
-	for i := range proj.Platforms {
-		t := strings.ToLower(strings.TrimSpace(proj.Platforms[i].Type))
-		if t == "weixin" {
-			candidates = append(candidates, i)
-		}
-	}
-	if len(candidates) == 0 {
-		return nil, fmt.Errorf("project %q has no weixin platform", opts.ProjectName)
-	}
-
-	targetPos := 0
-	if opts.PlatformIndex > 0 {
-		targetPos = opts.PlatformIndex - 1
-	}
-	if targetPos < 0 || targetPos >= len(candidates) {
-		return nil, fmt.Errorf(
-			"platform index %d out of range: project %q has %d weixin platform(s)",
-			opts.PlatformIndex, opts.ProjectName, len(candidates),
-		)
-	}
-
-	absIdx := candidates[targetPos]
-	platform := &proj.Platforms[absIdx]
-	if platform.Options == nil {
-		platform.Options = map[string]any{}
-	}
-
-	token := strings.TrimSpace(opts.Token)
-	platform.Options["token"] = token
-
-	if u := strings.TrimSpace(opts.BaseURL); u != "" {
-		platform.Options["base_url"] = u
-	}
-	if u := strings.TrimSpace(opts.CDNBaseURL); u != "" {
-		platform.Options["cdn_base_url"] = u
-	}
-	if id := strings.TrimSpace(opts.AccountID); id != "" {
-		platform.Options["account_id"] = id
-	}
-
-	allowFrom := strings.TrimSpace(stringOption(platform.Options["allow_from"]))
-	if opts.SetAllowFromEmpty && strings.TrimSpace(opts.ScannedUserID) != "" {
-		allowFrom = mergeAllowFromValue(allowFrom, strings.TrimSpace(opts.ScannedUserID))
-		if allowFrom != "" {
-			platform.Options["allow_from"] = allowFrom
-		}
-	}
-
-	lines, hadTrailing := splitConfigLines(raw)
-	spans := buildRawProjectSpans(lines)
-	if projectIdx >= len(spans) {
-		return nil, fmt.Errorf("project %q located in parsed config but not raw file", opts.ProjectName)
-	}
-	if absIdx >= len(spans[projectIdx].platforms) {
-		return nil, fmt.Errorf("weixin platform located in parsed config but not raw file")
-	}
-
-	reloadSpan := func() rawPlatformSpan {
-		spans = buildRawProjectSpans(lines)
-		return spans[projectIdx].platforms[absIdx]
-	}
-	span := spans[projectIdx].platforms[absIdx]
-
-	if span.optionsStart < 0 {
-		insertAt := span.end + 1
-		block := make([]string, 0, 4)
-		if insertAt > 0 && strings.TrimSpace(lines[insertAt-1]) != "" {
-			block = append(block, "")
-		}
-		block = append(block, "[projects.platforms.options]")
-		if insertAt < len(lines) && strings.TrimSpace(lines[insertAt]) != "" {
-			block = append(block, "")
-		}
-		lines = insertLines(lines, insertAt, block)
-		span = reloadSpan()
-	}
-
-	lines = upsertTomlStringKey(lines, span.optionsStart+1, span.optionsEnd, "token", token)
-	span = reloadSpan()
-
-	if u := strings.TrimSpace(opts.BaseURL); u != "" {
-		lines = upsertTomlStringKey(lines, span.optionsStart+1, span.optionsEnd, "base_url", u)
-		span = reloadSpan()
-	}
-	if u := strings.TrimSpace(opts.CDNBaseURL); u != "" {
-		lines = upsertTomlStringKey(lines, span.optionsStart+1, span.optionsEnd, "cdn_base_url", u)
-		span = reloadSpan()
-	}
-	if id := strings.TrimSpace(opts.AccountID); id != "" {
-		lines = upsertTomlStringKey(lines, span.optionsStart+1, span.optionsEnd, "account_id", id)
-		span = reloadSpan()
-	}
-	if opts.SetAllowFromEmpty && strings.TrimSpace(opts.ScannedUserID) != "" {
-		lines = upsertTomlStringKey(lines, span.optionsStart+1, span.optionsEnd, "allow_from", allowFrom)
-		span = reloadSpan()
-	}
-
-	if err := writeRawConfig(joinConfigLines(lines, hadTrailing)); err != nil {
-		return nil, err
-	}
-
-	return &WeixinCredentialUpdateResult{
-		ProjectName:      opts.ProjectName,
-		ProjectIndex:     projectIdx,
-		PlatformAbsIndex: absIdx,
-		AllowFrom:        allowFrom,
-	}, nil
-}
-
-func pickAgentTemplateForNewProject(cfg *Config, opts EnsureProjectWithFeishuOptions) AgentConfig {
-	cloneName := strings.TrimSpace(opts.CloneFromProject)
-	if cloneName != "" {
-		for i := range cfg.Projects {
-			if cfg.Projects[i].Name == cloneName {
-				return cloneAgentConfig(cfg.Projects[i].Agent)
-			}
-		}
-	}
-	if agentType := strings.TrimSpace(opts.AgentType); agentType != "" {
-		realType, preset, _ := strings.Cut(agentType, ":")
-		agentOpts := map[string]any{}
-		if realType == "acp" && preset != "" {
-			agentOpts["command"] = preset
-			agentOpts["display_name"] = preset
-		}
-		return AgentConfig{
-			Type:    realType,
-			Options: agentOpts,
-		}
-	}
-	if len(cfg.Projects) > 0 {
-		return cloneAgentConfig(cfg.Projects[0].Agent)
-	}
-	return AgentConfig{
-		Type:    "codex",
-		Options: map[string]any{},
-	}
-}
-
-func cloneAgentConfig(in AgentConfig) AgentConfig {
-	out := AgentConfig{
-		Type:           in.Type,
-		Options:        cloneAnyMap(in.Options),
-		AnswerProfiles: cloneAnswerProfiles(in.AnswerProfiles),
-	}
-	if len(in.Providers) > 0 {
-		out.Providers = make([]ProviderConfig, len(in.Providers))
-		for i := range in.Providers {
-			p := ProviderConfig{
-				Name:        in.Providers[i].Name,
-				APIKey:      in.Providers[i].APIKey,
-				BaseURL:     in.Providers[i].BaseURL,
-				Model:       in.Providers[i].Model,
-				Models:      append([]ProviderModelConfig(nil), in.Providers[i].Models...),
-				Thinking:    in.Providers[i].Thinking,
-				Env:         cloneStringMap(in.Providers[i].Env),
-				Endpoints:   cloneStringMap(in.Providers[i].Endpoints),
-				AgentModels: cloneStringMap(in.Providers[i].AgentModels),
-			}
-			if len(in.Providers[i].AgentModelLists) > 0 {
-				p.AgentModelLists = make(map[string][]ProviderModelConfig, len(in.Providers[i].AgentModelLists))
-				for k, v := range in.Providers[i].AgentModelLists {
-					p.AgentModelLists[k] = append([]ProviderModelConfig(nil), v...)
-				}
-			}
-			if in.Providers[i].Codex != nil {
-				p.Codex = &CodexProviderConfig{
-					EnvKey:      in.Providers[i].Codex.EnvKey,
-					WireAPI:     in.Providers[i].Codex.WireAPI,
-					HTTPHeaders: cloneStringMap(in.Providers[i].Codex.HTTPHeaders),
-				}
-			}
-			out.Providers[i] = p
-		}
-	}
-	return out
-}
-
-func cloneAnswerProfiles(in AnswerProfilesConfig) AnswerProfilesConfig {
-	clone := func(profile *AnswerProfileConfig) *AnswerProfileConfig {
-		if profile == nil {
-			return nil
-		}
-		copy := *profile
-		return &copy
-	}
-	return AnswerProfilesConfig{
-		Fast:    clone(in.Fast),
-		Quality: clone(in.Quality),
-	}
-}
-
-func cloneAnyMap(in map[string]any) map[string]any {
-	if in == nil {
-		return map[string]any{}
-	}
-	out := make(map[string]any, len(in))
-	for k, v := range in {
-		out[k] = v
-	}
-	return out
-}
-
-func cloneStringMap(in map[string]string) map[string]string {
-	if in == nil {
-		return nil
-	}
-	out := make(map[string]string, len(in))
-	for k, v := range in {
-		out[k] = v
-	}
-	return out
-}
-
 // patchProjectAgentOption does a surgical text-level update of a single key
 // under [projects.agent.options] for the given project. It preserves all
 // comments, unknown fields, and formatting in the config file.
@@ -3451,7 +3079,7 @@ func patchProjectAgentOption(projectName, key, value string) error {
 				}
 				insertAt = ln + 1
 			}
-			block := []string{"", "[projects.agent]", "type = \"claudecode\"", "", "[projects.agent.options]"}
+			block := []string{"", "[projects.agent]", "type = \"codex\"", "", "[projects.agent.options]"}
 			lines = insertLines(lines, insertAt, block)
 		} else {
 			block := []string{"", "[projects.agent.options]"}
@@ -3915,6 +3543,12 @@ func SaveProjectSettings(projectName string, update ProjectSettingsUpdate) error
 			continue
 		}
 		proj := &cfg.Projects[i]
+		if update.AgentType != nil && *update.AgentType != proj.Agent.Type && !IsSupportedAgentType(*update.AgentType) {
+			return fmt.Errorf("unsupported agent type %q: only %q is supported", *update.AgentType, StarterAgentType)
+		}
+		if err := checkPlatformAllowFromUpdate(projectName, proj.Platforms, update.PlatformAllowFrom); err != nil {
+			return err
+		}
 		if update.AgentType != nil && *update.AgentType != proj.Agent.Type {
 			newType := *update.AgentType
 			proj.Agent.Type = newType
@@ -4023,6 +3657,26 @@ func SaveProjectSettings(projectName string, update ProjectSettingsUpdate) error
 		return saveConfig(cfg)
 	}
 	return fmt.Errorf("project %q not found", projectName)
+}
+
+// checkPlatformAllowFromUpdate rejects a type-keyed allow_from update that
+// would silently overwrite several bots of the same type whose current access
+// lists differ. Several bots sharing an identical list may still be updated.
+func checkPlatformAllowFromUpdate(projectName string, platforms []PlatformConfig, update map[string]string) error {
+	for key := range update {
+		var current []string
+		for _, p := range platforms {
+			if strings.EqualFold(strings.TrimSpace(p.Type), strings.TrimSpace(key)) {
+				current = append(current, strings.TrimSpace(stringOption(p.Options["allow_from"])))
+			}
+		}
+		for _, v := range current {
+			if v != current[0] {
+				return fmt.Errorf("project %q has several %s bots with different allow_from lists; edit them individually in config.toml", projectName, strings.TrimSpace(key))
+			}
+		}
+	}
+	return nil
 }
 
 // GetProjectConfigDetails returns persisted project fields from the config file for the management API.
@@ -4135,9 +3789,11 @@ func RemoveProject(projectName string) error {
 	return saveConfig(cfg)
 }
 
-// AddPlatformToProject appends a platform config to a project.
-// If the project doesn't exist, it is created using agentType and workDir when provided,
-// otherwise agent config is cloned from the first existing project when present.
+// AddPlatformToProject appends a Feishu/Lark platform config to a project.
+// If the project doesn't exist, a Codex project is created with workDir.
+// Unsupported platform or Agent types are rejected rather than rewritten, an
+// existing binding is never replaced, and a bot without an explicit allow_from
+// is written with the fail-closed owner placeholder.
 func AddPlatformToProject(projectName string, platform PlatformConfig, workDir, agentType string) error {
 	configMu.Lock()
 	defer configMu.Unlock()
@@ -4153,51 +3809,47 @@ func AddPlatformToProject(projectName string, platform PlatformConfig, workDir, 
 	if err != nil {
 		return fmt.Errorf("parse config: %w", err)
 	}
-	if platform.Options == nil {
-		platform.Options = map[string]any{}
+	if !IsSupportedPlatformType(platform.Type) {
+		return fmt.Errorf("unsupported platform type %q: only feishu and lark are supported", platform.Type)
 	}
+	at := strings.TrimSpace(agentType)
+	if at != "" && !IsSupportedAgentType(at) {
+		return fmt.Errorf("unsupported agent type %q: only %q is supported", at, StarterAgentType)
+	}
+	options := maps.Clone(platform.Options)
+	if options == nil {
+		options = map[string]any{}
+	}
+	if strings.TrimSpace(stringOption(options["allow_from"])) == "" {
+		options["allow_from"] = PlaceholderFeishuAllowFrom
+	}
+	platform.Options = options
 	for i := range cfg.Projects {
-		if cfg.Projects[i].Name == projectName {
-			cfg.Projects[i].Platforms = append(cfg.Projects[i].Platforms, platform)
-			return saveConfig(cfg)
+		if cfg.Projects[i].Name != projectName {
+			continue
 		}
+		if err := requireSupportedProjectAgent(cfg.Projects[i]); err != nil {
+			return err
+		}
+		if appID := strings.TrimSpace(stringOption(options["app_id"])); appID != "" {
+			for _, existing := range cfg.Projects[i].Platforms {
+				if IsSupportedPlatformType(existing.Type) && strings.TrimSpace(stringOption(existing.Options["app_id"])) == appID {
+					return fmt.Errorf("project %q already binds app %q", projectName, appID)
+				}
+			}
+		}
+		cfg.Projects[i].Platforms = append(cfg.Projects[i].Platforms, platform)
+		return saveConfig(cfg)
 	}
 	// The manual Web API also creates projects. Keep explicitly supplied
 	// platform options, including false and empty values.
-	at := strings.TrimSpace(agentType)
-	if (platform.Type == "feishu" || platform.Type == "lark") && (at == "" || at == StarterAgentType) {
-		var fresh Config
-		if _, err := toml.Decode(codexFeishuProjectTOML(projectName, workDir, platform.Type, false, meta), &fresh); err != nil {
-			return err
-		}
-		proj := fresh.Projects[0]
-		opts := proj.Platforms[0].Options
-		maps.Copy(opts, platform.Options)
-		if strings.TrimSpace(stringOption(opts["allow_from"])) == "" {
-			opts["allow_from"] = PlaceholderFeishuAllowFrom
-		}
-		cfg.Projects = append(cfg.Projects, proj)
-		return saveConfig(cfg)
+	var fresh Config
+	if _, err := toml.Decode(codexFeishuProjectTOML(projectName, workDir, platform.Type, false, meta), &fresh); err != nil {
+		return err
 	}
-	agentCfg := AgentConfig{Type: "codex", Options: map[string]any{}}
-	if at != "" {
-		agentCfg.Type = at
-	}
-	if len(cfg.Projects) > 0 && at == "" {
-		agentCfg = cloneAgentConfig(cfg.Projects[0].Agent)
-	}
-	wd := strings.TrimSpace(workDir)
-	if wd != "" {
-		if agentCfg.Options == nil {
-			agentCfg.Options = map[string]any{}
-		}
-		agentCfg.Options["work_dir"] = wd
-	}
-	cfg.Projects = append(cfg.Projects, ProjectConfig{
-		Name:      projectName,
-		Agent:     agentCfg,
-		Platforms: []PlatformConfig{platform},
-	})
+	proj := fresh.Projects[0]
+	maps.Copy(proj.Platforms[0].Options, options)
+	cfg.Projects = append(cfg.Projects, proj)
 	return saveConfig(cfg)
 }
 

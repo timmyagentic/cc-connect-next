@@ -110,8 +110,8 @@ func TestConfigValidate(t *testing.T) {
 					func() ProjectConfig {
 						p := validProject("demo")
 						p.References = ReferenceConfig{
-							NormalizeAgents: []string{"codex", "claudecode"},
-							RenderPlatforms: []string{"feishu", "weixin"},
+							NormalizeAgents: []string{"codex"},
+							RenderPlatforms: []string{"feishu"},
 							DisplayPath:     "dirname_basename",
 							MarkerStyle:     "emoji",
 							EnclosureStyle:  "code",
@@ -2539,24 +2539,6 @@ app_token = "xapp-token"
 bot_token = "xoxb-token"
 `
 
-const weixinConfigFixture = `
-[[projects]]
-name = "alpha"
-
-[projects.agent]
-type = "codex"
-
-[projects.agent.options]
-work_dir = "/tmp/alpha"
-
-[[projects.platforms]]
-type = "weixin"
-
-[projects.platforms.options]
-token = "old_weixin_token"
-base_url = "https://ilink.example"
-`
-
 const preserveFormatFixture = `# top comment should stay
 custom_top = "keep_me"
 
@@ -2732,299 +2714,6 @@ func TestValidateUsersConfig(t *testing.T) {
 	}
 }
 
-// --- cloneStringMap tests ---
-
-func TestCloneStringMap(t *testing.T) {
-	// nil map
-	if got := cloneStringMap(nil); got != nil {
-		t.Errorf("cloneStringMap(nil) = %v, want nil", got)
-	}
-
-	// empty map
-	empty := cloneStringMap(map[string]string{})
-	if got := cloneStringMap(empty); got == nil || len(got) != 0 {
-		t.Errorf("cloneStringMap(empty) = %v, want empty non-nil map", got)
-	}
-
-	// populated map
-	orig := map[string]string{"key1": "val1", "key2": "val2"}
-	cloned := cloneStringMap(orig)
-	if len(cloned) != len(orig) {
-		t.Errorf("length mismatch: got %d, want %d", len(cloned), len(orig))
-	}
-	for k, v := range orig {
-		if cloned[k] != v {
-			t.Errorf("cloneStringMap[%q] = %q, want %q", k, cloned[k], v)
-		}
-	}
-	// verify it's a deep copy
-	delete(cloned, "key1")
-	if _, ok := orig["key1"]; !ok {
-		t.Error("cloneStringMap returned same map reference, not a copy")
-	}
-}
-
-// --- pickAgentTemplateForNewProject tests ---
-
-func TestPickAgentTemplateForNewProject(t *testing.T) {
-	baseProj := ProjectConfig{
-		Name: "base",
-		Agent: AgentConfig{
-			Type:    "claudecode",
-			Options: map[string]any{"mode": "yolo"},
-			Providers: []ProviderConfig{{
-				Name:   "openai",
-				APIKey: "sk-test",
-				Model:  "gpt-4",
-			}},
-		},
-		Platforms: []PlatformConfig{{Type: "telegram", Options: map[string]any{"token": "x"}}},
-	}
-
-	t.Run("clone from existing project", func(t *testing.T) {
-		cfg := &Config{Projects: []ProjectConfig{baseProj}}
-		opts := EnsureProjectWithFeishuOptions{CloneFromProject: "base"}
-		got := pickAgentTemplateForNewProject(cfg, opts)
-		if got.Type != "claudecode" {
-			t.Errorf("Type = %q, want claudecode", got.Type)
-		}
-		if len(got.Providers) != 1 || got.Providers[0].APIKey != "sk-test" {
-			t.Errorf("Providers not cloned correctly")
-		}
-	})
-
-	t.Run("no clone but has projects", func(t *testing.T) {
-		cfg := &Config{Projects: []ProjectConfig{baseProj}}
-		opts := EnsureProjectWithFeishuOptions{}
-		got := pickAgentTemplateForNewProject(cfg, opts)
-		if got.Type != "claudecode" {
-			t.Errorf("Type = %q, want claudecode", got.Type)
-		}
-	})
-
-	t.Run("no projects uses default codex", func(t *testing.T) {
-		cfg := &Config{Projects: []ProjectConfig{}}
-		opts := EnsureProjectWithFeishuOptions{}
-		got := pickAgentTemplateForNewProject(cfg, opts)
-		if got.Type != "codex" {
-			t.Errorf("Type = %q, want codex", got.Type)
-		}
-		if got.Options == nil {
-			t.Error("Options should not be nil")
-		}
-	})
-
-	t.Run("no projects with explicit agent type", func(t *testing.T) {
-		cfg := &Config{Projects: []ProjectConfig{}}
-		opts := EnsureProjectWithFeishuOptions{AgentType: "gemini"}
-		got := pickAgentTemplateForNewProject(cfg, opts)
-		if got.Type != "gemini" {
-			t.Errorf("Type = %q, want gemini", got.Type)
-		}
-	})
-
-	t.Run("explicit agent type overrides clone from first project", func(t *testing.T) {
-		cfg := &Config{Projects: []ProjectConfig{baseProj}}
-		opts := EnsureProjectWithFeishuOptions{AgentType: "cursor"}
-		got := pickAgentTemplateForNewProject(cfg, opts)
-		if got.Type != "cursor" {
-			t.Errorf("Type = %q, want cursor (explicit AgentType should take priority over cloning first project)", got.Type)
-		}
-	})
-}
-
-// --- cloneAgentConfig tests ---
-
-func TestCloneAgentConfig(t *testing.T) {
-	t.Run("without providers", func(t *testing.T) {
-		in := AgentConfig{
-			Type:    "codex",
-			Options: map[string]any{"mode": "default"},
-		}
-		got := cloneAgentConfig(in)
-		if got.Type != "codex" {
-			t.Errorf("Type = %q, want codex", got.Type)
-		}
-		if got.Options["mode"] != "default" {
-			t.Errorf("Options not cloned")
-		}
-		if len(got.Providers) != 0 {
-			t.Errorf("Providers length = %d, want 0", len(got.Providers))
-		}
-	})
-
-	t.Run("with providers", func(t *testing.T) {
-		in := AgentConfig{
-			Type:    "claudecode",
-			Options: map[string]any{"work_dir": "/tmp/test"},
-			Providers: []ProviderConfig{
-				{
-					Name:     "openai",
-					APIKey:   "sk-test",
-					BaseURL:  "https://api.openai.com",
-					Model:    "gpt-4",
-					Thinking: "on",
-					Env:      map[string]string{"DEBUG": "1"},
-				},
-			},
-		}
-		got := cloneAgentConfig(in)
-		if len(got.Providers) != 1 {
-			t.Fatalf("Providers length = %d, want 1", len(got.Providers))
-		}
-		p := got.Providers[0]
-		if p.Name != "openai" || p.APIKey != "sk-test" || p.BaseURL != "https://api.openai.com" || p.Model != "gpt-4" {
-			t.Errorf("Provider fields not cloned correctly: %+v", p)
-		}
-		if p.Env["DEBUG"] != "1" {
-			t.Errorf("Provider Env not cloned correctly")
-		}
-		// Verify deep copy of Options
-		got.Options["mode"] = "changed"
-		if in.Options["mode"] == "changed" {
-			t.Error("Options is same reference, not a deep copy")
-		}
-		// Verify deep copy of Provider Env
-		delete(got.Providers[0].Env, "DEBUG")
-		if in.Providers[0].Env["DEBUG"] == "" {
-			t.Error("Provider Env is same reference, not a deep copy")
-		}
-	})
-}
-
-func TestEnsureProjectWithWeixinPlatform_CreatesMissingProject(t *testing.T) {
-	configPath := writeConfigFixture(t, feishuConfigFixture)
-	patchConfigPath(t, configPath)
-
-	result, err := EnsureProjectWithWeixinPlatform(EnsureProjectWithWeixinOptions{
-		ProjectName: "gamma",
-		WorkDir:     "/tmp/gamma",
-	})
-	if err != nil {
-		t.Fatalf("EnsureProjectWithWeixinPlatform returned error: %v", err)
-	}
-	if !result.Created {
-		t.Fatal("result.Created = false, want true")
-	}
-	if result.AddedPlatform {
-		t.Fatal("result.AddedPlatform = true, want false")
-	}
-
-	cfg := readConfigFixture(t, configPath)
-	if len(cfg.Projects) != 2 {
-		t.Fatalf("len(cfg.Projects) = %d, want 2", len(cfg.Projects))
-	}
-	proj := cfg.Projects[1]
-	if proj.Name != "gamma" {
-		t.Fatalf("proj.Name = %q, want %q", proj.Name, "gamma")
-	}
-	if len(proj.Platforms) != 1 {
-		t.Fatalf("len(proj.Platforms) = %d, want 1", len(proj.Platforms))
-	}
-	if proj.Platforms[0].Type != "weixin" {
-		t.Fatalf("platform type = %q, want weixin", proj.Platforms[0].Type)
-	}
-}
-
-func TestEnsureProjectWithWeixinPlatform_AddsPlatformWhenMissing(t *testing.T) {
-	configPath := writeConfigFixture(t, projectWithoutFeishuFixture)
-	patchConfigPath(t, configPath)
-
-	result, err := EnsureProjectWithWeixinPlatform(EnsureProjectWithWeixinOptions{
-		ProjectName: "beta",
-	})
-	if err != nil {
-		t.Fatalf("EnsureProjectWithWeixinPlatform returned error: %v", err)
-	}
-	if result.Created {
-		t.Fatal("result.Created = true, want false")
-	}
-	if !result.AddedPlatform {
-		t.Fatal("result.AddedPlatform = false, want true")
-	}
-
-	cfg := readConfigFixture(t, configPath)
-	proj := cfg.Projects[0]
-	if len(proj.Platforms) != 2 {
-		t.Fatalf("len(proj.Platforms) = %d, want 2", len(proj.Platforms))
-	}
-	if proj.Platforms[1].Type != "weixin" {
-		t.Fatalf("platform type = %q, want weixin", proj.Platforms[1].Type)
-	}
-}
-
-func TestSaveWeixinPlatformCredentials_UpdateToken(t *testing.T) {
-	configPath := writeConfigFixture(t, weixinConfigFixture)
-	patchConfigPath(t, configPath)
-
-	_, err := SaveWeixinPlatformCredentials(WeixinCredentialUpdateOptions{
-		ProjectName: "alpha",
-		Token:       "new_weixin_token",
-		BaseURL:     "https://ilinkai.weixin.qq.com",
-	})
-	if err != nil {
-		t.Fatalf("SaveWeixinPlatformCredentials returned error: %v", err)
-	}
-
-	cfg := readConfigFixture(t, configPath)
-	tok, _ := cfg.Projects[0].Platforms[0].Options["token"].(string)
-	if tok != "new_weixin_token" {
-		t.Fatalf("token = %q, want new_weixin_token", tok)
-	}
-	bu, _ := cfg.Projects[0].Platforms[0].Options["base_url"].(string)
-	if bu != "https://ilinkai.weixin.qq.com" {
-		t.Fatalf("base_url = %q", bu)
-	}
-}
-
-func TestSaveWeixinPlatformCredentials_AppendsScannedUserToAllowFrom(t *testing.T) {
-	configPath := writeConfigFixture(t, strings.Replace(weixinConfigFixture, `base_url = "https://ilink.example"`, "base_url = \"https://ilink.example\"\nallow_from = \"wx_user_1\"", 1))
-	patchConfigPath(t, configPath)
-
-	result, err := SaveWeixinPlatformCredentials(WeixinCredentialUpdateOptions{
-		ProjectName:       "alpha",
-		Token:             "new_weixin_token",
-		ScannedUserID:     "wx_user_2",
-		SetAllowFromEmpty: true,
-	})
-	if err != nil {
-		t.Fatalf("SaveWeixinPlatformCredentials returned error: %v", err)
-	}
-
-	if result.AllowFrom != "wx_user_1,wx_user_2" {
-		t.Fatalf("result.AllowFrom = %q, want %q", result.AllowFrom, "wx_user_1,wx_user_2")
-	}
-
-	cfg := readConfigFixture(t, configPath)
-	if got := stringMapValue(cfg.Projects[0].Platforms[0].Options, "allow_from"); got != "wx_user_1,wx_user_2" {
-		t.Fatalf("allow_from = %q, want %q", got, "wx_user_1,wx_user_2")
-	}
-}
-
-func TestSaveWeixinPlatformCredentials_LeavesWildcardAllowFromUnchanged(t *testing.T) {
-	configPath := writeConfigFixture(t, strings.Replace(weixinConfigFixture, `base_url = "https://ilink.example"`, "base_url = \"https://ilink.example\"\nallow_from = \"*\"", 1))
-	patchConfigPath(t, configPath)
-
-	result, err := SaveWeixinPlatformCredentials(WeixinCredentialUpdateOptions{
-		ProjectName:       "alpha",
-		Token:             "new_weixin_token",
-		ScannedUserID:     "wx_user_2",
-		SetAllowFromEmpty: true,
-	})
-	if err != nil {
-		t.Fatalf("SaveWeixinPlatformCredentials returned error: %v", err)
-	}
-
-	if result.AllowFrom != "*" {
-		t.Fatalf("result.AllowFrom = %q, want %q", result.AllowFrom, "*")
-	}
-
-	cfg := readConfigFixture(t, configPath)
-	if got := stringMapValue(cfg.Projects[0].Platforms[0].Options, "allow_from"); got != "*" {
-		t.Fatalf("allow_from = %q, want %q", got, "*")
-	}
-}
-
 func TestSaveProjectSettings_ExtraFields(t *testing.T) {
 	configPath := writeConfigFixture(t, feishuConfigFixture)
 	patchConfigPath(t, configPath)
@@ -3087,7 +2776,7 @@ func TestAddPlatformToProject_NewProjectWithAgentTypeAndWorkDir(t *testing.T) {
 	configPath := writeConfigFixture(t, feishuConfigFixture)
 	patchConfigPath(t, configPath)
 
-	err := AddPlatformToProject("sigma", PlatformConfig{Type: "slack", Options: map[string]any{"token": "x"}}, "/sigma", "gemini")
+	err := AddPlatformToProject("sigma", PlatformConfig{Type: "lark", Options: map[string]any{"app_id": "cli_sigma", "app_secret": "sec_sigma"}}, "/sigma", "codex")
 	if err != nil {
 		t.Fatalf("AddPlatformToProject: %v", err)
 	}
@@ -3099,32 +2788,38 @@ func TestAddPlatformToProject_NewProjectWithAgentTypeAndWorkDir(t *testing.T) {
 	if proj.Name != "sigma" {
 		t.Fatalf("name = %q", proj.Name)
 	}
-	if proj.Agent.Type != "gemini" {
-		t.Fatalf("agent type = %q, want gemini", proj.Agent.Type)
+	if proj.Agent.Type != "codex" {
+		t.Fatalf("agent type = %q, want codex", proj.Agent.Type)
 	}
 	if stringMapValue(proj.Agent.Options, "work_dir") != "/sigma" {
 		t.Fatalf("work_dir = %q", stringMapValue(proj.Agent.Options, "work_dir"))
 	}
-	if len(proj.Platforms) != 1 || proj.Platforms[0].Type != "slack" {
+	if len(proj.Platforms) != 1 || proj.Platforms[0].Type != "lark" {
 		t.Fatalf("platforms = %#v", proj.Platforms)
+	}
+	if err := AddPlatformToProject("bad-plat", PlatformConfig{Type: "slack", Options: map[string]any{"token": "x"}}, "/bad", "codex"); err == nil {
+		t.Fatal("AddPlatformToProject(slack) succeeded, want error")
+	}
+	if err := AddPlatformToProject("bad-agent", PlatformConfig{Type: "feishu", Options: map[string]any{"app_id": "cli_x", "app_secret": "sec_x"}}, "/bad", "gemini"); err == nil {
+		t.Fatal("AddPlatformToProject(gemini) succeeded, want error")
 	}
 }
 
-func TestAddPlatformToProject_NewProjectClonesAgentWhenAgentTypeEmpty(t *testing.T) {
+func TestAddPlatformToProject_NewProjectDefaultsToCodexWhenAgentTypeEmpty(t *testing.T) {
 	configPath := writeConfigFixture(t, feishuConfigFixture)
 	patchConfigPath(t, configPath)
 
-	err := AddPlatformToProject("tau", PlatformConfig{Type: "slack", Options: map[string]any{"token": "x"}}, "", "")
+	err := AddPlatformToProject("tau", PlatformConfig{Type: "feishu", Options: map[string]any{"app_id": "cli_tau", "app_secret": "sec_tau"}}, "/tmp/tau", "")
 	if err != nil {
 		t.Fatalf("AddPlatformToProject: %v", err)
 	}
 	cfg := readConfigFixture(t, configPath)
 	proj := cfg.Projects[len(cfg.Projects)-1]
 	if proj.Agent.Type != "codex" {
-		t.Fatalf("agent type = %q, want codex (cloned)", proj.Agent.Type)
+		t.Fatalf("agent type = %q, want codex", proj.Agent.Type)
 	}
-	if stringMapValue(proj.Agent.Options, "work_dir") != "/tmp/alpha" {
-		t.Fatalf("cloned work_dir = %q, want /tmp/alpha", stringMapValue(proj.Agent.Options, "work_dir"))
+	if stringMapValue(proj.Agent.Options, "work_dir") != "/tmp/tau" {
+		t.Fatalf("work_dir = %q, want /tmp/tau", stringMapValue(proj.Agent.Options, "work_dir"))
 	}
 }
 

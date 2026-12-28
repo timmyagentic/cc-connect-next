@@ -44,6 +44,7 @@
     "injectSender": "발신자 삽입",
     "injectSenderHint": "에이전트에게 전송되는 메시지에 발신자 정보를 앞에 추가합니다",
     "platformAccess": "플랫폼 접근 제어",
+    "platformAccessMultiBotHint": "여러 {{platform}} 봇이 서로 다른 allow_from 목록을 사용합니다. config.toml에서 개별적으로 편집하세요.",
     "deleteTitle": "프로젝트 삭제",
     "deleteConfirm": "프로젝트 \"{{name}}\"을(를) 정말 삭제하시겠습니까? 설정 파일에서 제거됩니다.",
     "dangerZone": "위험 구역",

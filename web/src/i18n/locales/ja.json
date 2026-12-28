@@ -44,6 +44,7 @@
     "injectSender": "送信者の注入",
     "injectSenderHint": "エージェントに送信するメッセージの前に送信者の身元情報を付加",
     "platformAccess": "プラットフォームのアクセス制御",
+    "platformAccessMultiBotHint": "複数の {{platform}} Bot で異なる allow_from リストが設定されています。config.toml で個別に編集してください。",
     "deleteTitle": "プロジェクトを削除",
     "deleteConfirm": "プロジェクト「{{name}}」を削除してもよろしいですか？設定ファイルから削除されます。",
     "dangerZone": "危険ゾーン",
