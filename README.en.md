@@ -1,4 +1,4 @@
-<h1 align="center"><a href="https://cc-connect-next.timmyagentic.si/?lang=en">Codex on Lark</a></h1>
+<h1 align="center"><a href="https://codex-on-lark.timmyagentic.si/?lang=en">Codex on Lark</a></h1>
 
 <p align="center">
   Control Codex on your computer from Feishu or Lark.<br>
@@ -75,11 +75,11 @@ New projects use **Full Access**. If the app is visible only to the scanner and 
 The bot forwards a message to Codex on the host machine and returns the result in the same conversation. This recording uses separately authorized web search and Feishu Docs tools.
 
 <p align="center">
-  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-complete.mp4"><img src="docs/images/feishu-report.gif" width="450" alt="Submitting a task in Feishu, tracking execution and opening the result"></a>
+  <a href="https://codex-on-lark.timmyagentic.si/assets/feishu-annual-complete.mp4"><img src="docs/images/feishu-report.gif" width="450" alt="Submitting a task in Feishu, tracking execution and opening the result"></a>
 </p>
 
 <p align="center">
-  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-complete.mp4">Full recording</a> · <a href="https://cc-connect-next.timmyagentic.si/assets/reading-report.pdf">Sample output (PDF)</a>
+  <a href="https://codex-on-lark.timmyagentic.si/assets/feishu-annual-complete.mp4">Full recording</a> · <a href="https://codex-on-lark.timmyagentic.si/assets/reading-report.pdf">Sample output (PDF)</a>
 </p>
 
 ### Live cards and thread isolation
@@ -87,12 +87,12 @@ The bot forwards a message to Codex on the host machine and returns the result i
 **Live cards** display execution status and answers while hiding intermediate reasoning and tool arguments. **Thread isolation** preserves context for follow-ups and keeps separate conversations independent.
 
 <p align="center">
-  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-reply.mp4"><img src="docs/images/feishu-reply.gif" width="332" alt="Live progress in a native Feishu card"></a>
-  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-topic.mp4"><img src="docs/images/feishu-topic.gif" width="308" alt="Multi-turn conversation in one thread"></a>
+  <a href="https://codex-on-lark.timmyagentic.si/assets/feishu-annual-reply.mp4"><img src="docs/images/feishu-reply.gif" width="332" alt="Live progress in a native Feishu card"></a>
+  <a href="https://codex-on-lark.timmyagentic.si/assets/feishu-annual-topic.mp4"><img src="docs/images/feishu-topic.gif" width="308" alt="Multi-turn conversation in one thread"></a>
 </p>
 
 <p align="center">
-  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-reply.mp4">Live progress</a> · <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-topic.mp4">Threaded conversations</a>
+  <a href="https://codex-on-lark.timmyagentic.si/assets/feishu-annual-reply.mp4">Live progress</a> · <a href="https://codex-on-lark.timmyagentic.si/assets/feishu-annual-topic.mp4">Threaded conversations</a>
 </p>
 
 ### Mid-task instructions and message quotes
@@ -100,12 +100,12 @@ The bot forwards a message to Codex on the host machine and returns the result i
 **Steering** moves progress and the final response to the latest message. **Quoting** gives the agent a specific group message as input. Optional [group context](docs/feishu.md#回复前补读近期讨论可选) adds recent discussion from that thread or group.
 
 <p align="center">
-  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-steer.mp4"><img src="docs/images/feishu-steer.gif" width="332" alt="Adding an instruction to an active turn"></a>
-  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-group.mp4"><img src="docs/images/feishu-group.gif" width="294" alt="Quoting a group message as task input"></a>
+  <a href="https://codex-on-lark.timmyagentic.si/assets/feishu-annual-steer.mp4"><img src="docs/images/feishu-steer.gif" width="332" alt="Adding an instruction to an active turn"></a>
+  <a href="https://codex-on-lark.timmyagentic.si/assets/feishu-annual-group.mp4"><img src="docs/images/feishu-group.gif" width="294" alt="Quoting a group message as task input"></a>
 </p>
 
 <p align="center">
-  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-steer.mp4">Mid-task instructions</a> · <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-group.mp4">Quoted messages</a>
+  <a href="https://codex-on-lark.timmyagentic.si/assets/feishu-annual-steer.mp4">Mid-task instructions</a> · <a href="https://codex-on-lark.timmyagentic.si/assets/feishu-annual-group.mp4">Quoted messages</a>
 </p>
 
 <a id="-supported-agents--platforms"></a>

@@ -1,4 +1,4 @@
-<h1 align="center"><a href="https://cc-connect-next.timmyagentic.si/">Codex on Lark</a></h1>
+<h1 align="center"><a href="https://codex-on-lark.timmyagentic.si/">Codex on Lark</a></h1>
 
 <p align="center">
   通过飞书远程使用你电脑上的 Codex。<br>
@@ -75,11 +75,11 @@ cc-connect-next feishu setup
 飞书机器人将消息转交给本机的 Codex，并在原会话中返回执行结果。下方录屏使用了已授权的网页检索和飞书文档工具。
 
 <p align="center">
-  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-complete.mp4"><img src="docs/images/feishu-report.gif" width="450" alt="从飞书发起任务，查看执行状态并打开结果文档"></a>
+  <a href="https://codex-on-lark.timmyagentic.si/assets/feishu-annual-complete.mp4"><img src="docs/images/feishu-report.gif" width="450" alt="从飞书发起任务，查看执行状态并打开结果文档"></a>
 </p>
 
 <p align="center">
-  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-complete.mp4">完整录屏</a> · <a href="https://cc-connect-next.timmyagentic.si/assets/reading-report.pdf">示例输出（PDF）</a>
+  <a href="https://codex-on-lark.timmyagentic.si/assets/feishu-annual-complete.mp4">完整录屏</a> · <a href="https://codex-on-lark.timmyagentic.si/assets/reading-report.pdf">示例输出（PDF）</a>
 </p>
 
 ### 实时卡片与话题隔离
@@ -87,12 +87,12 @@ cc-connect-next feishu setup
 **实时卡片**显示运行状态和回答，隐藏中间推理和工具参数。**话题隔离**让同一话题内的追问沿用已有上下文，其他话题使用独立会话。
 
 <p align="center">
-  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-reply.mp4"><img src="docs/images/feishu-reply.gif" width="332" alt="飞书原生卡片实时更新执行进度"></a>
-  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-topic.mp4"><img src="docs/images/feishu-topic.gif" width="308" alt="同一话题内的多轮对话"></a>
+  <a href="https://codex-on-lark.timmyagentic.si/assets/feishu-annual-reply.mp4"><img src="docs/images/feishu-reply.gif" width="332" alt="飞书原生卡片实时更新执行进度"></a>
+  <a href="https://codex-on-lark.timmyagentic.si/assets/feishu-annual-topic.mp4"><img src="docs/images/feishu-topic.gif" width="308" alt="同一话题内的多轮对话"></a>
 </p>
 
 <p align="center">
-  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-reply.mp4">实时进度卡片</a> · <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-topic.mp4">话题内多轮对话</a>
+  <a href="https://codex-on-lark.timmyagentic.si/assets/feishu-annual-reply.mp4">实时进度卡片</a> · <a href="https://codex-on-lark.timmyagentic.si/assets/feishu-annual-topic.mp4">话题内多轮对话</a>
 </p>
 
 ### 追加指令与消息引用
@@ -100,12 +100,12 @@ cc-connect-next feishu setup
 **追加指令**生效后，进度和最终回复转到最新消息下方。**消息引用**可将指定群消息作为任务输入。开启[群聊补读](docs/feishu.md#回复前补读近期讨论可选)后，Agent 还能读取当前群或话题的近期讨论。
 
 <p align="center">
-  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-steer.mp4"><img src="docs/images/feishu-steer.gif" width="332" alt="执行中追加指令，回复跟随最新消息"></a>
-  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-group.mp4"><img src="docs/images/feishu-group.gif" width="294" alt="引用群消息作为任务输入"></a>
+  <a href="https://codex-on-lark.timmyagentic.si/assets/feishu-annual-steer.mp4"><img src="docs/images/feishu-steer.gif" width="332" alt="执行中追加指令，回复跟随最新消息"></a>
+  <a href="https://codex-on-lark.timmyagentic.si/assets/feishu-annual-group.mp4"><img src="docs/images/feishu-group.gif" width="294" alt="引用群消息作为任务输入"></a>
 </p>
 
 <p align="center">
-  <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-steer.mp4">执行中追加指令</a> · <a href="https://cc-connect-next.timmyagentic.si/assets/feishu-annual-group.mp4">引用群消息</a>
+  <a href="https://codex-on-lark.timmyagentic.si/assets/feishu-annual-steer.mp4">执行中追加指令</a> · <a href="https://codex-on-lark.timmyagentic.si/assets/feishu-annual-group.mp4">引用群消息</a>
 </p>
 
 <a id="-支持的-agent-与平台"></a>
