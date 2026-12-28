@@ -1,4 +1,4 @@
-# CC Connect Next host mapping
+# Codex on Lark host mapping
 
 This directory is copied from the published Foundation v0.1.3 source commit
 `c8650a6886031ac722b4e7dd6bf25279ff8c93bf` (Go version
@@ -9,7 +9,7 @@ testable. Foundation files remain byte-identical; the host adds
 `wrangler.jsonc` plus its generated `worker-configuration.d.ts`.
 
 - Worker name: `cc-connect-feedback` (preserves the existing deployment name).
-- GitHub destination: server-side `timmyagentic/cc-connect-next`.
+- GitHub destination: server-side `timmyagentic/codex-on-lark` (same immutable repository ID 1328761324).
 - GitHub identity: the repository-selected `cc-connect-feedback` GitHub App,
   with only Issues read/write and implicit Metadata read.
 - Non-secret vars: `GITHUB_APP_ID` and `GITHUB_APP_INSTALLATION_ID`.
@@ -17,13 +17,11 @@ testable. Foundation files remain byte-identical; the host adds
   The Relay dynamically exchanges a short-lived RS256 JWT for a
   repository-scoped installation token after request validation and rate
   limiting; no personal access token is used.
-- Rate Limiting namespace: `1001` is a local/dry-run placeholder. An operator
-  must replace it with a unique positive integer in the target Cloudflare
-  account before a separately authorized deployment.
+- Rate Limiting namespace: `1001` is the existing production namespace (5 requests per 60 seconds); preserve it on in-place migration.
 - Client contract: legacy and structured v1 at `POST /v1/feedback`, and strict
   diagnostic v2 at `POST /v2/feedback`.
 - Durable receipt binding: `FEEDBACK_REPORTS`, with a SQLite-backed
-  `FeedbackReport` migration. Dispatch state persists no report body or token.
+  `FeedbackReport` migration. Dispatch state persists no report body or token. The host preserves the original `timmyagentic/cc-connect-next:<report_id>` durable receipt names, so old receipts and unknown outcomes survive the repository rename.
 
 Local verification runs from this directory:
 

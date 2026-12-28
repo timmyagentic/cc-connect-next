@@ -4,6 +4,15 @@ import {diagnosticFetchHandler, validateDiagnosticSubmission, MAX_DIAGNOSTIC_REQ
 
 /** @typedef {Env & {GITHUB_APP_PRIVATE_KEY: string}} RelayEnv */
 
+// The repository was renamed in place. Persisted receipt IDs are part of
+// the existing durable data contract and must not move with the GitHub slug.
+const CANONICAL_REPO = "timmyagentic/codex-on-lark";
+const OLD_RECEIPT_REPO = "timmyagentic/cc-connect-next";
+/** @param {string} name */
+function persistedReceiptName(name) {
+  const prefix = CANONICAL_REPO + ":";
+  return name.startsWith(prefix) ? OLD_RECEIPT_REPO + ":" + name.slice(prefix.length) : name;
+}
 const MAX_REQUEST_BYTES = 96 * 1024;
 const MAX_DESCRIPTION_BYTES = 4_000;
 const MAX_METADATA_BYTES = 160;
@@ -175,8 +184,17 @@ function authorizedRelayEnv(env, token, acceptedKey) {
       return {success: key === acceptedKey};
     },
   };
+  const receiptNamespace = env.FEEDBACK_REPORTS && new Proxy(env.FEEDBACK_REPORTS, {
+    get(target, property) {
+      if (property === "getByName") {
+        return (/** @type {string} */ name) => target.getByName(persistedReceiptName(name));
+      }
+      return Reflect.get(target, property, target);
+    },
+  });
   return {
     ...env,
+    FEEDBACK_REPORTS: receiptNamespace,
     GITHUB_TOKEN: token,
     RATE_LIMITER: rateLimiter,
   };
