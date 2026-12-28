@@ -7,6 +7,14 @@
 - Restore the original website and preserve language switching and keyboard navigation in the conversation demo.
 
 
+## v0.5.0-beta.1 (2026-12-28)
+
+- **Breaking:** Specialize Codex on Lark to support only **Codex** (`app_server` and `exec`) and **Feishu / Lark** (domestic and international domains). Remove all other agent and messaging platform adapters, selective adapter build tags, and unused SDK dependencies.
+- Reject unsupported agent or platform types in configuration and management API writes without silently rewriting them, while keeping legacy valid Codex + Feishu/Lark configs loadable.
+- Harden management and setup paths: validate and persist before mutating runtime state on `PATCH /api/v1/projects/{name}`, distinguish Web Feishu QR `create` vs `add` modes to prevent overwriting existing bots or `work_dir`/`allow_from`, protect differing multi-bot `allow_from` settings in Web settings, and restrict CLI provider import and presets to Codex-compatible providers.
+- Remove dead cross-platform code (Claude terminal observer, Weixin provisioning, Telegram command-menu limits, Slack markdown conversion) and regenerate compiled configuration contracts.
+- See [release notes](changelogs/v0.5.0-beta.1.md).
+
 ## v0.4.0 (2026-12-28)
 
 - Codex on Lark is the new public identity of CC Connect Next. The existing GitHub repository moved to `timmyagentic/codex-on-lark`, and the [official website](https://codex-on-lark.timmyagentic.si/) uses the new canonical domain. Existing npm package, command, service, data, and upgrade compatibility are preserved.
