@@ -1,6 +1,6 @@
 {
   "name": "cc-connect-next",
-  "version": "0.3.10-beta.4",
+  "version": "0.4.0",
   "description": "Codex on Lark: privacy-first AI agent bridge with native Feishu Card 2.0 streaming",
   "keywords": [
     "claude-code",

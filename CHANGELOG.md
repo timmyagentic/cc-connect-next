@@ -7,6 +7,19 @@
 - Restore the original website and preserve language switching and keyboard navigation in the conversation demo.
 
 
+## v0.4.0 (2026-12-28)
+
+- Codex on Lark is the new public identity of CC Connect Next. The existing GitHub repository moved to `timmyagentic/codex-on-lark`, and the [official website](https://codex-on-lark.timmyagentic.si/) uses the new canonical domain. Existing npm package, command, service, data, and upgrade compatibility are preserved.
+- Promote the four v0.3.10 beta releases: first-time QR setup verifies Codex and starts the service, interrupted startup resumes safely, project-directory and owner verification prevent stale or wrong bot links, and Lark CLI preparation preserves existing profiles.
+- Support the verified macOS desktop Codex CLI and sign and notarize both Darwin release binaries through the dedicated signing service.
+- Route feedback to the renamed repository while preserving report identities and deduplication.
+- See [release notes](changelogs/v0.4.0.md).
+
+## v0.3.10-beta.4 (2026-12-28)
+
+- Introduce the Codex on Lark identity and migrate canonical repository links without changing existing runtime identifiers.
+- See [release notes](changelogs/v0.3.10-beta.4.md).
+
 ## v0.3.10-beta.3 (2026-12-28)
 
 - Recognize the tested, signed macOS desktop Codex build during first setup and sessions (#295).
