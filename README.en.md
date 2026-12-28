@@ -1,11 +1,11 @@
-<p align="center">
-  <a href="https://cc-connect-next.timmyagentic.si/?lang=en"><img src="docs/images/cc-connect-next.png" width="100%" alt="CC Connect Next"></a>
-</p>
+<h1 align="center"><a href="https://cc-connect-next.timmyagentic.si/?lang=en">Codex on Lark</a></h1>
 
 <p align="center">
   Control Codex on your computer from Feishu or Lark.<br>
   Use live progress cards, per-thread sessions, mid-task instructions and in-chat approvals.
 </p>
+
+<p align="center">Formerly CC Connect Next. Existing package, CLI, service and configuration remain compatible. An independent community project, not affiliated with or endorsed by OpenAI or Lark / Feishu.</p>
 
 <p align="center">
   <a href="https://github.com/timmyagentic/cc-connect-next/releases/latest"><img alt="Stable release" src="https://img.shields.io/github/v/release/timmyagentic/cc-connect-next?logo=github&amp;label=release&amp;color=1649df"></a>
@@ -119,13 +119,13 @@ Card support, approvals and mid-task steering depend on the combination. Backend
 
 ## Migrate from CC Connect
 
-Next has its own command, service and `~/.cc-connect-next` directory. You can reuse an existing bot. Preview the plan first.
+Codex on Lark has its own command, service and `~/.cc-connect-next` directory. You can reuse an existing bot. Preview the plan first.
 
 ```bash
 cc-connect-next migrate --dry-run
 ```
 
-[Compare the projects](docs/coming-from-cc-connect.md) · [Check compatibility](docs/migration-compatibility.md) · [Migration and rollback](docs/migration.md). Run `migrate --switch` only when ready to stop and disable the original service and start Next.
+[Compare the projects](docs/coming-from-cc-connect.md) · [Check compatibility](docs/migration-compatibility.md) · [Migration and rollback](docs/migration.md). Run `migrate --switch` only when ready to stop and disable the original service and start Codex on Lark.
 
 ## Access and privacy
 
@@ -143,4 +143,4 @@ Codex runs in your local workspace. Model requests go to your configured provide
 
 [Discussions](https://github.com/timmyagentic/cc-connect-next/discussions) · [Report an issue](https://github.com/timmyagentic/cc-connect-next/issues/new/choose) · [Contribute](CONTRIBUTING.md) · [Development and testing](AGENTS.md)
 
-CC Connect Next is an independently maintained fork of [CC Connect](https://github.com/chenhg5/cc-connect) v1.4.1 with full Git history. Thanks to [@chenhg5](https://github.com/chenhg5) and all upstream contributors. [Upstream audit](docs/upstream-v1.5.0-beta.3-audit.md) · [Attribution](NOTICE) · [MIT license](LICENSE)
+Codex on Lark (formerly CC Connect Next) is an independently maintained fork of [CC Connect](https://github.com/chenhg5/cc-connect) v1.4.1 with full Git history. Thanks to [@chenhg5](https://github.com/chenhg5) and all upstream contributors. [Upstream audit](docs/upstream-v1.5.0-beta.3-audit.md) · [Attribution](NOTICE) · [MIT license](LICENSE)

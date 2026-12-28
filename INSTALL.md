@@ -1,4 +1,6 @@
-# cc-connect-next installation runbook
+# Codex on Lark installation runbook
+
+Formerly CC Connect Next. The `cc-connect-next` command, npm package, service and data directory are unchanged.
 
 First installation without an existing bot/config? Copy the [Agent install prompt](docs/getting-started.md) / [首次安装 Prompt](docs/getting-started.zh-CN.md).
 

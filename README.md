@@ -1,11 +1,11 @@
-<p align="center">
-  <a href="https://cc-connect-next.timmyagentic.si/"><img src="docs/images/cc-connect-next.png" width="100%" alt="CC Connect Next"></a>
-</p>
+<h1 align="center"><a href="https://cc-connect-next.timmyagentic.si/">Codex on Lark</a></h1>
 
 <p align="center">
   通过飞书远程使用你电脑上的 Codex。<br>
   支持实时进度卡片、独立话题会话、执行中追加指令和交互式审批。
 </p>
+
+<p align="center">原名 CC Connect Next；安装包、命令、服务和已有配置保持不变。独立社区项目，非 OpenAI 或飞书 / Lark 官方产品。</p>
 
 <p align="center">
   <a href="https://github.com/timmyagentic/cc-connect-next/releases/latest"><img alt="GitHub 稳定版" src="https://img.shields.io/github/v/release/timmyagentic/cc-connect-next?logo=github&amp;label=release&amp;color=1649df"></a>
@@ -119,13 +119,13 @@ cc-connect-next feishu setup
 
 ## 从 CC Connect 迁移
 
-Next 有独立的命令、服务和 `~/.cc-connect-next` 数据目录。可以复用原有机器人，先预览迁移计划。
+Codex on Lark 有独立的命令、服务和 `~/.cc-connect-next` 数据目录。可以复用原有机器人，先预览迁移计划。
 
 ```bash
 cc-connect-next migrate --dry-run
 ```
 
-[对比两个项目](docs/coming-from-cc-connect.zh-CN.md) · [检查版本兼容性](docs/migration-compatibility.md) · [迁移与回滚](docs/migration.zh-CN.md)。只有决定切换时才执行 `migrate --switch`，它会停止并禁用原服务，再启动 Next。
+[对比两个项目](docs/coming-from-cc-connect.zh-CN.md) · [检查版本兼容性](docs/migration-compatibility.md) · [迁移与回滚](docs/migration.zh-CN.md)。只有决定切换时才执行 `migrate --switch`，它会停止并禁用原服务，再启动 Codex on Lark。
 
 ## 访问权限与数据流
 
@@ -143,4 +143,4 @@ Codex 在本机工作区执行，模型请求发往你配置的服务商。飞�
 
 [提问与交流](https://github.com/timmyagentic/cc-connect-next/discussions) · [报告问题](https://github.com/timmyagentic/cc-connect-next/issues/new/choose) · [贡献指南](CONTRIBUTING.md#为-cc-connect-next-做贡献) · [开发与测试](AGENTS.md)
 
-CC Connect Next 从 [CC Connect](https://github.com/chenhg5/cc-connect) v1.4.1 派生，独立维护，保留完整 Git 历史。感谢 [@chenhg5](https://github.com/chenhg5) 和所有上游贡献者。[上游改动审计](docs/upstream-v1.5.0-beta.3-audit.md) · [归属声明](NOTICE) · [MIT 许可证](LICENSE)
+Codex on Lark（原 CC Connect Next）从 [CC Connect](https://github.com/chenhg5/cc-connect) v1.4.1 派生，独立维护，保留完整 Git 历史。感谢 [@chenhg5](https://github.com/chenhg5) 和所有上游贡献者。[上游改动审计](docs/upstream-v1.5.0-beta.3-audit.md) · [归属声明](NOTICE) · [MIT 许可证](LICENSE)
