@@ -596,6 +596,8 @@ const (
 	MsgUpgradeInstalledUnverified MsgKey = "upgrade_installed_unverified"
 	MsgUpgradeDevBuild            MsgKey = "upgrade_dev_build"
 
+	MsgSetupOtherDirectory MsgKey = "setup_other_directory"
+
 	MsgSetupCheckCodex    MsgKey = "setup_check_codex"
 	MsgSetupScanProject   MsgKey = "setup_scan_project"
 	MsgSetupMissingOwner  MsgKey = "setup_missing_owner"
@@ -4225,6 +4227,13 @@ var messages = map[MsgKey]map[Language]string{
 		LangTraditionalChinese: "⚠️ 當前為開發版本，無法檢查更新。請從源碼構建或安裝正式發佈版本。",
 		LangJapanese:           "⚠️ 開発ビルドのため、バージョン確認ができません。ソースからビルドするか、リリース版をインストールしてください。",
 		LangSpanish:            "⚠️ Compilación de desarrollo — la verificación de versión no está disponible. Compile desde el código fuente o instale una versión publicada.",
+	},
+	MsgSetupOtherDirectory: {
+		LangEnglish:            "Project %q uses %q. You are in %q. Run setup in the project directory or select a project with --project.",
+		LangChinese:            "项目 %q 的目录是 %q，当前目录是 %q。请回到项目目录重试，或用 --project 明确指定项目。",
+		LangTraditionalChinese: "專案 %q 的目錄是 %q，目前目錄是 %q。請回到專案目錄重試，或用 --project 明確指定專案。",
+		LangJapanese:           "プロジェクト %q のディレクトリは %q です。現在のディレクトリは %q です。プロジェクトのディレクトリで再試行するか、--project で指定してください。",
+		LangSpanish:            "El proyecto %q usa el directorio %q. Estás en %q. Vuelve al directorio del proyecto o elige uno con --project.",
 	},
 	MsgSetupCheckCodex: {
 		LangEnglish:            "Check that Codex is installed and signed in, then retry setup.",

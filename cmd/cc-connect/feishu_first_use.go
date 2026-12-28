@@ -82,6 +82,19 @@ func checkProjectDirectory(dir string) error {
 	return nil
 }
 
+// A retry through a symlink still belongs to the original project. Relative
+// paths depend on the daemon's working directory, so they need an explicit choice.
+func sameSetupDirectory(saved, current string) bool {
+	if saved == current {
+		return true
+	}
+	if !filepath.IsAbs(saved) {
+		return false
+	}
+	same, err := migrationExistingPathsSame(saved, current)
+	return err == nil && same
+}
+
 // planFeishuSetup resolves the target project and Feishu/Lark platform slot
 // before starting QR registration or modifying config.toml.
 func planFeishuSetup(path, project, workDir string, index int) (feishuSetupTarget, error) {
@@ -125,7 +138,7 @@ func planFeishuSetup(path, project, workDir string, index int) (feishuSetupTarge
 		default:
 			for _, proj := range cfg.Projects {
 				wd, _ := proj.Agent.Options["work_dir"].(string)
-				if wd != "" && filepath.Clean(config.ExpandUserPath(wd)) == filepath.Clean(workDir) {
+				if sameSetupDirectory(config.ExpandUserPath(wd), workDir) {
 					if t.project != "" {
 						return t, errors.New("multiple projects use this directory; select one with --project")
 					}

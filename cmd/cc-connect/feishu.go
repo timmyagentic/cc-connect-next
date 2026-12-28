@@ -137,7 +137,7 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 	fs := flag.NewFlagSet("feishu "+requestedMode, flag.ContinueOnError)
 	fs.SetOutput(out)
 	configFile := fs.String("config", "", "path to config file")
-	project := fs.String("project", "", "project name (optional if only one project)")
+	project := fs.String("project", "", "select a project explicitly, including from another directory")
 	platformIndex := fs.Int("platform-index", 0, "1-based index among feishu/lark platforms in the project (0 = first)")
 	platformType := fs.String("platform-type", "", "force platform type: feishu or lark")
 	app := fs.String("app", "", "existing bot credentials in app_id:app_secret format")
@@ -198,8 +198,13 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 
 	interactive := deps.interactive != nil && deps.interactive()
 	i18n := core.NewI18n(target.lang)
+	autoSetup := requestedMode == feishuSetupModeAuto && resolvedAppID == ""
+	sameDir := autoSetup && sameSetupDirectory(target.workDir, workDir)
+	if autoSetup && strings.TrimSpace(*project) == "" && target.workDir != "" && !sameDir {
+		return errors.New(i18n.Tf(core.MsgSetupOtherDirectory, target.project, target.workDir, workDir))
+	}
 	firstQR := target.first && effectiveMode == feishuSetupModeNew
-	plainRetry := target.configured && requestedMode == feishuSetupModeAuto && resolvedAppID == "" && !*recommended && !*withLarkCLI
+	plainRetry := target.configured && autoSetup && !*recommended && !*withLarkCLI
 	// A completed setup is read-only, including after a lost terminal receipt.
 	if plainRetry && target.serviceReady(configPath) {
 		// The status probe can race a rebind. Never report the old snapshot.
@@ -208,7 +213,7 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 		}
 		return target.chatReady(out, configPath, "")
 	}
-	resume := plainRetry && target.workDir == workDir && target.hasPendingStart(configPath)
+	resume := plainRetry && sameDir && target.hasPendingStart(configPath)
 	if firstQR || resume {
 		if err := deps.checkCodex(target.workDir, target.privacy); err != nil {
 			return fmt.Errorf("%s (%w)", i18n.T(core.MsgSetupCheckCodex), err)
