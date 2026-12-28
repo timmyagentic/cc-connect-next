@@ -148,4 +148,4 @@ References:
 - [Codex permission configuration](https://learn.chatgpt.com/docs/config-file/config-reference).
 - [Apple WWDC23: What's new in privacy](https://developer.apple.com/videos/play/wwdc2023/10053/).
 - [Apple DTS: repeated App Data prompts](https://developer.apple.com/forums/thread/742147).
-- [Issue 166](https://github.com/timmyagentic/cc-connect-next/issues/166).
+- [Issue 166](https://github.com/timmyagentic/codex-on-lark/issues/166).

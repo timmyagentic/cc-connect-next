@@ -16,6 +16,7 @@ import urllib.request
 ADMIN = 'https://admin.timmyagentic.si'
 USER_AGENT = 'timmy-release-admin/1.0 (+https://admin.timmyagentic.si)'
 REPO = os.environ.get('GITHUB_REPOSITORY', '')
+CC_REPOSITORIES = ('timmyagentic/cc-connect-next', 'timmyagentic/codex-on-lark')
 JOB_ID = os.environ.get('RELEASE_JOB_ID', '')
 ROOT = Path.cwd()
 
@@ -158,7 +159,7 @@ def tests():
     environment.pop('GH_TOKEN', None)
     environment.pop('GITHUB_TOKEN', None)
     environment.pop('ACTIONS_ID_TOKEN_REQUEST_TOKEN', None)
-    if REPO.endswith('/cc-connect-next'):
+    if REPO in CC_REPOSITORIES:
         run('pnpm', '--dir', 'web', 'install', '--frozen-lockfile', env=environment)
         run('pnpm', '--dir', 'web', 'build', env=environment)
         run('go', 'run', 'github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.11.4',
@@ -285,7 +286,7 @@ def checkout_release_source(source, expected_tree):
 
 
 def prepare_version(job):
-    current = json.loads(Path('npm/package.json').read_text())['version'] if REPO.endswith('/cc-connect-next') else Path('Resources/VERSION').read_text().strip()
+    current = json.loads(Path('npm/package.json').read_text())['version'] if REPO in CC_REPOSITORIES else Path('Resources/VERSION').read_text().strip()
     tags = run('git', 'tag', capture=True).splitlines()
     base, sequence = next_version(current, tags, job.get('privateBetaVersion'))
     version = f'{base}-beta.{sequence}'
@@ -295,7 +296,7 @@ def prepare_version(job):
     progress(f'准备版本 {version}', version=version)
     branch = f'codex/admin-beta-{JOB_ID}'
     run('git', 'checkout', '-b', branch)
-    if REPO.endswith('/cc-connect-next'):
+    if REPO in CC_REPOSITORIES:
         path = Path('npm/package.json'); package = json.loads(path.read_text()); package['version'] = version
         path.write_text(json.dumps(package, ensure_ascii=False, indent=2) + '\n')
         path = Path('Makefile'); path.write_text(re.sub(r'^VERSION\s*:?=\s*v[^\s#]+', f'VERSION := v{version}', path.read_text(), flags=re.MULTILINE))
@@ -311,7 +312,7 @@ def prepare_version(job):
     source = run('git', 'rev-parse', 'HEAD', capture=True)
     expected_tree = run('git', 'rev-parse', 'HEAD^{tree}', capture=True)
     if run('git', 'status', '--porcelain', capture=True):
-        files = ['npm/package.json', 'Makefile', f'changelogs/v{version}.md'] if REPO.endswith('/cc-connect-next') else ['Resources/VERSION', f'ReleaseNotes/{base}.en.html', f'ReleaseNotes/{base}.zh-Hans.html', 'CHANGELOG.md', 'CHANGELOG.zh-Hans.md']
+        files = ['npm/package.json', 'Makefile', f'changelogs/v{version}.md'] if REPO in CC_REPOSITORIES else ['Resources/VERSION', f'ReleaseNotes/{base}.en.html', f'ReleaseNotes/{base}.zh-Hans.html', 'CHANGELOG.md', 'CHANGELOG.zh-Hans.md']
         run('git', 'add', '--', *files)
         run('git', 'commit', '-m', f'Prepare Beta release {version}')
         sha = run('git', 'rev-parse', 'HEAD', capture=True)
@@ -400,7 +401,7 @@ def publish_quota():
 
 
 def main():
-    if REPO not in ('timmyagentic/cc-connect-next', 'timmyagentic/quota-monitor') or not re.fullmatch(r'[a-f0-9-]{36}', JOB_ID):
+    if REPO not in (*CC_REPOSITORIES, 'timmyagentic/quota-monitor') or not re.fullmatch(r'[a-f0-9-]{36}', JOB_ID):
         raise ValueError('Invalid repository or release job')
     if sys.argv[1:] == ['publish-quota']:
         publish_quota(); return
@@ -411,7 +412,7 @@ def main():
     job = ci('claim')
     merge_snapshot(job)
     version, source = prepare_version(job)
-    if REPO.endswith('/cc-connect-next'):
+    if REPO in CC_REPOSITORIES:
         release_cc(version, source)
 
 

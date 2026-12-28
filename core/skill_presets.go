@@ -1,7 +1,7 @@
 package core
 
 const (
-	defaultSkillPresetsURL  = "https://raw.githubusercontent.com/timmyagentic/cc-connect-next/main/skill-presets.json"
+	defaultSkillPresetsURL  = "https://raw.githubusercontent.com/timmyagentic/codex-on-lark/main/skill-presets.json"
 	fallbackSkillPresetsURL = "https://raw.githubusercontent.com/chenhg5/cc-connect/main/skill-presets.json"
 )
 

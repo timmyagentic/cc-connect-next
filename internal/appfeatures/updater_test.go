@@ -490,7 +490,7 @@ func updateFixture(t *testing.T, current, targetVersion string) (string, *memory
 	return target, &memoryUpdateSource{
 		release: featureupdater.Release{
 			Tag:   targetVersion,
-			URL:   "https://github.com/timmyagentic/cc-connect-next/releases/tag/" + targetVersion,
+			URL:   "https://github.com/timmyagentic/codex-on-lark/releases/tag/" + targetVersion,
 			Notes: "exact notes",
 			Assets: []featureupdater.Asset{
 				{Name: archive, DownloadURL: "https://example.invalid/" + archive, Size: int64(len(payload))},

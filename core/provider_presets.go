@@ -1,7 +1,7 @@
 package core
 
 const (
-	defaultPresetsURL  = "https://raw.githubusercontent.com/timmyagentic/cc-connect-next/main/provider-presets.json"
+	defaultPresetsURL  = "https://raw.githubusercontent.com/timmyagentic/codex-on-lark/main/provider-presets.json"
 	fallbackPresetsURL = "https://raw.githubusercontent.com/chenhg5/cc-connect/main/provider-presets.json"
 )
 

@@ -105,7 +105,7 @@ with tarfile.open(tarball, 'w:gz') as tf:
 package_bytes = tarball.read_bytes()
 base_package['dist'] = {'tarball': origin + '/' + tarball.name, 'shasum': hashlib.sha1(package_bytes).hexdigest(), 'integrity': 'sha512-' + base64.b64encode(hashlib.sha512(package_bytes).digest()).decode()}
 metadata = json.dumps({'name': base_package['name'], 'dist-tags': {'latest': base_package['version']}, 'versions': {base_package['version']: base_package}}).encode()
-release_json = json.dumps({'Tag': versions[1], 'URL': 'https://github.com/timmyagentic/cc-connect-next', 'Prerelease': True,
+release_json = json.dumps({'Tag': versions[1], 'URL': 'https://github.com/timmyagentic/codex-on-lark', 'Prerelease': True,
  'Notes': '## 中文\n### 更新亮点\n- 一张卡看清更新进度和已用时间\n- 等待已有任务结束，避免中断工作\n- 重启后核对版本，原卡恢复完成状态\n### 升级注意\n隔离 QA 版本，仅用于真实飞书更新验收。\n## English\n### Highlights\n- One update card with live stage and elapsed time\n- Existing tasks finish before the update\n- Verify the running version after restart\n### Upgrade notes\nIsolated QA fixture, not a published release.',
  'Assets': [{'Name': name, 'DownloadURL': origin + '/assets/' + name, 'Size': (server_dir/name).stat().st_size} for name in (archive_name, 'checksums.txt')]}).encode()
 (root / 'fixture.json').write_text(json.dumps({'origin':origin,'executable':str(package_dir/'bin/cc-connect-next'),'target_sha256':hashlib.sha256((root/'target').read_bytes()).hexdigest(),'archive_sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),'version_from':versions[0],'version_to':versions[1]}, indent=2))

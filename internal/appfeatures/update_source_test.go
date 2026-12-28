@@ -19,18 +19,18 @@ func TestGitHubUpdateSourceSelectsHighestValidPublishedPrerelease(t *testing.T) 
 			"draft": draft, "prerelease": true,
 			"assets": []map[string]any{{
 				"name": name, "size": 10,
-				"browser_download_url": "https://github.com/timmyagentic/cc-connect-next/releases/download/" + tag + "/" + name,
+				"browser_download_url": "https://github.com/timmyagentic/codex-on-lark/releases/download/" + tag + "/" + name,
 			}},
 		}
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		if request.URL.Path != "/repos/timmyagentic/cc-connect-next/releases" || request.URL.Query().Get("per_page") != "100" {
+		if request.URL.Path != "/repos/timmyagentic/codex-on-lark/releases" || request.URL.Query().Get("per_page") != "100" {
 			t.Fatalf("request = %s", request.URL.String())
 		}
 		_ = json.NewEncoder(writer).Encode([]map[string]any{
-			release("v0.3.0-beta.1", false, "https://github.com/timmyagentic/cc-connect-next/releases/tag/v0.3.0-beta.1"),
-			release("v0.3.0-beta.9", true, "https://github.com/timmyagentic/cc-connect-next/releases/tag/v0.3.0-beta.9"),
-			release("v0.3.0-beta.2", false, "https://github.com/timmyagentic/cc-connect-next/releases/tag/v0.3.0-beta.2"),
+			release("v0.3.0-beta.1", false, "https://github.com/timmyagentic/codex-on-lark/releases/tag/v0.3.0-beta.1"),
+			release("v0.3.0-beta.9", true, "https://github.com/timmyagentic/codex-on-lark/releases/tag/v0.3.0-beta.9"),
+			release("v0.3.0-beta.2", false, "https://github.com/timmyagentic/codex-on-lark/releases/tag/v0.3.0-beta.2"),
 		})
 	}))
 	defer server.Close()

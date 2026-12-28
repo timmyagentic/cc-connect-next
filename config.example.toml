@@ -117,7 +117,7 @@ level = "info" # debug, info, warn, error
 #
 # Remote presets URL (fetches recommended providers list from GitHub/Gitee)
 # 远程预设列表 URL（从 GitHub/Gitee 拉取推荐服务商）
-# provider_presets_url = "https://raw.githubusercontent.com/timmyagentic/cc-connect-next/main/provider-presets.json"
+# provider_presets_url = "https://raw.githubusercontent.com/timmyagentic/codex-on-lark/main/provider-presets.json"
 
 # [[providers]]
 # name = "anthropic"

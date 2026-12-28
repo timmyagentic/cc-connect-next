@@ -98,7 +98,7 @@ cc-connect daemon start
 ## 交给 Agent 一键执行
 
 ```text
-	请从 https://github.com/timmyagentic/cc-connect-next 安装已发布稳定版。
+	请从 https://github.com/timmyagentic/codex-on-lark 安装已发布稳定版。
 	先确认操作系统、CPU 架构以及 cc-connect 是否正在运行；不要卸载、覆盖或删除
 	官方 CC Connect。执行 `cc-connect-next migrate --dry-run` 并报告完整计划、跳过项、
 	旧路径引用与目标目录。预检通过后执行 `cc-connect-next migrate --switch`；不要创建
