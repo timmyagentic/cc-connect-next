@@ -148,7 +148,12 @@ test:
 lint:
 	golangci-lint run ./...
 
-release-all: web clean
+.PHONY: release-binaries release-archives
+release-all: release-binaries
+	node scripts/sign-macos-release.js $(DIST)
+	$(MAKE) release-archives
+
+release-binaries: web clean
 	@mkdir -p $(DIST)
 	@$(foreach platform,$(PLATFORMS), \
 		$(eval GOOS   := $(word 1,$(subst /, ,$(platform)))) \
@@ -159,7 +164,8 @@ release-all: web clean
 		GOOS=$(GOOS) GOARCH=$(GOARCH) CGO_ENABLED=0 \
 			go build $(_TAGS_FLAG) -ldflags "$(LDFLAGS)" -o $(OUT) $(CMD) && \
 	) true
-	node scripts/sign-macos-release.js $(DIST)
+
+release-archives:
 	@echo "Packaging archives..."
 	@cd $(DIST) && for f in $(APP)-*; do \
 		case "$$f" in \

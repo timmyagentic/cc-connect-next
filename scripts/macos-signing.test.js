@@ -176,3 +176,11 @@ test("Issue166 release gate rejects checksum-valid ad hoc macOS archives", {
   assert.notEqual(result.status, 0, "unsigned/ad hoc archives must never pass the publication gate");
   assert.match(result.stderr, /signature|Developer ID|ad hoc/i);
 });
+
+test("CI delegates both Darwin targets and keeps manual checks non-publishing", () => {
+  const workflow = fs.readFileSync(path.join(__dirname, "../.github/workflows/release.yml"), "utf8");
+  assert.doesNotMatch(workflow, /MACOS_CERTIFICATE_|secrets\.APPLE_/);
+  for (const arch of ["amd64", "arm64"]) assert.ok(workflow.includes("profile: " + arch));
+  assert.match(workflow, /publish:\n    if: github.event_name == 'push' && github.ref_type == 'tag'/);
+  assert.ok(workflow.indexOf("verifyCompatibleMacOSBinaries") < workflow.indexOf("make release-archives"));
+});
