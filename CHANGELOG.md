@@ -7,6 +7,14 @@
 - Restore the original website and preserve language switching and keyboard navigation in the conversation demo.
 
 
+## v0.3.10-beta.3 (2026-12-28)
+
+- Recognize the tested, signed macOS desktop Codex build during first setup and sessions (#295).
+- Prevent implicit Feishu setup from reusing a bot configured for a different project directory (#296).
+- Recover interrupted first QR owner verification in the original directory without a second scan, and reject changed bindings or unverified owners (#297).
+- Sign and notarize both Darwin release binaries through a dedicated service, preserving the existing signing identity and archive checks (#298).
+- See [release notes](changelogs/v0.3.10-beta.3.md).
+
 ## v0.3.10-beta.2 (2026-12-27)
 
 - Retry the read-only Lark CLI profile lookup once when the first successful command prints an installation banner instead of clean JSON (#292).
