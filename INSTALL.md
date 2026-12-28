@@ -6,7 +6,7 @@ First installation without an existing bot/config? Copy the [Agent install promp
 
 This runbook is intentionally safe for a person or coding agent to follow. cc-connect-next can be installed beside official CC Connect, but the two runtimes must not connect to the same Feishu app at the same time.
 
-Repository: <https://github.com/timmyagentic/cc-connect-next>
+Repository: <https://github.com/timmyagentic/codex-on-lark>
 
 ## 1. Inspect before changing anything
 
@@ -55,7 +55,7 @@ Prerelease updates remain explicit through `npm install -g cc-connect-next@beta`
 When testing an unreleased commit, use Go 1.25+, Node.js 20+, and Git:
 
 ```bash
-git clone https://github.com/timmyagentic/cc-connect-next.git
+git clone https://github.com/timmyagentic/codex-on-lark.git
 cd cc-connect-next
 make build
 ./cc-connect-next --version
@@ -80,7 +80,7 @@ cc-connect-next-v<VERSION>-windows-amd64.zip
 cc-connect-next-v<VERSION>-windows-arm64.zip
 ```
 
-Download the exact asset shown on the [release page](https://github.com/timmyagentic/cc-connect-next/releases), verify it against `checksums.txt`, extract it, and place the binary on `PATH`.
+Download the exact asset shown on the [release page](https://github.com/timmyagentic/codex-on-lark/releases), verify it against `checksums.txt`, extract it, and place the binary on `PATH`.
 
 Homebrew is not currently a supported cc-connect-next installation method.
 

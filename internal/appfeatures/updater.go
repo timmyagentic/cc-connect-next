@@ -25,7 +25,7 @@ import (
 	"github.com/timmyagentic/cc-connect-next/internal/updatechannel"
 )
 
-const releaseRepository = "timmyagentic/cc-connect-next"
+const releaseRepository = "timmyagentic/codex-on-lark"
 
 // ErrUpdateInstalledUnverified means the installer finished, but its output
 // did not pass verification. Callers must not report success or restart.

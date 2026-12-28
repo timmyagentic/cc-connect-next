@@ -1,7 +1,7 @@
 {
   "name": "cc-connect-next",
-  "version": "0.3.10-beta.3",
-  "description": "Privacy-first AI agent bridge with native Feishu Card 2.0 streaming",
+  "version": "0.3.10-beta.4",
+  "description": "Codex on Lark: privacy-first AI agent bridge with native Feishu Card 2.0 streaming",
   "keywords": [
     "claude-code",
     "ai-coding",
@@ -15,10 +15,10 @@
     "chatbot",
     "bridge"
   ],
-  "homepage": "https://github.com/timmyagentic/cc-connect-next",
+  "homepage": "https://github.com/timmyagentic/codex-on-lark",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/timmyagentic/cc-connect-next.git"
+    "url": "git+https://github.com/timmyagentic/codex-on-lark.git"
   },
   "license": "MIT",
   "author": "cc-connect-next contributors",

@@ -6,7 +6,7 @@ cc-connect-next is an independent successor derived from [CC Connect](https://gi
 
 ## Before opening an issue
 
-- Search [issues](https://github.com/timmyagentic/cc-connect-next/issues) and [pull requests](https://github.com/timmyagentic/cc-connect-next/pulls).
+- Search [issues](https://github.com/timmyagentic/codex-on-lark/issues) and [pull requests](https://github.com/timmyagentic/codex-on-lark/pulls).
 - Reproduce on the latest available cc-connect-next build.
 - Include `cc-connect-next --version`, OS and architecture, installation method, agent type, platform, minimal reproduction steps, and expected versus actual behavior.
 - Redact app secrets, tokens, cookies, local usernames, private paths, and message contents that are not needed for the report.
@@ -18,7 +18,7 @@ Keep changes narrow and preserve the independent runtime boundaries: the `cc-con
 
 Every change to the default branch (currently `main`) must go through a PR from a separate branch. Direct pushes, force pushes and deletion of the default branch are prohibited. The rules apply to administrators as well, with no bypass actors. Resolve all review conversations and address substantive findings before merging. Zero mandatory approvals supports the single-maintainer workflow; it does not remove the review and verification responsibilities. Only squash merging is allowed, so each PR becomes one commit on the default branch; merge commits and rebase merging are disabled in both repository settings and the ruleset.
 
-The desired protection is recorded in [.github/rulesets/default-branch.json](.github/rulesets/default-branch.json) and applied through the [GitHub ruleset](https://github.com/timmyagentic/cc-connect-next/rules/20888449). The JSON is a declaration, not an automatic deployment. It targets the current default branch rather than a fixed branch name. Never disable protection or use an administrator bypass to merge.
+The desired protection is recorded in [.github/rulesets/default-branch.json](.github/rulesets/default-branch.json) and applied through the [GitHub ruleset](https://github.com/timmyagentic/codex-on-lark/rules/20888449). The JSON is a declaration, not an automatic deployment. It targets the current default branch rather than a fixed branch name. Never disable protection or use an administrator bypass to merge.
 
 Keep automatic deletion of remote PR branches enabled (`delete_branch_on_merge = true`) and verify deletion after merging when eligible. Under Tingjun Workspace, local branches and worktrees stay available for its existing archive workflow; completion releases the writer claim without deleting them. Avoid `gh pr merge --delete-branch`, which also deletes the local branch.
 
@@ -51,7 +51,7 @@ cc-connect-next 是从 [CC Connect](https://github.com/chenhg5/cc-connect) 派�
 
 ## 提交 Issue 前
 
-- 先搜索本仓库的 [Issues](https://github.com/timmyagentic/cc-connect-next/issues) 和 [Pull Requests](https://github.com/timmyagentic/cc-connect-next/pulls)。
+- 先搜索本仓库的 [Issues](https://github.com/timmyagentic/codex-on-lark/issues) 和 [Pull Requests](https://github.com/timmyagentic/codex-on-lark/pulls)。
 - 在最新可用的 cc-connect-next 构建上复现。
 - 提供 `cc-connect-next --version`、系统与架构、安装方式、Agent、平台、最小复现步骤，以及预期和实际结果。
 - 隐去应用密钥、Token、Cookie、本地用户名、私有路径和无关聊天内容。
@@ -63,7 +63,7 @@ cc-connect-next 是从 [CC Connect](https://github.com/chenhg5/cc-connect) 派�
 
 默认分支（当前为 `main`）的所有变更必须从独立分支通过 PR 合并。禁止直接推送、强推和删除默认分支，管理员同样受保护规则约束，不设置任何 bypass。合并前解决全部 review 讨论并处理实质问题。零强制审批人数用于支持单维护者工作流，不免除审查和验证责任。只允许 squash 合并，每个 PR 在默认分支生成一个提交；仓库设置和 ruleset 均禁用 merge commit 与 rebase 合并。
 
-预期保护配置记录在 [.github/rulesets/default-branch.json](.github/rulesets/default-branch.json)，并通过 [GitHub ruleset](https://github.com/timmyagentic/cc-connect-next/rules/20888449) 生效。JSON 只是声明，提交文件不会自动修改远程设置。规则匹配当前默认分支，不写死分支名；禁止为合并而关闭保护或使用管理员绕过。
+预期保护配置记录在 [.github/rulesets/default-branch.json](.github/rulesets/default-branch.json)，并通过 [GitHub ruleset](https://github.com/timmyagentic/codex-on-lark/rules/20888449) 生效。JSON 只是声明，提交文件不会自动修改远程设置。规则匹配当前默认分支，不写死分支名；禁止为合并而关闭保护或使用管理员绕过。
 
 保留合并后自动删除远程 PR 分支的设置（`delete_branch_on_merge = true`），并核对符合条件的远程分支确已删除。受 Tingjun Workspace 管理时，本地分支和 worktree 留给现有归档流程处理；任务完成只释放 writer claim，不直接删除它们。不要使用 `gh pr merge --delete-branch`，因为该选项也会删除本地分支。
 

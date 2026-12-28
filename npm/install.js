@@ -13,7 +13,7 @@ const PACKAGE = require("./package.json");
 const VERSION = `v${PACKAGE.version}`;
 const NAME = "cc-connect-next";
 
-const GITHUB_REPO = "timmyagentic/cc-connect-next";
+const GITHUB_REPO = "timmyagentic/codex-on-lark";
 
 const PLATFORM_MAP = {
   darwin: "darwin",

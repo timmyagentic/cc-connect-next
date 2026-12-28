@@ -14,6 +14,11 @@ spec.loader.exec_module(admin)
 
 
 class AdminBetaTests(unittest.TestCase):
+    def test_renamed_repo_uses_cc_release_path(self):
+        with patch.object(admin, 'REPO', 'timmyagentic/codex-on-lark'), patch.object(admin, 'JOB_ID', 'a' * 36), patch.object(admin, 'ci', return_value={}), patch.object(admin, 'merge_snapshot'), patch.object(admin, 'prepare_version', return_value=('0.3.10-beta.4', 'sha')), patch.object(admin, 'release_cc') as release, patch.object(admin.sys, 'argv', ['admin-beta.py']):
+            admin.main()
+            release.assert_called_once_with('0.3.10-beta.4', 'sha')
+
     def test_beta_increments_same_line_and_rolls_after_stable(self):
         with patch.object(admin, 'REPO', 'timmyagentic/cc-connect-next'):
             self.assertEqual(admin.next_version('0.3.7-beta.3', ['v0.3.6', 'v0.3.7-beta.3']), ('0.3.7', 4))

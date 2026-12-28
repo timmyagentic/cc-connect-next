@@ -100,7 +100,7 @@ The official data directory remains untouched.
 Paste this into a coding agent:
 
 ```text
-	Install the published stable cc-connect-next from https://github.com/timmyagentic/cc-connect-next.
+	Install the published stable cc-connect-next from https://github.com/timmyagentic/codex-on-lark.
 	Verify OS/architecture and whether cc-connect is running; never uninstall, overwrite,
 	or delete official CC Connect. Run `cc-connect-next migrate --dry-run` and report the
 	full plan, skips, old-path references, and target. When it passes, run

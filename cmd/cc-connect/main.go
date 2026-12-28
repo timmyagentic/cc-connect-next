@@ -1754,8 +1754,8 @@ func printUsage() {
   Supports: Claude Code, Codex, Cursor, Gemini CLI, Qoder CLI, OpenCode
   Platforms: Feishu, Telegram, Slack, DingTalk, Discord, LINE, WeChat Work, Weixin, QQ, QQ Bot
 
-  GitHub:  https://github.com/timmyagentic/cc-connect-next
-  Docs:    https://github.com/timmyagentic/cc-connect-next/blob/main/INSTALL.md
+  GitHub:  https://github.com/timmyagentic/codex-on-lark
+  Docs:    https://github.com/timmyagentic/codex-on-lark/blob/main/INSTALL.md
 
 Usage:
   cc-connect-next [flags]

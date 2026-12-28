@@ -1,6 +1,6 @@
 # macOS release signing and permission continuity
 
-Issue: [#166](https://github.com/timmyagentic/cc-connect-next/issues/166).
+Issue: [#166](https://github.com/timmyagentic/codex-on-lark/issues/166).
 
 ## Product identity
 
