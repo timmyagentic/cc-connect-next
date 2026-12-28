@@ -268,7 +268,7 @@ func main() {
 	if len(os.Args) > 1 && (os.Args[1] == "permissions" || os.Args[1] == macpermissions.Worker) {
 		var err error
 		if os.Args[1] == macpermissions.Worker {
-			err = macpermissions.Serve(os.Args[2:])
+			err = macpermissions.Serve(os.Args[2:], core.MacPermissionCopy)
 		} else {
 			var mode string
 			mode, err = macpermissions.Mode(os.Args[2:])

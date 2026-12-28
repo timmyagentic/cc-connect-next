@@ -4,13 +4,16 @@ package macpermissions
 
 /*
 #cgo LDFLAGS: -framework AppKit -framework ApplicationServices -framework CoreGraphics -framework Security
-int panel(void);
+#include <stdlib.h>
+const char *panelLanguage(void);
+int panel(const char *path, const char *labels);
 int preflight(void);
 int signedProduct(void);
 */
 import "C"
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html"
@@ -23,6 +26,7 @@ import (
 	"runtime"
 	"strings"
 	"time"
+	"unsafe"
 
 	"github.com/timmyagentic/codex-on-lark/daemon"
 )
@@ -140,7 +144,7 @@ func Run(mode string) error {
 	return nil
 }
 
-func Serve(args []string) error {
+func Serve(args []string, localize func(string) map[string]string) error {
 	if len(args) != 2 || os.Getppid() != 1 {
 		return errors.New("use codex-on-lark permissions setup")
 	}
@@ -167,7 +171,14 @@ func Serve(args []string) error {
 	}
 	dir := filepath.Join(home, "Library", "Application Support", ID)
 	show := func() error {
-		if C.panel() == 0 {
+		messages, err := json.Marshal(localize(C.GoString(C.panelLanguage())))
+		if err != nil {
+			return err
+		}
+		path, labels := C.CString(exe), C.CString(string(messages))
+		defer C.free(unsafe.Pointer(path))
+		defer C.free(unsafe.Pointer(labels))
+		if C.panel(path, labels) == 0 {
 			return errors.New("no active graphical session")
 		}
 		return nil

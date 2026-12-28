@@ -725,29 +725,68 @@ const (
 	MsgSearchResult   MsgKey = "search_result"
 	MsgSearchHint     MsgKey = "search_hint"
 
-	MsgBuiltinCmdNew         MsgKey = "new"
-	MsgBuiltinCmdList        MsgKey = "list"
-	MsgBuiltinCmdSearch      MsgKey = "search"
-	MsgBuiltinCmdSwitch      MsgKey = "switch"
-	MsgBuiltinCmdDelete      MsgKey = "delete"
-	MsgBuiltinCmdName        MsgKey = "name"
-	MsgBuiltinCmdCurrent     MsgKey = "current"
-	MsgBuiltinCmdHistory     MsgKey = "history"
-	MsgBuiltinCmdProvider    MsgKey = "provider"
-	MsgBuiltinCmdMemory      MsgKey = "memory"
-	MsgBuiltinCmdAllow       MsgKey = "allow"
-	MsgBuiltinCmdModel       MsgKey = "model"
-	MsgBuiltinCmdReasoning   MsgKey = "reasoning"
-	MsgBuiltinCmdMode        MsgKey = "mode"
-	MsgBuiltinCmdLang        MsgKey = "lang"
-	MsgBuiltinCmdQuiet       MsgKey = "quiet"
-	MsgBuiltinCmdCompress    MsgKey = "compress"
-	MsgBuiltinCmdStop        MsgKey = "stop"
-	MsgBuiltinCmdCron        MsgKey = "cron"
-	MsgBuiltinCmdCommands    MsgKey = "commands"
-	MsgBuiltinCmdAlias       MsgKey = "alias"
-	MsgBuiltinCmdSkills      MsgKey = "skills"
-	MsgBuiltinCmdConfig      MsgKey = "config"
+	MsgBuiltinCmdNew       MsgKey = "new"
+	MsgBuiltinCmdList      MsgKey = "list"
+	MsgBuiltinCmdSearch    MsgKey = "search"
+	MsgBuiltinCmdSwitch    MsgKey = "switch"
+	MsgBuiltinCmdDelete    MsgKey = "delete"
+	MsgBuiltinCmdName      MsgKey = "name"
+	MsgBuiltinCmdCurrent   MsgKey = "current"
+	MsgBuiltinCmdHistory   MsgKey = "history"
+	MsgBuiltinCmdProvider  MsgKey = "provider"
+	MsgBuiltinCmdMemory    MsgKey = "memory"
+	MsgBuiltinCmdAllow     MsgKey = "allow"
+	MsgBuiltinCmdModel     MsgKey = "model"
+	MsgBuiltinCmdReasoning MsgKey = "reasoning"
+	MsgBuiltinCmdMode      MsgKey = "mode"
+	MsgBuiltinCmdLang      MsgKey = "lang"
+	MsgBuiltinCmdQuiet     MsgKey = "quiet"
+	MsgBuiltinCmdCompress  MsgKey = "compress"
+	MsgBuiltinCmdStop      MsgKey = "stop"
+	MsgBuiltinCmdCron      MsgKey = "cron"
+	MsgBuiltinCmdCommands  MsgKey = "commands"
+	MsgBuiltinCmdAlias     MsgKey = "alias"
+	MsgBuiltinCmdSkills    MsgKey = "skills"
+	MsgBuiltinCmdConfig    MsgKey = "config"
+	MsgMacTitle            MsgKey = "mac_setup_Title"
+	MsgMacIntro            MsgKey = "mac_setup_Intro"
+	MsgMacAccess           MsgKey = "mac_setup_Access"
+	MsgMacAccessHint       MsgKey = "mac_setup_AccessHint"
+	MsgMacScreen           MsgKey = "mac_setup_Screen"
+	MsgMacScreenHint       MsgKey = "mac_setup_ScreenHint"
+	MsgMacFolders          MsgKey = "mac_setup_Folders"
+	MsgMacFoldersHint      MsgKey = "mac_setup_FoldersHint"
+	MsgMacApps             MsgKey = "mac_setup_Apps"
+	MsgMacAppsHint         MsgKey = "mac_setup_AppsHint"
+	MsgMacSetup            MsgKey = "mac_setup_Setup"
+	MsgMacChoose           MsgKey = "mac_setup_Choose"
+	MsgMacGranted          MsgKey = "mac_setup_Granted"
+	MsgMacLater            MsgKey = "mac_setup_Later"
+	MsgMacDone             MsgKey = "mac_setup_Done"
+	MsgMacMore             MsgKey = "mac_setup_More"
+	MsgMacBack             MsgKey = "mac_setup_Back"
+	MsgMacDragAccess       MsgKey = "mac_setup_DragAccess"
+	MsgMacDragScreen       MsgKey = "mac_setup_DragScreen"
+	MsgMacDrag             MsgKey = "mac_setup_Drag"
+	MsgMacOpen             MsgKey = "mac_setup_Open"
+	MsgMacCheck            MsgKey = "mac_setup_Check"
+	MsgMacAlternative      MsgKey = "mac_setup_Alternative"
+	MsgMacPrompt           MsgKey = "mac_setup_Prompt"
+	MsgMacReveal           MsgKey = "mac_setup_Reveal"
+	MsgMacFallback         MsgKey = "mac_setup_Fallback"
+	MsgMacPending          MsgKey = "mac_setup_Pending"
+	MsgMacFailed           MsgKey = "mac_setup_Failed"
+	MsgMacFolderHelp       MsgKey = "mac_setup_FolderHelp"
+	MsgMacAppHelp          MsgKey = "mac_setup_AppHelp"
+	MsgMacDesktop          MsgKey = "mac_setup_Desktop"
+	MsgMacDocuments        MsgKey = "mac_setup_Documents"
+	MsgMacDownloads        MsgKey = "mac_setup_Downloads"
+	MsgMacAllow            MsgKey = "mac_setup_Allow"
+	MsgMacUnconfirmed      MsgKey = "mac_setup_Unconfirmed"
+	MsgMacNotRunning       MsgKey = "mac_setup_NotRunning"
+	MsgMacNext             MsgKey = "mac_setup_Next"
+	MsgMacAllowedDetail    MsgKey = "mac_setup_AllowedDetail"
+
 	MsgBuiltinCmdPermissions MsgKey = "permissions"
 	MsgPermissionPrivate     MsgKey = "permission_private"
 	MsgPermissionReport      MsgKey = "permission_report"
@@ -5122,6 +5161,272 @@ var messages = map[MsgKey]map[Language]string{
 		LangJapanese:           "ランタイム設定の表示/変更、引数: [get|set|reload] [キー] [値]",
 		LangSpanish:            "Ver/actualizar configuración en tiempo de ejecución, arg: [get|set|reload] [clave] [valor]",
 	},
+	MsgMacTitle: {
+		LangEnglish:            "Mac permissions",
+		LangChinese:            "Mac 权限设置",
+		LangTraditionalChinese: "Mac 權限設定",
+		LangJapanese:           "Mac のアクセス権",
+		LangSpanish:            "Permisos del Mac",
+	},
+	MsgMacIntro: {
+		LangEnglish:            "Only enable what you need. Chat works without these permissions.",
+		LangChinese:            "按需开启即可。只用飞书聊天可以跳过。",
+		LangTraditionalChinese: "按需開啟即可。只用飛書聊天可以略過。",
+		LangJapanese:           "必要なものだけ許可してください。チャットのみなら不要です。",
+		LangSpanish:            "Elige lo que necesites. El chat funciona sin estos permisos.",
+	},
+	MsgMacAccess: {
+		LangEnglish:            "Accessibility",
+		LangChinese:            "辅助功能",
+		LangTraditionalChinese: "輔助使用",
+		LangJapanese:           "アクセシビリティ",
+		LangSpanish:            "Accesibilidad",
+	},
+	MsgMacAccessHint: {
+		LangEnglish:            "Click buttons, type and navigate apps.",
+		LangChinese:            "点击、输入和操作 Mac 上的应用。",
+		LangTraditionalChinese: "點按、輸入和操作 Mac 上的 App。",
+		LangJapanese:           "アプリの操作や文字入力を行います。",
+		LangSpanish:            "Pulsar botones, escribir y usar apps.",
+	},
+	MsgMacScreen: {
+		LangEnglish:            "Screen recording",
+		LangChinese:            "屏幕录制",
+		LangTraditionalChinese: "螢幕錄製",
+		LangJapanese:           "画面収録",
+		LangSpanish:            "Grabación de pantalla",
+	},
+	MsgMacScreenHint: {
+		LangEnglish:            "See what's on screen during a task.",
+		LangChinese:            "执行任务时查看屏幕内容。",
+		LangTraditionalChinese: "執行任務時查看螢幕內容。",
+		LangJapanese:           "タスク中に画面の内容を確認します。",
+		LangSpanish:            "Ver la pantalla durante una tarea.",
+	},
+	MsgMacFolders: {
+		LangEnglish:            "Files and folders",
+		LangChinese:            "文件与文件夹",
+		LangTraditionalChinese: "檔案與檔案夾",
+		LangJapanese:           "ファイルとフォルダ",
+		LangSpanish:            "Archivos y carpetas",
+	},
+	MsgMacFoldersHint: {
+		LangEnglish:            "Desktop, Documents and Downloads.",
+		LangChinese:            "访问桌面、文稿或下载文件夹。",
+		LangTraditionalChinese: "取用桌面、文件或下載項目。",
+		LangJapanese:           "デスクトップ、書類、ダウンロードを開きます。",
+		LangSpanish:            "Acceder al escritorio, documentos o descargas.",
+	},
+	MsgMacApps: {
+		LangEnglish:            "Automation",
+		LangChinese:            "自动化",
+		LangTraditionalChinese: "自動化",
+		LangJapanese:           "オートメーション",
+		LangSpanish:            "Automatización",
+	},
+	MsgMacAppsHint: {
+		LangEnglish:            "Control specific apps, like Finder or Safari.",
+		LangChinese:            "控制指定应用，如访达或 Safari。",
+		LangTraditionalChinese: "控制指定的 App，例如 Finder 或 Safari。",
+		LangJapanese:           "Finder や Safari などを操作します。",
+		LangSpanish:            "Controlar apps como Finder o Safari.",
+	},
+	MsgMacSetup: {
+		LangEnglish:            "Set up",
+		LangChinese:            "设置",
+		LangTraditionalChinese: "設定",
+		LangJapanese:           "設定",
+		LangSpanish:            "Configurar",
+	},
+	MsgMacChoose: {
+		LangEnglish:            "Choose",
+		LangChinese:            "选择",
+		LangTraditionalChinese: "選擇",
+		LangJapanese:           "選択",
+		LangSpanish:            "Elegir",
+	},
+	MsgMacGranted: {
+		LangEnglish:            "Allowed",
+		LangChinese:            "已允许",
+		LangTraditionalChinese: "已允許",
+		LangJapanese:           "許可済み",
+		LangSpanish:            "Permitido",
+	},
+	MsgMacLater: {
+		LangEnglish:            "Maybe later",
+		LangChinese:            "稍后再说",
+		LangTraditionalChinese: "稍後再說",
+		LangJapanese:           "あとで",
+		LangSpanish:            "Más tarde",
+	},
+	MsgMacDone: {
+		LangEnglish:            "Done",
+		LangChinese:            "完成",
+		LangTraditionalChinese: "完成",
+		LangJapanese:           "完了",
+		LangSpanish:            "Listo",
+	},
+	MsgMacMore: {
+		LangEnglish:            "Privacy & Security",
+		LangChinese:            "隐私与安全性",
+		LangTraditionalChinese: "隱私權與安全性",
+		LangJapanese:           "プライバシーとセキュリティ",
+		LangSpanish:            "Privacidad y seguridad",
+	},
+	MsgMacBack: {
+		LangEnglish:            "Back",
+		LangChinese:            "返回",
+		LangTraditionalChinese: "返回",
+		LangJapanese:           "戻る",
+		LangSpanish:            "Volver",
+	},
+	MsgMacDragAccess: {
+		LangEnglish:            "Drag the item below into the Accessibility list, then switch it on.",
+		LangChinese:            "把下方程序拖入「辅助功能」列表，再打开它旁边的开关。",
+		LangTraditionalChinese: "將下方程式拖入「輔助使用」列表，再打開旁邊的開關。",
+		LangJapanese:           "下の項目を「アクセシビリティ」のリストにドラッグし、スイッチをオンにしてください。",
+		LangSpanish:            "Arrastra el programa a la lista de Accesibilidad y activa su interruptor.",
+	},
+	MsgMacDragScreen: {
+		LangEnglish:            "Drag the item below into the screen recording list, then switch it on.",
+		LangChinese:            "把下方程序拖入「屏幕录制」列表，再打开它旁边的开关。",
+		LangTraditionalChinese: "將下方程式拖入「螢幕錄製」列表，再打開旁邊的開關。",
+		LangJapanese:           "下の項目を画面収録のリストにドラッグし、スイッチをオンにしてください。",
+		LangSpanish:            "Arrastra el programa a la lista de grabación de pantalla y activa su interruptor.",
+	},
+	MsgMacDrag: {
+		LangEnglish:            "Drag to System Settings",
+		LangChinese:            "拖到系统设置",
+		LangTraditionalChinese: "拖到系統設定",
+		LangJapanese:           "システム設定にドラッグ",
+		LangSpanish:            "Arrastra a Ajustes",
+	},
+	MsgMacOpen: {
+		LangEnglish:            "Open settings",
+		LangChinese:            "打开设置",
+		LangTraditionalChinese: "打開設定",
+		LangJapanese:           "設定を開く",
+		LangSpanish:            "Abrir ajustes",
+	},
+	MsgMacCheck: {
+		LangEnglish:            "Check again",
+		LangChinese:            "重新检查",
+		LangTraditionalChinese: "重新檢查",
+		LangJapanese:           "再確認",
+		LangSpanish:            "Comprobar",
+	},
+	MsgMacAlternative: {
+		LangEnglish:            "Can't drag?",
+		LangChinese:            "无法拖入？",
+		LangTraditionalChinese: "無法拖入？",
+		LangJapanese:           "ドラッグできない場合",
+		LangSpanish:            "¿No puedes arrastrar?",
+	},
+	MsgMacPrompt: {
+		LangEnglish:            "Request access",
+		LangChinese:            "请求授权",
+		LangTraditionalChinese: "要求授權",
+		LangJapanese:           "許可をリクエスト",
+		LangSpanish:            "Solicitar acceso",
+	},
+	MsgMacReveal: {
+		LangEnglish:            "Show in Finder",
+		LangChinese:            "在访达中显示",
+		LangTraditionalChinese: "在 Finder 中顯示",
+		LangJapanese:           "Finder に表示",
+		LangSpanish:            "Mostrar en Finder",
+	},
+	MsgMacFallback: {
+		LangEnglish:            "Use the macOS prompt, or click + in the list and select the file shown in Finder.",
+		LangChinese:            "可改用系统授权提示，或点列表里的「+」，选择访达中显示的程序。",
+		LangTraditionalChinese: "可改用系統授權提示，或點列表中的「+」，選取 Finder 顯示的程式。",
+		LangJapanese:           "システムの許可を求めるか、リストの「+」で Finder に表示した項目を選択してください。",
+		LangSpanish:            "Usa la solicitud de macOS o pulsa + en la lista y elige el archivo que aparece en Finder.",
+	},
+	MsgMacPending: {
+		LangEnglish:            "Access is still unconfirmed. Check the switch. If macOS asks for a restart, wait until tasks finish.",
+		LangChinese:            "尚未确认授权。请检查开关。如系统要求重启，请等任务结束后再重启服务。",
+		LangTraditionalChinese: "尚未確認授權。請檢查開關。如系統要求重新啟動，請等工作完成。",
+		LangJapanese:           "未確認です。スイッチを確認し、再起動が必要な場合はタスクの終了を待ってください。",
+		LangSpanish:            "Permiso sin confirmar. Revisa el interruptor. Si macOS pide reiniciar, espera a que terminen las tareas.",
+	},
+	MsgMacFailed: {
+		LangEnglish:            "Open Privacy & Security in System Settings.",
+		LangChinese:            "请手动打开「系统设置」中的「隐私与安全性」。",
+		LangTraditionalChinese: "請手動打開「系統設定」中的「隱私權與安全性」。",
+		LangJapanese:           "システム設定の「プライバシーとセキュリティ」を開いてください。",
+		LangSpanish:            "Abre Privacidad y seguridad en Ajustes del Sistema.",
+	},
+	MsgMacFolderHelp: {
+		LangEnglish:            "Select folders for your tasks. macOS may ask about each one.",
+		LangChinese:            "选择任务需要的文件夹，macOS 会分别询问。",
+		LangTraditionalChinese: "選擇工作需要的檔案夾，macOS 會逐一詢問。",
+		LangJapanese:           "必要なフォルダを選ぶと、macOS が個別に確認します。",
+		LangSpanish:            "Elige las carpetas. macOS puede pedir permiso para cada una.",
+	},
+	MsgMacAppHelp: {
+		LangEnglish:            "Open the apps first. macOS asks for each app separately.",
+		LangChinese:            "先打开要控制的应用。macOS 会分别询问。",
+		LangTraditionalChinese: "請先打開要控制的 App。macOS 會逐一詢問。",
+		LangJapanese:           "先にアプリを開いてください。macOS が個別に確認します。",
+		LangSpanish:            "Abre primero las apps. macOS pide permiso para cada una.",
+	},
+	MsgMacDesktop: {
+		LangEnglish:            "Desktop",
+		LangChinese:            "桌面",
+		LangTraditionalChinese: "桌面",
+		LangJapanese:           "デスクトップ",
+		LangSpanish:            "Escritorio",
+	},
+	MsgMacDocuments: {
+		LangEnglish:            "Documents",
+		LangChinese:            "文稿",
+		LangTraditionalChinese: "文件",
+		LangJapanese:           "書類",
+		LangSpanish:            "Documentos",
+	},
+	MsgMacDownloads: {
+		LangEnglish:            "Downloads",
+		LangChinese:            "下载",
+		LangTraditionalChinese: "下載項目",
+		LangJapanese:           "ダウンロード",
+		LangSpanish:            "Descargas",
+	},
+	MsgMacAllow: {
+		LangEnglish:            "Request selected",
+		LangChinese:            "申请所选权限",
+		LangTraditionalChinese: "申請所選權限",
+		LangJapanese:           "選択項目を申請",
+		LangSpanish:            "Solicitar acceso",
+	},
+	MsgMacUnconfirmed: {
+		LangEnglish:            "Not confirmed",
+		LangChinese:            "未确认",
+		LangTraditionalChinese: "未確認",
+		LangJapanese:           "未確認",
+		LangSpanish:            "Sin confirmar",
+	},
+	MsgMacNotRunning: {
+		LangEnglish:            "Open app first",
+		LangChinese:            "请先打开应用",
+		LangTraditionalChinese: "請先打開 App",
+		LangJapanese:           "先に起動",
+		LangSpanish:            "Abre la app",
+	},
+	MsgMacNext: {
+		LangEnglish:            "Next permission",
+		LangChinese:            "下一项",
+		LangTraditionalChinese: "下一項",
+		LangJapanese:           "次の権限",
+		LangSpanish:            "Siguiente",
+	},
+	MsgMacAllowedDetail: {
+		LangEnglish:            "Access confirmed for this service.",
+		LangChinese:            "已确认后台服务可以使用这项权限。",
+		LangTraditionalChinese: "已確認背景服務可以使用這項權限。",
+		LangJapanese:           "サービスの許可を確認しました。",
+		LangSpanish:            "Permiso confirmado para este servicio.",
+	},
 	MsgBuiltinCmdPermissions: {
 		LangEnglish:            "Review macOS permissions in a private admin chat",
 		LangChinese:            "管理员私聊查看 macOS 权限",
@@ -5742,4 +6047,18 @@ func replyFooterDurationCopyForLanguage(lang Language) ReplyFooterDurationCopy {
 func (i *I18n) Tf(key MsgKey, args ...interface{}) string {
 	template := i.T(key)
 	return fmt.Sprintf(template, args...)
+}
+
+// MacPermissionCopy supplies the native assistant with its localized labels.
+// The Mac's preferred language is independent of any active chat.
+func MacPermissionCopy(locale string) map[string]string {
+	const prefix = "mac_setup_"
+	i := NewI18n(Language(locale))
+	labels := make(map[string]string)
+	for key := range messages {
+		if len(key) > len(prefix) && key[:len(prefix)] == prefix {
+			labels[string(key[len(prefix):])] = i.T(key)
+		}
+	}
+	return labels
 }
