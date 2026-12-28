@@ -2,4 +2,4 @@
 
 package main
 
-import _ "github.com/timmyagentic/cc-connect-next/agent/kimi"
+import _ "github.com/timmyagentic/codex-on-lark/agent/kimi"

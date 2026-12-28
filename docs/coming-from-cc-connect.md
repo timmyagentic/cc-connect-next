@@ -2,13 +2,13 @@
 
 [中文版](coming-from-cc-connect.zh-CN.md)
 
-If you use [official CC Connect](https://github.com/chenhg5/cc-connect) and you're happy with it, you don't need to switch — it remains a fine project, and cc-connect-next is a fork of it (v1.4.1, MIT). This article is for a different reader: someone who wants a native Feishu card experience, a stricter privacy boundary, or the ability to add "one more thing" while a task is already running. Every difference below is verifiable, and the direct migration path needs no second Feishu app while preserving a safe rollback source.
+If you use [official CC Connect](https://github.com/chenhg5/cc-connect) and you're happy with it, you don't need to switch — it remains a fine project, and codex-on-lark is a fork of it (v1.4.1, MIT). This article is for a different reader: someone who wants a native Feishu card experience, a stricter privacy boundary, or the ability to add "one more thing" while a task is already running. Every difference below is verifiable, and the direct migration path needs no second Feishu app while preserving a safe rollback source.
 
 ## What this is, exactly
 
-cc-connect-next is an **independent successor**, not a patch, proxy, or companion plugin:
+codex-on-lark is an **independent successor**, not a patch, proxy, or companion plugin:
 
-- a single Go binary with its own command (`cc-connect-next`), data directory (`~/.cc-connect-next`), daemon service name, and npm package;
+- a single Go binary with its own command (`codex-on-lark`), data directory (`~/.codex-on-lark`), daemon service name, and npm package;
 - ordinary installation and copy-only migration do not modify official CC Connect; explicit production cutover stops and disables only its service while preserving binaries and data;
 - upstream is treated with respect: instead of blind merges, every upstream change is audited individually and either adopted or deliberately diverged from ([audit policy & history](upstream-v1.5.0-beta.3-audit.md)).
 
@@ -24,11 +24,11 @@ During progress, the card renders only anonymous counts like "reasoning ×N · t
 
 ### 3. You can steer a turn that's already running
 
-Official CC Connect queues busy-time messages FIFO: they wait for the next turn. cc-connect-next defaults to **steer**: a new message joins the *currently running* turn via Codex's native `turn/steer`. The old card freezes grey ("continued in a newer message", keeping everything already visible) and progress continues only on the card replying to your newest message — exactly one card per turn reaches Done. Agents without steer support fall back to the queue transparently, `busy_message_mode = "queue"` restores the official behavior, and `/ps` steers explicitly in any mode.
+Official CC Connect queues busy-time messages FIFO: they wait for the next turn. codex-on-lark defaults to **steer**: a new message joins the *currently running* turn via Codex's native `turn/steer`. The old card freezes grey ("continued in a newer message", keeping everything already visible) and progress continues only on the card replying to your newest message — exactly one card per turn reaches Done. Agents without steer support fall back to the queue transparently, `busy_message_mode = "queue"` restores the official behavior, and `/ps` steers explicitly in any mode.
 
 ### 4. Installs take care of themselves
 
-`cc-connect-next update [stable|beta]` selects an explicit channel and defaults to Stable. Standalone installs use an immutable Plan with same-release checksums, staged/installed probes, locking, backup, and rollback. The daemon follows `update_channel`, reminds the configured administrators **once** per channel/version, and asks the user to review the exact plan before confirmation. `doctor` checks config, agent CLI login state, platforms, dependencies, and network in one command.
+`codex-on-lark update [stable|beta]` selects an explicit channel and defaults to Stable. Standalone installs use an immutable Plan with same-release checksums, staged/installed probes, locking, backup, and rollback. The daemon follows `update_channel`, reminds the configured administrators **once** per channel/version, and asks the user to review the exact plan before confirmation. `doctor` checks config, agent CLI login state, platforms, dependencies, and network in one command.
 
 ### 5. When something breaks, feedback stays one short flow
 
@@ -40,22 +40,22 @@ Everything else (14 agents × 15 platforms, cron & webhooks, voice in/out, web a
 
 The two systems are fully isolated:
 
-| Boundary | Official | cc-connect-next |
+| Boundary | Official | codex-on-lark |
 |---|---|---|
-| Command | `cc-connect` | `cc-connect-next` |
-| Data | `~/.cc-connect` | `~/.cc-connect-next` |
-| macOS service | `com.cc-connect.service` | `com.cc-connect-next.service` |
-| Linux service | `cc-connect.service` | `cc-connect-next.service` |
-| API socket | `~/.cc-connect/run/api.sock` | `~/.cc-connect-next/run/api.sock` |
+| Command | `cc-connect` | `codex-on-lark` |
+| Data | `~/.cc-connect` | `~/.codex-on-lark` |
+| macOS service | `com.cc-connect.service` | `com.codex-on-lark.service` |
+| Linux service | `cc-connect.service` | `codex-on-lark.service` |
+| API socket | `~/.cc-connect/run/api.sock` | `~/.codex-on-lark/run/api.sock` |
 
 Default migration reuses the existing Feishu credentials. `migrate --switch` stops and disables the official daemon before starting Next, so it does not intentionally create two same-credential consumers. No test app is required. The separate runtime identities and preserved official data still provide rollback; only an advanced parallel trial needs a second app.
 
 ## Why the one-command migration can be trusted
 
-`cc-connect-next migrate` is not a copy-the-directory script. It inventories every supported and accessible persistent source of the official install (`config.toml`, the effective `data_dir`, each discovered project-local `.cc-connect` directory), computes a **SHA-256 for every inventoried source file**, builds and verifies the result in sibling staging directories, and re-checks the source inventory immediately before activation — any added, deleted, changed, or re-permissioned inventoried file **fails the run closed** instead of activating a stale target. Optional project discovery can still be skipped when state, bindings, or project directories are unreadable; the command prints every `skipped_project_discovery` entry and records it in `migration-manifest.json`. Resolve those skips and rerun before treating project-local data as complete. Activation is an atomic rename and pre-existing targets are preserved in timestamped backups. If in doubt, start with:
+`codex-on-lark migrate` is not a copy-the-directory script. It inventories every supported and accessible persistent source of the official install (`config.toml`, the effective `data_dir`, each discovered project-local `.cc-connect` directory), computes a **SHA-256 for every inventoried source file**, builds and verifies the result in sibling staging directories, and re-checks the source inventory immediately before activation — any added, deleted, changed, or re-permissioned inventoried file **fails the run closed** instead of activating a stale target. Optional project discovery can still be skipped when state, bindings, or project directories are unreadable; the command prints every `skipped_project_discovery` entry and records it in `migration-manifest.json`. Resolve those skips and rerun before treating project-local data as complete. Activation is an atomic rename and pre-existing targets are preserved in timestamped backups. If in doubt, start with:
 
 ```bash
-cc-connect-next migrate --dry-run
+codex-on-lark migrate --dry-run
 ```
 
 It prints the full plan without writing anything. Supported official versions and settings are listed in the [migration compatibility matrix](migration-compatibility.md) (currently v1.4.1 and v1.5.0-beta.1 through stable v1.5.0); complete semantics are in the [migration guide](migration.md).
@@ -65,15 +65,15 @@ It prints the full plan without writing anything. Supported official versions an
 Preview the complete plan, then run the direct cutover:
 
 ```bash
-cc-connect-next migrate --dry-run
-cc-connect-next migrate --switch
-cc-connect-next daemon status
+codex-on-lark migrate --dry-run
+codex-on-lark migrate --switch
+codex-on-lark daemon status
 ```
 
 Run `--switch` outside a connected CC Agent session and with no installed Next service. It stops/disables official, final-syncs, installs/starts Next, waits for the local API and every configured platform to report Ready, then privately sends the completion message to one unique or explicit Feishu/Lark operator. Failed activation restores official only after Next is proven unregistered and stopped. For manual rollback, unregister Next before restoring official autostart:
 
 ```bash
-cc-connect-next daemon uninstall
+codex-on-lark daemon uninstall
 # Re-enable official autostart with launchctl/systemctl/Task Scheduler first.
 cc-connect daemon start
 ```
@@ -81,11 +81,11 @@ cc-connect daemon start
 ## Three minutes to migrate
 
 ```bash
-npm install -g cc-connect-next
-cc-connect-next migrate --dry-run
-cc-connect-next migrate --switch
-cc-connect-next doctor
-cc-connect-next daemon status
+npm install -g codex-on-lark
+codex-on-lark migrate --dry-run
+codex-on-lark migrate --switch
+codex-on-lark doctor
+codex-on-lark daemon status
 ```
 
 ## Common concerns

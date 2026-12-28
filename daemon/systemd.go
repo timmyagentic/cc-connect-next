@@ -21,6 +21,18 @@ type systemdManager struct {
 	system bool // true = system-level (/etc/systemd/system), false = user-level (~/.config/systemd/user)
 }
 
+func (m *systemdManager) unitName() string {
+	home, _ := os.UserHomeDir()
+	dir := filepath.Join(home, ".config", "systemd", "user")
+	if m.system {
+		dir = "/etc/systemd/system"
+	}
+	if _, err := os.Stat(filepath.Join(dir, "cc-connect-next.service")); err == nil {
+		return "cc-connect-next.service"
+	}
+	return systemdServiceName
+}
+
 func newPlatformManager() (Manager, error) {
 	if _, err := exec.LookPath("systemctl"); err != nil {
 		return nil, fmt.Errorf("systemctl not found: systemd is required on Linux; if running in a container without systemd, use nohup, tmux, or screen instead")
@@ -73,7 +85,7 @@ func (m *systemdManager) Install(cfg Config) error {
 	// readable by root only; for user-level units under
 	// ~/.config/systemd/user it remains owner-only. WriteFile only applies
 	// perm on create, so Chmod afterwards is required to harden reinstalls
-	// of pre-existing 0644 units from earlier cc-connect-next versions.
+	// of pre-existing 0644 units from earlier codex-on-lark versions.
 	if err := os.WriteFile(unitPath, []byte(unit), 0600); err != nil {
 		return fmt.Errorf("write unit file: %w", err)
 	}
@@ -83,8 +95,8 @@ func (m *systemdManager) Install(cfg Config) error {
 
 	for _, cmdArgs := range [][]string{
 		m.sysArgs("daemon-reload"),
-		m.sysArgs("enable", systemdServiceName),
-		m.sysArgs("restart", systemdServiceName),
+		m.sysArgs("enable", m.unitName()),
+		m.sysArgs("restart", m.unitName()),
 	} {
 		if out, err := runSystemctl(cmdArgs...); err != nil {
 			return fmt.Errorf("systemctl %s: %s (%w)", strings.Join(cmdArgs, " "), out, err)
@@ -110,7 +122,7 @@ func (m *systemdManager) Uninstall() error {
 		return fmt.Errorf("inspect unit before uninstall: %w", err)
 	}
 	if unitFileExists {
-		args := m.sysArgs("disable", "--now", systemdServiceName)
+		args := m.sysArgs("disable", "--now", m.unitName())
 		if out, err := runSystemctl(args...); err != nil {
 			return fmt.Errorf("systemctl %s: %s (%w)", strings.Join(args, " "), out, err)
 		}
@@ -119,7 +131,7 @@ func (m *systemdManager) Uninstall() error {
 		}
 	} else {
 		for _, action := range []string{"stop", "reset-failed"} {
-			args := m.sysArgs(action, systemdServiceName)
+			args := m.sysArgs(action, m.unitName())
 			if out, err := runSystemctl(args...); err != nil {
 				return fmt.Errorf("systemctl %s: %s (%w)", strings.Join(args, " "), out, err)
 			}
@@ -141,7 +153,7 @@ func (m *systemdManager) Uninstall() error {
 }
 
 func (m *systemdManager) Start() error {
-	out, err := runSystemctl(m.sysArgs("start", systemdServiceName)...)
+	out, err := runSystemctl(m.sysArgs("start", m.unitName())...)
 	if err != nil {
 		return fmt.Errorf("start: %s (%w)", out, err)
 	}
@@ -149,7 +161,7 @@ func (m *systemdManager) Start() error {
 }
 
 func (m *systemdManager) Stop() error {
-	out, err := runSystemctl(m.sysArgs("stop", systemdServiceName)...)
+	out, err := runSystemctl(m.sysArgs("stop", m.unitName())...)
 	if err != nil {
 		return fmt.Errorf("stop: %s (%w)", out, err)
 	}
@@ -157,7 +169,7 @@ func (m *systemdManager) Stop() error {
 }
 
 func (m *systemdManager) Restart() error {
-	out, err := runSystemctl(m.sysArgs("restart", systemdServiceName)...)
+	out, err := runSystemctl(m.sysArgs("restart", m.unitName())...)
 	if err != nil {
 		return fmt.Errorf("restart: %s (%w)", out, err)
 	}
@@ -175,10 +187,10 @@ func (m *systemdManager) Status() (*Status, error) {
 		return st, fmt.Errorf("inspect systemd unit %s: %w", unitPath, err)
 	}
 
-	out, err := runSystemctl(m.sysArgs("show", systemdServiceName,
+	out, err := runSystemctl(m.sysArgs("show", m.unitName(),
 		"--no-page", "--property", "LoadState,ActiveState,MainPID")...)
 	if err != nil {
-		return st, fmt.Errorf("systemctl show %s: %s (%w)", systemdServiceName, out, err)
+		return st, fmt.Errorf("systemctl show %s: %s (%w)", m.unitName(), out, err)
 	}
 
 	props := parseKeyValue(out)
@@ -208,16 +220,16 @@ func (m *systemdManager) sysArgs(args ...string) []string {
 
 func (m *systemdManager) unitPath() string {
 	if m.system {
-		return filepath.Join("/etc/systemd/system", systemdServiceName)
+		return filepath.Join("/etc/systemd/system", m.unitName())
 	}
 	home, _ := os.UserHomeDir()
-	return filepath.Join(home, ".config", "systemd", "user", systemdServiceName)
+	return filepath.Join(home, ".config", "systemd", "user", m.unitName())
 }
 
 func (m *systemdManager) buildUnit(cfg Config) string {
 	var sb strings.Builder
 	sb.WriteString("[Unit]\n")
-	sb.WriteString("Description=cc-connect-next - AI Agent Chat Bridge\n")
+	sb.WriteString("Description=codex-on-lark - AI Agent Chat Bridge\n")
 	sb.WriteString("After=network-online.target\n")
 	sb.WriteString("Wants=network-online.target\n\n")
 
@@ -358,16 +370,16 @@ func checkSystemdRunning(system bool) error {
 				"  Add the following to /etc/wsl.conf and restart WSL (wsl --shutdown):\n" +
 				"    [boot]\n" +
 				"    systemd=true\n" +
-				"  Or use: nohup cc-connect-next > cc-connect-next.log 2>&1 &")
+				"  Or use: nohup codex-on-lark > codex-on-lark.log 2>&1 &")
 		}
 		if state == "offline" || strings.Contains(state, "not been booted") {
 			return fmt.Errorf("systemd is not active (state: %s).\n"+
 				"  If running in a container, systemd is typically not available.\n"+
 				"  Use nohup, tmux, or screen instead:\n"+
-				"    nohup cc-connect-next > cc-connect-next.log 2>&1 &", state)
+				"    nohup codex-on-lark > codex-on-lark.log 2>&1 &", state)
 		}
 		return fmt.Errorf("systemd check failed (state: %s).\n"+
-			"  Use nohup as alternative: nohup cc-connect-next > cc-connect-next.log 2>&1 &", state)
+			"  Use nohup as alternative: nohup codex-on-lark > codex-on-lark.log 2>&1 &", state)
 	}
 
 	// User-level failures
@@ -376,16 +388,16 @@ func checkSystemdRunning(system bool) error {
 			"  Add the following to /etc/wsl.conf and restart WSL (wsl --shutdown):\n" +
 			"    [boot]\n" +
 			"    systemd=true\n" +
-			"  Or use: nohup cc-connect-next > cc-connect-next.log 2>&1 &")
+			"  Or use: nohup codex-on-lark > codex-on-lark.log 2>&1 &")
 	}
 
 	user := os.Getenv("USER")
 	return fmt.Errorf("systemd user session not available.\n"+
 		"  This often happens when connecting via SSH without a systemd login session.\n"+
 		"  Try one of:\n"+
-		"    1. Run as root: sudo cc-connect-next daemon install (uses system-level systemd)\n"+
+		"    1. Run as root: sudo codex-on-lark daemon install (uses system-level systemd)\n"+
 		"    2. loginctl enable-linger %s && export XDG_RUNTIME_DIR=/run/user/$(id -u)\n"+
-		"    3. Use nohup/tmux instead: nohup cc-connect-next > cc-connect-next.log 2>&1 &", user)
+		"    3. Use nohup/tmux instead: nohup codex-on-lark > codex-on-lark.log 2>&1 &", user)
 }
 
 func isWSL2() bool {

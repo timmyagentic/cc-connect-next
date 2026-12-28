@@ -1,6 +1,6 @@
 # Codex on Lark
 
-Formerly CC Connect Next. The npm package and CLI remain `cc-connect-next`. This is an independent community project, not affiliated with or endorsed by OpenAI or Lark / Feishu.
+Formerly CC Connect Next. New installations use `codex-on-lark`. Existing users can update with `cc-connect-next update` and keep their bot, settings and history. This is an independent community project, not affiliated with or endorsed by OpenAI or Lark / Feishu.
 
 **First time here?** Copy the [Agent install prompt](https://github.com/timmyagentic/codex-on-lark/blob/main/docs/getting-started.md) / [首次安装 Prompt](https://github.com/timmyagentic/codex-on-lark/blob/main/docs/getting-started.zh-CN.md). The agent handles installation, configuration, bot setup, and the background service.
 
@@ -11,13 +11,13 @@ Use local Codex from Feishu or Lark with live progress cards, per-thread session
 Install the stable channel:
 
 ```bash
-npm install -g cc-connect-next
+npm install -g codex-on-lark
 ```
 
 Opt into the public beta channel explicitly:
 
 ```bash
-npm install -g cc-connect-next@beta
+npm install -g codex-on-lark@beta
 ```
 
 The installer verifies the matching GitHub Release archive against `checksums.txt` before extraction.
@@ -25,14 +25,14 @@ The installer verifies the matching GitHub Release archive against `checksums.tx
 Update an existing npm or standalone installation to the latest stable release:
 
 ```bash
-cc-connect-next update
+codex-on-lark update
 ```
 
 ## Usage
 
 ```bash
 # Run from your project directory with Codex signed in
-cc-connect-next feishu setup
+codex-on-lark feishu setup
 ```
 
 Scan the QR code and open the chat link once the background connection is ready. Send a task directly. See [the install guide](https://github.com/timmyagentic/codex-on-lark/blob/main/docs/getting-started.md) for older releases and service checks.

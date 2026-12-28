@@ -1,10 +1,10 @@
 <!-- Code generated from the compiled configuration catalog. DO NOT EDIT. -->
 
-# cc-connect-next 配置能力参考
+# codex-on-lark 配置能力参考
 
 当前目录版本：`source`。本参考描述能力，不读取或显示本机配置值。
 
-生效方式：`live` 表示当前运行态立即生效；`reload` 表示保存后可用 `/config reload` 应用；`new-session` 表示新 Agent 会话生效；`restart` 表示需要重启 cc-connect-next。
+生效方式：`live` 表示当前运行态立即生效；`reload` 表示保存后可用 `/config reload` 应用；`new-session` 表示新 Agent 会话生效；`restart` 表示需要重启 codex-on-lark。
 
 配置来源：`toml` 表示持久化在 config.toml；`environment` 表示进程环境变量；`cli` 表示启动或安装参数。TOML 字符串支持 `${VAR_NAME}` 环境变量占位符。点路径描述语义位置；Agent/Platform 选项分别写入 `[projects.agent.options]` / `[projects.platforms.options]`，并在相邻表中设置适配器 `type`。
 
@@ -155,10 +155,10 @@
 - 作用域：`global`
 - 类型：`string`
 - 要求：`可选`
-- 默认值：`./config.toml when present, otherwise ~/.cc-connect-next/config.toml`
+- 默认值：`./config.toml when present, otherwise ~/.codex-on-lark/config.toml`
 - 默认值来源：`runtime`
 - 生效方式：`live`
-- 示例: `cc-connect-next --config /path/to/config.toml`
+- 示例: `codex-on-lark --config /path/to/config.toml`
 
 ### `--log-max-backups`
 
@@ -173,7 +173,7 @@
 - 默认值来源：`builtin`
 - 生效方式：`restart`
 - 范围: `1` 到 `+∞`
-- 示例: `cc-connect-next --log-max-backups 5`
+- 示例: `codex-on-lark --log-max-backups 5`
 
 ### `--log-max-size`
 
@@ -187,7 +187,7 @@
 - 默认值：`10MB`
 - 默认值来源：`builtin`
 - 生效方式：`restart`
-- 示例: `cc-connect-next --log-max-size 50MB`
+- 示例: `codex-on-lark --log-max-size 50MB`
 
 ### `CC_DAEMON_NO_CAPTURE_SECRETS`
 
@@ -229,7 +229,7 @@
 - 默认值：`platform daemon log path`
 - 默认值来源：`runtime`
 - 生效方式：`restart`
-- 示例: `export CC_LOG_FILE=/path/to/cc-connect-next.log`
+- 示例: `export CC_LOG_FILE=/path/to/codex-on-lark.log`
 
 ### `CC_LOG_MAX_BACKUPS`
 
@@ -647,7 +647,7 @@ projects.agent.options.codex_home 未设置时选择 Codex Home。
 - 默认值：`<work-dir>/config.toml`
 - 默认值来源：`runtime`
 - 生效方式：`restart`
-- 示例: `cc-connect-next daemon install --config /path/to/config.toml`
+- 示例: `codex-on-lark daemon install --config /path/to/config.toml`
 
 ### `daemon install --log-file`
 
@@ -658,10 +658,10 @@ projects.agent.options.codex_home 未设置时选择 Codex Home。
 - 作用域：`global`
 - 类型：`string`
 - 要求：`可选`
-- 默认值：`~/.cc-connect-next/logs/cc-connect-next.log`
+- 默认值：`~/.codex-on-lark/logs/codex-on-lark.log`
 - 默认值来源：`runtime`
 - 生效方式：`restart`
-- 示例: `cc-connect-next daemon install --log-file /path/to/cc-connect-next.log`
+- 示例: `codex-on-lark daemon install --log-file /path/to/codex-on-lark.log`
 
 ### `daemon install --log-max-size`
 
@@ -676,7 +676,7 @@ projects.agent.options.codex_home 未设置时选择 Codex Home。
 - 默认值来源：`builtin`
 - 生效方式：`restart`
 - 范围: `1` 到 `+∞` `MiB`
-- 示例: `cc-connect-next daemon install --log-max-size 50`
+- 示例: `codex-on-lark daemon install --log-max-size 50`
 
 ### `daemon install --no-capture-secrets`
 
@@ -690,7 +690,7 @@ projects.agent.options.codex_home 未设置时选择 Codex Home。
 - 默认值：`false`
 - 默认值来源：`builtin`
 - 生效方式：`restart`
-- 示例: `cc-connect-next daemon install --no-capture-secrets`
+- 示例: `codex-on-lark daemon install --no-capture-secrets`
 
 ### `daemon install --work-dir`
 
@@ -704,21 +704,21 @@ projects.agent.options.codex_home 未设置时选择 Codex Home。
 - 默认值：`config parent or current directory`
 - 默认值来源：`runtime`
 - 生效方式：`restart`
-- 示例: `cc-connect-next daemon install --work-dir /path/to/runtime`
+- 示例: `codex-on-lark daemon install --work-dir /path/to/runtime`
 
 ### `data_dir`
 
-选择 cc-connect-next 存储会话、状态、媒体和运行元数据的位置。
+选择 codex-on-lark 存储会话、状态、媒体和运行元数据的位置。
 
 - 来源：`toml`
 - 配置位置：`config.toml root`
 - 作用域：`global`
 - 类型：`string`
 - 要求：`可选`
-- 默认值：`~/.cc-connect-next`
+- 默认值：`~/.codex-on-lark`
 - 默认值来源：`builtin`
 - 生效方式：`restart`
-- 示例: `data_dir = "~/.cc-connect-next"`
+- 示例: `data_dir = "~/.codex-on-lark"`
 
 ### `display.card_mode`
 
@@ -2282,7 +2282,7 @@ enabled = true`
 
 ### `projects.agent.options.window_per_session` — `tmux`
 
-为每个 cc-connect-next 会话使用独立 tmux window。
+为每个 codex-on-lark 会话使用独立 tmux window。
 
 - 来源：`toml`
 - 配置位置：`[projects.agent.options] (inside one [[projects]])`
@@ -2924,7 +2924,7 @@ enabled = true`
 
 ### `projects.filter_external_sessions`
 
-隐藏不是由 cc-connect-next 创建的 Agent 会话。
+隐藏不是由 codex-on-lark 创建的 Agent 会话。
 
 - 来源：`toml`
 - 配置位置：`[[projects]]`
@@ -3082,7 +3082,7 @@ enabled = true`
 - 生效方式：`restart`
 - 必填条件: `projects.lark_cli_app_id is set`
 - 依赖: `projects.lark_cli_app_id`
-- 示例: `lark_cli_profile = "cc-connect-next-shop"`
+- 示例: `lark_cli_profile = "codex-on-lark-shop"`
 
 ### `projects.mode`
 

@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"strings"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 // mapSessionUpdate turns one ACP session/update payload into zero or more core events.

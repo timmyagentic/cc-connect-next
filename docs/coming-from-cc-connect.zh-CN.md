@@ -1,14 +1,14 @@
-# 写给官方 CC Connect 用户：cc-connect-next 有什么不同，怎么直接迁移
+# 写给官方 CC Connect 用户：codex-on-lark 有什么不同，怎么直接迁移
 
 [English](coming-from-cc-connect.md)
 
-如果你正在用 [官方 CC Connect](https://github.com/chenhg5/cc-connect)，并且对它满意，你不需要换——它依然是一个很好的项目，cc-connect-next 也正是从它 fork 出来的（v1.4.1，MIT）。这篇文章写给另一类用户：想要原生飞书卡片体验、更严格的隐私边界、或者"任务跑着的时候还能补一句"的用户。下面每一条差异都可以自己验证，文末给出不需要第二个飞书应用的直接迁移与安全回退路径。
+如果你正在用 [官方 CC Connect](https://github.com/chenhg5/cc-connect)，并且对它满意，你不需要换——它依然是一个很好的项目，codex-on-lark 也正是从它 fork 出来的（v1.4.1，MIT）。这篇文章写给另一类用户：想要原生飞书卡片体验、更严格的隐私边界、或者"任务跑着的时候还能补一句"的用户。下面每一条差异都可以自己验证，文末给出不需要第二个飞书应用的直接迁移与安全回退路径。
 
 ## 先说清楚这是什么
 
-cc-connect-next 是一个**独立后继**，不是补丁、代理或伴生插件：
+codex-on-lark 是一个**独立后继**，不是补丁、代理或伴生插件：
 
-- 单个 Go 二进制，拥有自己的命令（`cc-connect-next`）、数据目录（`~/.cc-connect-next`）、daemon 服务名和 npm 包；
+- 单个 Go 二进制，拥有自己的命令（`codex-on-lark`）、数据目录（`~/.codex-on-lark`）、daemon 服务名和 npm 包；
 - 普通安装和只复制迁移不修改官方 CC Connect；显式生产割接只停止并禁用其服务，binary 与数据始终保留；
 - 对上游保持尊重：不做盲目 merge，而是对每个上游变更做逐条审计后决定采纳或刻意偏离（[审计策略与记录](upstream-v1.5.0-beta.3-audit.md)）。
 
@@ -24,11 +24,11 @@ cc-connect-next 是一个**独立后继**，不是补丁、代理或伴生插件
 
 ### 3. 任务跑着的时候，可以直接补一句
 
-官方的模型是 FIFO 排队：Agent 忙时来的消息等下一个回合。cc-connect-next 默认是 **steer**：新消息经 Codex 原生 `turn/steer` **并入正在运行的这个回合**，旧卡片冻结为灰色"已转到更新的消息"（保留已显示的内容），后续进度只在回复最新消息的卡片上继续，每个回合只有一张卡片到达"已完成"。不支持 steer 的 Agent 自动回退为排队，`busy_message_mode = "queue"` 可恢复官方行为，`/ps` 在任何模式下显式 steer。
+官方的模型是 FIFO 排队：Agent 忙时来的消息等下一个回合。codex-on-lark 默认是 **steer**：新消息经 Codex 原生 `turn/steer` **并入正在运行的这个回合**，旧卡片冻结为灰色"已转到更新的消息"（保留已显示的内容），后续进度只在回复最新消息的卡片上继续，每个回合只有一张卡片到达"已完成"。不支持 steer 的 Agent 自动回退为排队，`busy_message_mode = "queue"` 可恢复官方行为，`/ps` 在任何模式下显式 steer。
 
 ### 4. 安装会自己照顾自己
 
-`cc-connect-next update [stable|beta]` 显式选择通道并默认使用 Stable。独立安装使用 immutable Plan、同 Release checksum、双版本探针、锁、备份和回滚。daemon 跟随 `update_channel`，按通道/版本向配置的管理员**只提醒一次**，并要求先查看精确计划再确认。`doctor` 一条命令检查配置、Agent CLI 登录态、平台、依赖和网络。
+`codex-on-lark update [stable|beta]` 显式选择通道并默认使用 Stable。独立安装使用 immutable Plan、同 Release checksum、双版本探针、锁、备份和回滚。daemon 跟随 `update_channel`，按通道/版本向配置的管理员**只提醒一次**，并要求先查看精确计划再确认。`doctor` 一条命令检查配置、Agent CLI 登录态、平台、依赖和网络。
 
 ### 5. 出了问题，保持短流程反馈
 
@@ -40,22 +40,22 @@ cc-connect-next 是一个**独立后继**，不是补丁、代理或伴生插件
 
 两套系统的边界完全隔离：
 
-| 边界 | 官方 | cc-connect-next |
+| 边界 | 官方 | codex-on-lark |
 |---|---|---|
-| 命令 | `cc-connect` | `cc-connect-next` |
-| 数据 | `~/.cc-connect` | `~/.cc-connect-next` |
-| macOS 服务 | `com.cc-connect.service` | `com.cc-connect-next.service` |
-| Linux 服务 | `cc-connect.service` | `cc-connect-next.service` |
-| API socket | `~/.cc-connect/run/api.sock` | `~/.cc-connect-next/run/api.sock` |
+| 命令 | `cc-connect` | `codex-on-lark` |
+| 数据 | `~/.cc-connect` | `~/.codex-on-lark` |
+| macOS 服务 | `com.cc-connect.service` | `com.codex-on-lark.service` |
+| Linux 服务 | `cc-connect.service` | `codex-on-lark.service` |
+| API socket | `~/.cc-connect/run/api.sock` | `~/.codex-on-lark/run/api.sock` |
 
 默认迁移直接复用现有飞书应用凭证：`migrate --switch` 会先停止并禁用官方 daemon，再启动 Next，因此不会主动制造两个同凭证消费者。你不需要创建测试应用。两套身份仍保持独立，官方 binary 和数据不会删除；只有主动做高级并行试用时才需要第二个应用。
 
 ## 一键迁移为什么敢用
 
-`cc-connect-next migrate` 不是“复制目录”脚本。它先清点官方安装中受支持且当前可访问的持久化来源（`config.toml`、生效的 `data_dir`、已发现的项目本地 `.cc-connect` 目录），对**清点到的每个源文件计算 SHA-256**，在旁路暂存目录构建并验证结果，激活前重新核对源清单——清单内任何新增、删除、内容或权限变化都会**拒绝激活**。如果项目状态、binding 或项目目录不可读，可选项目发现仍可能被跳过；命令会打印每条 `skipped_project_discovery` 并写入 `migration-manifest.json`。必须先解决这些跳过项并重跑，才能把项目本地数据视为完整。激活采用原子重命名，已有目标会先做带时间戳的备份。担心的话，先跑：
+`codex-on-lark migrate` 不是“复制目录”脚本。它先清点官方安装中受支持且当前可访问的持久化来源（`config.toml`、生效的 `data_dir`、已发现的项目本地 `.cc-connect` 目录），对**清点到的每个源文件计算 SHA-256**，在旁路暂存目录构建并验证结果，激活前重新核对源清单——清单内任何新增、删除、内容或权限变化都会**拒绝激活**。如果项目状态、binding 或项目目录不可读，可选项目发现仍可能被跳过；命令会打印每条 `skipped_project_discovery` 并写入 `migration-manifest.json`。必须先解决这些跳过项并重跑，才能把项目本地数据视为完整。激活采用原子重命名，已有目标会先做带时间戳的备份。担心的话，先跑：
 
 ```bash
-cc-connect-next migrate --dry-run
+codex-on-lark migrate --dry-run
 ```
 
 它会打印完整计划而不写任何东西。支持的官方版本与配置项见[迁移兼容矩阵](migration-compatibility.md)（当前覆盖 v1.4.1 与 v1.5.0-beta.1 ~ 稳定版 v1.5.0）；完整语义在[迁移指南](migration.zh-CN.md)。
@@ -65,15 +65,15 @@ cc-connect-next migrate --dry-run
 先预览完整计划，再执行直接割接：
 
 ```bash
-cc-connect-next migrate --dry-run
-cc-connect-next migrate --switch
-cc-connect-next daemon status
+codex-on-lark migrate --dry-run
+codex-on-lark migrate --switch
+codex-on-lark daemon status
 ```
 
 `--switch` 从已连接 CC Agent 之外的终端执行，并要求没有已安装的 Next 服务。它停止并禁用官方服务、最终同步、安装启动 Next，等待本地 API 与所有配置平台真实 Ready，再私聊唯一或显式飞书/Lark 操作者。激活失败时，只有 Next 已被证明解除注册并停止才恢复官方服务。手工回滚先解除 Next 服务注册，再恢复官方自启：
 
 ```bash
-cc-connect-next daemon uninstall
+codex-on-lark daemon uninstall
 # 先按平台重新启用官方自启（launchctl/systemctl/Task Scheduler）
 cc-connect daemon start
 ```
@@ -81,11 +81,11 @@ cc-connect daemon start
 ## 三分钟迁移
 
 ```bash
-npm install -g cc-connect-next
-cc-connect-next migrate --dry-run
-cc-connect-next migrate --switch
-cc-connect-next doctor
-cc-connect-next daemon status
+npm install -g codex-on-lark
+codex-on-lark migrate --dry-run
+codex-on-lark migrate --switch
+codex-on-lark doctor
+codex-on-lark daemon status
 ```
 
 ## 常见疑虑

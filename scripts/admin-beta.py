@@ -348,7 +348,7 @@ def release_cc(version, source):
             info = gh('release', 'view', tag, '--repo', REPO, '--json', 'url,isPrerelease,assets')
             if not info['isPrerelease'] or len(info['assets']) < 7:
                 raise RuntimeError('Release assets are incomplete')
-            with urllib.request.urlopen(urllib.request.Request('https://registry.npmjs.org/cc-connect-next', headers={'User-Agent': USER_AGENT}), timeout=60) as response:
+            with urllib.request.urlopen(urllib.request.Request('https://registry.npmjs.org/codex-on-lark', headers={'User-Agent': USER_AGENT}), timeout=60) as response:
                 registry = json.load(response)
             if registry['dist-tags'].get('beta') != version:
                 raise RuntimeError('npm beta has not reached the expected version')

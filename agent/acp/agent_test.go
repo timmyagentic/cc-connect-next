@@ -3,7 +3,7 @@ package acp
 import (
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 func TestNew_DisplayNameDefault(t *testing.T) {

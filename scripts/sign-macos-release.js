@@ -12,7 +12,7 @@ function main() {
     throw new Error("MACOS_SIGN_IDENTITY must select a Developer ID Application identity; ad hoc releases are forbidden");
   }
   const dist = path.resolve(process.argv[2] || "dist");
-  const binaries = ["amd64", "arm64"].map((arch) => path.join(dist, `cc-connect-next-${tag}-darwin-${arch}`));
+  const binaries = ["amd64", "arm64"].map((arch) => path.join(dist, `codex-on-lark-${tag}-darwin-${arch}`));
   for (const binary of binaries) {
     const info = fs.lstatSync(binary);
     if (!info.isFile() || info.isSymbolicLink()) {
@@ -21,7 +21,7 @@ function main() {
     fs.chmodSync(binary, 0o755);
     const args = ["--force", "--sign", identity, "--identifier", identifier, "--timestamp", "--options", "runtime"];
     if (process.env.MACOS_SIGN_KEYCHAIN) args.push("--keychain", process.env.MACOS_SIGN_KEYCHAIN);
-    codesign([...args, binary]);
+    codesign([...args, "--entitlements", path.join(__dirname, "lark-entitlements.plist"), binary]);
   }
   verifyCompatibleMacOSBinaries(...binaries);
   console.log("[macos-signing] verified both architectures and mutually compatible designated requirements");

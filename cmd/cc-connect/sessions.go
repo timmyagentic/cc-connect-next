@@ -11,7 +11,9 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
+
+	"github.com/timmyagentic/codex-on-lark/internal/identity"
 )
 
 // sessionFileData mirrors the unexported sessionSnapshot in core/session.go
@@ -101,7 +103,7 @@ func runSessions(args []string) {
 		}
 		if id == "" {
 			fmt.Fprintln(os.Stderr, "Error: session ID is required")
-			fmt.Fprintln(os.Stderr, "Usage: cc-connect-next sessions show <session-id> [-n N]")
+			fmt.Fprintln(os.Stderr, "Usage: codex-on-lark sessions show <session-id> [-n N]")
 			os.Exit(1)
 		}
 		runSessionsShow(dataDir, id, limit)
@@ -143,9 +145,9 @@ func resolveDataDir(flagValue string) string {
 		return flagValue
 	}
 	if home, err := os.UserHomeDir(); err == nil {
-		return filepath.Join(home, ".cc-connect-next")
+		return identity.Home(home)
 	}
-	return ".cc-connect-next"
+	return ".codex-on-lark"
 }
 
 func loadAllSessions(dataDir string) ([]sessionRecord, error) {
@@ -300,7 +302,7 @@ func runSessionsShow(dataDir, id string, limit int) {
 
 	if record == nil {
 		fmt.Fprintf(os.Stderr, "Error: session %q not found\n", id)
-		fmt.Fprintln(os.Stderr, "Use 'cc-connect-next sessions list' to see available sessions.")
+		fmt.Fprintln(os.Stderr, "Use 'codex-on-lark sessions list' to see available sessions.")
 		os.Exit(1)
 	}
 
@@ -427,7 +429,7 @@ func truncate(s string, maxLen int) string {
 }
 
 func printSessionsUsage() {
-	fmt.Println(`Usage: cc-connect-next sessions [command] [options]
+	fmt.Println(`Usage: codex-on-lark sessions [command] [options]
 
 Browse and manage session history.
 
@@ -438,7 +440,7 @@ Commands:
   prune [project] [--merge]  Remove duplicate sessions per chat
 
 Options:
-  --data-dir <path>  Data directory (default: ~/.cc-connect-next)
+  --data-dir <path>  Data directory (default: ~/.codex-on-lark)
   -h, --help         Show this help
 
 Session ID formats for 'show':
@@ -453,12 +455,12 @@ Prune options:
              --merge is also set.
 
 Examples:
-  cc-connect-next sessions                           Interactive TUI browser
-  cc-connect-next sessions list                      List all sessions
-  cc-connect-next sessions show "mybot:s1"           Show all messages in session
-  cc-connect-next sessions show "#1" -n 20           Show last 20 messages of first session
-  cc-connect-next sessions prune                     Remove empty duplicate sessions
-  cc-connect-next sessions prune --empty             Same as above, explicit form
-  cc-connect-next sessions prune --merge             Merge duplicates, keeping most recent
-  cc-connect-next sessions prune mybot --merge       Prune specific project`)
+  codex-on-lark sessions                           Interactive TUI browser
+  codex-on-lark sessions list                      List all sessions
+  codex-on-lark sessions show "mybot:s1"           Show all messages in session
+  codex-on-lark sessions show "#1" -n 20           Show last 20 messages of first session
+  codex-on-lark sessions prune                     Remove empty duplicate sessions
+  codex-on-lark sessions prune --empty             Same as above, explicit form
+  codex-on-lark sessions prune --merge             Merge duplicates, keeping most recent
+  codex-on-lark sessions prune mybot --merge       Prune specific project`)
 }

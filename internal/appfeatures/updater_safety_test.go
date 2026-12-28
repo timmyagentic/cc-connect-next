@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	featureupdater "github.com/timmyagentic/awesome-agent-app-features/updater"
-	"github.com/timmyagentic/cc-connect-next/internal/updatechannel"
+	"github.com/timmyagentic/codex-on-lark/internal/updatechannel"
 )
 
 func TestBetaUpdateDoesNotOverwriteBackupCreatedDuringInstallation(t *testing.T) {

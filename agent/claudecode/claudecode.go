@@ -17,8 +17,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/timmyagentic/cc-connect-next/agent/internal/providerstate"
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/agent/internal/providerstate"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 func init() {
@@ -59,11 +59,11 @@ type Agent struct {
 	proxyLocalURL  string              // local URL of the proxy
 	platformPrompt string              // platform-specific formatting instructions
 
-	// ccDataDir is injected by the cc-connect-next host (see buildAgentOptions
+	// ccDataDir is injected by the codex-on-lark host (see buildAgentOptions
 	// in cmd/cc-connect/main.go). It locates the global directory where
-	// we write the shared cc-connect-next system prompt file (issue #1376
+	// we write the shared codex-on-lark system prompt file (issue #1376
 	// workaround for Windows 8192-byte cmdline limit). The file at
-	// <ccDataDir>/agent-prompts/cc-connect-next-system.md is written once per
+	// <ccDataDir>/agent-prompts/codex-on-lark-system.md is written once per
 	// startup and shared across all sessions that don't need per-spawn
 	// customisation. Empty value falls back to os.TempDir.
 	ccDataDir string
@@ -106,7 +106,7 @@ var claudeProviderManagedEnvVars = map[string]struct{}{
 	"ANTHROPIC_DEFAULT_OPUS_MODEL_SUPPORTED_CAPABILITIES":  {},
 
 	// Provider-specific base URL env vars for thinking rewrite proxy routing.
-	// These are set by cc-connect-next when thinking override is needed for
+	// These are set by codex-on-lark when thinking override is needed for
 	// Bedrock/Vertex/Foundry providers that don't use base_url config.
 	"ANTHROPIC_BEDROCK_PROXY_BASE_URL":                      {},
 	"ANTHROPIC_VERTEX_PROXY_BASE_URL":                       {},
@@ -242,10 +242,10 @@ func New(opts map[string]any) (core.Agent, error) {
 		}
 	}
 
-	// Eagerly materialise the shared cc-connect-next-system.md at startup so
+	// Eagerly materialise the shared codex-on-lark-system.md at startup so
 	// the file exists on disk before the first spawn. claude reads it
 	// via --append-system-prompt-file; the lazy fallback in
-	// newClaudeSession still covers content drift (cc-connect-next upgrades)
+	// newClaudeSession still covers content drift (codex-on-lark upgrades)
 	// and the empty-ccDataDir corner case. Failure here is non-fatal —
 	// the next spawn will retry and surface the error then.
 	if _, err := ensureSharedSystemPromptFile(ccDataDir, core.AgentSystemPrompt()); err != nil {

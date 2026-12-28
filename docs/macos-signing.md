@@ -5,12 +5,14 @@ Issue: [#166](https://github.com/timmyagentic/codex-on-lark/issues/166).
 ## Product identity
 
 Both Darwin architectures use Developer ID Application signing with identifier
-`com.timmyagentic.cc-connect-next` and Team ID `4356B4HF9R`. These values are pinned
+`com.timmyagentic.codex-on-lark` and Team ID `4356B4HF9R`. These values are pinned
 in `scripts/macos-signing.js`; do not add a version, architecture, or install path.
 `codesign` generates the normal Developer ID designated requirement (DR). The
 scripts never replace it with a weaker custom requirement or an ad hoc signature.
 Certificate renewal must retain the team and compatible DR, and must pass the
 same cross-build checks before distribution.
+
+The previous `com.timmyagentic.cc-connect-next` identity is distinct. Users may need to grant access again. The new service label is `com.timmyagentic.codex-on-lark.service`. Existing launchd registrations keep their label during in-place upgrades. The CLI embeds purpose descriptions, uses the Apple Events entitlement and runs the [permission review](macos-privacy.md#reviewing-macos-permissions) from its installed path.
 
 ## Release flow
 
@@ -21,7 +23,7 @@ run on hosted macOS runners so every publication path can use Apple's verifier:
 2. Sign Darwin amd64 and arm64 with a secure timestamp and Hardened Runtime.
 3. Verify the Apple Developer ID certificate chain, pinned team/identifier,
    timestamp/runtime flags, and mutually compatible DRs.
-4. Package the signed binaries using the existing names, then generate
+4. Package identical signed bytes under both new and legacy archive names, then generate
    `checksums.txt` from the final archives.
 5. Extract and verify the archive signatures before artifact upload, after
    download, when reusing an immutable Release, and after public download.
@@ -96,7 +98,7 @@ claiming the repeated-permission issue is fixed in a distributed version:
 3. Update through npm and, separately, the standalone updater to signed version B.
 4. Restart the service and access the same directory without another prompt.
 5. Check Agent child/shell startup and app-server communication under Hardened Runtime.
-6. Verify the one-time migration from the old ad hoc identity separately.
+6. Verify the first review after switching from the old Developer ID or ad hoc identity separately.
 
 Do not clear TCC, widen directory access, change existing services, or reuse
 production chat credentials to force acceptance. If any step has not been run,

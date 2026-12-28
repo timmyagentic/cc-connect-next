@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/BurntSushi/toml"
-	ccconfig "github.com/timmyagentic/cc-connect-next/config"
+	ccconfig "github.com/timmyagentic/codex-on-lark/config"
 )
 
 func TestNormalizeMigrationSourceVersion(t *testing.T) {
@@ -55,7 +55,7 @@ func TestPrepareLegacyMigration_KnownSourceReleaseMatrix(t *testing.T) {
 		t.Run(version, func(t *testing.T) {
 			root := t.TempDir()
 			source := filepath.Join(root, ".cc-connect")
-			target := filepath.Join(root, ".cc-connect-next")
+			target := filepath.Join(root, ".codex-on-lark")
 			configText := `[[projects]]
 name = "known-release"
 [projects.agent]
@@ -88,7 +88,7 @@ type = "feishu"
 func TestPrepareLegacyMigration_RejectsUnavailableConfiguredPlugin(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), `[[projects]]
 name = "future-project"
 [projects.agent]
@@ -115,7 +115,7 @@ type = "future-platform"
 func TestPrepareLegacyMigration_RejectsInvalidPluginOptionsBeforeWrites(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	writeRawMigrationFixture(t, filepath.Join(source, "config.toml"), `[[projects]]
 name = "missing-feishu-credentials"
 [projects.agent]
@@ -144,7 +144,7 @@ app_id = "only-an-app-id"
 func TestPrepareLegacyMigration_AcceptsFeishuMentionMap(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	writeRawMigrationFixture(t, filepath.Join(source, "config.toml"), `[[projects]]
 name = "feishu-mention-map"
 [projects.agent]
@@ -179,7 +179,7 @@ mention_map = { Reviewer-Bot = "ou_reviewer_bot" }
 func TestPrepareLegacyMigration_RejectsInactiveFeishuMentionMapBeforeWrites(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	writeRawMigrationFixture(t, filepath.Join(source, "config.toml"), `[[projects]]
 name = "inactive-feishu-mention-map"
 [projects.agent]
@@ -210,7 +210,7 @@ mention_map = { Reviewer-Bot = "ou_reviewer_bot" }
 func TestPrepareLegacyMigration_DoesNotAllowMentionMapOnOtherPlatforms(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	writeRawMigrationFixture(t, filepath.Join(source, "config.toml"), `[[projects]]
 name = "telegram-with-feishu-option"
 [projects.agent]
@@ -278,7 +278,7 @@ type = "feishu"
 		t.Run(tt.name, func(t *testing.T) {
 			root := t.TempDir()
 			source := filepath.Join(root, ".cc-connect")
-			target := filepath.Join(root, ".cc-connect-next")
+			target := filepath.Join(root, ".codex-on-lark")
 			writeRawMigrationFixture(t, filepath.Join(source, "config.toml"), tt.configText)
 
 			_, err := prepareLegacyMigration(migrationOptions{
@@ -305,7 +305,7 @@ func TestPrepareLegacyMigration_ResolvesEnvironmentBeforeSemanticAndRegistryVali
 
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	writeRawMigrationFixture(t, filepath.Join(source, "config.toml"), `[display]
 mode = "${CC_NEXT_MIGRATION_DISPLAY_MODE}"
 [[projects]]
@@ -343,7 +343,7 @@ func TestPrepareLegacyMigration_UsesResolvedProjectNamesForCustomDataInventory(t
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
 	customData := filepath.Join(root, "official-state")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	writeRawMigrationFixture(t, filepath.Join(source, "config.toml"), `data_dir = "`+filepath.ToSlash(customData)+`"
 [[projects]]
 name = "${CC_NEXT_MIGRATION_PROJECT_NAME}"
@@ -418,7 +418,7 @@ type = "codex"
 		t.Run(tt.name, func(t *testing.T) {
 			root := t.TempDir()
 			source := filepath.Join(root, ".cc-connect")
-			target := filepath.Join(root, ".cc-connect-next")
+			target := filepath.Join(root, ".codex-on-lark")
 			writeRawMigrationFixture(t, filepath.Join(source, "config.toml"), tt.configText)
 
 			_, err := prepareLegacyMigration(migrationOptions{
@@ -444,7 +444,7 @@ func TestPrepareLegacyMigration_RejectsUnsupportedConfigBehavior(t *testing.T) {
 	} {
 		root := t.TempDir()
 		source := filepath.Join(root, ".cc-connect")
-		target := filepath.Join(root, ".cc-connect-next")
+		target := filepath.Join(root, ".codex-on-lark")
 		writeMigrationFixture(t, filepath.Join(source, "config.toml"), setting)
 
 		_, err := prepareLegacyMigration(migrationOptions{
@@ -466,7 +466,7 @@ func TestPrepareLegacyMigration_RejectsUnsupportedConfigBehavior(t *testing.T) {
 func TestPrepareLegacyMigration_RejectsUnimplementedPiRPCOptionBeforeWrites(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), `[[projects]]
 name = "pi-project"
 [projects.agent]
@@ -500,7 +500,7 @@ func TestPrepareLegacyMigration_AcceptsAgentEnvOptionTable(t *testing.T) {
 	// leaves must not be mistaken for unsupported top-level settings.
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), `[[projects]]
 name = "env-project"
 [projects.agent]
@@ -532,7 +532,7 @@ app_secret = "fixture-secret"
 func TestPrepareLegacyMigration_AcceptsImplementedWeixinBurstOptions(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), `[[projects]]
 name = "wx-project"
 [projects.agent]
@@ -561,7 +561,7 @@ func TestPrepareLegacyMigration_RejectsEnvTableForAgentThatIgnoresIt(t *testing.
 	// env table on it would migrate as dead configuration.
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), `[[projects]]
 name = "devin-project"
 [projects.agent]
@@ -593,7 +593,7 @@ app_secret = "fixture-secret"
 func TestPrepareLegacyMigration_AcceptsFeishuPeerBotsTable(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), `[[projects]]
 name = "relay-project"
 [projects.agent]
@@ -621,7 +621,7 @@ helper = "ou_fixture"
 func TestPrepareLegacyMigration_DoesNotAllowPeerBotsOnOtherPlatforms(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), `[[projects]]
 name = "relay-project"
 [projects.agent]
@@ -653,7 +653,7 @@ func TestRunMigrateCommandReturnsFailureForMissingSource(t *testing.T) {
 
 	code := runMigrateCommand([]string{
 		"--source", filepath.Join(root, "missing"),
-		"--target", filepath.Join(root, ".cc-connect-next"),
+		"--target", filepath.Join(root, ".codex-on-lark"),
 	}, &stdout, &stderr)
 
 	if code != 1 {
@@ -674,7 +674,7 @@ func TestRunMigrateCommandHelpReturnsSuccess(t *testing.T) {
 	if code := runMigrateCommand([]string{"--help"}, &stdout, &stderr); code != 0 {
 		t.Fatalf("runMigrateCommand(--help) code = %d, want 0", code)
 	}
-	if !strings.Contains(stderr.String(), "Usage: cc-connect-next migrate") {
+	if !strings.Contains(stderr.String(), "Usage: codex-on-lark migrate") {
 		t.Fatalf("help output = %q, want usage", stderr.String())
 	}
 }
@@ -682,7 +682,7 @@ func TestRunMigrateCommandHelpReturnsSuccess(t *testing.T) {
 func TestMigrateLegacyDataCopiesPersistentStateAndIsolatesRuntime(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), `data_dir = "`+filepath.ToSlash(source)+`"
 language = "zh"
 
@@ -746,7 +746,7 @@ func TestMigrateLegacyDataRewritesQuotedTopLevelDataDir(t *testing.T) {
 		t.Run(key, func(t *testing.T) {
 			root := t.TempDir()
 			source := filepath.Join(root, ".cc-connect")
-			target := filepath.Join(root, ".cc-connect-next")
+			target := filepath.Join(root, ".codex-on-lark")
 			writeMigrationFixture(t, filepath.Join(source, "config.toml"), key+` = "`+filepath.ToSlash(source)+`" # preserve comment`+"\n")
 			writeMigrationFixture(t, filepath.Join(source, "sessions", "demo.json"), `{"session":"kept"}`)
 
@@ -798,7 +798,7 @@ func TestMigrateLegacyDataRewritesAllTOMLStringForms(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			root := t.TempDir()
 			source := filepath.Join(root, ".cc-connect")
-			target := filepath.Join(root, ".cc-connect-next")
+			target := filepath.Join(root, ".codex-on-lark")
 			configText := strings.ReplaceAll(tt.config, "$SOURCE", filepath.ToSlash(source))
 			writeMigrationFixture(t, filepath.Join(source, "config.toml"), configText)
 			writeMigrationFixture(t, filepath.Join(source, "sessions", "demo.json"), `{"session":"kept"}`)
@@ -834,7 +834,7 @@ func TestMigrateLegacyDataRewritesAllTOMLStringForms(t *testing.T) {
 func TestMigrateLegacyDataRefusesExistingTargetWithoutForce(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), "language = \"zh\"\n")
 	writeMigrationFixture(t, filepath.Join(target, "keep.txt"), "do not overwrite")
 
@@ -850,7 +850,7 @@ func TestMigrateLegacyDataRefusesExistingTargetWithoutForce(t *testing.T) {
 func TestMigrateLegacyDataDryRunDoesNotWrite(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), "language = \"zh\"\n")
 	writeMigrationFixture(t, filepath.Join(source, "sessions", "demo.json"), `{}`)
 
@@ -872,7 +872,7 @@ func TestMigrateLegacyDataSkipsSymlinks(t *testing.T) {
 	}
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	outside := filepath.Join(root, "outside-secret")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), "language = \"zh\"\n")
 	writeMigrationFixture(t, outside, "must-not-copy")
@@ -898,7 +898,7 @@ func TestMigrateLegacyDataRefusesSymlinkTarget(t *testing.T) {
 	}
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	outside := filepath.Join(root, "existing-next-data")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), "language = \"zh\"\n")
 	writeMigrationFixture(t, filepath.Join(outside, "keep.txt"), "must-remain-untouched")
@@ -924,7 +924,7 @@ func TestPrepareLegacyMigrationRefusesMissingTargetBelowSymlinkIntoSource(t *tes
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
 	link := filepath.Join(root, "source-link")
-	target := filepath.Join(link, "missing-parent", ".cc-connect-next")
+	target := filepath.Join(link, "missing-parent", ".codex-on-lark")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), "language = \"zh\"\n")
 	if err := os.Symlink(source, link); err != nil {
 		t.Fatalf("symlink source ancestor: %v", err)
@@ -1012,7 +1012,7 @@ func TestMigrateLegacyDataIncludesCustomDataDirAndProjectLocalData(t *testing.T)
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
 	customData := filepath.Join(root, "official-state")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	workDir := filepath.Join(root, "project")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), `data_dir = "`+filepath.ToSlash(customData)+`"
 
@@ -1058,7 +1058,7 @@ work_dir = "`+filepath.ToSlash(workDir)+`"
 		t.Fatalf("separate config-root backup was migrated: %v", err)
 	}
 	for _, rel := range []string{"images/input.png", "attachments/prompt.txt"} {
-		migrated := filepath.Join(workDir, ".cc-connect-next", filepath.FromSlash(rel))
+		migrated := filepath.Join(workDir, ".codex-on-lark", filepath.FromSlash(rel))
 		if _, err := os.Stat(migrated); err != nil {
 			t.Fatalf("project-local file %s was not copied: %v", rel, err)
 		}
@@ -1129,9 +1129,9 @@ func TestPrepareLegacyMigrationRefusesProjectTargetInsideOfficialSource(t *testi
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
 	dataDir := filepath.Join(root, "official-state")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	project := filepath.Join(source, "projects", "demo")
-	projectTarget := filepath.Join(project, ".cc-connect-next")
+	projectTarget := filepath.Join(project, ".codex-on-lark")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), `data_dir = "`+filepath.ToSlash(dataDir)+`"
 
 [[projects]]
@@ -1208,7 +1208,7 @@ func TestResolveLegacyConfigPathRejectsUnsetBracedEnv(t *testing.T) {
 func TestPrepareLegacyMigrationRejectsUnsetDataDirEnvBeforeTargetWrites(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	const envName = "CC_CONNECT_MIGRATION_TEST_UNSET_DATA_DIR"
 	oldValue, hadValue := os.LookupEnv(envName)
 	if err := os.Unsetenv(envName); err != nil {
@@ -1239,7 +1239,7 @@ func TestPrepareLegacyMigrationSkipsInaccessibleOptionalProjectRoot(t *testing.T
 	}
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	lockedParent := filepath.Join(root, "locked")
 	privateProject := filepath.Join(lockedParent, "private-project")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), `[[projects]]
@@ -1295,7 +1295,7 @@ func TestMigrateLegacyDataSkipsMalformedOptionalProjectDiscoveryMetadata(t *test
 		t.Run(tt.name, func(t *testing.T) {
 			root := t.TempDir()
 			source := filepath.Join(root, ".cc-connect")
-			target := filepath.Join(root, ".cc-connect-next")
+			target := filepath.Join(root, ".codex-on-lark")
 			writeMigrationFixture(t, filepath.Join(source, "config.toml"), "language = \"zh\"\n")
 			writeMigrationFixture(t, filepath.Join(source, "sessions", "demo.json"), `{}`)
 			writeMigrationFixture(t, filepath.Join(source, tt.rel), `{`)
@@ -1345,7 +1345,7 @@ func TestMigrateLegacyDataSkipsMalformedOptionalProjectDiscoveryMetadata(t *test
 func TestPrepareLegacyMigrationExcludesNestedDataDirFromConfigInventory(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), `data_dir = "state"`+"\n")
 	writeMigrationFixture(t, filepath.Join(source, "daemon.json"), `{"work_dir":"`+filepath.ToSlash(source)+`"}`)
 	writeMigrationFixture(t, filepath.Join(source, "state", "sessions", "demo.json"), `{"session":"nested"}`)
@@ -1373,7 +1373,7 @@ func TestPrepareLegacyMigrationExcludesNestedDataDirFromConfigInventory(t *testi
 func TestPrepareLegacyMigrationRejectsAncestorDataDir(t *testing.T) {
 	dataDir := t.TempDir()
 	source := filepath.Join(dataDir, ".cc-connect")
-	target := filepath.Join(t.TempDir(), ".cc-connect-next")
+	target := filepath.Join(t.TempDir(), ".codex-on-lark")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), `data_dir = "`+filepath.ToSlash(dataDir)+`"`+"\n")
 	writeMigrationFixture(t, filepath.Join(source, "projects", "demo.state.json"), `{"project":"config-root"}`)
 	writeMigrationFixture(t, filepath.Join(dataDir, "sessions", "demo.json"), `{"session":"data-dir"}`)
@@ -1400,7 +1400,7 @@ func TestPrepareLegacyMigrationNeverInventoriesUnrelatedFilesInABroadCustomDataD
 	root := t.TempDir()
 	source := filepath.Join(root, "etc", "cc-connect")
 	dataDir := filepath.Join(root, "home", "service")
-	target := filepath.Join(root, "var", "lib", "cc-connect-next")
+	target := filepath.Join(root, "var", "lib", "codex-on-lark")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), `data_dir = "`+filepath.ToSlash(dataDir)+`"`+"\n")
 	writeMigrationFixture(t, filepath.Join(dataDir, "sessions", "demo.json"), `{"sessions":{}}`)
 	writeMigrationFixture(t, filepath.Join(dataDir, ".ssh", "id_private"), "must-not-be-inventoried")
@@ -1435,7 +1435,7 @@ func TestMigrateLegacyDataUsesOfficialDefaultDataDirWithCustomConfigRoot(t *test
 	home := filepath.Join(root, "home", "service")
 	source := filepath.Join(root, "etc", "cc-connect")
 	dataDir := filepath.Join(home, ".cc-connect")
-	target := filepath.Join(root, "var", "lib", "cc-connect-next")
+	target := filepath.Join(root, "var", "lib", "codex-on-lark")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), "language = \"zh\"\n")
 	writeMigrationFixture(t, filepath.Join(dataDir, "sessions", "demo.json"), `{"sessions":{}}`)
 	writeMigrationFixture(t, filepath.Join(dataDir, "backups", "legacy.bin"), "dedicated-default-data")
@@ -1467,7 +1467,7 @@ func TestMigrateLegacyDataRestrictsSeparateConfigRootToConfigFile(t *testing.T) 
 	home := filepath.Join(root, "home", "service")
 	source := filepath.Join(root, "workspace", "project")
 	dataDir := filepath.Join(home, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), "language = \"zh\"\n")
 	writeMigrationFixture(t, filepath.Join(source, ".env"), "PRIVATE_TOKEN=must-not-copy")
 	writeMigrationFixture(t, filepath.Join(source, ".git", "config"), "repository metadata")
@@ -1492,7 +1492,7 @@ func TestMigrateLegacyDataUsesDefaultDataDirContainingCustomConfigRoot(t *testin
 	home := filepath.Join(root, "home", "service")
 	dataDir := filepath.Join(home, ".cc-connect")
 	source := filepath.Join(dataDir, "configs", "bot")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), "language = \"zh\"\n")
 	writeMigrationFixture(t, filepath.Join(source, "backups", "config.toml.bak"), "config-backup")
 	writeMigrationFixture(t, filepath.Join(dataDir, "sessions", "demo.json"), `{"sessions":{}}`)
@@ -1554,7 +1554,7 @@ func TestKnownLegacyDataDirPathAllowsOnlyOwnedPersistentPaths(t *testing.T) {
 func TestMigrateLegacyDataResolvesRelativePathsFromOfficialRuntimeWorkDir(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	runtimeWorkDir := filepath.Join(root, "official-runtime")
 	projectDir := filepath.Join(runtimeWorkDir, "project")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), `data_dir = "state"
@@ -1584,7 +1584,7 @@ work_dir = "project"
 	if got, err := os.ReadFile(filepath.Join(target, "sessions", "demo.json")); err != nil || string(got) != "relative-state" {
 		t.Fatalf("relative data_dir state was not migrated: content=%q err=%v", got, err)
 	}
-	if got, err := os.ReadFile(filepath.Join(projectDir, ".cc-connect-next", "images", "relative.png")); err != nil || string(got) != "relative-project-data" {
+	if got, err := os.ReadFile(filepath.Join(projectDir, ".codex-on-lark", "images", "relative.png")); err != nil || string(got) != "relative-project-data" {
 		t.Fatalf("relative project work_dir data was not migrated: content=%q err=%v", got, err)
 	}
 	if _, err := os.Stat(filepath.Join(target, "daemon.json")); !os.IsNotExist(err) {
@@ -1596,7 +1596,7 @@ func TestMigrateLegacyDataFindsDefaultDaemonMetadataForSeparateConfig(t *testing
 	root := t.TempDir()
 	home := filepath.Join(root, "home", "service")
 	source := filepath.Join(root, "workspace", "project-config")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	runtimeWorkDir := filepath.Join(root, "official-runtime")
 	projectDir := filepath.Join(runtimeWorkDir, "project")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), `data_dir = "state"
@@ -1634,7 +1634,7 @@ work_dir = "project"
 	if got, err := os.ReadFile(filepath.Join(target, "sessions", "demo.json")); err != nil || string(got) != "relative-state" {
 		t.Fatalf("relative data_dir state was not migrated: content=%q err=%v", got, err)
 	}
-	if got, err := os.ReadFile(filepath.Join(projectDir, ".cc-connect-next", "images", "relative.png")); err != nil || string(got) != "relative-project-data" {
+	if got, err := os.ReadFile(filepath.Join(projectDir, ".codex-on-lark", "images", "relative.png")); err != nil || string(got) != "relative-project-data" {
 		t.Fatalf("relative project data was not migrated: content=%q err=%v", got, err)
 	}
 	if _, err := os.Stat(filepath.Join(target, "daemon.json")); !os.IsNotExist(err) {
@@ -1646,7 +1646,7 @@ func TestMigrateLegacyDataRejectsUnavailableDefaultDaemonWorkDir(t *testing.T) {
 	root := t.TempDir()
 	home := filepath.Join(root, "home", "service")
 	source := filepath.Join(root, "workspace", "project-config")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	missingRuntimeWorkDir := filepath.Join(root, "missing-official-runtime")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), `data_dir = "state"`)
 	writeMigrationFixture(t, filepath.Join(home, ".cc-connect", "daemon.json"), `{"work_dir":"`+filepath.ToSlash(missingRuntimeWorkDir)+`"}`)
@@ -1689,7 +1689,7 @@ func TestMigrateLegacyDataRejectsUnavailableDefaultDaemonWorkDir(t *testing.T) {
 func TestMigrateLegacyDataDiscoversProjectDataFromStateAndBindings(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	stateProject := filepath.Join(root, "state-project")
 	bindingProject := filepath.Join(root, "binding-project")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), "language = \"zh\"\n")
@@ -1714,8 +1714,8 @@ func TestMigrateLegacyDataDiscoversProjectDataFromStateAndBindings(t *testing.T)
 		t.Fatalf("project directories = %d, want %d", got, want)
 	}
 	for _, path := range []string{
-		filepath.Join(stateProject, ".cc-connect-next", "attachments", "state.txt"),
-		filepath.Join(bindingProject, ".cc-connect-next", "images", "binding.png"),
+		filepath.Join(stateProject, ".codex-on-lark", "attachments", "state.txt"),
+		filepath.Join(bindingProject, ".codex-on-lark", "images", "binding.png"),
 	} {
 		if _, err := os.Stat(path); err != nil {
 			t.Fatalf("discovered project-local data was not migrated at %s: %v", path, err)
@@ -1726,7 +1726,7 @@ func TestMigrateLegacyDataDiscoversProjectDataFromStateAndBindings(t *testing.T)
 func TestMigrateLegacyDataDiscoversProjectDataUnderMultiWorkspaceBase(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	baseDir := filepath.Join(root, "workspaces")
 	workspace := filepath.Join(baseDir, "team-project")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), `[[projects]]
@@ -1743,7 +1743,7 @@ base_dir = "`+filepath.ToSlash(baseDir)+`"
 	if got, want := report.ProjectDirectories, 1; got != want {
 		t.Fatalf("project directories = %d, want %d", got, want)
 	}
-	if got, err := os.ReadFile(filepath.Join(workspace, ".cc-connect-next", "attachments", "context.txt")); err != nil || string(got) != "workspace-data" {
+	if got, err := os.ReadFile(filepath.Join(workspace, ".codex-on-lark", "attachments", "context.txt")); err != nil || string(got) != "workspace-data" {
 		t.Fatalf("multi-workspace project data was not migrated: content=%q err=%v", got, err)
 	}
 }
@@ -1754,7 +1754,7 @@ func TestMigrateLegacyDataPreservesProjectDataAccess(t *testing.T) {
 	}
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	project := filepath.Join(root, "project")
 	projectSource := filepath.Join(project, ".cc-connect")
 	projectSubdir := filepath.Join(projectSource, "attachments")
@@ -1794,7 +1794,7 @@ work_dir = "`+filepath.ToSlash(project)+`"
 		t.Fatalf("migrateLegacyDataWithOptions() error = %v", err)
 	}
 
-	projectTarget := filepath.Join(project, ".cc-connect-next")
+	projectTarget := filepath.Join(project, ".codex-on-lark")
 	for _, check := range []struct {
 		source string
 		target string
@@ -1830,7 +1830,7 @@ func TestMigrateLegacyDataPreservesGlobalRunAsTraversalAccess(t *testing.T) {
 	}
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	promptDir := filepath.Join(source, "agent-prompts")
 	promptFile := filepath.Join(promptDir, "cc-connect-system.md")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), `[[projects]]
@@ -1898,7 +1898,7 @@ func TestMigrateLegacyDataPreservesRunAsTraversalOnCreatedTargetParents(t *testi
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
 	targetParent := filepath.Join(root, "new", "nested")
-	target := filepath.Join(targetParent, ".cc-connect-next")
+	target := filepath.Join(targetParent, ".codex-on-lark")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), `[[projects]]
 name = "isolated"
 run_as_user = "agent-user"
@@ -1942,7 +1942,7 @@ type = "claudecode"
 func TestVerifyMigrationPlanUnchangedDetectsAddedPersistentFile(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), "language = \"zh\"\n")
 	writeMigrationFixture(t, filepath.Join(source, "sessions", "existing.json"), "existing")
 	opts := migrationOptions{Source: source, Target: target, Home: root, IncludeProjectData: true}
@@ -1975,7 +1975,7 @@ func TestVerifyMigrationPlanUnchangedDetectsAddedPersistentFile(t *testing.T) {
 func TestMigrateLegacyDataExpandsHomeInMultiWorkspaceBase(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	workspace := filepath.Join(root, "workspaces", "team-project")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), `[[projects]]
 name = "multi"
@@ -1996,7 +1996,7 @@ base_dir = "~/workspaces"
 	if got, want := report.ProjectDirectories, 1; got != want {
 		t.Fatalf("project directories = %d, want %d", got, want)
 	}
-	if got, err := os.ReadFile(filepath.Join(workspace, ".cc-connect-next", "attachments", "context.txt")); err != nil || string(got) != "workspace-data" {
+	if got, err := os.ReadFile(filepath.Join(workspace, ".codex-on-lark", "attachments", "context.txt")); err != nil || string(got) != "workspace-data" {
 		t.Fatalf("home-relative multi-workspace project data was not migrated: content=%q err=%v", got, err)
 	}
 }
@@ -2005,7 +2005,7 @@ func TestMigrateLegacyDataIgnoresStaleStateBesideSeparateConfig(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
 	customData := filepath.Join(root, "official-state")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), `data_dir = "`+filepath.ToSlash(customData)+`"`+"\n")
 	writeMigrationFixture(t, filepath.Join(source, "sessions", "demo.json"), "stale-config-root-session")
 	writeMigrationFixture(t, filepath.Join(customData, "sessions", "demo.json"), "effective-data-dir-session")
@@ -2025,7 +2025,7 @@ func TestMigrateLegacyDataIgnoresStaleStateBesideSeparateConfig(t *testing.T) {
 func TestMigrateLegacyDataForceCreatesRecoverableBackup(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), "language = \"zh\"\n")
 	writeMigrationFixture(t, filepath.Join(source, "sessions", "demo.json"), "new-session")
 	writeMigrationFixture(t, filepath.Join(target, "keep.txt"), "existing-target")
@@ -2059,7 +2059,7 @@ func TestMigrateLegacyDataForceCreatesRecoverableBackup(t *testing.T) {
 func TestMigrateLegacyDataPreservesExistingEmptyTargetBackup(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), "language = \"zh\"\n")
 	if err := os.MkdirAll(target, 0o700); err != nil {
 		t.Fatalf("create empty target: %v", err)
@@ -2143,7 +2143,7 @@ func TestMigrateLegacyDataRejectsTargetChangesBeforePromotion(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			root := t.TempDir()
 			source := filepath.Join(root, ".cc-connect")
-			target := filepath.Join(root, ".cc-connect-next")
+			target := filepath.Join(root, ".codex-on-lark")
 			writeMigrationFixture(t, filepath.Join(source, "config.toml"), "language = \"zh\"\n")
 			writeMigrationFixture(t, filepath.Join(source, "sessions", "demo.json"), "legacy-session")
 			tt.prepareTarget(t, target)
@@ -2162,7 +2162,7 @@ func TestMigrateLegacyDataRejectsTargetChangesBeforePromotion(t *testing.T) {
 			if _, err := os.Stat(filepath.Join(target, "config.toml")); !os.IsNotExist(err) {
 				t.Fatalf("staged migration was activated despite target drift, err=%v", err)
 			}
-			stages, err := filepath.Glob(filepath.Join(root, ".cc-connect-next.migrate-*"))
+			stages, err := filepath.Glob(filepath.Join(root, ".codex-on-lark.migrate-*"))
 			if err != nil {
 				t.Fatalf("glob migration stages: %v", err)
 			}
@@ -2183,7 +2183,7 @@ func TestMigrateLegacyDataRejectsTargetChangesBeforePromotion(t *testing.T) {
 func TestPrepareMigrationStageRejectsEmptyTargetThatBecameNonEmpty(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), "language = \"zh\"\n")
 	if err := os.MkdirAll(target, 0o700); err != nil {
 		t.Fatalf("create empty target: %v", err)
@@ -2212,7 +2212,7 @@ func TestPrepareMigrationStageRejectsEmptyTargetThatBecameNonEmpty(t *testing.T)
 func TestMigrateLegacyDataRestoresTargetChangedAtRenameBoundary(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), "language = \"zh\"\n")
 	writeMigrationFixture(t, filepath.Join(source, "sessions", "demo.json"), "legacy-session")
 	writeMigrationFixture(t, filepath.Join(target, "sessions", "demo.json"), "old-target-session")
@@ -2241,7 +2241,7 @@ func TestMigrateLegacyDataRestoresTargetChangedAtRenameBoundary(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(target, "config.toml")); !os.IsNotExist(err) {
 		t.Fatalf("staged migration was activated despite rename-boundary drift, err=%v", err)
 	}
-	stages, err := filepath.Glob(filepath.Join(root, ".cc-connect-next.migrate-*"))
+	stages, err := filepath.Glob(filepath.Join(root, ".codex-on-lark.migrate-*"))
 	if err != nil {
 		t.Fatalf("glob migration stages: %v", err)
 	}
@@ -2260,11 +2260,11 @@ func TestMigrateLegacyDataRestoresTargetChangedAtRenameBoundary(t *testing.T) {
 func TestMigrateLegacyDataRollbackPreservesWritesToEarlierPromotedTarget(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	projectA := filepath.Join(root, "a-project")
 	projectB := filepath.Join(root, "b-project")
-	projectATarget := filepath.Join(projectA, ".cc-connect-next")
-	projectBTarget := filepath.Join(projectB, ".cc-connect-next")
+	projectATarget := filepath.Join(projectA, ".codex-on-lark")
+	projectBTarget := filepath.Join(projectB, ".codex-on-lark")
 	canonicalProjectATarget, err := canonicalDestinationPath(projectATarget)
 	if err != nil {
 		t.Fatalf("canonicalize project A target: %v", err)
@@ -2327,7 +2327,7 @@ app_secret = "project-b-app-secret"
 	if _, err := os.Stat(filepath.Join(projectATarget, "sessions", "written-after-promotion.json")); !os.IsNotExist(err) {
 		t.Fatalf("fresh project A write remained mixed into restored target, err=%v", err)
 	}
-	recoveries, err := filepath.Glob(filepath.Join(projectA, ".cc-connect-next.failed-migration-*", "preserved"))
+	recoveries, err := filepath.Glob(filepath.Join(projectA, ".codex-on-lark.failed-migration-*", "preserved"))
 	if err != nil {
 		t.Fatalf("glob project A recovery: %v", err)
 	}
@@ -2353,8 +2353,8 @@ func TestPrepareLegacyMigrationRejectsOverlappingDestinations(t *testing.T) {
 		name       string
 		targetPath func(string) string
 	}{
-		{name: "same target", targetPath: func(project string) string { return filepath.Join(project, ".cc-connect-next") }},
-		{name: "nested target", targetPath: func(project string) string { return filepath.Join(project, ".cc-connect-next", "main") }},
+		{name: "same target", targetPath: func(project string) string { return filepath.Join(project, ".codex-on-lark") }},
+		{name: "nested target", targetPath: func(project string) string { return filepath.Join(project, ".codex-on-lark", "main") }},
 	}
 
 	for _, tt := range tests {
@@ -2383,7 +2383,7 @@ work_dir = "`+filepath.ToSlash(project)+`"
 			if err == nil || !strings.Contains(err.Error(), "migration destinations overlap") {
 				t.Fatalf("prepareLegacyMigration() error = %v, want destination-overlap refusal", err)
 			}
-			if _, statErr := os.Stat(filepath.Join(project, ".cc-connect-next")); !os.IsNotExist(statErr) {
+			if _, statErr := os.Stat(filepath.Join(project, ".codex-on-lark")); !os.IsNotExist(statErr) {
 				t.Fatalf("overlap preflight created a destination, err=%v", statErr)
 			}
 		})
@@ -2393,7 +2393,7 @@ work_dir = "`+filepath.ToSlash(project)+`"
 func TestMigrateLegacyDataTreatsMissingConfiguredDataDirAsEmpty(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	missingData := filepath.Join(root, "missing-state")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), `data_dir = "`+filepath.ToSlash(missingData)+`"`+"\n")
 	writeMigrationFixture(t, filepath.Join(source, "backups", "config.toml.bak"), "backup")
@@ -2494,7 +2494,7 @@ func TestCollectLegacyDataDirSkipsUnrecognizedEntriesInsteadOfFailing(t *testing
 	root := t.TempDir()
 	source := filepath.Join(root, "etc", "cc-connect")
 	dataDir := filepath.Join(root, "state", "cc-connect")
-	target := filepath.Join(root, "var", "cc-connect-next")
+	target := filepath.Join(root, "var", "codex-on-lark")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), `data_dir = "`+filepath.ToSlash(dataDir)+`"`+"\n")
 	writeMigrationFixture(t, filepath.Join(dataDir, "sessions", "demo.json"), `{"sessions":{}}`)
 	writeMigrationFixture(t, filepath.Join(dataDir, "feishu-setup-qr.png"), "png")
@@ -2529,7 +2529,7 @@ func TestCollectLegacyDataDirRejectsDataDirWithNoRecognizableState(t *testing.T)
 	root := t.TempDir()
 	source := filepath.Join(root, "etc", "cc-connect")
 	dataDir := filepath.Join(root, "home", "service")
-	target := filepath.Join(root, "var", "cc-connect-next")
+	target := filepath.Join(root, "var", "codex-on-lark")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), `data_dir = "`+filepath.ToSlash(dataDir)+`"`+"\n")
 	writeMigrationFixture(t, filepath.Join(dataDir, ".ssh", "id_private"), "must-not-be-inventoried")
 	writeMigrationFixture(t, filepath.Join(dataDir, "Documents", "notes.txt"), "unrelated")
@@ -2554,7 +2554,7 @@ func TestPrepareLegacyMigrationReportsConfigValuesPointingAtTheSource(t *testing
 	// Those values have to be named, otherwise the source cannot be retired.
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	proxy := filepath.ToSlash(filepath.Join(source, "plus", "proxy.mjs"))
 	writeRawMigrationFixture(t, filepath.Join(source, "config.toml"), `data_dir = "`+filepath.ToSlash(source)+`"
 
@@ -2606,7 +2606,7 @@ func TestRunMigrateCommandNamesBothRootsWhenDataDirIsElsewhere(t *testing.T) {
 	t.Setenv("USERPROFILE", home)
 	staging := filepath.Join(home, "staging")
 	official := filepath.Join(home, ".cc-connect")
-	target := filepath.Join(home, ".cc-connect-next")
+	target := filepath.Join(home, ".codex-on-lark")
 	writeMigrationFixture(t, filepath.Join(staging, "config.toml"), "language = \"zh\"\n")
 	writeMigrationFixture(t, filepath.Join(official, "sessions", "demo.json"), `{"sessions":{}}`)
 

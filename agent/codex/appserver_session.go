@@ -15,7 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 type rpcResponseEnvelope struct {
@@ -448,7 +448,7 @@ func (s *appServerSession) connect() error {
 func (s *appServerSession) initialize() error {
 	params := map[string]any{
 		"clientInfo": map[string]any{
-			"name":    "cc-connect-next-codex-agent",
+			"name":    "codex-on-lark-codex-agent",
 			"title":   "CC Connect Codex Agent",
 			"version": "0.1.0",
 		},

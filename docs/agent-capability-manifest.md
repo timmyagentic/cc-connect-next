@@ -1,6 +1,6 @@
 # Agent Capability Manifest
 
-The Agent Capability Manifest is cc-connect-next's unified, read-only contract for the current build, project, and session. It lets a connected Agent answer what is actually available without reading source or guessing.
+The Agent Capability Manifest is codex-on-lark's unified, read-only contract for the current build, project, and session. It lets a connected Agent answer what is actually available without reading source or guessing.
 
 It describes:
 
@@ -15,19 +15,19 @@ It describes:
 
 ## Agent query
 
-The bounded first-turn capability brief directs the Agent to query before answering a specific capability question or invoking a cc-connect-next operation:
+The bounded first-turn capability brief directs the Agent to query before answering a specific capability question or invoking a codex-on-lark operation:
 
 ```bash
-cc-connect-next capabilities --search "2-4 keywords"
+codex-on-lark capabilities --search "2-4 keywords"
 ```
 
 Examples:
 
 ```bash
-cc-connect-next capabilities --search "existing Feishu topics"
-cc-connect-next capabilities --search "switch model"
-cc-connect-next capabilities --search "native audio" --format json
-cc-connect-next capabilities --all --search "Slack"
+codex-on-lark capabilities --search "existing Feishu topics"
+codex-on-lark capabilities --search "switch model"
+codex-on-lark capabilities --search "native audio" --format json
+codex-on-lark capabilities --all --search "Slack"
 ```
 
 Default queries focus on adapters active in the current project. Use `--all` for a compiled but inactive Agent/Platform; the Manifest then includes every adapter's configuration contract and an explicit `compiled but not active` / `configure-and-restart` activation entry.
@@ -37,7 +37,7 @@ Default queries focus on adapters active in the current project. Use `--all` for
 If the daemon is not running, use the build-time configuration contract instead:
 
 ```bash
-cc-connect-next config capabilities --search "keywords"
+codex-on-lark config capabilities --search "keywords"
 ```
 
 ## Schema
@@ -83,7 +83,7 @@ Unsupported runtime features remain visible with a reason and fallback. For exam
 
 `direct_update` follows the administrator permissions and side effects of `/upgrade`. The shortcut requires a private card sent to an explicit administrator through a single eligible platform. The card applies only once and only to the advertised channel and version. Administrators can use `/upgrade` to review and confirm instead.
 
-Built-in command permissions follow the real Engine dispatch path. Static privileged commands require `projects.admin_from`; dynamic Shell registration through `/commands addexec`, `/cron addexec`, and `/timer addexec` is admin-only. The Agent-facing `cc-connect-next daemon restart` tool is also admin-only and conditionally available only with the exact HMAC turn credential derived from a private per-Agent session secret; its client supplies no project, session, user, or platform routing. The `local-agent` Feedback tool uses the same credential to resolve trusted identity, returns a complete Draft with zero network I/O, and requires a separate one-time token bound to the initiating user/session before the shared Relay path is called. Every registered custom command with an `Exec` body is also admin-only at invocation, while Prompt-backed custom commands remain member operations. Project-level `disabled_commands` is reflected immediately; user-role policy and the concrete caller identity remain invocation-time checks, so the Manifest keeps them conditional instead of guessing identity from a platform session-key format.
+Built-in command permissions follow the real Engine dispatch path. Static privileged commands require `projects.admin_from`; dynamic Shell registration through `/commands addexec`, `/cron addexec`, and `/timer addexec` is admin-only. The Agent-facing `codex-on-lark daemon restart` tool is also admin-only and conditionally available only with the exact HMAC turn credential derived from a private per-Agent session secret; its client supplies no project, session, user, or platform routing. The `local-agent` Feedback tool uses the same credential to resolve trusted identity, returns a complete Draft with zero network I/O, and requires a separate one-time token bound to the initiating user/session before the shared Relay path is called. Every registered custom command with an `Exec` body is also admin-only at invocation, while Prompt-backed custom commands remain member operations. Project-level `disabled_commands` is reflected immediately; user-role policy and the concrete caller identity remain invocation-time checks, so the Manifest keeps them conditional instead of guessing identity from a platform session-key format.
 
 Agent command files may publish only an explicit frontmatter `description`. Their Markdown Prompt body—including its first line—is never reused as Manifest or menu metadata.
 
@@ -212,7 +212,7 @@ The `cron` Agent CLI tool contract includes optional `model`: prompt jobs only, 
 
 The same tool contract includes optional string `reasoning_effort`: use `cron add --reasoning-effort <value>` or `cron edit <job-id> reasoning_effort <value>` for prompt jobs, with or without a model override. Omit it to inherit; `cron edit <job-id> reasoning_effort ""` restores inheritance. The server validates supported efforts and Agent support, so the generic CLI metadata does not enumerate Agent-specific values. Shell jobs, unsupported Agents, and invalid efforts reject explicit overrides. Creating/editing changes only the job's persistent state; the effort applies to its Agent turn without changing project/Agent defaults. CLI lists and single-field info queries show the effort or inheritance; full info preserves the optional JSON field.
 
-The runtime feature `per_turn_reasoning_effort` is available only when the Agent implements `PerTurnReasoningEffortSupporter`, returns true, and supplies a non-empty catalog through `ReasoningEffortSwitcher.AvailableReasoningEfforts()`. Missing support or a missing/empty catalog remains visible as `unavailable`; concrete session support is checked at execution. The runtime `cron` tool parameter publishes that Agent's catalog as `allowed_values`, without embedding a provider-specific list in generic metadata. Following the capability brief, query `cc-connect-next capabilities --search "cron reasoning effort"` for the parameter and runtime contract. The Web cron editor requests both `runtime` and `tools` sections to offer inheritance and advertised effort choices, falling back to a server-validated text input when no list is available.
+The runtime feature `per_turn_reasoning_effort` is available only when the Agent implements `PerTurnReasoningEffortSupporter`, returns true, and supplies a non-empty catalog through `ReasoningEffortSwitcher.AvailableReasoningEfforts()`. Missing support or a missing/empty catalog remains visible as `unavailable`; concrete session support is checked at execution. The runtime `cron` tool parameter publishes that Agent's catalog as `allowed_values`, without embedding a provider-specific list in generic metadata. Following the capability brief, query `codex-on-lark capabilities --search "cron reasoning effort"` for the parameter and runtime contract. The Web cron editor requests both `runtime` and `tools` sections to offer inheritance and advertised effort choices, falling back to a server-validated text input when no list is available.
 
 The Agent runtime entry `per_turn_model` probes `PerTurnModelSupporter` instead of matching Agent names. Missing or false support remains visible as `unavailable` with its rejection reason. Declared support is followed by a concrete `TurnOptionsSession` check during execution; the existing session `turn_options` entry exposes that interface. Without an active session, the session entry stays `conditional`, while the Agent declaration permits configuration-time checks. Both Codex `exec` and `app_server` implement this contract. Actual model ID availability remains an execution-time Agent/provider decision; the Manifest does not certify model catalogs or credentials.
 
@@ -285,7 +285,7 @@ Automatic platform actions can also carry `permission`, `read_only`, and `side_e
 
 ## Image galleries
 
-Pass all selected local images in **one** `cc-connect-next send` invocation by
+Pass all selected local images in **one** `codex-on-lark send` invocation by
 repeating `--image`. The `image_batches` runtime capability reports whether
 that platform groups them. Feishu/Lark sends two or more images as Card 2.0
 `img_combination` galleries: two columns, at most five originals per message,
@@ -310,7 +310,9 @@ cross-invocation resend queue.
 
 ## macOS doctor identity and privacy scope
 
-`cc-connect-next doctor` and in-chat `/doctor` keep the resolved Agent CLI path
+`/permissions` requires an administrator in a verified direct chat. It only returns a redacted macOS status. Permission requests must originate on the Mac.
+
+`codex-on-lark doctor` and in-chat `/doctor` keep the resolved Agent CLI path
 alongside its version. On macOS they also list the diagnostic process first,
 then up to seven ancestors, with PID, PPID, and executable name/path. This uses
 `ps` executable metadata only, never process arguments or environment variables.

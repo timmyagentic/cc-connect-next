@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
-	"github.com/timmyagentic/cc-connect-next/daemon"
+	"github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/core"
+	"github.com/timmyagentic/codex-on-lark/daemon"
 )
 
 // Only a fresh QR registration or its matching retry can install. A service

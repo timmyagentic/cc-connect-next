@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 func TestNewKimiSession(t *testing.T) {
@@ -164,7 +164,7 @@ func TestTruncate(t *testing.T) {
 
 // TestBuildArgs_NoPrintSupportOmitsPrintFlag is the regression test for #1456.
 // When the locally installed Kimi CLI does not advertise --print in its help
-// output, cc-connect-next must omit that flag — otherwise the newer Kimi Code CLI
+// output, codex-on-lark must omit that flag — otherwise the newer Kimi Code CLI
 // exits with `error: unknown option '--print' (Did you mean --prompt?)`.
 func TestBuildArgs_NoPrintSupportOmitsPrintFlag(t *testing.T) {
 	ctx := context.Background()

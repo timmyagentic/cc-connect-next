@@ -3,7 +3,7 @@ package telegram
 import (
 	"fmt"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 // enrichLocation converts a location attachment into text content that AI agents

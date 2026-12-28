@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 	"github.com/stretchr/testify/require"
 )
 

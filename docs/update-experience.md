@@ -51,8 +51,8 @@ same plan is offered only for a recoverable failure before installation starts.
 For npm installations, the update needs the package's `postinstall` to install
 the native executable. If `ignore-scripts` is enabled, the updater stops before
 installing. On npm 12 and later it also requests npm's strict script preflight.
-If npm reports `ESTRICTALLOWSCRIPTS` for `cc-connect-next`, add
-`allow-scripts[]=cc-connect-next` to the effective global npmrc for that prefix and retry.
+If npm reports `ESTRICTALLOWSCRIPTS` for `codex-on-lark`, add
+`allow-scripts[]=codex-on-lark` to the effective global npmrc for that prefix and retry.
 Locate the file with `npm config get globalconfig --global --prefix <prefix>`.
 
 ## Restart and recovery
@@ -79,7 +79,7 @@ consumed confirmation shows its corresponding outcome. Unsupported platforms
 fall back to readable stage transitions and normal confirmation controls.
 
 If the new process cannot start, no in-process code can update the chat. On the
-host, inspect `cc-connect-next daemon status`, `cc-connect-next doctor`, and the
+host, inspect `codex-on-lark daemon status`, `codex-on-lark doctor`, and the
 installed binary's `--version`; compare the service's executable path with the
 installation that was updated. Keep any installer recovery backup. Repair that
 installation or service path, then restart the daemon. The saved result is

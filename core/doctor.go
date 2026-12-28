@@ -8,10 +8,11 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/timmyagentic/codex-on-lark/internal/identity"
 )
 
 type DoctorStatus int
@@ -442,7 +443,7 @@ func checkDataDirectory(dataDir string) DoctorCheckResult {
 		if err != nil {
 			return DoctorCheckResult{Name: "Data Directory", Status: DoctorWarn, Detail: "cannot resolve home directory: " + err.Error()}
 		}
-		dataDir = filepath.Join(home, ".cc-connect-next")
+		dataDir = identity.Home(home)
 	}
 
 	info, err := os.Stat(dataDir)

@@ -2,4 +2,4 @@
 
 package main
 
-import _ "github.com/timmyagentic/cc-connect-next/platform/qqbot"
+import _ "github.com/timmyagentic/codex-on-lark/platform/qqbot"

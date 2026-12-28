@@ -1,6 +1,6 @@
 //go:build smoke
 
-// Package e2e contains smoke and regression tests for cc-connect-next.
+// Package e2e contains smoke and regression tests for codex-on-lark.
 // These tests verify core functionality using real components where possible,
 // and mocks where necessary (e.g., platform network calls).
 package e2e
@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
-	"github.com/timmyagentic/cc-connect-next/tests/mocks"
-	"github.com/timmyagentic/cc-connect-next/tests/mocks/fake"
+	"github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/core"
+	"github.com/timmyagentic/codex-on-lark/tests/mocks"
+	"github.com/timmyagentic/codex-on-lark/tests/mocks/fake"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -32,7 +32,7 @@ func TestSmoke_ConfigLoading(t *testing.T) {
 	configPath := filepath.Join(tmpDir, "config.toml")
 
 	configContent := `
-data_dir = "~/.cc-connect-next"
+data_dir = "~/.codex-on-lark"
 
 [[projects]]
 name = "test-project"
@@ -55,7 +55,7 @@ level = "info"
 	require.NoError(t, err)
 
 	// Verify basic config fields
-	assert.Equal(t, "~/.cc-connect-next", cfg.DataDir)
+	assert.Equal(t, "~/.codex-on-lark", cfg.DataDir)
 	assert.Len(t, cfg.Projects, 1)
 	assert.Equal(t, "test-project", cfg.Projects[0].Name)
 	assert.Equal(t, "claudecode", cfg.Projects[0].Agent.Type)

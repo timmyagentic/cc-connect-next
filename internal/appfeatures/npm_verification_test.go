@@ -52,7 +52,7 @@ func TestNPMUpdateReportsCompletedInstallWhenVerificationFails(t *testing.T) {
 				t.Fatal(err)
 			}
 			result, err := service.Apply(context.Background(), plan)
-			if err == nil || !errors.Is(err, ErrUpdateInstalledUnverified) || !strings.Contains(err.Error(), "npm install cc-connect-next@1.2.3 completed") || !strings.Contains(err.Error(), "verification failed") {
+			if err == nil || !errors.Is(err, ErrUpdateInstalledUnverified) || !strings.Contains(err.Error(), "npm install codex-on-lark@1.2.3 completed") || !strings.Contains(err.Error(), "verification failed") {
 				t.Fatalf("error hides completed install: %v", err)
 			}
 			if !installed || result.Updated || containsUpdateStage(stages, featureupdater.StageComplete) || containsUpdateStage(stages, featureupdater.StageInstalledVerified) {

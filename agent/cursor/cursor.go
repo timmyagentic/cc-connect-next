@@ -16,8 +16,8 @@ import (
 	"sync"
 	"unicode/utf8"
 
-	"github.com/timmyagentic/cc-connect-next/agent/internal/providerstate"
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/agent/internal/providerstate"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 func init() {

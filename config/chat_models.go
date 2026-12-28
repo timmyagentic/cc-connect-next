@@ -8,7 +8,7 @@ import (
 	"unicode"
 
 	"github.com/BurntSushi/toml"
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 // ChatModelConfig holds model and effort preferences for one verified group or

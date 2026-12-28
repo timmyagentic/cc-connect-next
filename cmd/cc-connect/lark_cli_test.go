@@ -130,7 +130,7 @@ func TestSetupLarkCLICompanionCreatesDefaultBotProfileWithoutSecretInArgs(t *tes
 			{stdout: `[{"name":"personal","appId":"cli_personal","brand":"feishu","active":true,"effective":true}]`},
 			{},
 			{},
-			{stdout: `{"profile":"cc-connect-next-alpha","appId":"cli_alpha","identity":"bot","available":true,"tokenStatus":"ready"}`},
+			{stdout: `{"profile":"codex-on-lark-alpha","appId":"cli_alpha","identity":"bot","available":true,"tokenStatus":"ready"}`},
 		},
 	}
 
@@ -140,7 +140,7 @@ func TestSetupLarkCLICompanionCreatesDefaultBotProfileWithoutSecretInArgs(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.ProfileName != "cc-connect-next-alpha" || result.PreviousProfile != "personal" || result.Reused {
+	if result.ProfileName != "codex-on-lark-alpha" || result.PreviousProfile != "personal" || result.Reused {
 		t.Fatalf("result = %+v", result)
 	}
 	if len(process.calls) != 4 {
@@ -154,10 +154,10 @@ func TestSetupLarkCLICompanionCreatesDefaultBotProfileWithoutSecretInArgs(t *tes
 	if got := process.calls[1]; got.stdin != secret+"\n" || !slices.Contains(got.args, "--app-secret-stdin") || !slices.Contains(got.args, "--use") {
 		t.Fatalf("profile add call = %#v", got)
 	}
-	if got := process.calls[2]; !slices.Equal(got.args, []string{"--profile", "cc-connect-next-alpha", "config", "default-as", "bot"}) {
+	if got := process.calls[2]; !slices.Equal(got.args, []string{"--profile", "codex-on-lark-alpha", "config", "default-as", "bot"}) {
 		t.Fatalf("default identity call = %#v", got)
 	}
-	if got := process.calls[3]; !slices.Equal(got.args, []string{"--profile", "cc-connect-next-alpha", "whoami", "--as", "bot"}) {
+	if got := process.calls[3]; !slices.Equal(got.args, []string{"--profile", "codex-on-lark-alpha", "whoami", "--as", "bot"}) {
 		t.Fatalf("verification call = %#v", got)
 	}
 }
@@ -220,10 +220,10 @@ func TestSetupLarkCLICompanionDoesNotOverwriteSameNameForDifferentApp(t *testing
 		lookPaths: []string{"/usr/local/bin/lark-cli"},
 		lookErrs:  []error{nil},
 		results: []fakeLarkCLIResult{
-			{stdout: `[{"name":"cc-connect-next-alpha","appId":"cli_other","active":true,"effective":true}]`},
+			{stdout: `[{"name":"codex-on-lark-alpha","appId":"cli_other","active":true,"effective":true}]`},
 			{},
 			{},
-			{stdout: `{"profile":"cc-connect-next-alpha-cli-alpha","appId":"cli_alpha","identity":"bot","available":true,"tokenStatus":"ready"}`},
+			{stdout: `{"profile":"codex-on-lark-alpha-cli-alpha","appId":"cli_alpha","identity":"bot","available":true,"tokenStatus":"ready"}`},
 		},
 	}
 
@@ -233,7 +233,7 @@ func TestSetupLarkCLICompanionDoesNotOverwriteSameNameForDifferentApp(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.ProfileName == "cc-connect-next-alpha" || !strings.HasPrefix(result.ProfileName, "cc-connect-next-alpha-") {
+	if result.ProfileName == "codex-on-lark-alpha" || !strings.HasPrefix(result.ProfileName, "codex-on-lark-alpha-") {
 		t.Fatalf("collision was not isolated: %+v", result)
 	}
 	if got := process.calls[1]; !slices.Contains(got.args, result.ProfileName) {
@@ -251,7 +251,7 @@ func TestSetupLarkCLICompanionInstallsOnlyWhenExplicitlyAllowed(t *testing.T) {
 			{stdout: `[]`},
 			{},
 			{},
-			{stdout: `{"profile":"cc-connect-next-alpha","appId":"cli_alpha","identity":"bot","available":true,"tokenStatus":"ready"}`},
+			{stdout: `{"profile":"codex-on-lark-alpha","appId":"cli_alpha","identity":"bot","available":true,"tokenStatus":"ready"}`},
 		},
 	}
 
@@ -398,7 +398,7 @@ app_secret = "secret-alpha"
 			{stdout: `[]`},
 			{},
 			{},
-			{stdout: `{"profile":"cc-connect-next-alpha","appId":"cli_alpha","identity":"bot","available":true,"tokenStatus":"ready"}`},
+			{stdout: `{"profile":"codex-on-lark-alpha","appId":"cli_alpha","identity":"bot","available":true,"tokenStatus":"ready"}`},
 		},
 	}
 	var stdout, stderr bytes.Buffer
@@ -416,7 +416,7 @@ func TestRunLarkCLISetupHelpUsesCompanionUsage(t *testing.T) {
 	if code := runLarkCLICommand([]string{"setup", "--help"}, &stdout, &stderr, nil); code != 0 {
 		t.Fatalf("code = %d", code)
 	}
-	if !strings.Contains(stderr.String(), "Usage: cc-connect-next lark-cli setup") {
+	if !strings.Contains(stderr.String(), "Usage: codex-on-lark lark-cli setup") {
 		t.Fatalf("stderr = %q", stderr.String())
 	}
 }
@@ -429,12 +429,12 @@ func TestPrepareFirstLarkCLIRetriesOnlyProfileListAfterInstallBanner(t *testing.
 			{stdout: "lark-cli v1.0.102 installed successfully\n[]\n"},
 			{stdout: `[{"name":"personal","appId":"cli_personal","active":true}]`},
 			{},
-			{stdout: `{"profile":"cc-connect-next-alpha","appId":"cli_alpha","identity":"bot","available":true}`},
+			{stdout: `{"profile":"codex-on-lark-alpha","appId":"cli_alpha","identity":"bot","available":true}`},
 		},
 	}
 	target := larkCLITarget{ProjectName: "alpha", PlatformType: "lark", AppID: "cli_alpha", AppSecret: "fixture"}
 	result, err := prepareFirstLarkCLI(t.Context(), target, proc)
-	if err != nil || !result.Installed || result.Reused || result.ProfileName != "cc-connect-next-alpha" {
+	if err != nil || !result.Installed || result.Reused || result.ProfileName != "codex-on-lark-alpha" {
 		t.Fatalf("result = %+v err = %v", result, err)
 	}
 	if len(proc.calls) != 5 || proc.calls[0].name != "npm" || !slices.Contains(proc.calls[0].args, "@larksuite/cli") {

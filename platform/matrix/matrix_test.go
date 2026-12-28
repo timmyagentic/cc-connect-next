@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 
 	"maunium.net/go/mautrix/event"
 	"maunium.net/go/mautrix/id"

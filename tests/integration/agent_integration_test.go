@@ -13,12 +13,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/agent/claudecode"
-	"github.com/timmyagentic/cc-connect-next/agent/codex"
-	"github.com/timmyagentic/cc-connect-next/agent/cursor"
-	"github.com/timmyagentic/cc-connect-next/agent/gemini"
-	"github.com/timmyagentic/cc-connect-next/agent/opencode"
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/agent/claudecode"
+	"github.com/timmyagentic/codex-on-lark/agent/codex"
+	"github.com/timmyagentic/codex-on-lark/agent/cursor"
+	"github.com/timmyagentic/codex-on-lark/agent/gemini"
+	"github.com/timmyagentic/codex-on-lark/agent/opencode"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 // skipUnlessAgentReady skips the test when the agent CLI binary is not

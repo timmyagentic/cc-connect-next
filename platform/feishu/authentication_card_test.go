@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 func TestBuildRichCardAuthenticationRecoveryLocalized(t *testing.T) {

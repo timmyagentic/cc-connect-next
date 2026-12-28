@@ -18,7 +18,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/tests/blackbox/helper"
+	"github.com/timmyagentic/codex-on-lark/tests/blackbox/helper"
 )
 
 // TestP2_63_65_66_CustomCommandLifecycle tests the full custom prompt command

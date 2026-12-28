@@ -8,12 +8,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 func TestSendDirectUserUsesOpenID(t *testing.T) {
 	const userID = "ou_migration_operator"
-	const message = "迁移完成，cc-connect-next 已运行"
+	const message = "迁移完成，codex-on-lark 已运行"
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

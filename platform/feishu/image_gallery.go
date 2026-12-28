@@ -7,7 +7,7 @@ import (
 	"fmt"
 
 	larkim "github.com/larksuite/oapi-sdk-go/v3/service/im/v1"
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 // Five images keep the two-column gallery readable on mobile. This is our

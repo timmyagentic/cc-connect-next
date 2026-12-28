@@ -9,9 +9,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/internal/updatechannel"
+	"github.com/timmyagentic/codex-on-lark/internal/updatechannel"
 )
 
 func TestIssue166StandaloneUpdatePreservesSignedReleaseBytes(t *testing.T) {
@@ -25,12 +26,16 @@ func TestIssue166StandaloneUpdatePreservesSignedReleaseBytes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	source.release.Prerelease = true
+	channel := updatechannel.Stable
+	if strings.Contains(version, "-beta.") {
+		channel = updatechannel.Beta
+		source.release.Prerelease = true
+	}
 	source.release.Assets[0].Size = int64(len(payload))
 	source.payloads[archive] = payload
 	source.payloads["checksums.txt"] = []byte(fmt.Sprintf("%x  %s\n", sha256.Sum256(payload), archive))
 	service, err := NewUpdateService(UpdateConfig{
-		CurrentVersion: "v0.0.0", ExecutablePath: target, Source: source, Channel: updatechannel.Beta,
+		CurrentVersion: "v0.0.0", ExecutablePath: target, Source: source, Channel: channel,
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -19,7 +19,7 @@ timeout = 10
 
 Names are case-sensitive and contain up to 64 characters, starting with a letter, followed by letters, digits, underscores, dots or hyphens. Names are unique within a project. A card action requires an explicit project and handler name. Command handlers use `input = "json"`. HTTP handlers use the existing JSON POST transport.
 
-Hook commands and URLs are selected from local configuration. Card values and form contents are passed as data. Configure a different command or URL to change the action without rebuilding cc-connect-next. Configuration takes effect after restart.
+Hook commands and URLs are selected from local configuration. Card values and form contents are passed as data. Configure a different command or URL to change the action without rebuilding codex-on-lark. Configuration takes effect after restart.
 
 ## Bind a button
 

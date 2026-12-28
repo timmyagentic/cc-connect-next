@@ -57,11 +57,11 @@ func TestUnauthorizedAccessMessage(t *testing.T) {
 // this test asserts every file lands inside attachDir, with no escapees.
 func TestSaveFilesToDisk_RejectsPathTraversal(t *testing.T) {
 	workDir := t.TempDir()
-	attachDir := filepath.Join(workDir, ".cc-connect-next", "attachments")
+	attachDir := filepath.Join(workDir, ".codex-on-lark", "attachments")
 
 	files := []FileAttachment{
 		// The original repro: walks two levels up out of attachments and
-		// out of .cc-connect-next/, landing directly in workDir.
+		// out of .codex-on-lark/, landing directly in workDir.
 		{FileName: "../../escape.txt", Data: []byte("payload")},
 		// Three levels up — would land in workDir's parent without the fix.
 		{FileName: "../../../way-up.txt", Data: []byte("payload")},
@@ -154,7 +154,7 @@ func TestSaveImagesToDiskSanitizesNamesAndInfersExtensions(t *testing.T) {
 	if len(paths) != 2 {
 		t.Fatalf("SaveImagesToDisk() paths = %v, want 2", paths)
 	}
-	attachDir := filepath.Join(workDir, ".cc-connect-next", "attachments")
+	attachDir := filepath.Join(workDir, ".codex-on-lark", "attachments")
 	for _, path := range paths {
 		if !strings.HasPrefix(path, attachDir+string(filepath.Separator)) {
 			t.Fatalf("image escaped attachment directory: %q", path)
@@ -191,7 +191,7 @@ func TestScopeFileAttachmentsUsesTriggerMessageWithoutMutatingInput(t *testing.T
 
 func TestStageFilesToDisk_RejectsPartialBatch(t *testing.T) {
 	dir := t.TempDir()
-	blocker := filepath.Join(dir, ".cc-connect-next", "attachments", "blocked")
+	blocker := filepath.Join(dir, ".codex-on-lark", "attachments", "blocked")
 	if err := os.MkdirAll(filepath.Dir(blocker), 0755); err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +202,7 @@ func TestStageFilesToDisk_RejectsPartialBatch(t *testing.T) {
 	if err == nil || len(paths) != 0 {
 		t.Fatalf("partial batch returned as usable: %v %v", paths, err)
 	}
-	data, readErr := os.ReadFile(filepath.Join(dir, ".cc-connect-next", "attachments", "good", "same.txt"))
+	data, readErr := os.ReadFile(filepath.Join(dir, ".codex-on-lark", "attachments", "good", "same.txt"))
 	if readErr != nil || string(data) != "good" {
 		t.Fatalf("successful file was corrupted: %q %v", data, readErr)
 	}

@@ -4,8 +4,8 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/internal/privacyguard"
+	"github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/internal/privacyguard"
 )
 
 func TestMacOSPrivacyBootstrapDefaultsAndExplicitOptOut(t *testing.T) {

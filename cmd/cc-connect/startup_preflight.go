@@ -7,20 +7,20 @@ import (
 	"strings"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 // platformReadinessGrace is how long a platform may take to become usable
 // before startup says out loud that it has not.
 //
 // Platforms open their long connection in the background, so "platform ready",
-// "engine started" and "cc-connect-next is running" are all printed before the
+// "engine started" and "codex-on-lark is running" are all printed before the
 // first connection attempt can fail. Without this the process looks healthy
 // forever while no message can reach it.
 const platformReadinessGrace = 30 * time.Second
 
-// starterPlaceholderRefusal renders why cc-connect-next will not start with a
+// starterPlaceholderRefusal renders why codex-on-lark will not start with a
 // config that still carries first-run placeholders, or "" when there are none.
 //
 // The message names the file, every unreplaced key, and the step that replaces
@@ -32,13 +32,13 @@ func starterPlaceholderRefusal(configPath string, found []config.StarterPlacehol
 	}
 
 	var b strings.Builder
-	fmt.Fprintf(&b, "Error: %s still contains the placeholder values cc-connect-next wrote for you to replace:\n", configPath)
+	fmt.Fprintf(&b, "Error: %s still contains the placeholder values codex-on-lark wrote for you to replace:\n", configPath)
 	for _, f := range found {
 		fmt.Fprintf(&b, "  %s\n      → %s\n", f, f.Fix)
 	}
 	b.WriteString("\nRefusing to start: no platform can connect with these values, and a running\n")
 	b.WriteString("process would report itself healthy while delivering nothing.\n")
-	b.WriteString("After editing, verify the result with: cc-connect-next doctor\n")
+	b.WriteString("After editing, verify the result with: codex-on-lark doctor\n")
 	return b.String()
 }
 
@@ -132,7 +132,7 @@ func unusablePlatformWarning(sources []projectPlatformReadiness) string {
 	if anyUsable {
 		availability = "Other ready platforms remain available."
 	}
-	return fmt.Sprintf("%s cannot deliver messages. %s cc-connect-next stays up. Diagnose with: cc-connect-next doctor",
+	return fmt.Sprintf("%s cannot deliver messages. %s codex-on-lark stays up. Diagnose with: codex-on-lark doctor",
 		strings.Join(broken, ", "), availability)
 }
 

@@ -1,6 +1,6 @@
 # Official CC Connect migration compatibility
 
-`cc-connect-next migrate` validates compatibility before creating or changing any target. The default `--source-version auto` does not execute a binary from daemon metadata; it validates the actual TOML schema, the same semantic requirements as normal startup, the configured Agent/platform registry, persistent-path inventory, source identity, and access metadata. Use an exact version when provenance is known, for example `--source-version v1.5.0`; unsupported explicit releases fail closed.
+`codex-on-lark migrate` validates compatibility before creating or changing any target. The default `--source-version auto` does not execute a binary from daemon metadata; it validates the actual TOML schema, the same semantic requirements as normal startup, the configured Agent/platform registry, persistent-path inventory, source identity, and access metadata. Use an exact version when provenance is known, for example `--source-version v1.5.0`; unsupported explicit releases fail closed.
 
 | Official source | Persistent layout | Configuration behavior | Status |
 |---|---|---|---|
@@ -33,7 +33,7 @@ Migration is byte-faithful and rewrites exactly one value, the top-level `data_d
 A migrated configuration keeps its bytes, so every setting it does not spell out follows this build's defaults. These defaults deliberately differ:
 
 - **`card_mode` defaults to `rich`** (the privacy-first Feishu Card 2.0 answer-card contract) where official CC Connect defaults to `legacy` plain messages. A migrated config that never set `card_mode` changes rendering. Set `card_mode = "legacy"` globally under `[display]` or per project to keep the official look.
-- **`data_dir` defaults to `~/.cc-connect-next`** instead of `~/.cc-connect`. Migration removes the ambiguity for migrated configs by pinning the rewritten `data_dir` to the migration target explicitly.
+- **`data_dir` defaults to `~/.codex-on-lark`** instead of `~/.cc-connect`. Migration removes the ambiguity for migrated configs by pinning the rewritten `data_dir` to the migration target explicitly.
 - **The chat surface defaults to the final answer plus a compact status footer when no display mode is configured**: `thinking_messages`, `tool_messages`, and `show_context_indicator` are `false`, while `reply_footer` defaults to `true`. Set `reply_footer = false` globally or per project to hide it. A spelled-out `mode` keeps its official meaning, so a migrated config that set `mode = "full"` still gets thinking and tool messages, and `mode = "compact"` / `"quiet"` still hide them. Per-key values always win over the mode-derived default.
 - **Feishu/Lark `done_emoji` defaults to `"Done"`** (official: no completion reaction). Set `done_emoji = "none"` to disable it. An explicit `reaction_emoji = "none"` already covers the completion reaction, so a migrated config that opted out of reactions stays silent.
 - **`language` defaults to `"zh"`** (official: auto-detect from user messages). Set `language = "auto"` for the official detection behavior or pick a language explicitly. Regional spellings (`zh-CN`, `en-US`, `ja-JP`, …), casing, and surrounding whitespace resolve to the matching language; a value no language matches still falls back to detection and logs a warning at startup.
@@ -51,15 +51,15 @@ The generated manifest is schema version 2 and records `source_version` as eithe
 ## Recommended commands
 
 ```bash
-cc-connect-next migrate --dry-run
-cc-connect-next migrate --switch
+codex-on-lark migrate --dry-run
+codex-on-lark migrate --switch
 ```
 
 When the official release is known:
 
 ```bash
-cc-connect-next migrate --source-version v1.5.0 --dry-run
-cc-connect-next migrate --source-version v1.5.0 --switch
+codex-on-lark migrate --source-version v1.5.0 --dry-run
+codex-on-lark migrate --source-version v1.5.0 --switch
 ```
 
 `--switch` handles service order, final synchronization, Next activation, and rollback. It requires no installed Next service and must run outside a connected CC Agent session. Repeat every custom path/version option from the dry run.

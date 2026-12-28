@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/internal/processgroup"
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/internal/processgroup"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 func TestClaudeLifecycleHelper(t *testing.T) {

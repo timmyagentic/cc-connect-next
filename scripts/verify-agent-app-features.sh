@@ -24,7 +24,7 @@ trap 'rm -rf -- "$temporary"' EXIT HUP INT TERM
 archive="$temporary/source.tar.gz"
 curl --fail --silent --show-error --location --proto '=https' \
   --header 'Accept: application/vnd.github+json' \
-  --user-agent 'cc-connect-next-feature-lock/1' \
+  --user-agent 'codex-on-lark-feature-lock/1' \
   "https://api.github.com/repos/$source_repository/tarball/$source_commit" \
   --output "$archive"
 

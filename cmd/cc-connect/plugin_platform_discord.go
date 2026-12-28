@@ -2,4 +2,4 @@
 
 package main
 
-import _ "github.com/timmyagentic/cc-connect-next/platform/discord"
+import _ "github.com/timmyagentic/codex-on-lark/platform/discord"

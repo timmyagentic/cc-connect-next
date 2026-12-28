@@ -23,7 +23,7 @@ import (
 	"testing"
 
 	featureupdater "github.com/timmyagentic/awesome-agent-app-features/updater"
-	"github.com/timmyagentic/cc-connect-next/internal/updatechannel"
+	"github.com/timmyagentic/codex-on-lark/internal/updatechannel"
 )
 
 type memoryUpdateSource struct {
@@ -465,9 +465,9 @@ func TestCCConnectReleaseNamesMatchPublishedLayout(t *testing.T) {
 	for _, test := range []struct {
 		tag, goos, goarch, archive, binary string
 	}{
-		{"v0.2.1", "darwin", "arm64", "cc-connect-next-v0.2.1-darwin-arm64.tar.gz", "cc-connect-next-v0.2.1-darwin-arm64"},
-		{"v0.2.1", "linux", "amd64", "cc-connect-next-v0.2.1-linux-amd64.tar.gz", "cc-connect-next-v0.2.1-linux-amd64"},
-		{"v0.2.1", "windows", "amd64", "cc-connect-next-v0.2.1-windows-amd64.zip", "cc-connect-next-v0.2.1-windows-amd64.exe"},
+		{"v0.2.1", "darwin", "arm64", "codex-on-lark-v0.2.1-darwin-arm64.tar.gz", "codex-on-lark-v0.2.1-darwin-arm64"},
+		{"v0.2.1", "linux", "amd64", "codex-on-lark-v0.2.1-linux-amd64.tar.gz", "codex-on-lark-v0.2.1-linux-amd64"},
+		{"v0.2.1", "windows", "amd64", "codex-on-lark-v0.2.1-windows-amd64.zip", "codex-on-lark-v0.2.1-windows-amd64.exe"},
 	} {
 		if got := releaseArchiveName(test.tag, test.goos, test.goarch); got != test.archive {
 			t.Errorf("archive = %q, want %q", got, test.archive)
@@ -622,5 +622,21 @@ func TestUpdateService_OperationObserverDoesNotLeakIntoLaterChecks(t *testing.T)
 	}
 	if len(events) != n {
 		t.Fatal("later check was sent to previous operation")
+	}
+}
+
+func TestLegacyGlobalPackageUpdatesInPlace(t *testing.T) {
+	prefix := t.TempDir()
+	dir := filepath.Join(prefix, "lib", "node_modules", "cc-connect-next")
+	exe := filepath.Join(dir, "bin", "cc-connect-next")
+	if err := os.MkdirAll(filepath.Dir(exe), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{"name":"cc-connect-next","version":"0.4.0"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	inst, err := DetectUpdateInstallation(exe)
+	if err != nil || inst.Kind != InstallNPM || inst.NPMPrefix != prefix || inst.npmName() != "cc-connect-next" {
+		t.Fatal(inst, err)
 	}
 }

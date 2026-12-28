@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/tests/blackbox/helper"
+	"github.com/timmyagentic/codex-on-lark/tests/blackbox/helper"
 )
 
 // ── P1-30: 历史会话全部可见 ───────────────────────────────────────────────────

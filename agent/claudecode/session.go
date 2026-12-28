@@ -19,8 +19,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/internal/processgroup"
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/internal/processgroup"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 // claudeSession manages a long-running Claude Code process using
@@ -66,7 +66,7 @@ type claudeSession struct {
 	// promptFilePath is the per-spawn temp file holding the merged
 	// content for --append-system-prompt-file when this session needs
 	// platform- or user-specific append text that the shared
-	// cc-connect-next-system.md cannot represent. Removed on Close. Empty
+	// codex-on-lark-system.md cannot represent. Removed on Close. Empty
 	// when the session reuses the shared file (the common 99% case)
 	// or when there is nothing to append.
 	promptFilePath string
@@ -78,20 +78,20 @@ type claudeSession struct {
 func (cs *claudeSession) StartupWarning() string { return cs.startupWarning }
 
 // sharedSystemPromptRelPath is the location under ccDataDir where the
-// shared cc-connect-next system prompt file lives. Reused across every spawn
+// shared codex-on-lark system prompt file lives. Reused across every spawn
 // that doesn't need per-session customization (the 99% case).
-const sharedSystemPromptRelPath = "agent-prompts/cc-connect-next-system.md"
+const sharedSystemPromptRelPath = "agent-prompts/codex-on-lark-system.md"
 
 // ensureSharedSystemPromptFile lazily writes <ccDataDir>/agent-prompts/
-// cc-connect-next-system.md with the cc-connect-next default AgentSystemPrompt
+// codex-on-lark-system.md with the codex-on-lark default AgentSystemPrompt
 // content, returning the path. The file is the workaround for the
-// Windows 8192-byte command-line limit (issue #1376): cc-connect-next's
+// Windows 8192-byte command-line limit (issue #1376): codex-on-lark's
 // built-in prompt is ~9KB on its own, so passing it inline via
 // --append-system-prompt blows past the cap regardless of whether the
 // user configured any customization.
 //
 // The file is only (re)written when missing or when its content differs
-// from the current AgentSystemPrompt() — this lets cc-connect-next upgrades
+// from the current AgentSystemPrompt() — this lets codex-on-lark upgrades
 // refresh the prompt automatically without per-spawn overhead. claude
 // only reads the file at startup and never writes it, so there is no
 // concurrent-write race even when multiple sessions spawn at once.
@@ -135,7 +135,7 @@ func writeTempAppendPromptFile(ccDataDir, content string) (string, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
-	f, err := os.CreateTemp(dir, "cc-connect-next-system-*.md")
+	f, err := os.CreateTemp(dir, "codex-on-lark-system-*.md")
 	if err != nil {
 		return "", err
 	}
@@ -144,7 +144,7 @@ func writeTempAppendPromptFile(ccDataDir, content string) (string, error) {
 		_ = os.Remove(f.Name())
 		return "", err
 	}
-	// os.CreateTemp defaults to mode 0600 owned by the cc-connect-next process
+	// os.CreateTemp defaults to mode 0600 owned by the codex-on-lark process
 	// user (often root when launched by systemd). When the agent is spawned
 	// under run_as_user, the target user is different and gets EACCES on
 	// 0600 root-owned files (issue #1429). The shared prompt file already
@@ -168,7 +168,7 @@ func writeTempAppendPromptFile(ccDataDir, content string) (string, error) {
 // next spawn would mistake for valid content.
 func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
 	dir := filepath.Dir(path)
-	f, err := os.CreateTemp(dir, ".cc-connect-next-system-*.tmp")
+	f, err := os.CreateTemp(dir, ".codex-on-lark-system-*.tmp")
 	if err != nil {
 		return err
 	}
@@ -194,7 +194,7 @@ func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
 	return nil
 }
 
-// buildAppendSystemPrompt concatenates the cc-connect-next functionality prompt,
+// buildAppendSystemPrompt concatenates the codex-on-lark functionality prompt,
 // platform formatting instructions, and the user's custom append prompt into
 // the single string passed to Claude's --append-system-prompt-file flag.
 // That flag only honors its last occurrence (a second flag overwrites the
@@ -226,7 +226,7 @@ func newClaudeSession(ctx context.Context, workDir, cliBin string, cliExtraArgs 
 	sessionCtx, cancel := context.WithCancel(ctx)
 
 	// Claude Code rejects bypassPermissions when running as root.
-	// Downgrade to "auto" which auto-approves internally in cc-connect-next.
+	// Downgrade to "auto" which auto-approves internally in codex-on-lark.
 	var rootDowngradeWarning string
 	if mode == "bypassPermissions" && os.Geteuid() == 0 {
 		slog.Warn("claudeSession: bypassPermissions not allowed under root, downgrading to auto mode")
@@ -249,7 +249,7 @@ func newClaudeSession(ctx context.Context, workDir, cliBin string, cliExtraArgs 
 	case "", core.ContinueSession:
 		// Truly fresh session — no resume, no continue.
 	default:
-		// Resuming a known session ID — this is cc-connect-next's own session
+		// Resuming a known session ID — this is codex-on-lark's own session
 		// from a previous connection, safe to resume directly.
 		innerArgs = append(innerArgs, "--resume", sessionID)
 	}
@@ -270,7 +270,7 @@ func newClaudeSession(ctx context.Context, workDir, cliBin string, cliExtraArgs 
 		innerArgs = append(innerArgs, "--system-prompt", systemPrompt)
 	}
 
-	// Append the cc-connect-next functionality prompt, platform formatting hints,
+	// Append the codex-on-lark functionality prompt, platform formatting hints,
 	// and the user's custom append prompt — via Claude's
 	// --append-system-prompt-file flag (not --append-system-prompt). Writing
 	// to a file avoids the Windows 8192-byte command-line limit (#1376):
@@ -279,7 +279,7 @@ func newClaudeSession(ctx context.Context, workDir, cliBin string, cliExtraArgs 
 	//
 	// Two paths exist to keep the common case zero-overhead:
 	//   • 99% case (no platform formatting, no user append) — reuse the
-	//     shared cc-connect-next-system.md file written once at startup; no
+	//     shared codex-on-lark-system.md file written once at startup; no
 	//     per-spawn write, no cleanup needed.
 	//   • 1% edge case (Slack/Weixin/MAX platform formatting or user-set
 	//     append_system_prompt) — write a per-spawn temp file containing
@@ -369,15 +369,15 @@ func newClaudeSession(ctx context.Context, workDir, cliBin string, cliExtraArgs 
 	// 100% CPU after their parent's stdio pipe closes.
 	processgroup.Prepare(cmd)
 	// Filter out CLAUDECODE env var to prevent "nested session" detection,
-	// since cc-connect-next is a bridge, not a nested Claude Code session.
+	// since codex-on-lark is a bridge, not a nested Claude Code session.
 	env := filterEnv(os.Environ(), "CLAUDECODE")
 	if len(extraEnv) > 0 {
 		env = core.MergeEnv(env, extraEnv)
 	}
 	// Signal to PermissionRequest hooks that they are running inside
-	// cc-connect-next. Hooks can check this env var to skip LLM calls on
+	// codex-on-lark. Hooks can check this env var to skip LLM calls on
 	// the Claude Code side (the hook result is ignored anyway when
-	// --permission-prompt-tool stdio is active). cc-connect-next runs the
+	// --permission-prompt-tool stdio is active). codex-on-lark runs the
 	// hook itself without this env var, so the real work happens only
 	// once.
 	env = core.MergeEnv(env, []string{"CC_CONNECT_PERMISSION_HOOK_SKIP=1"})
@@ -391,7 +391,7 @@ func newClaudeSession(ctx context.Context, workDir, cliBin string, cliExtraArgs 
 	}
 	// When run_as_user is set, strip the supervisor's environment down to
 	// the allowlist before passing it to sudo. sudo --preserve-env also
-	// enforces this, but filtering here makes the cc-connect-next spawn argv
+	// enforces this, but filtering here makes the codex-on-lark spawn argv
 	// the single source of truth.
 	env = core.FilterEnvForSpawn(env, spawnOpts)
 	cmd.Env = env
@@ -437,7 +437,7 @@ func newClaudeSession(ctx context.Context, workDir, cliBin string, cliExtraArgs 
 	}
 
 	// Only remember the prompt path for cleanup when it is the per-spawn
-	// temp variant. The shared cc-connect-next-system.md file is reused across
+	// temp variant. The shared codex-on-lark-system.md file is reused across
 	// all sessions and must never be deleted by an individual session's
 	// Close.
 	var cleanupPromptPath string

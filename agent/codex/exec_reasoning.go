@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 // Each exec subprocess owns one turn. Its JSON projection can omit reasoning

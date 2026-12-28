@@ -20,7 +20,7 @@ import (
 
 	callback "github.com/larksuite/oapi-sdk-go/v3/event/dispatcher/callback"
 	larkim "github.com/larksuite/oapi-sdk-go/v3/service/im/v1"
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 func TestNew_DefaultsToInteractivePlatform(t *testing.T) {
@@ -1789,7 +1789,7 @@ func TestFeishuCardAPIErrorClassification(t *testing.T) {
 
 func TestBuildPreviewCardJSON_NormalTextFallback(t *testing.T) {
 	cardJSON := buildPreviewCardJSON("plain progress text")
-	if strings.Contains(cardJSON, "cc-connect-next · 进度") {
+	if strings.Contains(cardJSON, "codex-on-lark · 进度") {
 		t.Fatalf("normal text should use default card template, got %q", cardJSON)
 	}
 	if !strings.Contains(cardJSON, "\"tag\":\"markdown\"") {

@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 const chatModelsFixture = `# preserved header

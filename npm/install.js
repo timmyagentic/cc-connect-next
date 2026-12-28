@@ -11,7 +11,7 @@ const http = require("http");
 
 const PACKAGE = require("./package.json");
 const VERSION = `v${PACKAGE.version}`;
-const NAME = "cc-connect-next";
+const NAME = PACKAGE.name;
 
 const GITHUB_REPO = "timmyagentic/codex-on-lark";
 
@@ -57,7 +57,7 @@ function fetch(url, redirects = 5) {
     if (redirects <= 0) return reject(new Error("Too many redirects"));
     const mod = url.startsWith("https") ? https : http;
     mod
-      .get(url, { headers: { "User-Agent": "cc-connect-next-npm" } }, (res) => {
+      .get(url, { headers: { "User-Agent": "codex-on-lark-npm" } }, (res) => {
         if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
           // Consume redirect responses so keep-alive sockets can be released.
           res.resume();
@@ -86,17 +86,17 @@ function parseChecksumManifest(manifest, filename) {
     }
   }
   if (matches.length === 0) {
-    throw new Error(`[cc-connect-next] checksums.txt does not contain ${filename}`);
+    throw new Error(`[codex-on-lark] checksums.txt does not contain ${filename}`);
   }
   if (matches.length > 1) {
-    throw new Error(`[cc-connect-next] checksums.txt contains more than one entry for ${filename}`);
+    throw new Error(`[codex-on-lark] checksums.txt contains more than one entry for ${filename}`);
   }
   return matches[0];
 }
 
 function verifyChecksum(data, expected, filename) {
   if (!/^[0-9a-fA-F]{64}$/.test(expected)) {
-    throw new Error(`[cc-connect-next] invalid SHA-256 for ${filename}`);
+    throw new Error(`[codex-on-lark] invalid SHA-256 for ${filename}`);
   }
   const actual = crypto.createHash("sha256").update(data).digest("hex");
   const matches = crypto.timingSafeEqual(
@@ -105,7 +105,7 @@ function verifyChecksum(data, expected, filename) {
   );
   if (!matches) {
     throw new Error(
-      `[cc-connect-next] checksum mismatch for ${filename}; refusing to extract the archive`
+      `[codex-on-lark] checksum mismatch for ${filename}; refusing to extract the archive`
     );
   }
   return actual;
@@ -134,7 +134,7 @@ function validateExtractedBinary(extractDir, archiveBinaryName) {
   const extractedPath = path.join(extractDir, archiveBinaryName);
   const info = fs.lstatSync(extractedPath);
   if (!info.isFile() || info.isSymbolicLink()) {
-    throw new Error(`[cc-connect-next] archive entry is not a regular file: ${archiveBinaryName}`);
+    throw new Error(`[codex-on-lark] archive entry is not a regular file: ${archiveBinaryName}`);
   }
   return extractedPath;
 }
@@ -142,16 +142,16 @@ function validateExtractedBinary(extractDir, archiveBinaryName) {
 async function download(urls) {
   for (const url of urls) {
     try {
-      console.log(`[cc-connect-next] Downloading from ${url}`);
+      console.log(`[codex-on-lark] Downloading from ${url}`);
       const data = await fetch(url);
-      console.log(`[cc-connect-next] Downloaded ${(data.length / 1024 / 1024).toFixed(1)} MB`);
+      console.log(`[codex-on-lark] Downloaded ${(data.length / 1024 / 1024).toFixed(1)} MB`);
       return data;
     } catch (err) {
-      console.warn(`[cc-connect-next] Failed: ${err.message}, trying next source...`);
+      console.warn(`[codex-on-lark] Failed: ${err.message}, trying next source...`);
     }
   }
   throw new Error(
-    `[cc-connect-next] Could not download binary from any source.\n` +
+    `[codex-on-lark] Could not download binary from any source.\n` +
       `  Tried: ${urls.join(", ")}\n` +
       `  You can download manually from https://github.com/${GITHUB_REPO}/releases`
   );
@@ -226,7 +226,7 @@ function isNewerOrEqual(installed, expected) {
 
 async function main() {
   const { platform, arch, ext, filename } = getPlatformInfo();
-  console.log(`[cc-connect-next] Platform: ${platform}/${arch}`);
+  console.log(`[codex-on-lark] Platform: ${platform}/${arch}`);
 
   const binDir = path.join(__dirname, "bin");
   fs.mkdirSync(binDir, { recursive: true });
@@ -239,18 +239,18 @@ async function main() {
       const out = execFileSync(binaryPath, ["--version"], { encoding: "utf8", timeout: 5000 });
       const expectedVer = VERSION.slice(1); // remove leading "v"
       if (out.includes(expectedVer)) {
-        console.log(`[cc-connect-next] Binary ${VERSION} already installed, skipping.`);
+        console.log(`[codex-on-lark] Binary ${VERSION} already installed, skipping.`);
         return;
       }
       // Don't downgrade: if existing binary is newer, keep it
       const match = out.match(/(\d+\.\d+\.\d+[^\s]*)/);
       if (match && isNewerOrEqual(match[1], expectedVer)) {
-        console.log(`[cc-connect-next] Binary ${match[1]} is newer than ${VERSION}, skipping.`);
+        console.log(`[codex-on-lark] Binary ${match[1]} is newer than ${VERSION}, skipping.`);
         return;
       }
-      console.log(`[cc-connect-next] Existing binary is outdated, upgrading to ${VERSION}...`);
+      console.log(`[codex-on-lark] Existing binary is outdated, upgrading to ${VERSION}...`);
     } catch {
-      console.log(`[cc-connect-next] Replacing existing binary with ${VERSION}...`);
+      console.log(`[codex-on-lark] Replacing existing binary with ${VERSION}...`);
     }
   }
 
@@ -258,7 +258,7 @@ async function main() {
   const expectedChecksum = parseChecksumManifest(checksumData.toString("utf8"), filename);
   const data = await download(getDownloadURLs(filename));
   verifyChecksum(data, expectedChecksum, filename);
-  console.log(`[cc-connect-next] Verified SHA-256 for ${filename}`);
+  console.log(`[codex-on-lark] Verified SHA-256 for ${filename}`);
 
   const archiveBinaryName = `${NAME}-${VERSION}-${platform}-${arch}${platform === "windows" ? ".exe" : ""}`;
 
@@ -275,20 +275,20 @@ async function main() {
   if (platform === "darwin") {
     try {
       execFileSync("xattr", ["-d", "com.apple.quarantine", binaryPath], { stdio: "pipe" });
-      console.log(`[cc-connect-next] Removed macOS quarantine attribute`);
+      console.log(`[codex-on-lark] Removed macOS quarantine attribute`);
     } catch {
       // xattr fails if the attribute doesn't exist, which is fine
     }
   }
 
-  console.log(`[cc-connect-next] Installed to ${binaryPath}`);
+  console.log(`[codex-on-lark] Installed to ${binaryPath}`);
 }
 
 if (require.main === module) {
   main().catch((err) => {
     console.error(err.message);
     console.error(
-      "[cc-connect-next] Installation failed. You can install manually:\n" +
+      "[codex-on-lark] Installation failed. You can install manually:\n" +
         `  https://github.com/${GITHUB_REPO}/releases/tag/${VERSION}`
     );
     process.exit(1);

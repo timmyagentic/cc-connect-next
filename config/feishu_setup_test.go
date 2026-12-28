@@ -18,7 +18,7 @@ func TestConfigureFeishuProject_FirstRunDefaultsAndFailClosedOwner(t *testing.T)
 		if err := os.Mkdir(workDir, 0o700); err != nil {
 			t.Fatal(err)
 		}
-		ConfigPath = filepath.Join(home, ".cc-connect-next", "config.toml")
+		ConfigPath = filepath.Join(home, ".codex-on-lark", "config.toml")
 
 		res, err := ConfigureFeishuProject(
 			EnsureProjectWithFeishuOptions{
@@ -80,7 +80,7 @@ func TestConfigureFeishuProject_FirstRunDefaultsAndFailClosedOwner(t *testing.T)
 		if err := os.Mkdir(workDir, 0o700); err != nil {
 			t.Fatal(err)
 		}
-		ConfigPath = filepath.Join(home, ".cc-connect-next", "config.toml")
+		ConfigPath = filepath.Join(home, ".codex-on-lark", "config.toml")
 
 		res, err := ConfigureFeishuProject(
 			EnsureProjectWithFeishuOptions{

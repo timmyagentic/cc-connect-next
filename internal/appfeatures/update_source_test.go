@@ -8,12 +8,12 @@ import (
 	"testing"
 
 	featureupdater "github.com/timmyagentic/awesome-agent-app-features/updater"
-	"github.com/timmyagentic/cc-connect-next/internal/updatechannel"
+	"github.com/timmyagentic/codex-on-lark/internal/updatechannel"
 )
 
 func TestGitHubUpdateSourceSelectsHighestValidPublishedPrerelease(t *testing.T) {
 	release := func(tag string, draft bool, releaseURL string) map[string]any {
-		name := "cc-connect-next-" + tag + "-darwin-arm64.tar.gz"
+		name := "codex-on-lark-" + tag + "-darwin-arm64.tar.gz"
 		return map[string]any{
 			"tag_name": tag, "html_url": releaseURL, "body": tag,
 			"draft": draft, "prerelease": true,

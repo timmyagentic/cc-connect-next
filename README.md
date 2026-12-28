@@ -5,11 +5,11 @@
   支持实时进度卡片、独立话题会话、执行中追加指令和交互式审批。
 </p>
 
-<p align="center">原名 CC Connect Next；安装包、命令、服务和已有配置保持不变。独立社区项目，非 OpenAI 或飞书 / Lark 官方产品。</p>
+<p align="center">原名 CC Connect Next。已有用户可沿用原命令升级，保留配置和会话。独立社区项目，非 OpenAI 或飞书 / Lark 官方产品。</p>
 
 <p align="center">
   <a href="https://github.com/timmyagentic/codex-on-lark/releases/latest"><img alt="GitHub 稳定版" src="https://img.shields.io/github/v/release/timmyagentic/codex-on-lark?logo=github&amp;label=release&amp;color=1649df"></a>
-  <a href="INSTALL.md#2-install"><img alt="npm 版本" src="https://img.shields.io/npm/v/cc-connect-next?logo=npm&amp;logoColor=white&amp;color=cb3837"></a>
+  <a href="INSTALL.md#2-install"><img alt="npm 版本" src="https://img.shields.io/npm/v/codex-on-lark?logo=npm&amp;logoColor=white&amp;color=cb3837"></a>
   <a href="LICENSE"><img alt="MIT 许可证" src="https://img.shields.io/badge/MIT-247351"></a>
 </p>
 
@@ -40,7 +40,7 @@
 ```text
 请把当前项目的 Codex 接入飞书或 Lark。保留已有机器人、服务和登录。
 
-首次安装用 npm install -g cc-connect-next@latest，在项目目录运行 cc-connect-next feishu setup。保留 Full Access 默认值，展示二维码等我扫码，别输出密钥。复用或安装 lark-cli，仅用已有权限，保留默认身份。工具不可用时继续接通聊天。
+首次安装用 npm install -g codex-on-lark@latest，在项目目录运行 codex-on-lark feishu setup。保留 Full Access 默认值，展示二维码等我扫码，别输出密钥。复用或安装 lark-cli，仅用已有权限，保留默认身份。工具不可用时继续接通聊天。
 
 若旧版未自动启动且无冲突，请启动后台服务。核对项目和飞书连接，就绪后给我私聊链接，第一条消息我直接发任务。
 ```
@@ -51,9 +51,11 @@
 在当前项目目录执行以下命令，用飞书或 Lark 扫码。
 
 ```bash
-npm install -g cc-connect-next@latest
-cc-connect-next feishu setup
+npm install -g codex-on-lark@latest
+codex-on-lark feishu setup
 ```
+
+**从 CC Connect Next 升级**　请用原来的 `cc-connect-next update`，等任务结束后用原命令重启服务。无需重复扫码或迁移机器人。Mac 首次运行会集中介绍可选权限，普通聊天可以跳过。[查看升级和授权说明](docs/getting-started.zh-CN.md#macos-权限与旧版升级)
 
 首次接入会检查 Codex 登录状态并启动后台服务。连接就绪后打开私聊链接，直接发第一条任务，例如「看看这个项目的登录流程，找出相关代码」。
 
@@ -119,10 +121,10 @@ cc-connect-next feishu setup
 
 ## 从 CC Connect 迁移
 
-Codex on Lark 有独立的命令、服务和 `~/.cc-connect-next` 数据目录。可以复用原有机器人，先预览迁移计划。
+Codex on Lark 有独立的命令、服务和 `~/.codex-on-lark` 数据目录。可以复用原有机器人，先预览迁移计划。
 
 ```bash
-cc-connect-next migrate --dry-run
+codex-on-lark migrate --dry-run
 ```
 
 [对比两个项目](docs/coming-from-cc-connect.zh-CN.md) · [检查版本兼容性](docs/migration-compatibility.md) · [迁移与回滚](docs/migration.zh-CN.md)。只有决定切换时才执行 `migrate --switch`，它会停止并禁用原服务，再启动 Codex on Lark。
@@ -141,6 +143,6 @@ Codex 在本机工作区执行，模型请求发往你配置的服务商。飞�
 | 管理 | [配置参考](docs/configuration.zh-CN.md) · [Web 管理后台（Beta）](docs/usage.zh-CN.md#web-管理后台beta) · [版本记录](https://github.com/timmyagentic/codex-on-lark/releases) |
 | 集成 | [能力查询](docs/agent-capability-manifest.zh-CN.md) · [管理 API](docs/management-api.zh-CN.md) · [Bridge 协议](docs/bridge-protocol.zh-CN.md) · [反馈与更新](docs/agent-app-features.zh-CN.md) |
 
-[提问与交流](https://github.com/timmyagentic/codex-on-lark/discussions) · [报告问题](https://github.com/timmyagentic/codex-on-lark/issues/new/choose) · [贡献指南](CONTRIBUTING.md#为-cc-connect-next-做贡献) · [开发与测试](AGENTS.md)
+[提问与交流](https://github.com/timmyagentic/codex-on-lark/discussions) · [报告问题](https://github.com/timmyagentic/codex-on-lark/issues/new/choose) · [贡献指南](CONTRIBUTING.md#为-codex-on-lark-做贡献) · [开发与测试](AGENTS.md)
 
 Codex on Lark（原 CC Connect Next）从 [CC Connect](https://github.com/chenhg5/cc-connect) v1.4.1 派生，独立维护，保留完整 Git 历史。感谢 [@chenhg5](https://github.com/chenhg5) 和所有上游贡献者。[上游改动审计](docs/upstream-v1.5.0-beta.3-audit.md) · [归属声明](NOTICE) · [MIT 许可证](LICENSE)

@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/core"
-	"github.com/timmyagentic/cc-connect-next/daemon"
+	"github.com/timmyagentic/codex-on-lark/core"
+	"github.com/timmyagentic/codex-on-lark/daemon"
 )
 
 const (
@@ -90,22 +90,22 @@ func runDirectMigrationCutover(opts migrationOptions, deps migrationCutoverDeps,
 		return result, fmt.Errorf("migration preflight: main target is missing")
 	}
 	if err := deps.CheckNextUnits(opts.Home); err != nil {
-		return result, fmt.Errorf("inspect cc-connect-next service registrations: %w", err)
+		return result, fmt.Errorf("inspect codex-on-lark service registrations: %w", err)
 	}
 
 	mgr, err := deps.NewDaemonManager()
 	if err != nil {
-		return result, fmt.Errorf("prepare cc-connect-next daemon: %w", err)
+		return result, fmt.Errorf("prepare codex-on-lark daemon: %w", err)
 	}
 	nextBefore, err := mgr.Status()
 	if err != nil {
-		return result, fmt.Errorf("inspect cc-connect-next daemon: %w", err)
+		return result, fmt.Errorf("inspect codex-on-lark daemon: %w", err)
 	}
 	if nextBefore == nil {
 		nextBefore = &daemon.Status{Platform: mgr.Platform()}
 	}
 	if nextBefore.Installed || nextBefore.Running {
-		return result, fmt.Errorf("an existing cc-connect-next service is installed; run `cc-connect-next daemon uninstall`, verify it is removed, then rerun the migration")
+		return result, fmt.Errorf("an existing codex-on-lark service is installed; run `codex-on-lark daemon uninstall`, verify it is removed, then rerun the migration")
 	}
 
 	officialBefore := deps.ProbeOfficial(plan)
@@ -136,13 +136,13 @@ func runDirectMigrationCutover(opts migrationOptions, deps migrationCutoverDeps,
 	}
 	if err := deps.ResolveDaemonConfig(&cfg); err != nil {
 		recoveryErr := recoverAfterMigration(deps, mgr, officialBefore, result.ConfigPath, out)
-		return result, errors.Join(fmt.Errorf("prepare cc-connect-next daemon config: %w", err), recoveryErr)
+		return result, errors.Join(fmt.Errorf("prepare codex-on-lark daemon config: %w", err), recoveryErr)
 	}
 
-	out("Installing and starting cc-connect-next with config %s and work_dir %s…\n", cfg.ConfigPath, cfg.WorkDir)
+	out("Installing and starting codex-on-lark with config %s and work_dir %s…\n", cfg.ConfigPath, cfg.WorkDir)
 	if err := mgr.Install(cfg); err != nil {
 		recoveryErr := recoverAfterMigration(deps, mgr, officialBefore, result.ConfigPath, out)
-		return result, errors.Join(fmt.Errorf("install and start cc-connect-next daemon: %w", err), recoveryErr)
+		return result, errors.Join(fmt.Errorf("install and start codex-on-lark daemon: %w", err), recoveryErr)
 	}
 	if err := deps.SaveDaemonMeta(&daemon.Meta{
 		LogFile:       cfg.LogFile,
@@ -154,13 +154,13 @@ func runDirectMigrationCutover(opts migrationOptions, deps migrationCutoverDeps,
 		BinaryPath:    cfg.BinaryPath,
 		InstalledAt:   daemon.NowISO(),
 	}); err != nil {
-		out("Warning: cc-connect-next is installed, but daemon metadata could not be saved: %v\n", err)
+		out("Warning: codex-on-lark is installed, but daemon metadata could not be saved: %v\n", err)
 	}
 
 	status, health, err := deps.WaitRuntimeReady(mgr, filepath.Dir(result.ConfigPath))
 	if err != nil {
 		recoveryErr := recoverAfterMigration(deps, mgr, officialBefore, result.ConfigPath, out)
-		return result, errors.Join(fmt.Errorf("wait for cc-connect-next runtime readiness: %w", err), recoveryErr)
+		return result, errors.Join(fmt.Errorf("wait for codex-on-lark runtime readiness: %w", err), recoveryErr)
 	}
 	result.DaemonStatus = status
 	result.RuntimeHealth = health
@@ -179,6 +179,8 @@ func checkMigrationSuccessorRegistrations(home string) error {
 		}
 	}
 	return checkMigrationSuccessorUnitPaths([]string{
+		filepath.Join(home, ".config", "systemd", "user", "codex-on-lark.service"),
+		"/etc/systemd/system/codex-on-lark.service",
 		filepath.Join(home, ".config", "systemd", "user", "cc-connect-next.service"),
 		"/etc/systemd/system/cc-connect-next.service",
 	})
@@ -196,12 +198,12 @@ func checkMigrationSuccessorUnitPaths(paths []string) error {
 	if len(registered) == 0 {
 		return nil
 	}
-	return fmt.Errorf("an existing cc-connect-next service is registered at %s; run `cc-connect-next daemon uninstall` in each registration's owning scope, verify it is removed, then rerun the migration", strings.Join(registered, ", "))
+	return fmt.Errorf("an existing codex-on-lark service is registered at %s; run `codex-on-lark daemon uninstall` in each registration's owning scope, verify it is removed, then rerun the migration", strings.Join(registered, ", "))
 }
 
 func recoverAfterMigration(deps migrationCutoverDeps, mgr daemon.Manager, officialBefore officialInstallState, configPath string, out func(string, ...any) bool) error {
 	var recoveryErrors []error
-	out("cc-connect-next activation failed; disarming the successor before restoring official CC Connect…\n")
+	out("codex-on-lark activation failed; disarming the successor before restoring official CC Connect…\n")
 	if err := mgr.Stop(); err != nil {
 		recoveryErrors = append(recoveryErrors, fmt.Errorf("stop failed successor: %w", err))
 	}

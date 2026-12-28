@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 func TestHandleUserEmitsHookRejectedFromStopFeedback(t *testing.T) {

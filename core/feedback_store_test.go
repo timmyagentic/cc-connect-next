@@ -14,7 +14,7 @@ import (
 
 	featurefeedback "github.com/timmyagentic/awesome-agent-app-features/feedback"
 	"github.com/timmyagentic/awesome-agent-app-features/feedback/diagnostic"
-	"github.com/timmyagentic/cc-connect-next/internal/appfeatures"
+	"github.com/timmyagentic/codex-on-lark/internal/appfeatures"
 )
 
 func approvedFeedbackBytes(t *testing.T, draft appfeatures.FeedbackDraft) string {

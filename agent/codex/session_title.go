@@ -6,8 +6,8 @@ import (
 )
 
 const (
-	capabilityBriefMarker     = "[cc-connect-next capability brief]"
-	senderMetadataMarker      = "[cc-connect-next sender_id="
+	capabilityBriefMarker     = "[codex-on-lark capability brief]"
+	senderMetadataMarker      = "[codex-on-lark sender_id="
 	maxCodexThreadRunes       = 48
 	untitledCodexThread       = "New conversation"
 	defaultSessionTitlePrefix = "[飞书]"
@@ -45,19 +45,19 @@ func formatSessionTitle(prefix, title string) string {
 }
 
 // initialCodexThreadTitle derives a deterministic local title from the request
-// that created the thread. It deliberately excludes cc-connect-next metadata and
+// that created the thread. It deliberately excludes codex-on-lark metadata and
 // known quote scaffolding so Codex App does not persist internal prompt metadata
 // or another person's quoted message as the conversation name.
 func initialCodexThreadTitle(prompt string) string {
 	text := prompt
-	if strings.HasPrefix(text, capabilityBriefMarker) {
+	if strings.HasPrefix(text, capabilityBriefMarker) || strings.HasPrefix(text, "[cc-connect-next capability brief]") {
 		if end := strings.Index(text, "\n\n"); end >= 0 {
 			text = strings.TrimSpace(text[end+2:])
 		} else {
 			text = ""
 		}
 	}
-	if strings.HasPrefix(text, senderMetadataMarker) {
+	if strings.HasPrefix(text, senderMetadataMarker) || strings.HasPrefix(text, "[cc-connect-next sender_id=") {
 		if end := strings.IndexByte(text, '\n'); end >= 0 {
 			text = strings.TrimSpace(text[end+1:])
 		} else {

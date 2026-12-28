@@ -1,5 +1,5 @@
 {
-  "name": "cc-connect-next",
+  "name": "codex-on-lark",
   "version": "0.4.0",
   "description": "Codex on Lark: privacy-first AI agent bridge with native Feishu Card 2.0 streaming",
   "keywords": [
@@ -21,9 +21,9 @@
     "url": "git+https://github.com/timmyagentic/codex-on-lark.git"
   },
   "license": "MIT",
-  "author": "cc-connect-next contributors",
+  "author": "codex-on-lark contributors",
   "bin": {
-    "cc-connect-next": "run.js"
+    "codex-on-lark": "run.js"
   },
   "scripts": {
     "postinstall": "node install.js",

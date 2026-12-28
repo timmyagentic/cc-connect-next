@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/internal/appfeatures"
+	"github.com/timmyagentic/codex-on-lark/internal/appfeatures"
 )
 
 const (

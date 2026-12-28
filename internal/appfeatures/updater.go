@@ -21,9 +21,13 @@ import (
 	"sync/atomic"
 
 	featureupdater "github.com/timmyagentic/awesome-agent-app-features/updater"
-	"github.com/timmyagentic/cc-connect-next/internal/processgroup"
-	"github.com/timmyagentic/cc-connect-next/internal/updatechannel"
+	"github.com/timmyagentic/codex-on-lark/internal/processgroup"
+	"github.com/timmyagentic/codex-on-lark/internal/updatechannel"
+
+	"github.com/timmyagentic/codex-on-lark/internal/identity"
 )
+
+const ProductName = identity.Name
 
 const releaseRepository = "timmyagentic/codex-on-lark"
 
@@ -56,6 +60,13 @@ const (
 	InstallStandalone InstallKind = "standalone"
 	InstallNPM        InstallKind = "npm"
 )
+
+func (install Installation) npmName() string {
+	if filepath.Base(install.PackageDir) == identity.Legacy {
+		return identity.Legacy
+	}
+	return ProductName
+}
 
 type Installation struct {
 	Kind           InstallKind
@@ -152,7 +163,9 @@ func newUpdateService(config UpdateConfig, platformOS, platformArch string) (*Up
 	}
 	verifier := config.Verifier
 	if verifier == nil {
-		verifier = featureupdater.ExactVersionLine(ProductName)
+		verifier = featureupdater.VersionVerifierFunc(func(ctx context.Context, path, tag string) error {
+			return featureupdater.ExactVersionLine(identity.VersionName(path)).Verify(ctx, path, tag)
+		})
 	}
 	runner := config.Runner
 	if runner == nil {
@@ -236,7 +249,7 @@ func (service *UpdateService) Prepare(ctx context.Context) (UpdatePlan, error) {
 		state.available = available
 		state.release = cloneUpdateRelease(release)
 		if available && service.installation.Kind == InstallNPM {
-			state.asset = featureupdater.Asset{Name: ProductName + "@" + strings.TrimPrefix(release.Tag, "v")}
+			state.asset = featureupdater.Asset{Name: service.installation.npmName() + "@" + strings.TrimPrefix(release.Tag, "v")}
 		}
 		if available && service.installation.Kind == InstallStandalone {
 			archiveName := releaseArchiveName(release.Tag, service.platformOS, service.platformArch)
@@ -384,7 +397,7 @@ func (service *UpdateService) applyNPM(ctx context.Context, tag string) error {
 		return fmt.Errorf("invalid npm installation metadata")
 	}
 	targetVersion := strings.TrimPrefix(tag, "v")
-	packageSpec := ProductName + "@" + targetVersion
+	packageSpec := installation.npmName() + "@" + targetVersion
 	args, err := service.npmInstallArgs(ctx, installation.NPMPrefix, packageSpec)
 	if err != nil {
 		return err
@@ -402,7 +415,7 @@ func (service *UpdateService) applyNPM(ctx context.Context, tag string) error {
 	if err != nil {
 		return verificationFailed(fmt.Errorf("verify updated npm package: %w", err))
 	}
-	if metadata.Name != ProductName || strings.TrimPrefix(metadata.Version, "v") != targetVersion {
+	if metadata.Name != installation.npmName() || strings.TrimPrefix(metadata.Version, "v") != targetVersion {
 		return verificationFailed(fmt.Errorf("npm package metadata did not update to %s", targetVersion))
 	}
 	if err := service.verifier.Verify(ctx, installation.ExecutablePath, tag); err != nil {
@@ -633,7 +646,7 @@ func (service *UpdateService) downloadBytes(ctx context.Context, asset featureup
 }
 
 func (service *UpdateService) downloadFile(ctx context.Context, asset featureupdater.Asset, maximum int64, directory string) (string, int64, error) {
-	file, err := os.CreateTemp(directory, ".cc-connect-next-update-*")
+	file, err := os.CreateTemp(directory, ".codex-on-lark-update-*")
 	if err != nil {
 		return "", 0, err
 	}
@@ -770,7 +783,7 @@ func extractExactZipBinary(archivePath, binaryName, directory string, maximum in
 		return "", err
 	}
 	defer func() { _ = reader.Close() }()
-	file, err := os.CreateTemp(directory, ".cc-connect-next-staged-*")
+	file, err := os.CreateTemp(directory, ".codex-on-lark-staged-*")
 	if err != nil {
 		return "", err
 	}
@@ -836,7 +849,7 @@ func extractExactTarGzBinary(archivePath, binaryName, directory string, maximum 
 		if header.Typeflag != tar.TypeReg || header.Size < 0 || header.Size > maximum {
 			return "", fmt.Errorf("archive binary is not a bounded regular file")
 		}
-		file, err := os.CreateTemp(directory, ".cc-connect-next-staged-*")
+		file, err := os.CreateTemp(directory, ".codex-on-lark-staged-*")
 		if err != nil {
 			return "", err
 		}
@@ -950,7 +963,7 @@ func DetectUpdateInstallation(executablePath string) (Installation, error) {
 	if err != nil {
 		return Installation{}, fmt.Errorf("inspect possible npm installation: %w", err)
 	}
-	if metadata.Name != ProductName {
+	if metadata.Name != ProductName && metadata.Name != identity.Legacy {
 		return installation, nil
 	}
 	nodeModulesDir := filepath.Dir(packageDir)

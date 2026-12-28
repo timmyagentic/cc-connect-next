@@ -1,11 +1,11 @@
 # Slack Setup Guide
 
-This guide walks you through connecting **cc-connect-next** to Slack, so you can chat with your local Claude Code via a Slack bot.
+This guide walks you through connecting **codex-on-lark** to Slack, so you can chat with your local Claude Code via a Slack bot.
 
 ## Prerequisites
 
 - A Slack workspace account (with permission to create apps)
-- A machine that can run cc-connect-next (no public IP needed)
+- A machine that can run codex-on-lark (no public IP needed)
 - Claude Code installed and configured
 
 > 💡 **Advantage**: Uses Socket Mode (WebSocket) — no public IP, no domain, no reverse proxy needed.
@@ -26,7 +26,7 @@ Go to [Slack API](https://api.slack.com/apps) and sign in with your Slack accoun
 
 | Field | Suggested Value |
 |-------|----------------|
-| App Name | `cc-connect-next` |
+| App Name | `codex-on-lark` |
 | Development Slack Workspace | Select your workspace |
 
 4. Click "Create App"
@@ -46,7 +46,7 @@ In the left sidebar, click "App Home".
 
 | Field | Suggested Value |
 |-------|----------------|
-| Display Name (Bot Name) | `cc-connect-next` |
+| Display Name (Bot Name) | `codex-on-lark` |
 | Default Username | `cc_connect` |
 
 ### 2.3 Always Show Bot Online
@@ -91,7 +91,7 @@ In the left sidebar, click "Socket Mode".
 
 ### 4.3 Generate App-Level Token
 
-1. Enter a token name (e.g. `cc-connect-next-socket-token`)
+1. Enter a token name (e.g. `codex-on-lark-socket-token`)
 2. Add the following scope:
    - `connections:write` — establish WebSocket connections
 3. Click "Generate"
@@ -152,7 +152,7 @@ Bot User OAuth Token: xoxb-xxxxxxx...
 
 ---
 
-## Step 7: Configure cc-connect-next
+## Step 7: Configure codex-on-lark
 
 Add both tokens to your `config.toml`:
 
@@ -184,14 +184,14 @@ app_token = "xapp-xxxxxxx..."
 
 ---
 
-## Step 8: Start cc-connect-next
+## Step 8: Start codex-on-lark
 
 ### 8.1 Launch
 
 ```bash
-cc-connect-next
+codex-on-lark
 # Or specify a config file
-cc-connect-next -config /path/to/config.toml
+codex-on-lark -config /path/to/config.toml
 ```
 
 ### 8.2 Verify Connection
@@ -201,7 +201,7 @@ You should see logs like:
 ```
 level=INFO msg="slack: connected"
 level=INFO msg="platform started" project=my-project platform=slack
-level=INFO msg="cc-connect-next is running" projects=1
+level=INFO msg="codex-on-lark is running" projects=1
 ```
 
 ---
@@ -227,9 +227,9 @@ level=INFO msg="cc-connect-next is running" projects=1
 ```
 User: @cc_connect Help me analyze the current project structure
 
-cc-connect-next: 🤔 Thinking...
-cc-connect-next: 🔧 Tool: Bash(ls -la)
-cc-connect-next: Here's the project structure...
+codex-on-lark: 🤔 Thinking...
+codex-on-lark: 🔧 Tool: Bash(ls -la)
+codex-on-lark: Here's the project structure...
 ```
 
 ---
@@ -249,7 +249,7 @@ cc-connect-next: Here's the project structure...
 ┌─────────────────────────────────────────────────────────────┐
 │                    Your Local Machine                         │
 │                                                              │
-│   cc-connect-next ◄──► Claude Code CLI ◄──► Your Project Code    │
+│   codex-on-lark ◄──► Claude Code CLI ◄──► Your Project Code    │
 │                                                              │
 └─────────────────────────────────────────────────────────────┘
 ```

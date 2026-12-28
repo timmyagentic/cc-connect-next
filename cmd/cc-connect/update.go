@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/core"
-	"github.com/timmyagentic/cc-connect-next/internal/appfeatures"
-	"github.com/timmyagentic/cc-connect-next/internal/updatechannel"
+	"github.com/timmyagentic/codex-on-lark/core"
+	"github.com/timmyagentic/codex-on-lark/internal/appfeatures"
+	"github.com/timmyagentic/codex-on-lark/internal/updatechannel"
 )
 
 var cachedLatestVersion struct {
@@ -62,12 +62,12 @@ func getUpdateHintIfAvailable() string {
 	if err != nil || !newer {
 		return ""
 	}
-	return fmt.Sprintf("\n📦 Update available: %s → %s  (run: cc-connect-next update)\n", version, cachedVersion)
+	return fmt.Sprintf("\n📦 Update available: %s → %s  (run: codex-on-lark update)\n", version, cachedVersion)
 }
 
 func runUpdate() {
 	if len(os.Args) == 3 && (os.Args[2] == "--help" || os.Args[2] == "-h") {
-		fmt.Println("Usage: cc-connect-next update [stable|beta]\n       cc-connect-next update --channel <stable|beta>\n\nStable is the default. Beta is an explicit prerelease opt-in. The installation method is detected automatically.")
+		fmt.Println("Usage: codex-on-lark update [stable|beta]\n       codex-on-lark update --channel <stable|beta>\n\nStable is the default. Beta is an explicit prerelease opt-in. The installation method is detected automatically.")
 		return
 	}
 	options, err := parseUpdateOptions(os.Args[2:])
@@ -119,7 +119,7 @@ func parseUpdateOptions(args []string) (updateOptions, error) {
 
 func runChannelUpdate(options updateOptions) error {
 	channel := options.Channel.Effective()
-	fmt.Printf("cc-connect-next %s\n", version)
+	fmt.Printf("codex-on-lark %s\n", version)
 	fmt.Printf("Checking the %s update channel...\n", channel)
 
 	service, err := appfeatures.NewUpdateService(appfeatures.UpdateConfig{
@@ -163,7 +163,7 @@ func runChannelUpdate(options updateOptions) error {
 	if result.BackupRetainedAt != "" {
 		fmt.Printf("Recovery backup retained at %s\n", result.BackupRetainedAt)
 	}
-	fmt.Println("Restart cc-connect-next to use the new version.")
+	fmt.Println("Restart codex-on-lark to use the new version.")
 	return nil
 }
 
@@ -198,6 +198,6 @@ func checkUpdate(args []string) {
 	release, err := appfeatures.CheckForUpdateChannel(ctx, version, options.Channel, nil)
 	if err == nil && release != nil {
 		channel := options.Channel.Effective()
-		fmt.Fprintf(os.Stderr, "%s update available on the %s channel: %s → %s (run: cc-connect-next update %s)\n", channel.ReleaseType(release.Prerelease), channel, version, release.Tag, channel)
+		fmt.Fprintf(os.Stderr, "%s update available on the %s channel: %s → %s (run: codex-on-lark update %s)\n", channel.ReleaseType(release.Prerelease), channel, version, release.Tag, channel)
 	}
 }

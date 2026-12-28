@@ -1,6 +1,6 @@
 # Feishu answer-card contract
 
-This document is the implementation contract for cc-connect-next's default `card_mode = "rich"`. It is intentionally stricter than a visual description: it defines what may enter the Feishu payload, how one turn changes state, and which tests must keep the behavior stable.
+This document is the implementation contract for codex-on-lark's default `card_mode = "rich"`. It is intentionally stricter than a visual description: it defines what may enter the Feishu payload, how one turn changes state, and which tests must keep the behavior stable.
 
 ## One turn, one quoted card
 
@@ -23,7 +23,7 @@ The initial card is non-empty and is sent before waiting for reasoning, tools, o
 
 Rendering configuration is snapshotted when a turn begins. A management hot reload therefore cannot switch an already-created Rich Card into the legacy completion path; the new configuration takes effect when the next queued or newly accepted turn begins.
 
-Immediate feedback is intentionally higher priority than retroactive invisibility. The runtime cannot know before the first Agent event that a turn will eventually end as `NO_REPLY`; deferring all cards until that decision would restore the long blank wait this card contract is designed to remove. cc-connect-next therefore recalls the optimistic card for `NO_REPLY`. No answer or completion reaction remains, but the Feishu client may render a recall notice.
+Immediate feedback is intentionally higher priority than retroactive invisibility. The runtime cannot know before the first Agent event that a turn will eventually end as `NO_REPLY`; deferring all cards until that decision would restore the long blank wait this card contract is designed to remove. codex-on-lark therefore recalls the optimistic card for `NO_REPLY`. No answer or completion reaction remains, but the Feishu client may render a recall notice.
 
 ## Streaming and fallback
 
@@ -31,11 +31,11 @@ When Feishu returns a CardKit `card_id`, answer deltas update the `main_text` el
 
 Some Agent backends, including the explicitly selected `codex exec --json` path, may emit a complete answer as one text event immediately followed by the terminal result. Feishu keeps the successfully rendered `answering` phase visible for at least 900 milliseconds before applying Done in that case, allowing CardKit's native text animation to become perceptible instead of being overwritten by a back-to-back terminal patch. Naturally incremental answers that have already spent that long in the answering phase receive no additional delay, and cancellation or shutdown never waits for the dwell window.
 
-If CardKit creation or element streaming is unavailable, cc-connect-next safely falls back to updating the inline card in the same quoted message. A CardKit rate-limit response is treated as an unrendered frame, not a successful stream update; the full-card fallback must succeed before that answer body is recorded as visible. Tables beyond Feishu's per-card component budget are rendered as fenced text in that same card rather than creating overflow answer messages.
+If CardKit creation or element streaming is unavailable, codex-on-lark safely falls back to updating the inline card in the same quoted message. A CardKit rate-limit response is treated as an unrendered frame, not a successful stream update; the full-card fallback must succeed before that answer body is recorded as visible. Tables beyond Feishu's per-card component budget are rendered as fenced text in that same card rather than creating overflow answer messages.
 
-If the terminal full-card update itself fails, cc-connect-next creates one completed replacement card with a deletable message handle, then removes the stale lifecycle card. If initial lifecycle-card creation failed, final delivery retries through that same tracked replacement-card path. Answer delivery never degrades into untracked multi-part replies: a recall racing the replacement cleans up every created card handle and prevents history commit. If the platform cannot create the tracked replacement either, the turn fails closed without sending an undeletable answer or committing it to history. If a turn fails earlier or its Agent event channel closes unexpectedly, only the last body confirmed by a successful Feishu create/update call may be retained on the failure card or in assistant history. Text held back by disabled previews, throttling, or a failed update is never treated as visible. If the failure-state update also fails, the fallback reply retains the same confirmed safe partial and failure details as the card, including redacted upstream diagnostics. Diagnostics are never stored as an assistant answer in conversation history.
+If the terminal full-card update itself fails, codex-on-lark creates one completed replacement card with a deletable message handle, then removes the stale lifecycle card. If initial lifecycle-card creation failed, final delivery retries through that same tracked replacement-card path. Answer delivery never degrades into untracked multi-part replies: a recall racing the replacement cleans up every created card handle and prevents history commit. If the platform cannot create the tracked replacement either, the turn fails closed without sending an undeletable answer or committing it to history. If a turn fails earlier or its Agent event channel closes unexpectedly, only the last body confirmed by a successful Feishu create/update call may be retained on the failure card or in assistant history. Text held back by disabled previews, throttling, or a failed update is never treated as visible. If the failure-state update also fails, the fallback reply retains the same confirmed safe partial and failure details as the card, including redacted upstream diagnostics. Diagnostics are never stored as an assistant answer in conversation history.
 
-When `resolve_mentions = true`, streaming and safe-partial card bodies resolve `@DisplayName` against the triggering chat for correct visual rendering. Explicit `mention_map` entries override same-name group members and are validated as bot `ou_` open IDs. A completed answer with any successfully resolved native mention does not pretend that Card 2.0 can notify the target: cc-connect-next prepares the `MsgTypeText` at-tag, sends a tracked quoted text replacement, then removes the lifecycle card. If that send fails, the existing card completion path remains available so the user is not left without an answer. A recall racing a successful replacement deletes its exact message handle before history is committed.
+When `resolve_mentions = true`, streaming and safe-partial card bodies resolve `@DisplayName` against the triggering chat for correct visual rendering. Explicit `mention_map` entries override same-name group members and are validated as bot `ou_` open IDs. A completed answer with any successfully resolved native mention does not pretend that Card 2.0 can notify the target: codex-on-lark prepares the `MsgTypeText` at-tag, sends a tracked quoted text replacement, then removes the lifecycle card. If that send fails, the existing card completion path remains available so the user is not left without an answer. A recall racing a successful replacement deletes its exact message handle before history is committed.
 
 Remote markdown images are uploaded once and reused by URL. A failed fetch or Feishu upload enters a one-minute backoff instead of a permanent denylist; after that window the next card that references the URL retries it. This avoids per-frame retry storms while allowing transient timeouts, rate limits, and network failures to recover without restarting the process.
 
@@ -49,7 +49,7 @@ usage-limit, sign-in and model-capacity messages remain unchanged. Bridge
 shutdown, unexpected channel closure and prompt-delivery failures retain
 their existing handling rather than being relabeled as upstream errors.
 
-During shutdown, cc-connect-next first interrupts any final remote-image resolution for active turns, then uses the still-live platform connection to deliver each terminal Done/error card within the bounded shutdown window. Platform teardown happens only after those lifecycle updates finish or the deadline expires.
+During shutdown, codex-on-lark first interrupts any final remote-image resolution for active turns, then uses the still-live platform connection to deliver each terminal Done/error card within the bounded shutdown window. Platform teardown happens only after those lifecycle updates finish or the deadline expires.
 
 ## Privacy boundary
 
@@ -72,7 +72,7 @@ The recommended profile also sets `hide_agent_footer = true`. Before rendering,
 the engine removes only a strict, complete Agent-emitted status footer containing
 all three model/token/context metrics; ordinary prose or partial metric mentions
 remain untouched. This complements `reply_footer`, which controls the
-`model · effort · ⏱ elapsed` footer generated by cc-connect-next itself.
+`model · effort · ⏱ elapsed` footer generated by codex-on-lark itself.
 
 `EventText` transport chunks are reconstructed as logical lines before that
 decision. A footer split across several chunks is therefore never exposed in an

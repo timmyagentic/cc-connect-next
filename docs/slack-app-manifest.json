@@ -111,7 +111,7 @@
       },
       {
         "command": "/version",
-        "description": "Show cc-connect-next version",
+        "description": "Show codex-on-lark version",
         "should_escape": false
       },
       {
@@ -185,7 +185,7 @@
       },
       {
         "command": "/restart",
-        "description": "Restart cc-connect-next service",
+        "description": "Restart codex-on-lark service",
         "should_escape": false
       },
       {

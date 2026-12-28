@@ -42,7 +42,7 @@ func parseObservationLine(line []byte) *observation {
 		return nil
 	}
 
-	// Skip cc-connect-next's own sessions
+	// Skip codex-on-lark's own sessions
 	if ep, _ := raw["entrypoint"].(string); ep == "sdk-cli" {
 		return nil
 	}

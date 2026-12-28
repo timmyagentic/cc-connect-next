@@ -1,10 +1,10 @@
 <!-- Code generated from the compiled configuration catalog. DO NOT EDIT. -->
 
-# cc-connect-next Configuration Capabilities
+# codex-on-lark Configuration Capabilities
 
 Catalog version: `source`. This reference describes capability and never reads or prints local configuration values.
 
-Apply modes: `live` takes effect in the running process; `reload` can be applied with `/config reload` after saving; `new-session` affects newly started Agent sessions; `restart` requires restarting cc-connect-next.
+Apply modes: `live` takes effect in the running process; `reload` can be applied with `/config reload` after saving; `new-session` affects newly started Agent sessions; `restart` requires restarting codex-on-lark.
 
 Configuration sources: `toml` persists in config.toml; `environment` is read from the process environment; `cli` is a startup or installation flag. TOML strings support `${VAR_NAME}` environment placeholders. Dotted paths describe semantic placement. Agent and Platform options go under `[projects.agent.options]` / `[projects.platforms.options]` with the adjacent adapter `type` selected.
 
@@ -155,10 +155,10 @@ Select the config.toml file for this command or runtime.
 - Scope: `global`
 - Type: `string`
 - Requirement: `optional`
-- Default: `./config.toml when present, otherwise ~/.cc-connect-next/config.toml`
+- Default: `./config.toml when present, otherwise ~/.codex-on-lark/config.toml`
 - Default source: `runtime`
 - Takes effect: `live`
-- Example: `cc-connect-next --config /path/to/config.toml`
+- Example: `codex-on-lark --config /path/to/config.toml`
 
 ### `--log-max-backups`
 
@@ -173,7 +173,7 @@ Set rotated log backup count and override CC_LOG_MAX_BACKUPS.
 - Default source: `builtin`
 - Takes effect: `restart`
 - Range: `1` to `+∞`
-- Example: `cc-connect-next --log-max-backups 5`
+- Example: `codex-on-lark --log-max-backups 5`
 
 ### `--log-max-size`
 
@@ -187,7 +187,7 @@ Set rotating log size and override CC_LOG_MAX_SIZE.
 - Default: `10MB`
 - Default source: `builtin`
 - Takes effect: `restart`
-- Example: `cc-connect-next --log-max-size 50MB`
+- Example: `codex-on-lark --log-max-size 50MB`
 
 ### `CC_DAEMON_NO_CAPTURE_SECRETS`
 
@@ -229,7 +229,7 @@ Override the runtime log-file path.
 - Default: `platform daemon log path`
 - Default source: `runtime`
 - Takes effect: `restart`
-- Example: `export CC_LOG_FILE=/path/to/cc-connect-next.log`
+- Example: `export CC_LOG_FILE=/path/to/codex-on-lark.log`
 
 ### `CC_LOG_MAX_BACKUPS`
 
@@ -647,7 +647,7 @@ Choose the config.toml embedded in the daemon installation.
 - Default: `<work-dir>/config.toml`
 - Default source: `runtime`
 - Takes effect: `restart`
-- Example: `cc-connect-next daemon install --config /path/to/config.toml`
+- Example: `codex-on-lark daemon install --config /path/to/config.toml`
 
 ### `daemon install --log-file`
 
@@ -658,10 +658,10 @@ Choose the daemon log-file path at installation time.
 - Scope: `global`
 - Type: `string`
 - Requirement: `optional`
-- Default: `~/.cc-connect-next/logs/cc-connect-next.log`
+- Default: `~/.codex-on-lark/logs/codex-on-lark.log`
 - Default source: `runtime`
 - Takes effect: `restart`
-- Example: `cc-connect-next daemon install --log-file /path/to/cc-connect-next.log`
+- Example: `codex-on-lark daemon install --log-file /path/to/codex-on-lark.log`
 
 ### `daemon install --log-max-size`
 
@@ -676,7 +676,7 @@ Set the installed daemon log rotation size in MiB.
 - Default source: `builtin`
 - Takes effect: `restart`
 - Range: `1` to `+∞` `MiB`
-- Example: `cc-connect-next daemon install --log-max-size 50`
+- Example: `codex-on-lark daemon install --log-max-size 50`
 
 ### `daemon install --no-capture-secrets`
 
@@ -690,7 +690,7 @@ Install the daemon without capturing supported credential environment variables.
 - Default: `false`
 - Default source: `builtin`
 - Takes effect: `restart`
-- Example: `cc-connect-next daemon install --no-capture-secrets`
+- Example: `codex-on-lark daemon install --no-capture-secrets`
 
 ### `daemon install --work-dir`
 
@@ -704,21 +704,21 @@ Choose the daemon runtime working directory used for relative paths.
 - Default: `config parent or current directory`
 - Default source: `runtime`
 - Takes effect: `restart`
-- Example: `cc-connect-next daemon install --work-dir /path/to/runtime`
+- Example: `codex-on-lark daemon install --work-dir /path/to/runtime`
 
 ### `data_dir`
 
-Choose where cc-connect-next stores sessions, state, media, and runtime metadata.
+Choose where codex-on-lark stores sessions, state, media, and runtime metadata.
 
 - Source: `toml`
 - Placement: `config.toml root`
 - Scope: `global`
 - Type: `string`
 - Requirement: `optional`
-- Default: `~/.cc-connect-next`
+- Default: `~/.codex-on-lark`
 - Default source: `builtin`
 - Takes effect: `restart`
-- Example: `data_dir = "~/.cc-connect-next"`
+- Example: `data_dir = "~/.codex-on-lark"`
 
 ### `display.card_mode`
 
@@ -2282,7 +2282,7 @@ Set the maximum wait for an iFlow tool call in seconds.
 
 ### `projects.agent.options.window_per_session` — `tmux`
 
-Use a separate tmux window for every cc-connect-next session.
+Use a separate tmux window for every codex-on-lark session.
 
 - Source: `toml`
 - Placement: `[projects.agent.options] (inside one [[projects]])`
@@ -2924,7 +2924,7 @@ Override tool-progress visibility for one project.
 
 ### `projects.filter_external_sessions`
 
-Hide Agent sessions that were not created by cc-connect-next.
+Hide Agent sessions that were not created by codex-on-lark.
 
 - Source: `toml`
 - Placement: `[[projects]]`
@@ -3082,7 +3082,7 @@ Verified bot profile for a single matching Codex Feishu or Lark binding. Explici
 - Takes effect: `restart`
 - Required when: `projects.lark_cli_app_id is set`
 - Requires: `projects.lark_cli_app_id`
-- Example: `lark_cli_profile = "cc-connect-next-shop"`
+- Example: `lark_cli_profile = "codex-on-lark-shop"`
 
 ### `projects.mode`
 

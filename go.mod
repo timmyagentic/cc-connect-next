@@ -1,4 +1,4 @@
-module github.com/timmyagentic/cc-connect-next
+module github.com/timmyagentic/codex-on-lark
 
 go 1.25.13
 

@@ -7,8 +7,8 @@ import (
 	"io"
 	"os"
 
-	"github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 // Only the original QR response can nominate the scanner. The candidate

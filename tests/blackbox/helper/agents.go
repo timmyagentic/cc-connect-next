@@ -6,10 +6,10 @@
 package helper
 
 import (
-	_ "github.com/timmyagentic/cc-connect-next/agent/claudecode"
-	_ "github.com/timmyagentic/cc-connect-next/agent/codex"
-	_ "github.com/timmyagentic/cc-connect-next/agent/cursor"
-	_ "github.com/timmyagentic/cc-connect-next/agent/gemini"
-	_ "github.com/timmyagentic/cc-connect-next/agent/opencode"
-	_ "github.com/timmyagentic/cc-connect-next/agent/qoder"
+	_ "github.com/timmyagentic/codex-on-lark/agent/claudecode"
+	_ "github.com/timmyagentic/codex-on-lark/agent/codex"
+	_ "github.com/timmyagentic/codex-on-lark/agent/cursor"
+	_ "github.com/timmyagentic/codex-on-lark/agent/gemini"
+	_ "github.com/timmyagentic/codex-on-lark/agent/opencode"
+	_ "github.com/timmyagentic/codex-on-lark/agent/qoder"
 )

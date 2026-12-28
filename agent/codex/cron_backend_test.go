@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 func TestCronBackendExecRetainsConfigurationWithoutChangingAgent(t *testing.T) {

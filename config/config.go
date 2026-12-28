@@ -18,9 +18,11 @@ import (
 	"sync"
 
 	"github.com/BurntSushi/toml"
-	"github.com/timmyagentic/cc-connect-next/core"
-	"github.com/timmyagentic/cc-connect-next/internal/privacyguard"
-	"github.com/timmyagentic/cc-connect-next/internal/updatechannel"
+	"github.com/timmyagentic/codex-on-lark/core"
+	"github.com/timmyagentic/codex-on-lark/internal/privacyguard"
+	"github.com/timmyagentic/codex-on-lark/internal/updatechannel"
+
+	"github.com/timmyagentic/codex-on-lark/internal/identity"
 )
 
 // validRunAsUserName is the portable-username character set plus digits.
@@ -92,7 +94,7 @@ var ConfigPath string
 
 type Config struct {
 	MacOSPrivacy   MacOSPrivacyConfig `toml:"macos_privacy"`
-	DataDir        string             `toml:"data_dir"` // session store directory, default ~/.cc-connect-next
+	DataDir        string             `toml:"data_dir"` // session store directory, default ~/.codex-on-lark
 	AttachmentSend string             `toml:"attachment_send"`
 	// Quiet is legacy: when true and [display] does not set thinking_messages / tool_messages,
 	// engines behave as if those flags were false. Per-project quiet overrides when set.
@@ -152,7 +154,7 @@ type Config struct {
 	// available. Example: "source ~/.zshrc"
 	ShellProfile string `toml:"shell_profile,omitempty"`
 	// MaxAttachmentSizeMB is the per-file size limit, in MiB, for attachments
-	// sent through `cc-connect-next send --file/--image/--audio/--video` and the
+	// sent through `codex-on-lark send --file/--image/--audio/--video` and the
 	// /send API. 0 (the default) means use core.DefaultMaxAttachmentSize
 	// (50 MiB). Raise it to send larger files; the request body limit on the
 	// API side scales with this value to account for base64 expansion.
@@ -461,7 +463,7 @@ type TTSConfig struct {
 }
 
 // TTSAgentConfig overrides global [tts] synthesis parameters for one project.
-// Keys are project names, which map naturally to cc-connect-next's agent workspaces
+// Keys are project names, which map naturally to codex-on-lark's agent workspaces
 // (for example assistant, reviewer).
 type TTSAgentConfig struct {
 	Provider     string  `toml:"provider,omitempty"`
@@ -633,14 +635,14 @@ type ProjectConfig struct {
 	ChatModels        []ChatModelConfig  `toml:"chat_models,omitempty"`
 	Heartbeat         HeartbeatConfig    `toml:"heartbeat"`
 	AutoCompress      AutoCompressConfig `toml:"auto_compress"`
-	// ResetOnIdleMins automatically rotates to a new cc-connect-next session after
+	// ResetOnIdleMins automatically rotates to a new codex-on-lark session after
 	// the current session has been inactive for the specified number of minutes.
 	// 0 or nil disables the behavior.
 	ResetOnIdleMins *int `toml:"reset_on_idle_mins,omitempty"`
 	// RunAsUser, when set, causes the agent command for this project to be
 	// spawned under a different Unix user via `sudo -n -iu <user> --`. This
 	// provides OS-level file-system isolation from the supervisor user who
-	// runs cc-connect-next itself. Requires passwordless sudo to the target user
+	// runs codex-on-lark itself. Requires passwordless sudo to the target user
 	// and is POSIX-only. See docs/usage.md "Running agents as a different
 	// Unix user" for setup and migration.
 	RunAsUser string `toml:"run_as_user,omitempty"`
@@ -692,7 +694,7 @@ type ProjectConfig struct {
 	Observe    *ObserveConfig  `toml:"observe,omitempty"`
 	References ReferenceConfig `toml:"references,omitempty"`
 	// FilterExternalSessions: when true, /list only shows sessions created by
-	// cc-connect-next, hiding sessions created by direct CLI usage in the same work_dir.
+	// codex-on-lark, hiding sessions created by direct CLI usage in the same work_dir.
 	// Default is false (show all sessions).
 	FilterExternalSessions *bool `toml:"filter_external_sessions,omitempty"`
 	// Shell overrides the global shell for this project. See Config.Shell.
@@ -805,9 +807,9 @@ func load(path string) (*Config, error) {
 	resolveEnvInConfig(cfg)
 	if cfg.DataDir == "" {
 		if home, err := os.UserHomeDir(); err == nil {
-			cfg.DataDir = filepath.Join(home, ".cc-connect-next")
+			cfg.DataDir = identity.Home(home)
 		} else {
-			cfg.DataDir = ".cc-connect-next"
+			cfg.DataDir = ".codex-on-lark"
 		}
 	}
 	cfg.AttachmentSend = strings.ToLower(strings.TrimSpace(cfg.AttachmentSend))
@@ -834,7 +836,7 @@ func isDynamicPluginOptionChild(key toml.Key) bool {
 
 // LoadPermissive loads the config file and performs all validation except the
 // "at least one platform per project" check. Use this for commands (like
-// `cc-connect-next web`) that should work even before platforms are configured.
+// `codex-on-lark web`) that should work even before platforms are configured.
 func LoadPermissive(path string) (*Config, error) {
 	cfg, err := load(path)
 	if err != nil {
@@ -1190,7 +1192,7 @@ func EffectiveCardMode(cfg *Config, proj *ProjectConfig) string {
 }
 
 // validatePermissive is like validate but skips the "at least one platform"
-// requirement so that commands like `cc-connect-next web` can operate on agent-only
+// requirement so that commands like `codex-on-lark web` can operate on agent-only
 // configs before platforms have been set up.
 func (c *Config) validatePermissive() error {
 	return c.validateInternal(true)
@@ -1201,7 +1203,7 @@ func (c *Config) validate() error {
 }
 
 // Validate checks that a decoded configuration can start a normal
-// cc-connect-next runtime. Callers that decode Config directly (rather than
+// codex-on-lark runtime. Callers that decode Config directly (rather than
 // using Load) can use this to apply the same semantic checks as startup.
 func (c *Config) Validate() error {
 	return c.validate()

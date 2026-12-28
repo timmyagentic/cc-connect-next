@@ -24,10 +24,10 @@ import (
 
 	"github.com/BurntSushi/toml"
 	featureupdater "github.com/timmyagentic/awesome-agent-app-features/updater"
-	"github.com/timmyagentic/cc-connect-next/core"
-	"github.com/timmyagentic/cc-connect-next/internal/appfeatures"
-	"github.com/timmyagentic/cc-connect-next/internal/updatechannel"
-	_ "github.com/timmyagentic/cc-connect-next/platform/feishu"
+	"github.com/timmyagentic/codex-on-lark/core"
+	"github.com/timmyagentic/codex-on-lark/internal/appfeatures"
+	"github.com/timmyagentic/codex-on-lark/internal/updatechannel"
+	_ "github.com/timmyagentic/codex-on-lark/platform/feishu"
 )
 
 var version = "v0.0.0-qa.1"
@@ -101,7 +101,7 @@ type configuration struct {
 
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "--version" {
-		fmt.Println("cc-connect-next " + version)
+		fmt.Println("codex-on-lark " + version)
 		return
 	}
 	configPath := flag.String("config", "", "private isolated QA config")
@@ -127,7 +127,7 @@ func main() {
 		panic("QA requires an explicit administrator")
 	}
 	core.CurrentVersion = version
-	core.VersionInfo = "cc-connect-next " + version
+	core.VersionInfo = "codex-on-lark " + version
 	var platforms []core.Platform
 	for _, pc := range cfg.Projects[0].Platforms {
 		p, err := core.CreatePlatform(pc.Type, pc.Options)

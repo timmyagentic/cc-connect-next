@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 
 	"github.com/bwmarrin/discordgo"
 	"github.com/gorilla/websocket"
@@ -560,7 +560,7 @@ func (p *Platform) SetLifecycleHandler(h core.PlatformLifecycleHandler) {
 // OnPlatformReady as the signal that the platform is actually usable.
 //
 // Before this change Start returned the first session.Open() error directly,
-// which meant a transient proxy/network blip during cc-connect-next startup
+// which meant a transient proxy/network blip during codex-on-lark startup
 // permanently took Discord offline until manual restart (release-gate
 // 2026-06-14: "discord: open gateway: ... EOF" with no retry).
 func (p *Platform) Start(handler core.MessageHandler) error {

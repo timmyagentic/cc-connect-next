@@ -166,10 +166,10 @@ func RenderAgentCapabilityManifestMarkdown(manifest AgentCapabilityManifest, lan
 	zh := strings.HasPrefix(strings.ToLower(strings.TrimSpace(language)), "zh")
 	var b strings.Builder
 	if zh {
-		fmt.Fprintf(&b, "# cc-connect-next Agent 能力清单\n\n项目：`%s` · 版本：`%s` · Schema：`%s`\n\n", manifest.Project, manifest.Version, manifest.Schema)
+		fmt.Fprintf(&b, "# codex-on-lark Agent 能力清单\n\n项目：`%s` · 版本：`%s` · Schema：`%s`\n\n", manifest.Project, manifest.Version, manifest.Schema)
 		b.WriteString("本清单是只读能力元数据，不包含当前配置值、凭证、Skill 正文、自定义 Prompt/Exec 正文或 Shell 命令正文。\n")
 	} else {
-		fmt.Fprintf(&b, "# cc-connect-next Agent Capability Manifest\n\nProject: `%s` · version: `%s` · schema: `%s`\n\n", manifest.Project, manifest.Version, manifest.Schema)
+		fmt.Fprintf(&b, "# codex-on-lark Agent Capability Manifest\n\nProject: `%s` · version: `%s` · schema: `%s`\n\n", manifest.Project, manifest.Version, manifest.Schema)
 		b.WriteString("This is read-only capability metadata. It contains no current config values, credentials, Skill bodies, custom Prompt/Exec bodies, or shell command bodies.\n")
 	}
 	if manifest.Query != "" {

@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 // Attachment status is agent input; use the canonical English copy because a

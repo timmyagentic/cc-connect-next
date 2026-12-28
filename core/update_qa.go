@@ -3,8 +3,8 @@
 package core
 
 import (
-	"github.com/timmyagentic/cc-connect-next/internal/appfeatures"
-	"github.com/timmyagentic/cc-connect-next/internal/updatechannel"
+	"github.com/timmyagentic/codex-on-lark/internal/appfeatures"
+	"github.com/timmyagentic/codex-on-lark/internal/updatechannel"
 )
 
 // NewFixtureUpdateService lets the opt-in real-client harness inject only its

@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 func TestHandleSessionEvent_AssistantMessage(t *testing.T) {
@@ -375,8 +375,8 @@ func TestSessionConfig_MatchesCopilotCreateResumeShape(t *testing.T) {
 	if cfg.SessionID != "sess-1" {
 		t.Fatalf("SessionID = %q, want sess-1", cfg.SessionID)
 	}
-	if cfg.ClientName != "cc-connect-next" {
-		t.Fatalf("ClientName = %q, want cc-connect-next", cfg.ClientName)
+	if cfg.ClientName != "codex-on-lark" {
+		t.Fatalf("ClientName = %q, want codex-on-lark", cfg.ClientName)
 	}
 	if cfg.Model != "gpt-5.2" {
 		t.Fatalf("Model = %q, want gpt-5.2", cfg.Model)
@@ -547,7 +547,7 @@ func TestSession_SendWithImages(t *testing.T) {
 
 	// Just ensure no panic and the shared attachment directory gets created.
 	_ = cs.Send("describe image", images, nil)
-	imgDir := tmpDir + "/.cc-connect-next/attachments"
+	imgDir := tmpDir + "/.codex-on-lark/attachments"
 	entries, _ := os.ReadDir(imgDir)
 	if len(entries) != 1 {
 		t.Fatalf("expected 1 image file, got %d", len(entries))

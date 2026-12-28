@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 // newTestSession creates a cursorSession suitable for unit tests (no real CLI process).

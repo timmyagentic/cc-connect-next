@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/core"
-	"github.com/timmyagentic/cc-connect-next/daemon"
+	"github.com/timmyagentic/codex-on-lark/core"
+	"github.com/timmyagentic/codex-on-lark/daemon"
 )
 
 func migrationRuntimeFixture(t *testing.T, ready *atomic.Bool) (string, func()) {
@@ -135,8 +135,8 @@ func cutoverTestDeps(t *testing.T, events *[]string, mgr *cutoverTestDaemonManag
 		},
 		ResolveDaemonConfig: func(cfg *daemon.Config) error {
 			*events = append(*events, "next-resolve")
-			cfg.BinaryPath = "/bin/cc-connect-next"
-			cfg.LogFile = "/next/data/logs/cc-connect-next.log"
+			cfg.BinaryPath = "/bin/codex-on-lark"
+			cfg.LogFile = "/next/data/logs/codex-on-lark.log"
 			cfg.LogMaxSize = daemon.DefaultLogMaxSize
 			cfg.LogMaxBackups = daemon.DefaultLogMaxBackups
 			return nil
@@ -230,7 +230,7 @@ func TestRunDirectMigrationCutover_RejectsOppositeSystemdScopeBeforeOfficialMuta
 	deps := cutoverTestDeps(t, &events, mgr)
 	deps.CheckNextUnits = func(string) error {
 		events = append(events, "next-registration-check")
-		return errors.New("existing system-scope cc-connect-next service")
+		return errors.New("existing system-scope codex-on-lark service")
 	}
 
 	_, err := runDirectMigrationCutover(migrationOptions{}, deps, func(string, ...any) bool { return true })
@@ -247,8 +247,8 @@ func TestCheckMigrationSuccessorUnitPaths_RejectsEitherSystemdScope(t *testing.T
 		t.Run(scope, func(t *testing.T) {
 			root := t.TempDir()
 			paths := []string{
-				filepath.Join(root, "user", "cc-connect-next.service"),
-				filepath.Join(root, "system", "cc-connect-next.service"),
+				filepath.Join(root, "user", "codex-on-lark.service"),
+				filepath.Join(root, "system", "codex-on-lark.service"),
 			}
 			index := 0
 			if scope == "system" {
@@ -384,7 +384,7 @@ func TestRunDirectMigrationCutover_ActivationFailureKeepsOfficialDisabledWhenNex
 func TestRunDirectMigrationCutover_RealMigrationEngineProducesRunnableTarget(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, ".cc-connect")
-	target := filepath.Join(root, ".cc-connect-next")
+	target := filepath.Join(root, ".codex-on-lark")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), `[[projects]]
 name = "direct-cutover"
 [projects.agent]
@@ -464,7 +464,7 @@ func TestRunDirectMigrationCutover_RespectsDaemonSecretCaptureOptOut(t *testing.
 		if !cfg.NoCaptureSecrets {
 			t.Fatal("direct cutover ignored CC_DAEMON_NO_CAPTURE_SECRETS")
 		}
-		cfg.BinaryPath = "/bin/cc-connect-next"
+		cfg.BinaryPath = "/bin/codex-on-lark"
 		return nil
 	}
 
@@ -528,7 +528,7 @@ func TestWaitForMigrationRuntimeDisarmedRequiresFreeConfigLock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := waitForMigrationRuntimeDisarmedWithin(mgr, configPath, 40*time.Millisecond, 5*time.Millisecond); err == nil || !strings.Contains(err.Error(), "another cc-connect-next instance") {
+	if err := waitForMigrationRuntimeDisarmedWithin(mgr, configPath, 40*time.Millisecond, 5*time.Millisecond); err == nil || !strings.Contains(err.Error(), "another codex-on-lark instance") {
 		t.Fatalf("held-lock disarm error = %v", err)
 	}
 	lock.Release()

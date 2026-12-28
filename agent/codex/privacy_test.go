@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"github.com/BurntSushi/toml"
-	"github.com/timmyagentic/cc-connect-next/internal/privacyguard"
+	"github.com/timmyagentic/codex-on-lark/internal/privacyguard"
 )
 
 func privacyTestPolicy(t *testing.T) *codexPrivacyPolicy {

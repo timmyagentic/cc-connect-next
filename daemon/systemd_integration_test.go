@@ -62,7 +62,7 @@ func TestSystemdWorkingDirectoryRegression(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			unitName := fmt.Sprintf("cc-connect-next-systemd-test-%d-%d.service", os.Getpid(), i)
+			unitName := fmt.Sprintf("codex-on-lark-systemd-test-%d-%d.service", os.Getpid(), i)
 			unitPath := filepath.Join("/run/systemd/system", unitName)
 			f, err := os.OpenFile(unitPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 			if err != nil {

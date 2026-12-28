@@ -1,6 +1,6 @@
 package tmux
 
-import "github.com/timmyagentic/cc-connect-next/core"
+import "github.com/timmyagentic/codex-on-lark/core"
 
 func init() {
 	options := core.DescribeAgentOptions((&Agent{}).KnownOptionKeys())

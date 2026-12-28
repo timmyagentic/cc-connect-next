@@ -3,7 +3,7 @@
 // Package p1 contains P1 blackbox tests.
 //
 // Session commands (/help, /current, /name, /switch, /delete, /status, /version)
-// are dispatched by cc-connect-next's engine directly, so they respond within
+// are dispatched by codex-on-lark's engine directly, so they respond within
 // seconds regardless of agent speed.
 //
 // Run:
@@ -19,9 +19,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/core"
-	"github.com/timmyagentic/cc-connect-next/tests/blackbox/helper"
-	bbplatform "github.com/timmyagentic/cc-connect-next/tests/blackbox/platform"
+	"github.com/timmyagentic/codex-on-lark/core"
+	"github.com/timmyagentic/codex-on-lark/tests/blackbox/helper"
+	bbplatform "github.com/timmyagentic/codex-on-lark/tests/blackbox/platform"
 )
 
 const cmdTimeout = 30 * time.Second // engine-handled commands are near-instant

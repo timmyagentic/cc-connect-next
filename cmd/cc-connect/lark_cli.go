@@ -16,11 +16,11 @@ import (
 	"time"
 	"unicode"
 
-	ccconfig "github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/internal/processgroup"
+	ccconfig "github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/internal/processgroup"
 )
 
-const larkCLIProfilePrefix = "cc-connect-next-"
+const larkCLIProfilePrefix = "codex-on-lark-"
 
 type larkCLITarget struct {
 	ProjectName   string
@@ -168,7 +168,7 @@ func resolveLarkCLITarget(configPath, projectName string, platformIndex int) (la
 	}
 
 	if target.AppID == "" || target.AppSecret == "" {
-		return larkCLITarget{}, fmt.Errorf("project %q Feishu/Lark platform %d is missing app_id/app_secret; run cc-connect-next feishu setup first", target.ProjectName, target.PlatformIndex)
+		return larkCLITarget{}, fmt.Errorf("project %q Feishu/Lark platform %d is missing app_id/app_secret; run codex-on-lark feishu setup first", target.ProjectName, target.PlatformIndex)
 	}
 	return target, nil
 }
@@ -245,7 +245,7 @@ func setupLarkCLICompanion(ctx context.Context, target larkCLITarget, opts larkC
 		}
 		binary, err = process.LookPath("lark-cli")
 		if err != nil {
-			return larkCLISetupResult{}, errors.New("official lark-cli installer completed, but lark-cli is still not on PATH; open a new terminal and rerun cc-connect-next lark-cli setup")
+			return larkCLISetupResult{}, errors.New("official lark-cli installer completed, but lark-cli is still not on PATH; open a new terminal and rerun codex-on-lark lark-cli setup")
 		}
 		installed = true
 	}
@@ -491,12 +491,12 @@ func maybeSetupLarkCLICompanion(out io.Writer, in io.Reader, yes, no, interactiv
 	}
 	if !decided {
 		if !interactive {
-			_, _ = fmt.Fprintln(out, "ℹ️  未安装或绑定 lark-cli（stdin 非交互）。加 --lark-cli 启用，或稍后运行 `cc-connect-next lark-cli setup`。")
+			_, _ = fmt.Fprintln(out, "ℹ️  未安装或绑定 lark-cli（stdin 非交互）。加 --lark-cli 启用，或稍后运行 `codex-on-lark lark-cli setup`。")
 			return nil
 		}
 		_, _ = fmt.Fprintln(out, "可安装官方 lark-cli，并复用这个机器人创建独立 profile；它会成为默认 profile 与默认 bot 身份，原 profile 始终保留。")
 		if !promptYesNo(in, out, "是否现在安装并默认绑定 lark-cli？", true) {
-			_, _ = fmt.Fprintln(out, "已跳过。稍后可运行 `cc-connect-next lark-cli setup`。")
+			_, _ = fmt.Fprintln(out, "已跳过。稍后可运行 `codex-on-lark lark-cli setup`。")
 			return nil
 		}
 	}
@@ -529,12 +529,12 @@ func maybeSetupMigratedLarkCLI(
 	}
 	if !decided {
 		if !interactive {
-			_, _ = fmt.Fprintln(out, "ℹ️  未安装或绑定 lark-cli（stdin 非交互）。加 --lark-cli 启用，或迁移后运行 `cc-connect-next lark-cli setup`。")
+			_, _ = fmt.Fprintln(out, "ℹ️  未安装或绑定 lark-cli（stdin 非交互）。加 --lark-cli 启用，或迁移后运行 `codex-on-lark lark-cli setup`。")
 			return nil
 		}
 		_, _ = fmt.Fprintln(out, "迁移后的飞书机器人可以同时作为官方 lark-cli 的默认 bot profile；原 profile 始终保留。")
 		if !promptYesNo(in, out, "是否现在安装并默认绑定 lark-cli？", true) {
-			_, _ = fmt.Fprintln(out, "已跳过。稍后可运行 `cc-connect-next lark-cli setup`。")
+			_, _ = fmt.Fprintln(out, "已跳过。稍后可运行 `codex-on-lark lark-cli setup`。")
 			return nil
 		}
 	}
@@ -566,10 +566,10 @@ func runLarkCLICommand(args []string, stdout, stderr io.Writer, process larkCLIP
 
 	fs := flag.NewFlagSet("lark-cli setup", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	configFile := fs.String("config", "", "path to cc-connect-next config file")
+	configFile := fs.String("config", "", "path to codex-on-lark config file")
 	project := fs.String("project", "", "project whose Feishu/Lark bot should be bound")
 	platformIndex := fs.Int("platform-index", 0, "1-based index among Feishu/Lark platforms in the project")
-	profileName := fs.String("profile", "", "lark-cli profile name (default: cc-connect-next-<project>)")
+	profileName := fs.String("profile", "", "lark-cli profile name (default: codex-on-lark-<project>)")
 	fs.Usage = func() { printLarkCLIUsage(stderr) }
 	if err := fs.Parse(args[1:]); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -608,11 +608,11 @@ func reportLarkCLISetupResult(stdout io.Writer, result larkCLISetupResult) {
 	if result.PreviousProfile != "" {
 		_, _ = fmt.Fprintf(stdout, "   上一个默认 profile：%q（可用 `lark-cli profile use -` 切回）。\n", result.PreviousProfile)
 	}
-	_, _ = fmt.Fprintln(stdout, "⚠️  cc-connect-next 运行时，不要用这个 profile 执行 `lark-cli event consume`；第二条事件长连接会与机器人争抢事件。")
+	_, _ = fmt.Fprintln(stdout, "⚠️  codex-on-lark 运行时，不要用这个 profile 执行 `lark-cli event consume`；第二条事件长连接会与机器人争抢事件。")
 }
 
 func printLarkCLIUsage(out io.Writer) {
-	_, _ = fmt.Fprintln(out, `Usage: cc-connect-next lark-cli setup [options]
+	_, _ = fmt.Fprintln(out, `Usage: codex-on-lark lark-cli setup [options]
 
 Install the official lark-cli when missing, reuse one configured Feishu/Lark
 bot, create or reuse an isolated profile, make it the default profile, set its
@@ -620,12 +620,12 @@ default identity to bot, and verify that identity. Existing profiles and user
 OAuth logins are preserved.
 
 Options:
-  --config <path>          Path to cc-connect-next config
+  --config <path>          Path to codex-on-lark config
   --project <name>         Required when different Feishu/Lark bots exist
   --platform-index <n>     Select one of multiple Feishu/Lark platforms
   --profile <name>         Override the generated profile name
 
 This command never runs auth login, sends a real message, or starts event
 consumption. Do not run lark-cli event consume with the same App while
-cc-connect-next is running.`)
+codex-on-lark is running.`)
 }

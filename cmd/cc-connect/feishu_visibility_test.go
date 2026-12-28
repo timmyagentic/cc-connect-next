@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/config"
+	"github.com/timmyagentic/codex-on-lark/config"
 )
 
 func TestFeishuQRGroupMentionsRequireSoleOwner(t *testing.T) {

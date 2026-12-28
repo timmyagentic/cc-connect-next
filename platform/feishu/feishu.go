@@ -24,7 +24,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 
 	lark "github.com/larksuite/oapi-sdk-go/v3"
 	larkcore "github.com/larksuite/oapi-sdk-go/v3/core"
@@ -1844,7 +1844,7 @@ func (p *Platform) flushImageBatchForSession(sessionKey string) {
 
 // flushImageBatches synchronously dispatches any pending image batches.
 // Intended to be called from Stop() so buffered images aren't lost when
-// cc-connect-next shuts down.
+// codex-on-lark shuts down.
 func (p *Platform) flushImageBatches() {
 	p.imageBatchMu.Lock()
 	pending := p.imageBatch
@@ -6971,8 +6971,8 @@ func classifyCommandToolDetail(detail string) (title, icon string, ok bool) {
 	if strings.HasPrefix(command, "gh ") || command == "gh" {
 		return "GitHub", "cloud_outlined", true
 	}
-	if strings.HasPrefix(command, "cc-connect-next ") || command == "cc-connect-next" {
-		return "cc-connect-next", "robot_outlined", true
+	if strings.HasPrefix(command, "codex-on-lark ") || command == "codex-on-lark" {
+		return "codex-on-lark", "robot_outlined", true
 	}
 	if commandHasAnyPrefix(command, "go test", "npm test", "npm run test", "pnpm test", "yarn test", "pytest", "cargo test", "swift test", "xcodebuild test") {
 		return "Run tests", "list-check_outlined", true
@@ -7459,7 +7459,7 @@ func fetchRichCardRemoteImage(ctx context.Context, rawURL string) ([]byte, strin
 	if err != nil {
 		return nil, "", err
 	}
-	req.Header.Set("User-Agent", "cc-connect-next-feishu-rich-card-image-resolver/1.0")
+	req.Header.Set("User-Agent", "codex-on-lark-feishu-rich-card-image-resolver/1.0")
 
 	resp, err := client.Do(req)
 	if err != nil {
@@ -7776,7 +7776,7 @@ func buildCardJSONWithStatus(content string, status core.CardStatus) string {
 }
 
 // buildRichCard renders the privacy-first Card 2.0 lifecycle used by
-// cc-connect-next. Reasoning text, tool names, inputs, results, model metadata,
+// codex-on-lark. Reasoning text, tool names, inputs, results, model metadata,
 // token counts, context usage, and work directories are deliberately ignored:
 // only anonymous activity counts may appear before the answer starts.
 func buildRichCard(status core.CardStatus, phase string, steps []core.ToolStep, markdown string, streaming bool, statusFooter string) string {

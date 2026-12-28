@@ -1,5 +1,5 @@
-APP        := cc-connect-next
-MODULE     := github.com/timmyagentic/cc-connect-next
+APP        := codex-on-lark
+MODULE     := github.com/timmyagentic/codex-on-lark
 CMD        := ./cmd/cc-connect
 DIST       := dist
 
@@ -161,17 +161,20 @@ release-binaries: web clean
 		$(eval EXT    := $(if $(filter windows,$(GOOS)),.exe,)) \
 		$(eval OUT    := $(DIST)/$(APP)-$(VERSION)-$(GOOS)-$(GOARCH)$(EXT)) \
 		echo "Building $(OUT)" && \
-		GOOS=$(GOOS) GOARCH=$(GOARCH) CGO_ENABLED=0 \
+		GOOS=$(GOOS) GOARCH=$(GOARCH) CGO_ENABLED=$(if $(filter darwin,$(GOOS)),1,0) \
 			go build $(_TAGS_FLAG) -ldflags "$(LDFLAGS)" -o $(OUT) $(CMD) && \
 	) true
 
 release-archives:
 	@echo "Packaging archives..."
-	@cd $(DIST) && for f in $(APP)-*; do \
+	@set -e; cd $(DIST); for f in $(APP)-*; do \
+		case "$$f" in *.tar.gz|*.zip) continue ;; esac; \
+		cp "$$f" "cc-connect-next-$${f#$(APP)-}"; \
+	done; for f in $(APP)-* cc-connect-next-*; do \
 		case "$$f" in \
 			*.tar.gz|*.zip) continue ;; \
 			*.exe) zip "$${f%.exe}.zip" "$$f" ;; \
-			*)     tar czf "$$f.tar.gz" "$$f" ;; \
+			*)     COPYFILE_DISABLE=1 tar czf "$$f.tar.gz" "$$f" ;; \
 		esac; \
 	done
 	@cd $(DIST) && shasum -a 256 *.tar.gz *.zip > checksums.txt
@@ -189,6 +192,6 @@ release:
 	$(eval GOARCH := $(word 2,$(subst /, ,$(TARGET))))
 	$(eval EXT    := $(if $(filter windows,$(GOOS)),.exe,))
 	$(eval OUT    := $(DIST)/$(APP)-$(VERSION)-$(GOOS)-$(GOARCH)$(EXT))
-	GOOS=$(GOOS) GOARCH=$(GOARCH) CGO_ENABLED=0 \
+	GOOS=$(GOOS) GOARCH=$(GOARCH) CGO_ENABLED=$(if $(filter darwin,$(GOOS)),1,0) \
 		go build $(_TAGS_FLAG) -ldflags "$(LDFLAGS)" -o $(OUT) $(CMD)
 	@echo "Built: $(OUT)"

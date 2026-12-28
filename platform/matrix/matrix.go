@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 
 	"maunium.net/go/mautrix"
 	"maunium.net/go/mautrix/event"
@@ -148,7 +148,7 @@ func (p *Platform) persistenceDir() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("get home dir: %w", err)
 	}
-	return filepath.Join(homeDir, ".cc-connect-next"), nil
+	return filepath.Join(homeDir, ".codex-on-lark"), nil
 }
 
 func (p *Platform) persistencePath(name string) (string, error) {

@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
-	"github.com/timmyagentic/cc-connect-next/daemon"
+	"github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/core"
+	"github.com/timmyagentic/codex-on-lark/daemon"
 )
 
 func firstSetupTestDir(t *testing.T) (string, string) {
@@ -30,7 +30,7 @@ func firstSetupTestDir(t *testing.T) (string, string) {
 	dir, _ = os.Getwd()
 	prev := config.ConfigPath
 	t.Cleanup(func() { config.ConfigPath = prev })
-	config.ConfigPath = filepath.Join(home, ".cc-connect-next", "config.toml")
+	config.ConfigPath = filepath.Join(home, ".codex-on-lark", "config.toml")
 	return config.ConfigPath, dir
 }
 
@@ -246,7 +246,7 @@ allow_from = "ou_old_owner"
 	}
 	outStr := out.String()
 	if !strings.Contains(outStr, "https://applink.feishu.cn/client/bot/open?appId=cli_botB") ||
-		!strings.Contains(outStr, "cc-connect-next daemon restart") {
+		!strings.Contains(outStr, "codex-on-lark daemon restart") {
 		t.Fatalf("expected bot B link and manual restart instruction:\n%s", outStr)
 	}
 	if strings.Contains(outStr, "后台已连接") || strings.Contains(outStr, "Connected in the background") {

@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/internal/updatechannel"
+	"github.com/timmyagentic/codex-on-lark/internal/updatechannel"
 )
 
 // PersistentCardSender addresses an exact card across process restarts. The

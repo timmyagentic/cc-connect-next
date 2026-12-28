@@ -16,12 +16,15 @@ import (
 	"syscall"
 	"time"
 
-	ccconnect "github.com/timmyagentic/cc-connect-next"
-	"github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
-	"github.com/timmyagentic/cc-connect-next/daemon"
+	ccconnect "github.com/timmyagentic/codex-on-lark"
+	"github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/core"
+	"github.com/timmyagentic/codex-on-lark/daemon"
 	// Agent and platform imports are in separate plugin_*.go files
 	// controlled by build tags. See Makefile for selective compilation.
+
+	"github.com/timmyagentic/codex-on-lark/internal/identity"
+	"github.com/timmyagentic/codex-on-lark/internal/macpermissions"
 )
 
 var (
@@ -36,7 +39,7 @@ var (
 var globalAPIServer *core.APIServer
 
 // defaultResetOnIdleMins is applied when a project does not set
-// reset_on_idle_mins. After this many minutes of user inactivity, cc-connect-next
+// reset_on_idle_mins. After this many minutes of user inactivity, codex-on-lark
 // rotates to a fresh session for the next message instead of resuming the
 // previous transcript via --continue. This avoids "context drift" where stale
 // chat history (failed commands, debugging noise, abandoned tangents) is
@@ -202,7 +205,7 @@ type providerWiringResult struct {
 }
 
 // normalizeLeadingConfigDoctorArgs accepts the conventional global-flag form
-// `cc-connect-next --config path doctor ...` without letting the trailing
+// `codex-on-lark --config path doctor ...` without letting the trailing
 // subcommand fall through into runtime startup. Other argv shapes are copied
 // unchanged and validated after flag parsing.
 func normalizeLeadingConfigDoctorArgs(args []string) []string {
@@ -235,11 +238,55 @@ func runtimePositionalArgError(args []string) error {
 	if len(args) == 0 {
 		return nil
 	}
-	return fmt.Errorf("unexpected argument %q; subcommands must come before global flags (for example: cc-connect-next doctor --config <path>)", args[0])
+	return fmt.Errorf("unexpected argument %q; subcommands must come before global flags (for example: codex-on-lark doctor --config <path>)", args[0])
+}
+
+func prepareUpgrade(args []string) error {
+	if len(args) > 0 {
+		for _, arg := range args {
+			if arg == "--version" || arg == "-version" || arg == "-h" || arg == "--help" || arg == "--dry-run" {
+				return nil
+			}
+		}
+		switch args[0] {
+		case "config":
+			if len(args) < 2 || args[1] == "docs" || args[1] == "capabilities" {
+				return nil
+			}
+		case "doctor", "help", "check-update", "config-example", "manifest", "capabilities", "capability", "migrate":
+			return nil
+		}
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	return identity.Prepare(home)
 }
 
 func main() {
+	if len(os.Args) > 1 && (os.Args[1] == "permissions" || os.Args[1] == macpermissions.Worker) {
+		var err error
+		if os.Args[1] == macpermissions.Worker {
+			err = macpermissions.Serve(os.Args[2:])
+		} else {
+			var mode string
+			mode, err = macpermissions.Mode(os.Args[2:])
+			if err == nil {
+				err = macpermissions.Run(mode)
+			}
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	os.Args = append(os.Args[:1], normalizeLeadingConfigDoctorArgs(os.Args[1:])...)
+	if err := prepareUpgrade(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, "Codex on Lark:", err)
+		os.Exit(1)
+	}
 	if shouldCheckUpdateAsync(os.Args[1:]) {
 		checkUpdateAsync()
 	}
@@ -313,17 +360,17 @@ func main() {
 			return
 		default:
 			// A non-flag first argument that matches no subcommand is a typo
-			// (e.g. `cc-connect-next dcotor`); starting the daemon instead
+			// (e.g. `codex-on-lark dcotor`); starting the daemon instead
 			// would silently do the wrong thing. Flags fall through to
 			// flag.Parse below unchanged.
 			if !strings.HasPrefix(os.Args[1], "-") {
-				fmt.Fprintf(os.Stderr, "unknown command %q\n\nSubcommands: config, config-example, capabilities, update, check-update, migrate, provider,\n  send, feedback, cron, timer, at, relay, sessions, agent-sid, daemon, feishu, lark-cli, weixin,\n  doctor, web\nRun 'cc-connect-next --help' for flags.\n", os.Args[1])
+				fmt.Fprintf(os.Stderr, "unknown command %q\n\nSubcommands: config, config-example, capabilities, update, check-update, migrate, provider,\n  send, feedback, cron, timer, at, relay, sessions, agent-sid, daemon, feishu, lark-cli, weixin,\n  doctor, web\nRun 'codex-on-lark --help' for flags.\n", os.Args[1])
 				os.Exit(2)
 			}
 		}
 	}
 
-	configFlag := flag.String("config", "", "path to config file (default: ./config.toml or ~/.cc-connect-next/config.toml)")
+	configFlag := flag.String("config", "", "path to config file (default: ./config.toml or ~/.codex-on-lark/config.toml)")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	observeFlag := flag.Bool("observe", false, "observe native terminal Claude Code sessions and forward to Slack")
 	observeChannel := flag.String("observe-channel", "", "Slack channel ID to forward terminal observations to (requires --observe)")
@@ -338,7 +385,7 @@ func main() {
 	}
 
 	if *showVersion {
-		fmt.Printf("cc-connect-next %s\ncommit:  %s\nbuilt:   %s\n", version, commit, buildTime)
+		fmt.Printf("%s %s\ncommit:  %s\nbuilt:   %s\n", identity.VersionName(os.Args[0]), version, commit, buildTime)
 		return
 	}
 
@@ -372,7 +419,7 @@ func main() {
 		slog.SetDefault(slog.New(slog.NewTextHandler(w, &slog.HandlerOptions{Level: slog.LevelInfo})))
 	}
 
-	core.VersionInfo = fmt.Sprintf("cc-connect-next %s\ncommit: %s\nbuilt: %s", version, commit, buildTime)
+	core.VersionInfo = fmt.Sprintf("codex-on-lark %s\ncommit: %s\nbuilt: %s", version, commit, buildTime)
 	core.CurrentVersion = version
 	core.CurrentCommit = commit
 	core.CurrentBuildTime = buildTime
@@ -401,8 +448,8 @@ func main() {
 			os.Exit(1)
 		}
 		fmt.Printf("Created default config at %s\n", configPath)
-		fmt.Println("From your project directory, run `cc-connect-next feishu setup` to connect Feishu.")
-		fmt.Println("Then run cc-connect-next again; `cc-connect-next doctor` checks the result.")
+		fmt.Println("From your project directory, run `codex-on-lark feishu setup` to connect Feishu.")
+		fmt.Println("Then run codex-on-lark again; `codex-on-lark doctor` checks the result.")
 		os.Exit(0)
 	}
 
@@ -424,14 +471,14 @@ func main() {
 	if len(cfg.Projects) == 0 {
 		fmt.Fprintf(os.Stderr, "Error: no projects configured in %s\n", configPath)
 		fmt.Fprintln(os.Stderr, "Add at least one [[project]] section to your config.toml, or run:")
-		fmt.Fprintln(os.Stderr, "  cc-connect-next init")
+		fmt.Fprintln(os.Stderr, "  codex-on-lark init")
 		os.Exit(1)
 	}
 
 	// Refuse a config that still carries the placeholders this binary wrote
 	// itself. It must happen before anything reports readiness: an unedited
 	// starter config used to print "platform ready", "engine started" and
-	// "cc-connect-next is running" before the platform rejected the
+	// "codex-on-lark is running" before the platform rejected the
 	// placeholder credentials, and then hang there looking healthy.
 	if refusal := starterPlaceholderRefusal(configPath, config.FindStarterPlaceholders(cfg)); refusal != "" {
 		fmt.Fprint(os.Stderr, refusal)
@@ -1487,7 +1534,8 @@ func main() {
 		apiSrv.Start()
 	}
 
-	slog.Info("cc-connect-next is running", "projects", len(engines))
+	slog.Info("codex-on-lark is running", "projects", len(engines))
+	go macpermissions.Offer()
 
 	// "running" is printed before asynchronous platforms have connected. Check
 	// back once so a startup that never reaches a platform says so instead of
@@ -1697,7 +1745,7 @@ func resolveClaudeProjectDir(workDir string) string {
 		return ""
 	}
 	// Claude Code encodes paths by replacing os.PathSeparator with "-"
-	// e.g. /home/leigh/workspace/cc-connect-next -> -home-leigh-workspace-cc-connect-next
+	// e.g. /home/leigh/workspace/codex-on-lark -> -home-leigh-workspace-codex-on-lark
 	encoded := strings.ReplaceAll(workDir, string(os.PathSeparator), "-")
 	dir := filepath.Join(homeDir, ".claude", "projects", encoded)
 	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
@@ -1707,7 +1755,7 @@ func resolveClaudeProjectDir(workDir string) string {
 }
 
 // resolveConfigPath determines which config file to use.
-// Priority: explicit flag → ./config.toml → ~/.cc-connect-next/config.toml
+// Priority: explicit flag → ./config.toml → ~/.codex-on-lark/config.toml
 func resolveConfigPath(explicit string) string {
 	if explicit != "" {
 		return explicit
@@ -1716,7 +1764,7 @@ func resolveConfigPath(explicit string) string {
 		return "config.toml"
 	}
 	if home, err := os.UserHomeDir(); err == nil {
-		return filepath.Join(home, ".cc-connect-next", "config.toml")
+		return filepath.Join(identity.Home(home), "config.toml")
 	}
 	return "config.toml"
 }
@@ -1758,17 +1806,17 @@ func printUsage() {
   Docs:    https://github.com/timmyagentic/codex-on-lark/blob/main/INSTALL.md
 
 Usage:
-  cc-connect-next [flags]
-  cc-connect-next <command> [args]
+  codex-on-lark [flags]
+  codex-on-lark <command> [args]
 
 Flags:
-  --config <path>    Path to config file (default: ./config.toml or ~/.cc-connect-next/config.toml)
+  --config <path>    Path to config file (default: ./config.toml or ~/.codex-on-lark/config.toml)
   --force            Kill any existing instance with the same config before starting
   --version          Print version and exit
   --help             Show this help message
 
 Commands:
-  daemon             Manage cc-connect-next as a background service (systemd/launchd/schtasks)
+  daemon             Manage codex-on-lark as a background service (systemd/launchd/schtasks)
     install          Install and start the daemon service
     uninstall        Remove the daemon service
     start            Start the daemon
@@ -1832,28 +1880,29 @@ Commands:
     user-isolation   Audit run_as_user projects and emit an isolation report
 
   update             Update the current install on the stable or beta channel
-  migrate            Copy official CC Connect config/state into ~/.cc-connect-next
+  permissions        Review macOS access locally [setup|check]
+  migrate            Copy official CC Connect config/state into ~/.codex-on-lark
   check-update       Check if a newer version is available
   config-example     (deprecated: use 'config example' instead)
 
 Examples:
-  cc-connect-next                          Start with default config
-  cc-connect-next --config /path/to.toml   Start with a specific config file
-  cc-connect-next daemon install           Install as a system service
-  cc-connect-next daemon logs -f           Follow daemon logs
-  cc-connect-next send -m "hello"          Send a message to the active session
-  cc-connect-next feedback preview --description "missing capability"
-  cc-connect-next cron list                List all scheduled tasks
-  cc-connect-next feishu setup             Setup Feishu/Lark bot credentials
-  cc-connect-next lark-cli setup           Bind the bot as the default bot profile
-  cc-connect-next doctor                   Diagnose the configured setup
-  cc-connect-next weixin setup             Setup Weixin (ilink) with QR or --token
-  cc-connect-next update [stable|beta]     Update on an explicit release channel
-  cc-connect-next migrate --dry-run        Preview migration from official CC Connect
-  cc-connect-next config format            Format the config file
-  cc-connect-next capabilities --search "switch model"
-  cc-connect-next config capabilities --search "hide reasoning"
-  cc-connect-next config example > c.toml  Save example config to a file
+  codex-on-lark                          Start with default config
+  codex-on-lark --config /path/to.toml   Start with a specific config file
+  codex-on-lark daemon install           Install as a system service
+  codex-on-lark daemon logs -f           Follow daemon logs
+  codex-on-lark send -m "hello"          Send a message to the active session
+  codex-on-lark feedback preview --description "missing capability"
+  codex-on-lark cron list                List all scheduled tasks
+  codex-on-lark feishu setup             Setup Feishu/Lark bot credentials
+  codex-on-lark lark-cli setup           Bind the bot as the default bot profile
+  codex-on-lark doctor                   Diagnose the configured setup
+  codex-on-lark weixin setup             Setup Weixin (ilink) with QR or --token
+  codex-on-lark update [stable|beta]     Update on an explicit release channel
+  codex-on-lark migrate --dry-run        Preview migration from official CC Connect
+  codex-on-lark config format            Format the config file
+  codex-on-lark capabilities --search "switch model"
+  codex-on-lark config capabilities --search "hide reasoning"
+  codex-on-lark config example > c.toml  Save example config to a file
 
 `, v, updateHint)
 }

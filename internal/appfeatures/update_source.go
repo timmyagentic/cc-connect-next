@@ -13,7 +13,7 @@ import (
 
 	featureupdater "github.com/timmyagentic/awesome-agent-app-features/updater"
 	featuregithub "github.com/timmyagentic/awesome-agent-app-features/updater/github"
-	"github.com/timmyagentic/cc-connect-next/internal/updatechannel"
+	"github.com/timmyagentic/codex-on-lark/internal/updatechannel"
 	"golang.org/x/mod/semver"
 )
 

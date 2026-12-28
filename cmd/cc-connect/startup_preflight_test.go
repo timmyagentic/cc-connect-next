@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 func loadStarterConfig(t *testing.T) (*config.Config, string) {
@@ -88,7 +88,7 @@ func TestStarterPlaceholderRefusal_NamesEveryPlaceholderAndItsNextStep(t *testin
 		"projects.platforms.options.app_id",
 		"projects.platforms.options.app_secret",
 		config.StarterProjectName,
-		"cc-connect-next feishu setup",
+		"codex-on-lark feishu setup",
 	} {
 		if !strings.Contains(msg, want) {
 			t.Fatalf("refusal is missing %q:\n%s", want, msg)
@@ -125,7 +125,7 @@ func TestUnusablePlatformWarning_ReportsAConnectionThatFailedAfterStart(t *testi
 	if warning == "" {
 		t.Fatal("a platform that reported ready and then lost its connection produced no warning")
 	}
-	for _, want := range []string{"alpha", "feishu", "app_id is invalid", "cc-connect-next doctor"} {
+	for _, want := range []string{"alpha", "feishu", "app_id is invalid", "codex-on-lark doctor"} {
 		if !strings.Contains(warning, want) {
 			t.Fatalf("warning is missing %q:\n%s", want, warning)
 		}

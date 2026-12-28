@@ -10,7 +10,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 func init() {
@@ -55,7 +55,7 @@ type Agent struct {
 
 // sessionCallbacks lets a running acpSession report what it learned
 // during the handshake back to its parent Agent. The session is owned
-// by cc-connect-next's engine (not the agent), so without this the agent
+// by codex-on-lark's engine (not the agent), so without this the agent
 // would never see availableModes / capability advertisements.
 type sessionCallbacks interface {
 	reportModes(block acpModesBlock)
@@ -268,7 +268,7 @@ func (a *Agent) CLIDisplayName() string {
 
 // -- ModeSwitcher --
 //
-// cc-connect-next's engine treats ModeSwitcher as the point of truth for
+// codex-on-lark's engine treats ModeSwitcher as the point of truth for
 // both displaying `/mode` options and applying a mode selection. For
 // the generic ACP adapter we keep the Key == ACP modeId so downstream
 // `session/set_mode` calls don't need any translation.
@@ -289,7 +289,7 @@ func (a *Agent) SetMode(mode string) {
 	slog.Info("acp: mode changed for future sessions", "mode", normalised)
 }
 
-// GetMode returns the mode cc-connect-next will treat as "current" when
+// GetMode returns the mode codex-on-lark will treat as "current" when
 // rendering the `/mode` picker or applying SetLiveMode.
 //
 // Precedence: the most recent explicit SetMode wins (that's the user's

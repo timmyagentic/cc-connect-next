@@ -12,9 +12,9 @@ import (
 	"strings"
 	"unicode"
 
-	ccconnect "github.com/timmyagentic/cc-connect-next"
-	"github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
+	ccconnect "github.com/timmyagentic/codex-on-lark"
+	"github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 func runConfig(args []string) {
@@ -239,7 +239,7 @@ func runConfigFormat(args []string) {
 }
 
 func printConfigUsage() {
-	fmt.Fprintf(os.Stderr, `Usage: cc-connect-next config <subcommand>
+	fmt.Fprintf(os.Stderr, `Usage: codex-on-lark config <subcommand>
 
 Subcommands:
   example    Print a complete annotated config.toml example
@@ -252,12 +252,12 @@ Flags for 'format':
   --config <path>   Path to config file (default: auto-detect)
 
 Examples:
-  cc-connect-next config example              Print example config
-  cc-connect-next config example > config.toml  Save example config
-  cc-connect-next config capabilities --search "hide reasoning"
-  cc-connect-next config capabilities --agent codex --platform feishu --format json
-  cc-connect-next config docs --output-dir ./docs
-  cc-connect-next config format               Format default config file
-  cc-connect-next config fmt --config /path/to/config.toml
+  codex-on-lark config example              Print example config
+  codex-on-lark config example > config.toml  Save example config
+  codex-on-lark config capabilities --search "hide reasoning"
+  codex-on-lark config capabilities --agent codex --platform feishu --format json
+  codex-on-lark config docs --output-dir ./docs
+  codex-on-lark config format               Format default config file
+  codex-on-lark config fmt --config /path/to/config.toml
 `)
 }

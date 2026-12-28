@@ -14,8 +14,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/core"
+
+	"github.com/timmyagentic/codex-on-lark/internal/identity"
 )
 
 // runDoctorUserIsolation runs preflight + isolation probe for one or all
@@ -25,7 +27,7 @@ func runDoctorUserIsolation(args []string) {
 	fs := flag.NewFlagSet("doctor user-isolation", flag.ExitOnError)
 	configPath := fs.String("config", "", "path to config file (default: auto-discover)")
 	projectFilter := fs.String("project", "", "limit audit to a single project name")
-	outPath := fs.String("out", "", "path to write JSON report (default: ~/.cc-connect-next/audits/<timestamp>-<project>.json per project)")
+	outPath := fs.String("out", "", "path to write JSON report (default: ~/.codex-on-lark/audits/<timestamp>-<project>.json per project)")
 	printScript := fs.Bool("print-script", false, "print the embedded probe script and exit")
 	_ = fs.Parse(args)
 
@@ -266,11 +268,11 @@ func writeHumanReport(w *strings.Builder, r core.IsolationReport) {
 	}
 }
 
-// defaultAuditDir returns ~/.cc-connect-next/audits for the supervisor user.
+// defaultAuditDir returns ~/.codex-on-lark/audits for the supervisor user.
 func defaultAuditDir() (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(home, ".cc-connect-next", "audits"), nil
+	return filepath.Join(identity.Home(home), "audits"), nil
 }

@@ -3,7 +3,7 @@ package codex
 import (
 	"context"
 	"encoding/json"
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,7 +12,7 @@ import (
 
 func TestIssue146_FileStagingFailureStopsSendAndSteer(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, ".cc-connect-next"), []byte("blocked"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, ".codex-on-lark"), []byte("blocked"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	files := []core.FileAttachment{{FileName: "video.mp4", Data: []byte("video")}}
@@ -44,14 +44,14 @@ func TestIssue146_StageFilesPreservesBytesAndMessageIsolation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		path := filepath.Join(dir, ".cc-connect-next", "attachments", id, "video.mp4")
+		path := filepath.Join(dir, ".codex-on-lark", "attachments", id, "video.mp4")
 		got, err := os.ReadFile(path)
 		if err != nil || string(got) != string(data) || !strings.Contains(prompt, path) {
 			t.Fatalf("unusable video path: %q %v", prompt, err)
 		}
 	}
 	// Partial staging must not turn a multi-file request into a silent subset.
-	if err := os.WriteFile(filepath.Join(dir, ".cc-connect-next", "attachments", "blocked"), []byte("x"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, ".codex-on-lark", "attachments", "blocked"), []byte("x"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	prompt, err := stageCodexFiles(dir, "look", []core.FileAttachment{{FileName: "ok.mp4", MessageID: "ok", Data: []byte("ok")}, {FileName: "bad.mp4", MessageID: "blocked", Data: []byte("bad")}})
@@ -84,7 +84,7 @@ func TestIssue146_AppServerMediaInput(t *testing.T) {
 				t.Fatalf("input=%v", input)
 			}
 			text := input[0].(map[string]any)["text"].(string)
-			videoPath := filepath.Join(s.workDir, ".cc-connect-next", "attachments", "source", "video.mp4")
+			videoPath := filepath.Join(s.workDir, ".codex-on-lark", "attachments", "source", "video.mp4")
 			data, err := os.ReadFile(videoPath)
 			if err != nil || string(data) != "full video" || !strings.Contains(text, videoPath) {
 				t.Fatalf("video path missing: %q %v", text, err)

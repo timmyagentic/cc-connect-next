@@ -85,7 +85,7 @@ type FileAttachment struct {
 	MessageID string // source message ID used to isolate duplicate filenames
 }
 
-// SaveFilesToDisk saves file attachments to workDir/.cc-connect-next/attachments/
+// SaveFilesToDisk saves file attachments to workDir/.codex-on-lark/attachments/
 // and returns the list of absolute file paths. Agents can reference these paths
 // in their prompts so the CLI can read them with built-in tools.
 //
@@ -98,7 +98,7 @@ func SaveFilesToDisk(workDir string, files []FileAttachment) []string {
 	if len(files) == 0 {
 		return nil
 	}
-	baseDir := filepath.Join(absoluteWorkDir(workDir), ".cc-connect-next", "attachments")
+	baseDir := filepath.Join(absoluteWorkDir(workDir), ".codex-on-lark", "attachments")
 
 	var paths []string
 	for _, f := range files {
@@ -151,7 +151,7 @@ func SaveFilesToDir(dir string, files []FileAttachment) []string {
 // SaveImagesToDisk saves images under the workspace attachment directory.
 // It is best-effort and returns every successfully staged absolute path.
 func SaveImagesToDisk(workDir string, images []ImageAttachment) []string {
-	return SaveImagesToDir(filepath.Join(absoluteWorkDir(workDir), ".cc-connect-next", "attachments"), images)
+	return SaveImagesToDir(filepath.Join(absoluteWorkDir(workDir), ".codex-on-lark", "attachments"), images)
 }
 
 // SaveImagesToDir is the directory-scoped form of SaveImagesToDisk.
@@ -166,7 +166,7 @@ func SaveImagesToDir(dir string, images []ImageAttachment) []string {
 // StageImagesToDisk is the fail-fast form used by agents whose protocol cannot
 // continue after an image fails to stage.
 func StageImagesToDisk(workDir string, images []ImageAttachment) ([]string, error) {
-	return saveImagesToDir(filepath.Join(absoluteWorkDir(workDir), ".cc-connect-next", "attachments"), images, true)
+	return saveImagesToDir(filepath.Join(absoluteWorkDir(workDir), ".codex-on-lark", "attachments"), images, true)
 }
 
 func saveImagesToDir(dir string, images []ImageAttachment, failFast bool) ([]string, error) {

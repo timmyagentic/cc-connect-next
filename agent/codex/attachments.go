@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 func stageCodexImages(workDir, prompt, source string, images []core.ImageAttachment) (string, []string, error) {

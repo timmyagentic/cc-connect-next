@@ -15,7 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 // toolInputCacheMaxEntries caps toolInputByID growth; beyond this we evict
@@ -172,7 +172,7 @@ func (s *acpSession) handshake(resumeSessionID string, authMethod string) error 
 			"terminal": false,
 		},
 		"clientInfo": map[string]any{
-			"name":    "cc-connect-next",
+			"name":    "codex-on-lark",
 			"version": "1.0.0",
 		},
 	}
@@ -382,7 +382,7 @@ func (s *acpSession) onNotification(method string, params json.RawMessage) {
 
 // maybeAbsorbCurrentModeUpdate watches session/update notifications
 // for `current_mode_update` (server-driven mode switch, e.g. when the
-// user toggles modes via the Windsurf/IDE UI while cc-connect-next is
+// user toggles modes via the Windsurf/IDE UI while codex-on-lark is
 // connected). Keeping currentMode in sync here means the IM `/mode`
 // indicator reflects the true server state rather than the last
 // client-initiated value.

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 func TestHistoryMediaExpiredDeadlineMarksSelectedFileUnread(t *testing.T) {

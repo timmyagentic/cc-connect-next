@@ -20,7 +20,7 @@ type agentToolDefinition struct {
 
 var agentToolDefinitions = []agentToolDefinition{
 	{
-		id: "capability-manifest", invocation: `cc-connect-next capabilities [--search "keywords"] [--format markdown|json]`,
+		id: "capability-manifest", invocation: `codex-on-lark capabilities [--search "keywords"] [--format markdown|json]`,
 		description: "Query this runtime's unified, read-only Agent Capability Manifest.", zh: "查询当前运行态统一、只读的 Agent Capability Manifest。", readOnly: true,
 		parameters: []CapabilityParameter{
 			capabilityParam("search", "string", false, "Natural-language keywords used to filter every manifest section.", "用于过滤 Manifest 全部区段的自然语言关键词。"),
@@ -30,7 +30,7 @@ var agentToolDefinitions = []agentToolDefinition{
 		},
 	},
 	{
-		id: "configuration-catalog", invocation: `cc-connect-next config capabilities [--search "keywords"] [--key path] [--format markdown|json]`,
+		id: "configuration-catalog", invocation: `codex-on-lark config capabilities [--search "keywords"] [--key path] [--format markdown|json]`,
 		description: "Query the compiled configuration contract without reading current configured values.", zh: "查询已编译的配置契约，不读取当前配置值。", readOnly: true,
 		parameters: []CapabilityParameter{
 			capabilityParam("search", "string", false, "Natural-language configuration keywords.", "自然语言配置关键词。"),
@@ -39,7 +39,7 @@ var agentToolDefinitions = []agentToolDefinition{
 		},
 	},
 	{
-		id: "send", invocation: "cc-connect-next send [options]",
+		id: "send", invocation: "codex-on-lark send [options]",
 		description: "Send generated attachments, native media, TTS, or an explicit side-channel message to the current chat.", zh: "向当前聊天发送生成附件、原生媒体、TTS 或明确的旁路消息。", probe: "send",
 		parameters: []CapabilityParameter{
 			capabilityParam("message", "string", false, "Optional visible text; ordinary Agent replies must not use this tool.", "可选可见文本；普通 Agent 回复不得使用此工具。"),
@@ -53,7 +53,7 @@ var agentToolDefinitions = []agentToolDefinition{
 		fallback: CapabilityFallback{Mode: "media-to-file", Description: "Audio/video fall back to file delivery when the active platform lacks a native media interface; unsupported attachment delivery returns an error.", DescriptionZH: "当前平台缺少原生媒体接口时，音频/视频退化为文件投递；不支持的附件投递会返回错误。"},
 	},
 	{
-		id: "cron", invocation: "cc-connect-next cron <add|list|info|edit|exec|del> [options]",
+		id: "cron", invocation: "codex-on-lark cron <add|list|info|edit|exec|del> [options]",
 		description: "Create and manage recurring prompt or shell jobs for the current project/session.", zh: "为当前项目/会话创建和管理周期 Prompt 或 Shell 任务。", probe: "cron",
 		parameters: []CapabilityParameter{
 			capabilityParam("action", "string", true, "Recurring-job operation.", "周期任务操作。", "add", "list", "info", "edit", "exec", "del"),
@@ -70,7 +70,7 @@ var agentToolDefinitions = []agentToolDefinition{
 		fallback: CapabilityFallback{Mode: "reject", Description: "Explicit model, reasoning efforts or service tier overrides on shell jobs or unsupported backends are rejected; invalid values are rejected rather than silently substituted. Omitted overrides inherit existing behavior; no automatic provider switch or replacement model or effort is selected.", DescriptionZH: "Shell 任务或不支持的后端设置显式模型、推理强度或服务等级时拒绝；无效值会被拒绝而非静默替换。省略的覆盖值继承现有行为；不会自动切换 Provider 或选择替代模型或推理强度。"},
 	},
 	{
-		id: "timer", invocation: "cc-connect-next timer <add|list|info|del> [options]",
+		id: "timer", invocation: "codex-on-lark timer <add|list|info|del> [options]",
 		description: "Create and manage one-shot delayed prompt or shell jobs.", zh: "创建和管理一次性延迟 Prompt 或 Shell 任务。", probe: "timer",
 		parameters: []CapabilityParameter{
 			capabilityParam("action", "string", true, "One-shot timer operation.", "一次性定时器操作。", "add", "list", "info", "del"),
@@ -82,7 +82,7 @@ var agentToolDefinitions = []agentToolDefinition{
 		effects: []string{"scheduled_state", "persistent_state", "agent_turn", "shell_execution", "external_message", "network"}, fallback: defaultRejectFallback(),
 	},
 	{
-		id: "relay", invocation: "cc-connect-next relay send --to <project> <message>",
+		id: "relay", invocation: "codex-on-lark relay send --to <project> <message>",
 		description: "Send a request to another configured project Agent and wait for its response.", zh: "向另一个已配置项目的 Agent 发送请求并等待响应。", probe: "relay",
 		parameters: []CapabilityParameter{
 			capabilityParam("to", "project-name", true, "Exact target project name from the relay binding.", "Relay 绑定中的精确目标项目名。"),
@@ -91,16 +91,16 @@ var agentToolDefinitions = []agentToolDefinition{
 		effects: []string{"agent_turn", "relay_state", "external_message"}, fallback: defaultRejectFallback(),
 	},
 	{
-		id: "agent-session-id", invocation: "cc-connect-next agent-sid",
+		id: "agent-session-id", invocation: "codex-on-lark agent-sid",
 		description: "Read the backing Agent session ID for the current project/session.", zh: "读取当前项目/会话对应的 Agent session ID。", readOnly: true, probe: "active_session",
 	},
 	{
-		id: "doctor", invocation: "cc-connect-next doctor [--project <name>]",
+		id: "doctor", invocation: "codex-on-lark doctor [--project <name>]",
 		description: "Run read-only configuration, dependency, Agent CLI, and platform preflight checks. On macOS, report diagnostic process ancestry and explicitly unprobed privacy permissions; this does not verify daemon or Agent TCC access.", zh: "执行只读的配置、依赖、Agent CLI 与平台预检。在 macOS 上展示诊断进程祖先，并明确隐私权限未探测；不能证明 daemon 或 Agent 的 TCC 权限。", readOnly: true,
 		parameters: []CapabilityParameter{capabilityParam("project", "string", false, "Optional project filter.", "可选项目过滤。")},
 	},
 	{
-		id: "feedback", invocation: "cc-connect-next feedback <preview|submit> [options]",
+		id: "feedback", invocation: "codex-on-lark feedback <preview|submit> [options]",
 		description: "Preview one complete redacted Foundation Draft, then submit that exact Draft once only when the current user explicitly authorized it.", zh: "先预览一份完整脱敏的 Foundation Draft；仅当当前用户明确授权后，才能一次性提交该精确 Draft。",
 		permission: CapabilityPermissionLocalAgent, effects: []string{"external_service", "network"}, probe: "agent_feedback",
 		parameters: []CapabilityParameter{
@@ -115,7 +115,7 @@ var agentToolDefinitions = []agentToolDefinition{
 		},
 	},
 	{
-		id: "daemon-restart", invocation: "cc-connect-next daemon restart",
+		id: "daemon-restart", invocation: "codex-on-lark daemon restart",
 		description: "Use a random turn-bound credential to schedule a graceful daemon restart after the current Agent turn and accepted queued messages finish.", zh: "使用随机回合凭证，在当前 Agent 回合及已接收排队消息完成后安排 daemon 优雅重启。",
 		permission: CapabilityPermissionAdmin, effects: []string{"process_control"}, probe: "deferred_restart",
 		fallback: CapabilityFallback{
@@ -262,11 +262,11 @@ func (e *Engine) agentRuntimeCapabilities() RuntimeAdapterCapabilities {
 	}
 	promptAvailability := unavailable("The Agent has neither native prompt injection nor a declared memory file.", "Agent 既不支持原生 Prompt 注入，也未声明记忆文件。")
 	if nativePrompt {
-		promptAvailability = available("The Agent natively injects cc-connect-next instructions.", "Agent 原生注入 cc-connect-next 指令。")
+		promptAvailability = available("The Agent natively injects codex-on-lark instructions.", "Agent 原生注入 codex-on-lark 指令。")
 	} else if _, ok := e.agent.(MemoryFileProvider); ok {
 		promptAvailability = conditional("Instructions can be installed into the Agent memory file with /cron setup or /bind setup.", "可通过 /cron setup 或 /bind setup 把指令安装到 Agent 记忆文件。")
 	}
-	result.Capabilities = append(result.Capabilities, feature("cc_connect_instructions", "Receive cc-connect-next tool and delivery instructions.", "接收 cc-connect-next 工具和投递指令。", promptAvailability, defaultRejectFallback()))
+	result.Capabilities = append(result.Capabilities, feature("cc_connect_instructions", "Receive codex-on-lark tool and delivery instructions.", "接收 codex-on-lark 工具和投递指令。", promptAvailability, defaultRejectFallback()))
 
 	perTurnModel := false
 	if supporter, ok := e.agent.(PerTurnModelSupporter); ok {
@@ -359,8 +359,8 @@ func (e *Engine) agentRuntimeCapabilities() RuntimeAdapterCapabilities {
 		{"context_compression", "Compress active conversation context.", "压缩活动会话上下文。", "Start a new session when context must be reset.", "需要重置上下文时创建新会话。", compressor},
 		{"custom_command_discovery", "Discover Agent-native command files.", "发现 Agent 原生命令文件。", "Only config-defined custom commands are available.", "仅可使用配置定义的自定义命令。", commands},
 		{"skill_discovery", "Discover Agent Skills from SKILL.md.", "从 SKILL.md 发现 Agent Skills。", "No Agent Skill directories are declared.", "未声明 Agent Skill 目录。", skills},
-		{"session_deletion", "Delete backing Agent sessions.", "删除 Agent 后端会话。", "Only cc-connect-next session metadata can be removed.", "只能移除 cc-connect-next 会话元数据。", deleter},
-		{"session_titles", "Read backing Agent session titles.", "读取 Agent 后端会话标题。", "Use cc-connect-next local session names.", "使用 cc-connect-next 本地会话名。", titles},
+		{"session_deletion", "Delete backing Agent sessions.", "删除 Agent 后端会话。", "Only codex-on-lark session metadata can be removed.", "只能移除 codex-on-lark 会话元数据。", deleter},
+		{"session_titles", "Read backing Agent session titles.", "读取 Agent 后端会话标题。", "Use codex-on-lark local session names.", "使用 codex-on-lark 本地会话名。", titles},
 		{"workdir_switching", "Switch the Agent working directory.", "切换 Agent 工作目录。", "Keep the configured working directory.", "保留已配置工作目录。", workdir},
 		{"permission_modes", "Switch Agent permission modes.", "切换 Agent 权限模式。", "Keep the constructor-configured permission behavior.", "保留构造时配置的权限行为。", modes},
 	}
@@ -406,7 +406,7 @@ var sessionRuntimeCapabilitySpecs = []sessionRuntimeCapabilitySpec{
 	{id: "user_stop_close", description: "Close promptly on user stop while preserving completion-hook grace during normal cleanup.", zh: "用户停止时尽快关闭，正常清理时保留完成 Hook 的等待时间。", unboundDescription: "Use a separate close budget for user stop.", unboundZH: "对用户停止使用独立关闭时限。", fallback: "Use the adapter normal close policy within the host teardown limit.", fallbackZH: "在宿主关闭时限内使用适配器的正常关闭策略。", supported: func(session AgentSession) bool { _, ok := session.(AgentSessionStopCloser); return ok }},
 	{id: "cancel_turn", description: "Cancel the current turn without destroying the process.", zh: "取消当前回合而不销毁进程。", unboundDescription: "Cancel the active turn.", unboundZH: "取消活动回合。", fallback: "Close and recreate the Agent session when cancellation is required.", fallbackZH: "需要取消时关闭并重建 Agent 会话。", supported: func(session AgentSession) bool { _, ok := session.(AgentSessionCanceller); return ok }},
 	{id: "live_mode", description: "Apply a permission-mode change to the live process.", zh: "把权限模式变更应用到活动进程。", unboundDescription: "Apply a permission-mode change live.", unboundZH: "实时应用权限模式变更。", fallback: "Apply the mode on the next session.", fallbackZH: "在下一个会话中应用模式。", supported: func(session AgentSession) bool { _, ok := session.(LiveModeSwitcher); return ok }},
-	{id: "set_session_title", description: "Persist a title in the backing Agent session.", zh: "在 Agent 后端会话中持久化标题。", unboundDescription: "Persist a backing Agent session title.", unboundZH: "持久化 Agent 后端会话标题。", fallback: "Keep the title in cc-connect-next session metadata.", fallbackZH: "仅在 cc-connect-next 会话元数据中保存标题。", supported: func(session AgentSession) bool { _, ok := session.(SessionTitleSetter); return ok }},
+	{id: "set_session_title", description: "Persist a title in the backing Agent session.", zh: "在 Agent 后端会话中持久化标题。", unboundDescription: "Persist a backing Agent session title.", unboundZH: "持久化 Agent 后端会话标题。", fallback: "Keep the title in codex-on-lark session metadata.", fallbackZH: "仅在 codex-on-lark 会话元数据中保存标题。", supported: func(session AgentSession) bool { _, ok := session.(SessionTitleSetter); return ok }},
 	{id: "initial_session_title", description: "Initialize the backing Agent title from the first real request.", zh: "根据首个真实请求初始化 Agent 后端标题。", unboundDescription: "Initialize a fresh backing Agent title.", unboundZH: "初始化新 Agent 后端会话标题。", fallback: "Use the local fallback session title.", fallbackZH: "使用本地回退会话标题。", supported: func(session AgentSession) bool { _, ok := session.(InitialSessionTitleSetter); return ok }},
 }
 

@@ -21,7 +21,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 var (
@@ -1069,7 +1069,7 @@ func cleanReplyContent(content string) string {
 //     whitespace inside a block where the markdown renderer preserves
 //     content verbatim, so visually nothing changes).
 //
-// We deliberately do not normalize "\r\n" → "\n" first; cc-connect-next engine
+// We deliberately do not normalize "\r\n" → "\n" first; codex-on-lark engine
 // emits Unix newlines, and forcing the transform on already-converted
 // "  \n" would over-indent (which is also visually benign but pointless).
 func applyWPSLineBreaks(content string) string {

@@ -112,7 +112,7 @@ func TestAgentCapabilityManifest_CronReasoningEffortAllowedValues(t *testing.T) 
 
 func TestAgentCapabilityManifest_CronReasoningEffortDiscovery(t *testing.T) {
 	brief := BuildAgentCapabilityBrief(ConfigCatalog{}, "stub", nil)
-	if !strings.Contains(brief, "cc-connect-next capabilities --search") {
+	if !strings.Contains(brief, "codex-on-lark capabilities --search") {
 		t.Fatal("capability brief must direct agents to the searchable manifest")
 	}
 	e := NewEngine("demo", &stubAgent{}, nil, "", LangEnglish)

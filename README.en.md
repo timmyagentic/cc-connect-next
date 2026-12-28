@@ -5,11 +5,11 @@
   Use live progress cards, per-thread sessions, mid-task instructions and in-chat approvals.
 </p>
 
-<p align="center">Formerly CC Connect Next. Existing package, CLI, service and configuration remain compatible. An independent community project, not affiliated with or endorsed by OpenAI or Lark / Feishu.</p>
+<p align="center">Formerly CC Connect Next. Existing installations keep their configuration and history through the [compatibility upgrade](INSTALL.md#upgrading-from-cc-connect-next). An independent community project, not affiliated with or endorsed by OpenAI or Lark / Feishu.</p>
 
 <p align="center">
   <a href="https://github.com/timmyagentic/codex-on-lark/releases/latest"><img alt="Stable release" src="https://img.shields.io/github/v/release/timmyagentic/codex-on-lark?logo=github&amp;label=release&amp;color=1649df"></a>
-  <a href="INSTALL.md#2-install"><img alt="npm version" src="https://img.shields.io/npm/v/cc-connect-next?logo=npm&amp;logoColor=white&amp;color=cb3837"></a>
+  <a href="INSTALL.md#2-install"><img alt="npm version" src="https://img.shields.io/npm/v/codex-on-lark?logo=npm&amp;logoColor=white&amp;color=cb3837"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/MIT-247351"></a>
 </p>
 
@@ -40,7 +40,7 @@ Feishu and Lark use an outbound connection with no public IP or reverse proxy re
 ```text
 Connect this Codex project to Lark or Feishu. Keep existing bots, services and logins.
 
-For a fresh install, run npm install -g cc-connect-next@latest, then cc-connect-next feishu setup in this project. Keep Full Access, show me the QR code and keep secrets private. Reuse or install lark-cli with existing permissions, without changing the default profile. Continue chat setup if the tool is unavailable.
+For a fresh install, run npm install -g codex-on-lark@latest, then codex-on-lark feishu setup in this project. Keep Full Access, show me the QR code and keep secrets private. Reuse or install lark-cli with existing permissions, without changing the default profile. Continue chat setup if the tool is unavailable.
 
 If an older version skips automatic startup and no service conflicts, start the background service. Verify the project and connection, then give me the chat link for my first task.
 ```
@@ -51,8 +51,8 @@ If an older version skips automatic startup and no service conflicts, start the 
 Run these commands in the project directory and scan the code with Lark or Feishu.
 
 ```bash
-npm install -g cc-connect-next@latest
-cc-connect-next feishu setup
+npm install -g codex-on-lark@latest
+codex-on-lark feishu setup
 ```
 
 First-time setup checks Codex sign-in and starts the background service. When the connection is ready, open the chat link and send your first task, such as “Trace the sign-in flow in this project and show me the relevant code.”
@@ -119,10 +119,10 @@ Card support, approvals and mid-task steering depend on the combination. Backend
 
 ## Migrate from CC Connect
 
-Codex on Lark has its own command, service and `~/.cc-connect-next` directory. You can reuse an existing bot. Preview the plan first.
+Codex on Lark has its own command, service and `~/.codex-on-lark` directory. You can reuse an existing bot. Preview the plan first.
 
 ```bash
-cc-connect-next migrate --dry-run
+codex-on-lark migrate --dry-run
 ```
 
 [Compare the projects](docs/coming-from-cc-connect.md) · [Check compatibility](docs/migration-compatibility.md) · [Migration and rollback](docs/migration.md). Run `migrate --switch` only when ready to stop and disable the original service and start Codex on Lark.

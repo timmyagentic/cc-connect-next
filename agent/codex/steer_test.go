@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 // steerFakeStdin captures JSON-RPC requests written by the session and lets

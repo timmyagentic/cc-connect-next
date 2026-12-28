@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 // Max download size for WeCom WS image/file payloads (matches OpenClaw default).

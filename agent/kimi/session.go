@@ -16,7 +16,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 // kimSession manages multi-turn conversations with the Kimi CLI.
@@ -426,7 +426,7 @@ func (ks *kimiSession) flushPendingAsText() {
 // RespondPermission is a no-op — Kimi CLI auto-approves tool calls in
 // non-interactive mode. The legacy kimi-cli triggers this via --print's
 // implicit --yolo; the newer Kimi Code CLI does it implicitly when invoked
-// with --prompt (its "auto" permission default). Either way, cc-connect-next
+// with --prompt (its "auto" permission default). Either way, codex-on-lark
 // never sees an interactive permission request from Kimi.
 func (ks *kimiSession) RespondPermission(_ string, _ core.PermissionResult) error {
 	return nil

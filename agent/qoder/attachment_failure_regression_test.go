@@ -2,7 +2,7 @@ package qoder
 
 import (
 	"context"
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,7 +14,7 @@ func TestIssue146_AttachmentStagingFailure(t *testing.T) {
 	for _, kind := range []string{"file"} {
 		t.Run(kind, func(t *testing.T) {
 			dir := t.TempDir()
-			if err := os.WriteFile(filepath.Join(dir, ".cc-connect-next"), []byte("blocked"), 0600); err != nil {
+			if err := os.WriteFile(filepath.Join(dir, ".codex-on-lark"), []byte("blocked"), 0600); err != nil {
 				t.Fatal(err)
 			}
 			s := &qoderSession{workDir: dir, ctx: context.Background(), cmd: "/nonexistent/cc146-fixture"}

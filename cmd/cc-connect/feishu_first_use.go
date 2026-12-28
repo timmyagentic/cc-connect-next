@@ -14,9 +14,11 @@ import (
 	"unicode"
 
 	"github.com/BurntSushi/toml"
-	"github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
-	"github.com/timmyagentic/cc-connect-next/daemon"
+	"github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/core"
+	"github.com/timmyagentic/codex-on-lark/daemon"
+
+	"github.com/timmyagentic/codex-on-lark/internal/identity"
 )
 
 type feishuSetupTarget struct {
@@ -66,7 +68,7 @@ func feishuConfigPath(explicit string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		path = filepath.Join(home, ".cc-connect-next", "config.toml")
+		path = filepath.Join(identity.Home(home), "config.toml")
 	}
 	return path, nil
 }
@@ -74,7 +76,7 @@ func feishuConfigPath(explicit string) (string, error) {
 func checkProjectDirectory(dir string) error {
 	home, _ := os.UserHomeDir()
 	if dir == "" || !filepath.IsAbs(dir) || filepath.Dir(dir) == dir || (home != "" && filepath.Clean(dir) == filepath.Clean(home)) {
-		return errors.New("open the project directory first, then run cc-connect-next feishu setup")
+		return errors.New("open the project directory first, then run codex-on-lark feishu setup")
 	}
 	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 		return fmt.Errorf("project directory does not exist: %s", dir)
@@ -354,13 +356,13 @@ func printFeishuSetupReceipt(dest io.Writer, configPath, project, appID, platfor
 	fmt.Fprintln(out)
 	if rebound {
 		fmt.Fprintln(out, "Next steps:")
-		fmt.Fprintf(out, "   1. Restart your service after active tasks finish: cc-connect-next daemon restart\n")
-		fmt.Fprintf(out, "      Or run in the foreground: cc-connect-next --config %q\n", configPath)
+		fmt.Fprintf(out, "   1. Restart your service after active tasks finish: codex-on-lark daemon restart\n")
+		fmt.Fprintf(out, "      Or run in the foreground: codex-on-lark --config %q\n", configPath)
 		fmt.Fprintln(out, "   2. Open the bot private chat above and send your first message.")
 	} else if savedNotice == "" {
 		fmt.Fprintln(out, "Next steps:")
-		fmt.Fprintf(out, "   1. Start foreground test: cc-connect-next --config %q\n", configPath)
-		fmt.Fprintf(out, "      Or install background service: cc-connect-next daemon install --config %q\n", configPath)
+		fmt.Fprintf(out, "   1. Start foreground test: codex-on-lark --config %q\n", configPath)
+		fmt.Fprintf(out, "      Or install background service: codex-on-lark daemon install --config %q\n", configPath)
 		fmt.Fprintln(out, "   2. Open the bot private chat above and send your first private message.")
 	}
 	_, err := io.WriteString(dest, out.String())

@@ -257,7 +257,7 @@ func runHookCommand(
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
-	// Strip the skip flag so the hook does real work when cc-connect-next
+	// Strip the skip flag so the hook does real work when codex-on-lark
 	// calls it (even if the host environment has it set).
 	cmd.Env = filterEnv(os.Environ(), "CC_CONNECT_PERMISSION_HOOK_SKIP")
 

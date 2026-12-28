@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 // migrateChatModels runs before the project starts. Commit TOML first, then

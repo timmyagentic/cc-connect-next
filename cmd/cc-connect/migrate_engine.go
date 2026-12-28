@@ -16,8 +16,8 @@ import (
 	"time"
 
 	"github.com/BurntSushi/toml"
-	ccconfig "github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
+	ccconfig "github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 const migrationManifestFilename = "migration-manifest.json"
@@ -219,7 +219,7 @@ func validateMigrationGatedOptions(projectName, pluginKind, pluginType string, o
 		if flag, ok := value.(bool); ok && !flag {
 			continue
 		}
-		return fmt.Errorf("source project %q uses %s %q option %q, which this cc-connect-next build does not implement; migration would preserve bytes but not behavior, so no target was written (remove the option or keep the official installation for it)", projectName, pluginKind, pluginType, gatedKey)
+		return fmt.Errorf("source project %q uses %s %q option %q, which this codex-on-lark build does not implement; migration would preserve bytes but not behavior, so no target was written (remove the option or keep the official installation for it)", projectName, pluginKind, pluginType, gatedKey)
 	}
 	return nil
 }
@@ -238,13 +238,13 @@ func validateMigrationProjectPlugins(cfg *ccconfig.Config) error {
 		agentType := project.Agent.Type
 		if agentType != "" {
 			if _, ok := agents[agentType]; !ok {
-				return fmt.Errorf("source project %q uses agent %q, which this cc-connect-next build does not provide; migration would create a configuration that cannot start", projectName, project.Agent.Type)
+				return fmt.Errorf("source project %q uses agent %q, which this codex-on-lark build does not provide; migration would create a configuration that cannot start", projectName, project.Agent.Type)
 			}
 			if err := validateMigrationGatedOptions(projectName, "agent", agentType, project.Agent.Options, migrationGatedAgentOptions); err != nil {
 				return err
 			}
 			if err := core.ValidateAgentOptions(agentType, buildAgentOptions(cfg.DataDir, project)); err != nil {
-				return fmt.Errorf("source project %q uses agent %q with options this cc-connect-next build cannot start: %w; migration did not write the target", projectName, project.Agent.Type, err)
+				return fmt.Errorf("source project %q uses agent %q with options this codex-on-lark build cannot start: %w; migration did not write the target", projectName, project.Agent.Type, err)
 			}
 		}
 		for _, platform := range project.Platforms {
@@ -253,7 +253,7 @@ func validateMigrationProjectPlugins(cfg *ccconfig.Config) error {
 				continue
 			}
 			if _, ok := platforms[platformType]; !ok {
-				return fmt.Errorf("source project %q uses platform %q, which this cc-connect-next build does not provide; migration would create a configuration that cannot start", projectName, platform.Type)
+				return fmt.Errorf("source project %q uses platform %q, which this codex-on-lark build does not provide; migration would create a configuration that cannot start", projectName, platform.Type)
 			}
 			if err := validateMigrationGatedOptions(projectName, "platform", platformType, platform.Options, migrationGatedPlatformOptions); err != nil {
 				return err
@@ -265,7 +265,7 @@ func validateMigrationProjectPlugins(cfg *ccconfig.Config) error {
 			opts["cc_data_dir"] = cfg.DataDir
 			opts["cc_project"] = project.Name
 			if err := core.ValidatePlatformOptions(platformType, opts); err != nil {
-				return fmt.Errorf("source project %q uses platform %q with options this cc-connect-next build cannot start: %w; migration did not write the target", projectName, platform.Type, err)
+				return fmt.Errorf("source project %q uses platform %q with options this codex-on-lark build cannot start: %w; migration did not write the target", projectName, platform.Type, err)
 			}
 		}
 	}
@@ -351,7 +351,7 @@ func decodeAndValidateMigrationConfig(configBytes []byte) (*ccconfig.Config, err
 	var cfg ccconfig.Config
 	metadata, err := toml.Decode(string(configBytes), &cfg)
 	if err != nil {
-		return nil, fmt.Errorf("source config is incompatible with this cc-connect-next build: %w", err)
+		return nil, fmt.Errorf("source config is incompatible with this codex-on-lark build: %w", err)
 	}
 	allowedPlatformTables := migrationAllowedPlatformOptionTables(&cfg)
 	allowedAgentTables := migrationAllowedAgentOptionTables(&cfg)
@@ -391,7 +391,7 @@ func decodeAndValidateMigrationConfig(configBytes []byte) (*ccconfig.Config, err
 	cfg.ResolveEnvironment()
 	cfg.ResolveProviderRefs()
 	if err := cfg.Validate(); err != nil {
-		return nil, fmt.Errorf("source config is semantically incompatible with this cc-connect-next build: %w; no target was written", err)
+		return nil, fmt.Errorf("source config is semantically incompatible with this codex-on-lark build: %w; no target was written", err)
 	}
 	return &cfg, nil
 }
@@ -728,7 +728,7 @@ func prepareLegacyMigration(opts migrationOptions) (*preparedMigration, error) {
 		}
 		for _, projectRoot := range projectRoots {
 			projectSourceCandidate := filepath.Join(projectRoot, ".cc-connect")
-			projectTargetCandidate := filepath.Join(projectRoot, ".cc-connect-next")
+			projectTargetCandidate := filepath.Join(projectRoot, ".codex-on-lark")
 			projectSource := projectSourceCandidate
 			projectTarget := projectTargetCandidate
 			projectSource, err = canonicalExistingDirectory(projectSource)
@@ -1948,7 +1948,7 @@ func snapshotMigrationTarget(root string) (*migrationTargetSnapshot, error) {
 		kind := "directory"
 		if !info.IsDir() {
 			if !info.Mode().IsRegular() {
-				return fmt.Errorf("existing target contains unsupported runtime entry %s; stop cc-connect-next before --force", path)
+				return fmt.Errorf("existing target contains unsupported runtime entry %s; stop codex-on-lark before --force", path)
 			}
 			kind = "file"
 		}
@@ -2160,7 +2160,7 @@ func copyExistingMigrationTarget(source, stage string) error {
 			return err
 		}
 		if !info.Mode().IsRegular() {
-			return fmt.Errorf("existing target contains unsupported runtime entry %s; stop cc-connect-next before --force", path)
+			return fmt.Errorf("existing target contains unsupported runtime entry %s; stop codex-on-lark before --force", path)
 		}
 		return copyMigrationFile(path, target)
 	})

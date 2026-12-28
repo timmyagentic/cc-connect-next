@@ -6,8 +6,8 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/internal/appfeatures"
-	"github.com/timmyagentic/cc-connect-next/internal/updatechannel"
+	"github.com/timmyagentic/codex-on-lark/internal/appfeatures"
+	"github.com/timmyagentic/codex-on-lark/internal/updatechannel"
 )
 
 // ErrUpdateInstalledUnverified marks an install that finished without passing

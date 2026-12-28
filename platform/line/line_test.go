@@ -3,7 +3,7 @@ package line
 import (
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 func TestPlatform_Name(t *testing.T) {

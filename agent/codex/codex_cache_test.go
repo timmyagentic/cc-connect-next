@@ -9,7 +9,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 func TestAvailableModels_FallbackToModelsCache(t *testing.T) {

@@ -15,8 +15,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/internal/processgroup"
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/internal/processgroup"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 // copilotSession manages a long-running Copilot CLI process using
@@ -212,7 +212,7 @@ func (cs *copilotSession) sessionConfig(sessionID string) copilotSessionConfig {
 	includeSubAgentStreaming := true
 	return copilotSessionConfig{
 		SessionID:                      sessionID,
-		ClientName:                     "cc-connect-next",
+		ClientName:                     "codex-on-lark",
 		Model:                          strings.TrimSpace(cs.model),
 		Provider:                       cs.provider,
 		RequestPermission:              &requestPermission,
@@ -226,7 +226,7 @@ func (cs *copilotSession) sessionConfig(sessionID string) copilotSessionConfig {
 func newCopilotSessionID() string {
 	var b [16]byte
 	if _, err := rand.Read(b[:]); err != nil {
-		return fmt.Sprintf("cc-connect-next-%d", time.Now().UnixNano())
+		return fmt.Sprintf("codex-on-lark-%d", time.Now().UnixNano())
 	}
 	b[6] = (b[6] & 0x0f) | 0x40
 	b[8] = (b[8] & 0x3f) | 0x80

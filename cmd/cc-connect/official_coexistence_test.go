@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/config"
+	"github.com/timmyagentic/codex-on-lark/config"
 )
 
 const officialPlistRunAtLoad = `<?xml version="1.0" encoding="UTF-8"?>
@@ -187,7 +187,7 @@ func TestOfficialConflictRefusal(t *testing.T) {
 	if msg == "" {
 		t.Fatal("want refusal for running daemon with overlap")
 	}
-	for _, want := range []string{"Refusing to start", "cc-connect-next migrate --switch", "stops and disables official CC Connect", "CC_NEXT_ALLOW_OFFICIAL_CONFLICT"} {
+	for _, want := range []string{"Refusing to start", "codex-on-lark migrate --switch", "stops and disables official CC Connect", "CC_NEXT_ALLOW_OFFICIAL_CONFLICT"} {
 		if !strings.Contains(msg, want) {
 			t.Fatalf("refusal missing %q:\n%s", want, msg)
 		}
@@ -232,7 +232,7 @@ func TestRenderOfficialCoexistenceGuidance(t *testing.T) {
 		"armed to autostart",
 		"credential(s) are shared",
 		"migrate --switch",
-		"installs and starts cc-connect-next",
+		"installs and starts codex-on-lark",
 		"Advanced side-by-side trials",
 	} {
 		if !strings.Contains(out, want) {

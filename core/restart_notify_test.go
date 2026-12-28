@@ -289,7 +289,7 @@ func (p *panickingRestartStub) Send(_ context.Context, _ any, _ string) error {
 // TestRestartNotify_PanicInSendRecovered verifies that a panic inside
 // runPendingRestartNotify's dispatch path (e.g. a platform adapter panicking
 // in ReconstructReplyCtx / Send) is caught by the defer-recover and does NOT
-// crash the cc-connect-next process. Without the recover, this panic would
+// crash the codex-on-lark process. Without the recover, this panic would
 // propagate up and kill the daemon because no higher-level recover() exists
 // in the restart-notify goroutine.
 //

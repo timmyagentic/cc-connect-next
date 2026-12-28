@@ -18,7 +18,8 @@ import (
 	featurehttp "github.com/timmyagentic/awesome-agent-app-features/feedback/httpclient"
 )
 
-const ProductName = "cc-connect-next"
+// Feedback reports retain the deployed relay contract across the rename.
+const feedbackProduct = "cc-connect-next"
 
 var (
 	ccConnectIdentifierKVRE = regexp.MustCompile(`(?i)\b(app[_-]?id|session[_-]?key)\b(["']?\s*[=:]\s*)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;]+)`)
@@ -81,7 +82,7 @@ func BuildFeedbackDraft(input FeedbackContext) (FeedbackDraft, error) {
 		CapabilityGaps: input.CapabilityGaps,
 		Diagnostic:     input.Diagnostic,
 		Environment: featurefeedback.Environment{
-			Product: ProductName,
+			Product: feedbackProduct,
 			Version: input.Version,
 			OS:      runtime.GOOS,
 			Arch:    runtime.GOARCH,

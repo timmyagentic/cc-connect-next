@@ -152,7 +152,7 @@ func runCronAdd(args []string) {
 		}
 	}
 
-	// Fallback to env vars (set by cc-connect-next when spawning agent)
+	// Fallback to env vars (set by codex-on-lark when spawning agent)
 	if project == "" {
 		project = os.Getenv("CC_PROJECT")
 	}
@@ -198,7 +198,7 @@ func runCronAdd(args []string) {
 
 	sockPath := resolveSocketPath(dataDir)
 	if _, err := os.Stat(sockPath); os.IsNotExist(err) {
-		fmt.Fprintf(os.Stderr, "Error: cc-connect-next is not running (socket not found: %s)\n", sockPath)
+		fmt.Fprintf(os.Stderr, "Error: codex-on-lark is not running (socket not found: %s)\n", sockPath)
 		os.Exit(1)
 	}
 
@@ -307,7 +307,7 @@ func runCronList(args []string) {
 
 	sockPath := resolveSocketPath(dataDir)
 	if _, err := os.Stat(sockPath); os.IsNotExist(err) {
-		fmt.Fprintf(os.Stderr, "Error: cc-connect-next is not running (socket not found: %s)\n", sockPath)
+		fmt.Fprintf(os.Stderr, "Error: codex-on-lark is not running (socket not found: %s)\n", sockPath)
 		os.Exit(1)
 	}
 
@@ -406,7 +406,7 @@ func runCronExec(args []string) {
 
 	sockPath := resolveSocketPath(dataDir)
 	if _, err := os.Stat(sockPath); os.IsNotExist(err) {
-		fmt.Fprintf(os.Stderr, "Error: cc-connect-next is not running (socket not found: %s)\n", sockPath)
+		fmt.Fprintf(os.Stderr, "Error: codex-on-lark is not running (socket not found: %s)\n", sockPath)
 		os.Exit(1)
 	}
 
@@ -450,7 +450,7 @@ func runCronDel(args []string) {
 
 	sockPath := resolveSocketPath(dataDir)
 	if _, err := os.Stat(sockPath); os.IsNotExist(err) {
-		fmt.Fprintf(os.Stderr, "Error: cc-connect-next is not running (socket not found: %s)\n", sockPath)
+		fmt.Fprintf(os.Stderr, "Error: codex-on-lark is not running (socket not found: %s)\n", sockPath)
 		os.Exit(1)
 	}
 
@@ -492,14 +492,14 @@ func runCronInfo(args []string) {
 
 	if id == "" {
 		fmt.Fprintln(os.Stderr, "Error: job ID is required")
-		fmt.Fprintln(os.Stderr, "Usage: cc-connect-next cron info <id> [field]")
-		fmt.Fprintln(os.Stderr, "Use 'cc-connect-next cron list' to see all task IDs.")
+		fmt.Fprintln(os.Stderr, "Usage: codex-on-lark cron info <id> [field]")
+		fmt.Fprintln(os.Stderr, "Use 'codex-on-lark cron list' to see all task IDs.")
 		os.Exit(1)
 	}
 
 	sockPath := resolveSocketPath(dataDir)
 	if _, err := os.Stat(sockPath); os.IsNotExist(err) {
-		fmt.Fprintf(os.Stderr, "Error: cc-connect-next is not running (socket not found: %s)\n", sockPath)
+		fmt.Fprintf(os.Stderr, "Error: codex-on-lark is not running (socket not found: %s)\n", sockPath)
 		os.Exit(1)
 	}
 
@@ -604,17 +604,17 @@ func runCronEdit(args []string) {
 
 	if id == "" {
 		fmt.Fprintln(os.Stderr, "Error: job ID is required")
-		fmt.Fprintln(os.Stderr, "Run 'cc-connect-next cron edit --help' for usage.")
+		fmt.Fprintln(os.Stderr, "Run 'codex-on-lark cron edit --help' for usage.")
 		os.Exit(1)
 	}
 	if field == "" {
 		fmt.Fprintln(os.Stderr, "Error: field name is required")
-		fmt.Fprintln(os.Stderr, "Run 'cc-connect-next cron edit --help' for usage.")
+		fmt.Fprintln(os.Stderr, "Run 'codex-on-lark cron edit --help' for usage.")
 		os.Exit(1)
 	}
 	if !valueSet || (valueStr == "" && field != "model" && field != "reasoning_effort" && field != "service_tier" && field != "backend") {
 		fmt.Fprintln(os.Stderr, "Error: value is required")
-		fmt.Fprintln(os.Stderr, "Run 'cc-connect-next cron edit --help' for usage.")
+		fmt.Fprintln(os.Stderr, "Run 'codex-on-lark cron edit --help' for usage.")
 		os.Exit(1)
 	}
 
@@ -626,7 +626,7 @@ func runCronEdit(args []string) {
 
 	sockPath := resolveSocketPath(dataDir)
 	if _, err := os.Stat(sockPath); os.IsNotExist(err) {
-		fmt.Fprintf(os.Stderr, "Error: cc-connect-next is not running (socket not found: %s)\n", sockPath)
+		fmt.Fprintf(os.Stderr, "Error: codex-on-lark is not running (socket not found: %s)\n", sockPath)
 		os.Exit(1)
 	}
 
@@ -662,7 +662,7 @@ func runCronEdit(args []string) {
 // "unknown or invalid field: <field>".
 //
 // `silent` was previously missing from the bool case here even though it's
-// documented as a bool in printCronEditUsage, so `cc-connect-next cron edit <id>
+// documented as a bool in printCronEditUsage, so `codex-on-lark cron edit <id>
 // silent true` failed with "unknown or invalid field: silent" — see the
 // regression test in cron_edit_test.go.
 func parseCronEditValue(field, valueStr string) (any, error) {
@@ -699,7 +699,7 @@ func apiPost(sockPath, path string, payload []byte) (*http.Response, error) {
 }
 
 func printCronUsage() {
-	fmt.Println(`Usage: cc-connect-next cron <command> [options]
+	fmt.Println(`Usage: codex-on-lark cron <command> [options]
 
 Commands:
   add       Create a new scheduled task
@@ -710,11 +710,11 @@ Commands:
                      (optionally filter to a single field)
   del <id>  Delete a scheduled task
 
-Run 'cc-connect-next cron <command> --help' for details.`)
+Run 'codex-on-lark cron <command> --help' for details.`)
 }
 
 func printCronAddUsage() {
-	fmt.Println(`Usage: cc-connect-next cron add [options] [<min> <hour> <day> <month> <weekday> <prompt>]
+	fmt.Println(`Usage: codex-on-lark cron add [options] [<min> <hour> <day> <month> <weekday> <prompt>]
 
 Create a new scheduled task (agent prompt or shell command).
 
@@ -734,35 +734,35 @@ Options:
       --session-mode <mode>  reuse (default) or new-per-run — fresh agent session each run
       --timeout-mins <n>     Max minutes to wait per run (0 = no limit; default 30 if omitted)
       --silent               Suppress cron start notification
-      --data-dir <path>      Data directory (default: ~/.cc-connect-next)
+      --data-dir <path>      Data directory (default: ~/.codex-on-lark)
   -h, --help                 Show this help
 
 Examples:
-  cc-connect-next cron add --cron "0 6 * * *" --prompt "Collect GitHub trending data" --desc "Daily Trending"
-  cc-connect-next cron add --cron "*/30 * * * *" --exec "df -h" --desc "Disk usage check"
-  cc-connect-next cron add --cron "0 9 * * *" --prompt "Daily standup reminder" --silent
-  cc-connect-next cron add --cron "0 9 * * *" --prompt "Daily report" --model gpt-5.4
-  cc-connect-next cron add --cron "0 9 * * *" --prompt "Daily report" --reasoning-effort <value>
-  cc-connect-next cron add --cron "0 6 * * *" --prompt "Daily report" --session-mode new-per-run --backend exec
-  cc-connect-next cron add 0 6 * * * Collect GitHub trending data and send me a summary`)
+  codex-on-lark cron add --cron "0 6 * * *" --prompt "Collect GitHub trending data" --desc "Daily Trending"
+  codex-on-lark cron add --cron "*/30 * * * *" --exec "df -h" --desc "Disk usage check"
+  codex-on-lark cron add --cron "0 9 * * *" --prompt "Daily standup reminder" --silent
+  codex-on-lark cron add --cron "0 9 * * *" --prompt "Daily report" --model gpt-5.4
+  codex-on-lark cron add --cron "0 9 * * *" --prompt "Daily report" --reasoning-effort <value>
+  codex-on-lark cron add --cron "0 6 * * *" --prompt "Daily report" --session-mode new-per-run --backend exec
+  codex-on-lark cron add 0 6 * * * Collect GitHub trending data and send me a summary`)
 }
 
 func printCronExecUsage() {
-	fmt.Println(`Usage: cc-connect-next cron exec <id> [options]
+	fmt.Println(`Usage: codex-on-lark cron exec <id> [options]
 
 Trigger an existing scheduled task immediately.
 
 Options:
-      --data-dir <path>      Data directory (default: ~/.cc-connect-next)
+      --data-dir <path>      Data directory (default: ~/.codex-on-lark)
   -h, --help                 Show this help
 
 Example:
-  cc-connect-next cron exec abc123
-  cc-connect-next cron run abc123`)
+  codex-on-lark cron exec abc123
+  codex-on-lark cron run abc123`)
 }
 
 func printCronEditUsage() {
-	fmt.Println(`Usage: cc-connect-next cron edit <id> <field> <value> [options]
+	fmt.Println(`Usage: codex-on-lark cron edit <id> <field> <value> [options]
 
 Edit a specific field of an existing scheduled task.
 
@@ -794,20 +794,20 @@ Read-only Fields (cannot be edited):
   id, created_at, last_run, last_error
 
 Options:
-      --data-dir <path>  Data directory (default: ~/.cc-connect-next)
+      --data-dir <path>  Data directory (default: ~/.codex-on-lark)
   -h, --help             Show this help
 
 Examples:
-  cc-connect-next cron edit abc123 cron_expr "0 9 * * *"
-  cc-connect-next cron edit abc123 enabled false
-  cc-connect-next cron edit abc123 description "Daily standup reminder"
-  cc-connect-next cron edit abc123 timeout_mins 60
-  cc-connect-next cron edit abc123 mute true
-  cc-connect-next cron edit abc123 model gpt-5.4
-  cc-connect-next cron edit abc123 model ""
-  cc-connect-next cron edit abc123 service_tier <catalog-tier-id>
-  cc-connect-next cron edit abc123 backend exec
-  cc-connect-next cron edit abc123 backend ""
-  cc-connect-next cron edit abc123 reasoning_effort <value>
-  cc-connect-next cron edit abc123 reasoning_effort ""`)
+  codex-on-lark cron edit abc123 cron_expr "0 9 * * *"
+  codex-on-lark cron edit abc123 enabled false
+  codex-on-lark cron edit abc123 description "Daily standup reminder"
+  codex-on-lark cron edit abc123 timeout_mins 60
+  codex-on-lark cron edit abc123 mute true
+  codex-on-lark cron edit abc123 model gpt-5.4
+  codex-on-lark cron edit abc123 model ""
+  codex-on-lark cron edit abc123 service_tier <catalog-tier-id>
+  codex-on-lark cron edit abc123 backend exec
+  codex-on-lark cron edit abc123 backend ""
+  codex-on-lark cron edit abc123 reasoning_effort <value>
+  codex-on-lark cron edit abc123 reasoning_effort ""`)
 }

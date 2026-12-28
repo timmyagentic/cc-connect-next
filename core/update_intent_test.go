@@ -36,7 +36,7 @@ func TestMatchUpdateIntent(t *testing.T) {
 		{"update yourself", updateIntentStrong},
 		{"更新你自己", updateIntentStrong},
 		{"把你自己升级一下", updateIntentStrong},
-		{"升级 cc-connect-next", updateIntentStrong},
+		{"升级 codex-on-lark", updateIntentStrong},
 
 		// Confirm words — only after an upgrade prompt.
 		{"确认", updateIntentConfirm},
@@ -105,7 +105,7 @@ func upgradeIntentHarness(t *testing.T) (*Engine, *updateIntentStubPlatform) {
 	e.SetUpdateService(&stubCoreUpdateService{
 		plan: PreparedUpdate{
 			Release:      ReleaseInfo{TagName: "v9.9.9", Body: "notes"},
-			ArchiveAsset: "cc-connect-next-v9.9.9-test-arch.tar.gz",
+			ArchiveAsset: "codex-on-lark-v9.9.9-test-arch.tar.gz",
 			Available:    true,
 			token:        "exact-plan",
 		},

@@ -17,7 +17,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/creack/pty"
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 const (
@@ -62,7 +62,7 @@ func (a *Agent) runClaudeUsageProbe(ctx context.Context) (string, error) {
 	probeCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
-	workDir, err := os.MkdirTemp("", "cc-connect-next-claude-usage-*")
+	workDir, err := os.MkdirTemp("", "codex-on-lark-claude-usage-*")
 	if err != nil {
 		return "", fmt.Errorf("claudecode: create usage temp dir: %w", err)
 	}

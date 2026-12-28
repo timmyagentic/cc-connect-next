@@ -1,6 +1,6 @@
 # 使用指南
 
-cc-connect-next 完整功能使用指南。
+codex-on-lark 完整功能使用指南。
 
 ## 目录
 
@@ -188,8 +188,8 @@ Agent 也可以使用同一流程，无需伪造聊天消息，也不依赖飞�
 `send_as_user`：
 
 ```text
-cc-connect-next feedback preview --description "描述问题"
-cc-connect-next feedback submit --approval-token "<preview 返回的 token>"
+codex-on-lark feedback preview --description "描述问题"
+codex-on-lark feedback submit --approval-token "<preview 返回的 token>"
 ```
 
 两个命令都输出 JSON。preview 返回 `status=approval_required`、完整 Draft、过期时间
@@ -265,7 +265,7 @@ mode = "default"
 /mode default  # 切回默认
 ```
 
-cc-connect-next 自身的高风险聊天命令另受 `projects.admin_from` 保护：`/shell`、`/show`、`/dir`、`/diff`、`/web`、`/upgrade`、`/restart` 始终需要管理员；`/commands addexec`、`/cron addexec`、`/timer addexec` 仅在注册 Shell 执行时需要管理员。统一 Manifest 会按当前项目/会话显示这些权限和可用性原因。
+codex-on-lark 自身的高风险聊天命令另受 `projects.admin_from` 保护：`/shell`、`/show`、`/dir`、`/diff`、`/web`、`/upgrade`、`/restart` 始终需要管理员；`/commands addexec`、`/cron addexec`、`/timer addexec` 仅在注册 Shell 执行时需要管理员。统一 Manifest 会按当前项目/会话显示这些权限和可用性原因。
 
 ---
 
@@ -356,10 +356,10 @@ env = { CLAUDE_CODE_USE_BEDROCK = "1", AWS_PROFILE = "bedrock" }
 ### CLI 命令
 
 ```bash
-cc-connect-next provider add --project my-backend --name relay --api-key sk-xxx --base-url https://api.relay.com
-cc-connect-next provider list --project my-backend
-cc-connect-next provider remove --project my-backend --name relay
-cc-connect-next provider import --project my-backend  # 从 cc-switch 导入
+codex-on-lark provider add --project my-backend --name relay --api-key sk-xxx --base-url https://api.relay.com
+codex-on-lark provider list --project my-backend
+codex-on-lark provider remove --project my-backend --name relay
+codex-on-lark provider import --project my-backend  # 从 cc-switch 导入
 ```
 
 ### 聊天命令
@@ -520,7 +520,7 @@ reasoning_effort = "low"
 - 不要把 `admin_from` 写到 `[projects.platforms.options]` 里，否则会被忽略。
 - 可先发送 `/whoami` 或 `/status` 获取当前 `User ID`，再把这个 ID 填到 `admin_from`。
 - 如果是个人单人使用，也可以设置 `admin_from = "*"`，但这会让所有已允许用户都拥有特权命令权限。
-- 修改 `config.toml` 后，需要重启 `cc-connect-next`。
+- 修改 `config.toml` 后，需要重启 `codex-on-lark`。
 - 目录切换会作用于当前项目的下一次会话。
 - 相对路径基于当前 Agent 工作目录解析。
 - 目录历史按项目隔离，可通过序号快速切换。
@@ -694,12 +694,12 @@ enclosure_style = "code"
 
 ```bash
 # 推荐：统一入口
-cc-connect-next feishu setup --project my-project
-cc-connect-next feishu setup --project my-project --app cli_xxx:sec_xxx
+codex-on-lark feishu setup --project my-project
+codex-on-lark feishu setup --project my-project --app cli_xxx:sec_xxx
 
 # 强制模式（一般不需要）
-cc-connect-next feishu new --project my-project
-cc-connect-next feishu bind --project my-project --app cli_xxx:sec_xxx
+codex-on-lark feishu new --project my-project
+codex-on-lark feishu bind --project my-project --app cli_xxx:sec_xxx
 ```
 
 区别说明：
@@ -725,14 +725,14 @@ cc-connect-next feishu bind --project my-project --app cli_xxx:sec_xxx
 
 ```bash
 # 推荐：终端展示二维码 + URL，微信扫码确认后自动写配置
-cc-connect-next weixin setup --project my-project
+codex-on-lark weixin setup --project my-project
 
 # 已有 Bearer Token（例如从 OpenClaw 导出）
-cc-connect-next weixin bind --project my-project --token '<token>'
-cc-connect-next weixin setup --project my-project --token '<token>'
+codex-on-lark weixin bind --project my-project --token '<token>'
+codex-on-lark weixin setup --project my-project --token '<token>'
 
 # 强制只走扫码（不接受 --token）
-cc-connect-next weixin new --project my-project
+codex-on-lark weixin new --project my-project
 ```
 
 区别说明：
@@ -749,7 +749,7 @@ cc-connect-next weixin new --project my-project
 - 绑定时默认调用 `getUpdates` 校验 Token；可用 `--skip-verify` 跳过。
 - 首次使用后请在微信里 **先发一条消息**，以便缓存 `context_token`，否则可能无法回复。
 
-常用参数：`--api-url`、`--cdn-url`、`--timeout`、`--qr-image`、`--route-tag`、`--bot-type`、`--debug`（详见 `cc-connect-next weixin help` 或 [weixin.md](./weixin.md)）。
+常用参数：`--api-url`、`--cdn-url`、`--timeout`、`--qr-image`、`--route-tag`、`--bot-type`、`--debug`（详见 `codex-on-lark weixin help` 或 [weixin.md](./weixin.md)）。
 
 ---
 
@@ -783,7 +783,7 @@ cc-connect-next weixin new --project my-project
 
 3. 启动：`ccr start`
 
-4. 配置 cc-connect-next：
+4. 配置 codex-on-lark：
 ```toml
 [projects.agent.options]
 router_url = "http://127.0.0.1:3456"
@@ -794,16 +794,16 @@ router_api_key = "your-secret-key"
 
 ## Claude Code PermissionRequest Hooks
 
-如果你在 Claude Code 的 `settings.json` 中配置了 [PermissionRequest hooks](https://docs.anthropic.com/en/docs/claude-code/hooks)，cc-connect-next 会读取并执行它们——匹配的 hook 可以在请求到达消息平台之前自动批准或拒绝。
+如果你在 Claude Code 的 `settings.json` 中配置了 [PermissionRequest hooks](https://docs.anthropic.com/en/docs/claude-code/hooks)，codex-on-lark 会读取并执行它们——匹配的 hook 可以在请求到达消息平台之前自动批准或拒绝。
 
 ### 为什么 hook 会被执行两次
 
-cc-connect-next 使用 `--permission-prompt-tool stdio` 模式启动 Claude Code，这意味着 Claude Code 自身执行 hook 的输出会被丢弃（stdout 被协议占用）。为了让你的 hook 真正生效，cc-connect-next 会从 `settings.json` 中读取 hook 定义，然后**独立重新执行一次**。
+codex-on-lark 使用 `--permission-prompt-tool stdio` 模式启动 Claude Code，这意味着 Claude Code 自身执行 hook 的输出会被丢弃（stdout 被协议占用）。为了让你的 hook 真正生效，codex-on-lark 会从 `settings.json` 中读取 hook 定义，然后**独立重新执行一次**。
 
 也就是说，每次权限请求你的 hook 命令会被执行**两次**：
 
 1. Claude Code 执行一次（结果丢弃）
-2. cc-connect-next 执行一次（结果生效）
+2. codex-on-lark 执行一次（结果生效）
 
 ### LLM 类 hook 如何避免重复消耗
 
@@ -812,12 +812,12 @@ cc-connect-next 使用 `--permission-prompt-tool stdio` 模式启动 Claude Code
 ```bash
 #!/bin/bash
 if [ -n "$CC_CONNECT_PERMISSION_HOOK_SKIP" ]; then
-  exit 0  # cc-connect-next 会在不含此变量的环境下重新执行我们
+  exit 0  # codex-on-lark 会在不含此变量的环境下重新执行我们
 fi
 # ... 你的 hook 逻辑 ...
 ```
 
-cc-connect-next 启动 Claude Code 子进程时会在环境中设置 `CC_CONNECT_PERMISSION_HOOK_SKIP=1`。当你的 hook 检测到这个变量时，说明它运行在 Claude Code 内部（结果会被丢弃）——跳过昂贵的逻辑即可。cc-connect-next 在自己执行 hook 时会剥离这个变量，所以第二次执行会正常运行。
+codex-on-lark 启动 Claude Code 子进程时会在环境中设置 `CC_CONNECT_PERMISSION_HOOK_SKIP=1`。当你的 hook 检测到这个变量时，说明它运行在 Claude Code 内部（结果会被丢弃）——跳过昂贵的逻辑即可。codex-on-lark 在自己执行 hook 时会剥离这个变量，所以第二次执行会正常运行。
 
 ---
 
@@ -901,7 +901,7 @@ speed = 0.96
 
 ## 图片、文件与语音回传
 
-当 Agent 在本地生成了图片、PDF、日志包、报表等文件，需要把结果直接发回当前聊天时，可以使用 `cc-connect-next send` 的附件模式。用户明确要求“发语音”时，Agent 也可以用同一个 CLI 走 TTS 合成并发送语音。
+当 Agent 在本地生成了图片、PDF、日志包、报表等文件，需要把结果直接发回当前聊天时，可以使用 `codex-on-lark send` 的附件模式。用户明确要求“发语音”时，Agent 也可以用同一个 CLI 走 TTS 合成并发送语音。
 
 **当前支持平台：**
 - 飞书
@@ -921,10 +921,10 @@ speed = 0.96
 /cron setup
 ```
 
-这两个命令写入的是同一份 cc-connect-next 指令。执行任意一个即可。这样 Agent 才会知道：
+这两个命令写入的是同一份 codex-on-lark 指令。执行任意一个即可。这样 Agent 才会知道：
 - 普通文本回复直接正常输出
-- 生成附件后用 `cc-connect-next send --image/--file` 回传
-- 用户要求语音时用 `cc-connect-next send --tts` 回传
+- 生成附件后用 `codex-on-lark send --image/--file` 回传
+- 用户要求语音时用 `codex-on-lark send --tts` 回传
 
 如果你以前已经执行过 setup，也建议升级后重新执行一次，以刷新到最新指令。
 
@@ -936,15 +936,15 @@ speed = 0.96
 attachment_send = "off"
 ```
 
-默认值是 `on`。这个开关与 agent 的 `/mode` 独立，只影响 `cc-connect-next send --image/--file` 这条图片/文件回传路径。TTS 语音回传走 `[tts]` provider 配置，由 TTS 是否可用决定。
+默认值是 `on`。这个开关与 agent 的 `/mode` 独立，只影响 `codex-on-lark send --image/--file` 这条图片/文件回传路径。TTS 语音回传走 `[tts]` provider 配置，由 TTS 是否可用决定。
 
 ### CLI 用法
 
 ```bash
-cc-connect-next send --image /absolute/path/to/chart.png
-cc-connect-next send --file /absolute/path/to/report.pdf
-cc-connect-next send --file /absolute/path/to/report.pdf --image /absolute/path/to/chart.png
-cc-connect-next send --tts "你好"
+codex-on-lark send --image /absolute/path/to/chart.png
+codex-on-lark send --file /absolute/path/to/report.pdf
+codex-on-lark send --file /absolute/path/to/report.pdf --image /absolute/path/to/chart.png
+codex-on-lark send --tts "你好"
 ```
 
 说明：
@@ -955,7 +955,7 @@ cc-connect-next send --tts "你好"
 - `--image` 和 `--file` 都可以重复多次。
 - 建议使用绝对路径，避免 Agent 当前工作目录变化导致找不到文件。
 - 如果设置了 `attachment_send = "off"`，图片/文件回传会被拒绝，但普通文本回复仍然正常。
-- 每个附件默认上限 **50 MiB**。可在 config.toml 用 `max_attachment_size_mb`（单位 MiB）调整，或用环境变量 `CC_MAX_ATTACHMENT_SIZE_MB` 覆盖该值（同样单位 MiB，设置后优先级更高），例如 `CC_MAX_ATTACHMENT_SIZE_MB=100 cc-connect-next send --file big.bin`。
+- 每个附件默认上限 **50 MiB**。可在 config.toml 用 `max_attachment_size_mb`（单位 MiB）调整，或用环境变量 `CC_MAX_ATTACHMENT_SIZE_MB` 覆盖该值（同样单位 MiB，设置后优先级更高），例如 `CC_MAX_ATTACHMENT_SIZE_MB=100 codex-on-lark send --file big.bin`。
 
 ### 典型场景
 
@@ -969,7 +969,7 @@ cc-connect-next send --tts "你好"
 - 这个命令是给“附件和语音回传”用的，不要拿它代替普通文本回复。
 - 只能发送本机上 Agent 可访问到的文件。
 - 必须存在活跃会话；如果当前项目没有活动聊天上下文，命令会失败。
-- 目标平台在投递时还会校验自己的文件大小/类型上限；实际生效的是它与 `max_attachment_size_mb` 中**更小**的那个（通过了 cc-connect-next 的文件仍可能在投递时被平台拒绝）。
+- 目标平台在投递时还会校验自己的文件大小/类型上限；实际生效的是它与 `max_attachment_size_mb` 中**更小**的那个（通过了 codex-on-lark 的文件仍可能在投递时被平台拒绝）。
 
 ---
 
@@ -999,11 +999,11 @@ Shell 任务失败时，`last_error` 和调度日志会保留退出码及脱敏�
 ### CLI 命令
 
 ```bash
-cc-connect-next cron add --cron "0 6 * * *" --prompt "总结 GitHub trending" --desc "每日趋势"
-cc-connect-next cron list
-cc-connect-next cron edit <job-id> <field> <value>   # 可改 cron_expr / prompt / model / enabled / mute / timeout_mins 等
-cc-connect-next cron exec <job-id>
-cc-connect-next cron del <job-id>
+codex-on-lark cron add --cron "0 6 * * *" --prompt "总结 GitHub trending" --desc "每日趋势"
+codex-on-lark cron list
+codex-on-lark cron edit <job-id> <field> <value>   # 可改 cron_expr / prompt / model / enabled / mute / timeout_mins 等
+codex-on-lark cron exec <job-id>
+codex-on-lark cron del <job-id>
 ```
 
 可选：`--session-mode new-per-run` 每次触发使用新的 agent 会话（默认 `reuse` 与旧行为一致）。`--timeout-mins N` 设置单次调度最长等待分钟数（`0` 表示不限制；省略为 30 分钟）。
@@ -1011,9 +1011,9 @@ cc-connect-next cron del <job-id>
 Prompt 任务可选 `--model <模型 ID>`，为该任务指定模型：
 
 ```bash
-cc-connect-next cron add --cron "0 6 * * *" --prompt "总结 GitHub trending" --model "model-id"
-cc-connect-next cron edit <job-id> model "model-id"
-cc-connect-next cron edit <job-id> model ""  # 恢复继承
+codex-on-lark cron add --cron "0 6 * * *" --prompt "总结 GitHub trending" --model "model-id"
+codex-on-lark cron edit <job-id> model "model-id"
+codex-on-lark cron edit <job-id> model ""  # 恢复继承
 ```
 
 当前支持 Codex 的 `exec` 和 `app_server` 后端。不填写时保留原来的项目/Agent 模型继承行为；显式模型仅作用于该任务的回合，正常聊天和其他任务的默认模型不变。不会切换 Provider 或修改 Project/Agent 默认设置。`--exec` 与非空 `--model` 互斥；不支持逐回合模型选择的 Agent 会明确拒绝设置和执行，不会静默忽略。模型 ID 必须可由当前 Provider 使用，具体有效性由 Agent/Provider 执行时校验。Web 定时任务编辑器支持同一字段，并在列表显示指定模型或继承状态；清空字段恢复继承。
@@ -1021,10 +1021,10 @@ cc-connect-next cron edit <job-id> model ""  # 恢复继承
 Prompt 任务也可通过 `--reasoning-effort <value>` 指定推理强度，无需同时设置 `--model`：
 
 ```bash
-cc-connect-next cron add --cron "0 6 * * *" --prompt "总结 GitHub trending" --reasoning-effort "<supported-value>"
-cc-connect-next cron edit <job-id> reasoning_effort "<supported-value>"
-cc-connect-next cron edit <job-id> reasoning_effort ""  # 恢复继承
-cc-connect-next cron info <job-id> reasoning_effort
+codex-on-lark cron add --cron "0 6 * * *" --prompt "总结 GitHub trending" --reasoning-effort "<supported-value>"
+codex-on-lark cron edit <job-id> reasoning_effort "<supported-value>"
+codex-on-lark cron edit <job-id> reasoning_effort ""  # 恢复继承
+codex-on-lark cron info <job-id> reasoning_effort
 ```
 
 将 `<supported-value>` 替换为当前 Agent 支持的强度。有效值与 Agent 支持由服务端校验，通用 CLI 不维护特定 Agent 的取值列表。非空推理强度仅适用于 Prompt 任务，与 `--exec` 互斥。省略或清空时继承项目/Agent 默认值，不修改默认设置或其他任务。`cron list` 和单字段查询 `cron info <job-id> reasoning_effort` 显示指定强度或 `inherit project default`，旧任务也可正常显示继承。完整 `cron info <job-id>` 仍返回 JSON，可选字符串字段 `reasoning_effort` 为空或缺失表示继承。
@@ -1034,21 +1034,21 @@ Web 定时任务编辑器提供同一 Prompt 专属强度字段。能力元数�
 Prompt Cron 任务还可独立于模型、推理强度设置 `--service-tier <目录ID>`：
 
 ```bash
-cc-connect-next cron add --cron "0 6 * * *" --prompt "总结更新" --service-tier priority
-cc-connect-next cron edit <job-id> service_tier priority
-cc-connect-next cron edit <job-id> service_tier ""  # 恢复继承
+codex-on-lark cron add --cron "0 6 * * *" --prompt "总结更新" --service-tier priority
+codex-on-lark cron edit <job-id> service_tier priority
+codex-on-lark cron edit <job-id> service_tier ""  # 恢复继承
 ```
 
-必须使用有效模型服务等级目录的**后端 ID**，不能直接用显示名：目录中 Fast 可能对应 `priority`，`fast` 并非通用有效 ID。示例要求模型目录支持 `priority`。CLI/API 持久化可选字符串 `service_tier`，省略或清空后在执行时继承当前聊天/项目/Agent 默认值。非空值仅用于 Prompt，与 `--exec` 互斥。执行要求服务等级目录和逐回合选项支持；目录不可用或模型不支持该等级时拒绝，不静默替换。覆盖仅作用于该定时回合（包括排队执行），不修改聊天默认值、其他任务、模型或 Provider。完整 `cron info <job-id>` 返回保存的 JSON 字段。可查询 `cc-connect-next capabilities --search "cron service tier"`；有效 ID 随模型变化，通用 CLI 元数据不硬编码目录。
+必须使用有效模型服务等级目录的**后端 ID**，不能直接用显示名：目录中 Fast 可能对应 `priority`，`fast` 并非通用有效 ID。示例要求模型目录支持 `priority`。CLI/API 持久化可选字符串 `service_tier`，省略或清空后在执行时继承当前聊天/项目/Agent 默认值。非空值仅用于 Prompt，与 `--exec` 互斥。执行要求服务等级目录和逐回合选项支持；目录不可用或模型不支持该等级时拒绝，不静默替换。覆盖仅作用于该定时回合（包括排队执行），不修改聊天默认值、其他任务、模型或 Provider。完整 `cron info <job-id>` 返回保存的 JSON 字段。可查询 `codex-on-lark capabilities --search "cron service tier"`；有效 ID 随模型变化，通用 CLI 元数据不硬编码目录。
 
 Prompt Cron 任务可以单独选择会话后端。Codex 支持 `exec` 和 `app_server`，显式设置后每次使用独立会话：
 
 ```bash
-cc-connect-next cron add --cron "0 6 * * *" --prompt "调查待处理告警" --session-mode new-per-run --backend exec
-cc-connect-next cron edit <job-id> session_mode new_per_run
-cc-connect-next cron edit <job-id> backend exec
-cc-connect-next cron info <job-id> backend
-cc-connect-next cron edit <job-id> backend ""  # 恢复继承项目后端
+codex-on-lark cron add --cron "0 6 * * *" --prompt "调查待处理告警" --session-mode new-per-run --backend exec
+codex-on-lark cron edit <job-id> session_mode new_per_run
+codex-on-lark cron edit <job-id> backend exec
+codex-on-lark cron info <job-id> backend
+codex-on-lark cron edit <job-id> backend ""  # 恢复继承项目后端
 ```
 
 可选字段 `backend` 省略或为空时继承项目后端。显式设置要求有效 Cron 会话模式为 `new_per_run`，可以来自任务配置或全局 Cron 默认值。Agent 在登记任务和执行前均校验后端，无效值、缺少该能力的 Agent 以及 Shell 任务会拒绝覆盖。普通聊天继续使用项目后端，定时会话在执行后关闭。`cron list` 和单字段 `cron info` 显示已选后端或继承状态，完整 `cron info` 保持保存的 JSON 结构。通过 Management PATCH 转换为 Shell 时，需要在同一次更新中清空 `backend`。 Web Cron 编辑器提供继承、`exec` 和 `app_server` 选项；指定后端时同步选择每次运行新建会话，切换为 Shell 时在同一次更新中清空后端。
@@ -1069,7 +1069,7 @@ Claude Code 会自动创建定时任务。对依赖记忆文件的其他 Agent�
 
 ## Shell 配置
 
-默认情况下，cc-connect-next 在 Unix 上使用 `sh`，Windows 上使用 `powershell.exe` 来执行所有 shell 命令（`/shell`、cron exec、hooks 和 webhook exec）。你可以配置使用其他 shell。
+默认情况下，codex-on-lark 在 Unix 上使用 `sh`，Windows 上使用 `powershell.exe` 来执行所有 shell 命令（`/shell`、cron exec、hooks 和 webhook exec）。你可以配置使用其他 shell。
 
 ### 支持的 Shell
 
@@ -1130,7 +1130,7 @@ shell_profile = "source ~/.config/fish/config.fish"
 
 ### 影响范围
 
-Shell 配置适用于 cc-connect-next 中所有命令执行路径：
+Shell 配置适用于 codex-on-lark 中所有命令执行路径：
 
 - **`/shell` 命令** — 聊天中的交互式 shell 命令
 - **Cron exec 任务** — `[[cron]]` 中 `exec` 字段的定时任务
@@ -1155,7 +1155,7 @@ Shell 配置适用于 cc-connect-next 中所有命令执行路径：
 ### 机器人间通信
 
 ```bash
-cc-connect-next relay send --to gemini "你觉得这个架构怎么样？"
+codex-on-lark relay send --to gemini "你觉得这个架构怎么样？"
 ```
 
 ---
@@ -1165,17 +1165,17 @@ cc-connect-next relay send --to gemini "你觉得这个架构怎么样？"
 后台服务运行。
 
 ```bash
-cc-connect-next daemon install --config ~/.cc-connect-next/config.toml --work-dir /原运行目录的绝对路径
-cc-connect-next daemon start
-cc-connect-next daemon stop
-cc-connect-next daemon restart
-cc-connect-next daemon status
-cc-connect-next daemon logs [-f]
-cc-connect-next daemon uninstall
+codex-on-lark daemon install --config ~/.codex-on-lark/config.toml --work-dir /原运行目录的绝对路径
+codex-on-lark daemon start
+codex-on-lark daemon stop
+codex-on-lark daemon restart
+codex-on-lark daemon status
+codex-on-lark daemon logs [-f]
+codex-on-lark daemon uninstall
 ```
 
 在普通终端中，`daemon restart` 仍会立即使用已安装的服务管理器。若 Agent
-在活动聊天回合内调用同一命令，cc-connect-next 会改为登记优雅重启：等待当前回答、
+在活动聊天回合内调用同一命令，codex-on-lark 会改为登记优雅重启：等待当前回答、
 终态卡片、Agent writer 以及已接收的排队消息全部完成后再重启。活动消息用户必须通过
 `admin_from` 授权。
 运行态会为每个 Agent 回合轮换 nonce，并用 Agent session 私有 secret 签出 HMAC
@@ -1263,7 +1263,7 @@ token = "your-secret-token"     # 登录 token；/web setup 会自动生成
 cors_origins = ["*"]            # 允许的 CORS 来源；留空则不设置 CORS 头
 ```
 
-然后重启 cc-connect-next。
+然后重启 codex-on-lark。
 
 ### 构建选项
 
@@ -1288,7 +1288,7 @@ API 与 Web UI 共用同一端口。基础 URL：`http://<host>:<port>/api/v1`
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | `GET` | `/api/v1/status` | 系统状态（版本、运行时间、已连接平台） |
-| `POST` | `/api/v1/restart` | 重启 cc-connect-next |
+| `POST` | `/api/v1/restart` | 重启 codex-on-lark |
 | `POST` | `/api/v1/reload` | 重新加载配置 |
 | `GET` | `/api/v1/projects` | 项目列表 |
 | `GET` | `/api/v1/sessions?project=<name>` | 查询项目的会话列表 |
@@ -1304,7 +1304,7 @@ API 与 Web UI 共用同一端口。基础 URL：`http://<host>:<port>/api/v1`
 
 > **状态：Beta。** 此功能自 v1.2.2-beta.5 起可用，协议在后续版本中可能调整。
 
-Bridge 提供 WebSocket + REST 服务，让外部适配器（自定义 UI、机器人、脚本等）可以接入 cc-connect-next —— 发送消息、接收 Agent 事件、管理会话。
+Bridge 提供 WebSocket + REST 服务，让外部适配器（自定义 UI、机器人、脚本等）可以接入 codex-on-lark —— 发送消息、接收 Agent 事件、管理会话。
 
 ### 通过聊天启用
 
@@ -1323,7 +1323,7 @@ path = "/bridge/ws"             # WebSocket 端点路径
 cors_origins = ["*"]            # 允许的 CORS 来源；留空则不设置 CORS
 ```
 
-然后重启 cc-connect-next。
+然后重启 codex-on-lark。
 
 ### 认证方式
 
@@ -1368,10 +1368,10 @@ WebSocket 支持双向通信 —— 向 Agent 发送消息，并实时接收 Age
 
 ## Agent Capability Manifest
 
-连接中的 Agent 不需要阅读源码或完整文档来猜 cc-connect-next 的能力。每个新会话会收到有界提示，并在回答具体能力问题或调用 cc-connect-next 操作前查询当前版本、项目和会话的统一只读 Manifest：
+连接中的 Agent 不需要阅读源码或完整文档来猜 codex-on-lark 的能力。每个新会话会收到有界提示，并在回答具体能力问题或调用 codex-on-lark 操作前查询当前版本、项目和会话的统一只读 Manifest：
 
 ```bash
-cc-connect-next capabilities --search "关键词"
+codex-on-lark capabilities --search "关键词"
 ```
 
 Manifest 同时覆盖配置、Agent CLI 工具、聊天命令、自定义命令、Skills，以及活动 Agent/Platform 的运行态接口；每项都说明参数、权限、是否只读、写入/外部副作用、退化行为和可用性原因。查询不会返回当前配置值、凭证、Skill 正文或自定义 Prompt/Exec 正文。
@@ -1379,7 +1379,7 @@ Manifest 同时覆盖配置、Agent CLI 工具、聊天命令、自定义命令�
 JSON 输出适合 Agent 或其他本机客户端消费：
 
 ```bash
-cc-connect-next capabilities --search "原生音频" --format json
+codex-on-lark capabilities --search "原生音频" --format json
 ```
 
 详细契约、安全边界和 API 入口见 [Agent Capability Manifest](agent-capability-manifest.zh-CN.md)。
@@ -1390,7 +1390,7 @@ cc-connect-next capabilities --search "原生音频" --format json
 
 按用户意图组织的能力概览、每个配置项的作用、默认值、允许值、作用域和
 生效方式，见 [配置能力参考](configuration.zh-CN.md)。统一 Manifest 中的 configuration 区段复用同一份契约；只查询配置时也可以直接调用
-`cc-connect-next config capabilities --search "关键词"`。可复制的精选部署示例见
+`codex-on-lark config capabilities --search "关键词"`。可复制的精选部署示例见
 [config.example.toml](../config.example.toml)；穷举配置项以生成契约为准。
 
 ### 项目结构
@@ -1424,12 +1424,12 @@ type = "feishu"  # 或 wps-xiezuo, dingtalk, telegram, slack, discord, wecom, we
 ### Codex 提示需要重新登录
 
 如果 Codex 在退出、切换账号或 refresh token 过期/重复使用后提示 access token
-无法刷新，请先恢复 CLI 登录，再重试消息。用运行 cc-connect-next 的**同一系统用户**执行
+无法刷新，请先恢复 CLI 登录，再重试消息。用运行 codex-on-lark 的**同一系统用户**执行
 `codex login`，并确保使用该项目相同的 `CODEX_HOME` / `codex_home` 配置目录。
 在另一个用户或配置目录下登录，不能修复当前服务的登录状态。参见
 [Codex 认证文档](https://developers.openai.com/codex/auth/)。
 
-cc-connect-next 会显示当前语言的重新登录指引，并在认证阻止恢复旧会话时保留会话绑定。
+codex-on-lark 会显示当前语言的重新登录指引，并在认证阻止恢复旧会话时保留会话绑定。
 恢复登录后重试消息即可，无需 `/new`。程序不会自动登录、切换账号、清除凭证或重放失败请求。
 普通代理 401、API key 错误、临时刷新/网络失败不会一概归为这类登录失效。
 
@@ -1437,10 +1437,10 @@ cc-connect-next 会显示当前语言的重新登录指引，并在认证阻止�
 `/feedback <问题描述>`。省略描述时，反馈会把有效近期错误摘要放在有限诊断上下文之前，
 让生成的 Issue 标题反映实际问题。
 
-### cc-connect-next 是否支持 OpenClaw？(issue #501)
+### codex-on-lark 是否支持 OpenClaw？(issue #501)
 
 支持。OpenClaw 通过 [Agent Client Protocol (ACP)](https://agentclientprotocol.com/get-started/agents) 接入。
-cc-connect-next 内置了 `acp` agent 类型，可以和任何 ACP 兼容的 CLI 通信，
+codex-on-lark 内置了 `acp` agent 类型，可以和任何 ACP 兼容的 CLI 通信，
 包括 OpenClaw 的 `openclaw acp` 子命令。
 
 最小配置示例（完整版见 `config.example.toml` 中 `# --- Example:
@@ -1460,14 +1460,14 @@ args = ["acp"]
 display_name = "OpenClaw ACP"
 ```
 
-**远端 Gateway 必须先完成配对授权。** 如果你把 cc-connect-next 指向
+**远端 Gateway 必须先完成配对授权。** 如果你把 codex-on-lark 指向
 远程 OpenClaw Gateway（`args = ["acp", "--url", "wss://..."]`），
 必须先配对，否则所有回复都会是空消息：
 
 1. 启动 Gateway：`openclaw acp --url wss://your-gateway:18789`
 2. 另开终端执行：`openclaw pair`
 3. 在 OpenClaw UI 里同意配对请求
-4. 完成后 cc-connect-next 才能与已授权的 Gateway 通信
+4. 完成后 codex-on-lark 才能与已授权的 Gateway 通信
 
 OpenClaw 回复空消息几乎都是漏掉了配对步骤（issue #432）。在排查其他
 原因之前，先重跑 `openclaw pair` 并在 UI 中重新授权一次。
@@ -1490,9 +1490,9 @@ chat_id = "your_group_chat_id@chatroom"   # 群聊 ID 以 @chatroom 结尾
 
 **获取群聊 ID 的方法：**
 
-1. 启动 cc-connect-next，并让机器人加入目标群。
+1. 启动 codex-on-lark，并让机器人加入目标群。
 2. 让群里任意已知允许的用户在群里发一条消息。
-3. 查看 cc-connect-next 日志，消息到达时会打印带 `@chatroom` 后缀的
+3. 查看 codex-on-lark 日志，消息到达时会打印带 `@chatroom` 后缀的
    `chat_id`。把那个值原样填到 `chat_id` 即可。
 
 把 `chat_id` 留空（或不写这个键）就表示响应机器人所在的所有聊天。

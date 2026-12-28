@@ -16,7 +16,7 @@ test("npm installs the exact signed release bytes without changing identity", {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "ccn-npm-signed-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const arch = process.arch === "arm64" ? "arm64" : "amd64";
-  const binaryName = `cc-connect-next-${tag}-darwin-${arch}`;
+  const binaryName = `codex-on-lark-${tag}-darwin-${arch}`;
   const dist = path.resolve(process.env.CCN_TEST_MACOS_RELEASE_DIR);
   const packageDir = path.join(root, "package");
   fs.mkdirSync(packageDir);
@@ -38,7 +38,7 @@ test("npm installs the exact signed release bytes without changing identity", {
     };
   `);
   execFileSync(process.execPath, ["--require", preload, path.join(packageDir, "install.js")], { stdio: "pipe" });
-  const installed = path.join(packageDir, "bin", "cc-connect-next");
+  const installed = path.join(packageDir, "bin", "codex-on-lark");
   assert.deepEqual(fs.readFileSync(installed), fs.readFileSync(path.join(dist, binaryName)));
   verifyMacOSBinary(installed);
 });
@@ -124,11 +124,13 @@ test("Developer ID builds preserve identity and reject tampering", {
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const binaries = ["A", "B"].map((version) => {
     const binary = path.join(root, version);
-    execFileSync("cc", ["-x", "c", "-o", binary, "-"], {
+    const plist = path.join(root, "Info.plist");
+    fs.writeFileSync(plist, `<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>${identifier}</string></dict></plist>`);
+    execFileSync("cc", ["-x", "c", "-o", binary, `-Wl,-sectcreate,__TEXT,__info_plist,${plist}`, "-"], {
       input: `#include <stdio.h>\nint main(void) { puts("version ${version}"); return 0; }\n`,
       stdio: ["pipe", "pipe", "pipe"],
     });
-    codesign(["--force", "--sign", process.env.CCN_TEST_MACOS_SIGN_IDENTITY, "--identifier", identifier, "--timestamp", "--options", "runtime", binary]);
+    codesign(["--force", "--sign", process.env.CCN_TEST_MACOS_SIGN_IDENTITY, "--identifier", identifier, "--timestamp", "--options", "runtime", "--entitlements", path.join(__dirname, "lark-entitlements.plist"), binary]);
     return binary;
   });
   const [a, b] = verifyCompatibleMacOSBinaries(...binaries);
@@ -136,7 +138,7 @@ test("Developer ID builds preserve identity and reject tampering", {
   assert.equal(execFileSync(binaries[0], { encoding: "utf8" }).trim(), "version A");
   assert.equal(execFileSync(binaries[1], { encoding: "utf8" }).trim(), "version B");
   // A rename (as used by installers) preserves the signed bytes and identity.
-  const installed = path.join(root, "cc-connect-next");
+  const installed = path.join(root, "codex-on-lark");
   fs.renameSync(binaries[1], installed);
   verifyCompatibleMacOSBinaries(binaries[0], installed);
   const bytes = fs.readFileSync(installed);
@@ -151,9 +153,9 @@ test("Issue166 release gate rejects checksum-valid ad hoc macOS archives", {
   const dist = fs.mkdtempSync(path.join(os.tmpdir(), "ccn-issue166-"));
   t.after(() => fs.rmSync(dist, { recursive: true, force: true }));
   const manifest = [];
-  for (const platform of ["linux", "darwin", "windows"]) {
+  for (const name of ["codex-on-lark", "cc-connect-next"]) for (const platform of ["linux", "darwin", "windows"]) {
     for (const arch of ["amd64", "arm64"]) {
-      const binary = `cc-connect-next-${tag}-${platform}-${arch}${platform === "windows" ? ".exe" : ""}`;
+      const binary = `${name}-${tag}-${platform}-${arch}${platform === "windows" ? ".exe" : ""}`;
       const binaryPath = path.join(dist, binary);
       if (platform === "darwin") {
         fs.copyFileSync("/usr/bin/true", binaryPath);
@@ -180,7 +182,21 @@ test("Issue166 release gate rejects checksum-valid ad hoc macOS archives", {
 test("CI delegates both Darwin targets and keeps manual checks non-publishing", () => {
   const workflow = fs.readFileSync(path.join(__dirname, "../.github/workflows/release.yml"), "utf8");
   assert.doesNotMatch(workflow, /MACOS_CERTIFICATE_|secrets\.APPLE_/);
-  for (const arch of ["amd64", "arm64"]) assert.ok(workflow.includes("profile: " + arch));
+  for (const arch of ["amd64", "arm64"]) assert.ok(workflow.includes("profile: lark-" + arch));
   assert.match(workflow, /publish:\n    if: github.event_name == 'push' && github.ref_type == 'tag'/);
   assert.ok(workflow.indexOf("verifyCompatibleMacOSBinaries") < workflow.indexOf("make release-archives"));
+});
+
+test("legacy npm uses the same installer with an independent command and package identity", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "lark-upgrade-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const dir = path.join(root, "legacy");
+  require("./legacy-npm").prepare(dir);
+  const pkg = require(path.join(dir, "package.json"));
+  assert.equal(pkg.name, "cc-connect-next");
+  assert.deepEqual(pkg.bin, { "cc-connect-next": "run.js" });
+  assert.equal("v" + pkg.version, tag);
+  for (const file of ["install.js", "run.js"]) {
+    assert.deepEqual(fs.readFileSync(path.join(dir, file)), fs.readFileSync(path.join(__dirname, "../npm", file)));
+  }
 });

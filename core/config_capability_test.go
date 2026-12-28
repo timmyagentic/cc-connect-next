@@ -75,7 +75,7 @@ func TestBuildAgentCapabilityBrief_TeachesUnifiedNaturalLanguageLookup(t *testin
 	}
 	brief := BuildAgentCapabilityBrief(catalog, "codex", []string{"feishu"})
 	for _, want := range []string{
-		"[cc-connect-next capability brief]", "v2.0.0", "natural-language", "cc-connect-next capabilities",
+		"[codex-on-lark capability brief]", "v2.0.0", "natural-language", "codex-on-lark capabilities",
 		"Skills", "side effects", "do not invent", "validated example", "model", "allow_from", "/feedback",
 	} {
 		if !strings.Contains(brief, want) {

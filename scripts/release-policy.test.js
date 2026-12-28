@@ -95,13 +95,13 @@ test("idempotent npm reruns remove stale staging tags", () => {
     'staging_tag="release-${safe_version}-${GITHUB_RUN_ID}"'
   );
   const publishedCheck = workflow.indexOf(
-    'if npm view "cc-connect-next@${version}" version'
+    'if npm view "${package}@${version}" version'
   );
   const stagingLookup = workflow.indexOf(
-    "npm view cc-connect-next dist-tags --json"
+    'npm view "${package}" dist-tags --json'
   );
   const stagingRemoval = workflow.indexOf(
-    'npm dist-tag rm cc-connect-next "$staging_tag"'
+    'npm dist-tag rm "${package}" "$staging_tag"'
   );
 
   assert.ok(stagingAssignment >= 0, "workflow must derive a stable per-run staging tag");
@@ -126,6 +126,8 @@ function runNpmPublication({
 
   return spawnSync("bash", ["-c", `
     waited=false
+    # Both fixture packages have the same version and policy script.
+    cd() { [ "$1" = "../npm-legacy" ] && [ "$package" = "cc-connect-next" ]; }
     sleep() { waited=true; }
     node() {
       if [ "$1" = "-p" ]; then
@@ -136,17 +138,17 @@ function runNpmPublication({
     }
     npm() {
       case "$1:$2" in
-        "view:cc-connect-next@$RELEASE_VERSION") [ "$EXISTING" = true ] ;;
-        view:cc-connect-next@beta)
+        "view:$package@$RELEASE_VERSION") [ "$EXISTING" = true ] ;;
+        "view:$package@beta")
           if [ "$waited" = true ]; then echo "$CONVERGED"; else echo "$CHANNEL"; fi ;;
-        view:cc-connect-next@latest) echo 0.3.6 ;;
-        view:cc-connect-next)
+        "view:$package@latest") echo 0.3.6 ;;
+        "view:$package")
           if [ "$STAGING" = true ]; then
             printf '{"release-1-0-13-beta-5-42":"1.0.13-beta.5"}'
           else
             echo '{}'
           fi ;;
-        publish:*) echo "npm $*" ;;
+        publish:*) echo "$package npm $*" ;;
         dist-tag:add|dist-tag:rm) echo "$*" ;;
         *) echo "unexpected npm command: $*" >&2; return 2 ;;
       esac
@@ -172,7 +174,9 @@ function runNpmPublication({
 test("fresh npm publish leaves channel propagation to the public readback", () => {
   const result = runNpmPublication();
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /npm publish --access public --tag beta --provenance/);
+  for (const pkg of ["cc-connect-next", "codex-on-lark"]) {
+    assert.ok(result.stdout.includes(`${pkg} npm publish --access public --tag beta --provenance`));
+  }
   assert.doesNotMatch(result.stdout, /dist-tag add/);
 });
 
@@ -190,13 +194,13 @@ test("npm reruns wait for propagation before attempting channel repair", () => {
 
   const stale = runNpmPublication({ existing: true });
   assert.equal(stale.status, 0, stale.stderr);
-  assert.match(stale.stdout, /dist-tag add cc-connect-next@1\.0\.13-beta\.5 beta/);
+  assert.match(stale.stdout, /dist-tag add codex-on-lark@1\.0\.13-beta\.5 beta/);
 });
 
 test("publishing an older beta uses a staging tag and preserves the newer channel", () => {
   const result = runNpmPublication({ channel: "1.0.13-beta.6", staging: true });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /npm publish --access public --tag release-1-0-13-beta-5-42/);
-  assert.match(result.stdout, /dist-tag rm cc-connect-next release-1-0-13-beta-5-42/);
+  assert.match(result.stdout, /dist-tag rm codex-on-lark release-1-0-13-beta-5-42/);
   assert.doesNotMatch(result.stdout, /dist-tag add/);
 });

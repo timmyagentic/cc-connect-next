@@ -13,7 +13,7 @@ body:
     id: area
     attributes:
       label: Feature Area
-      description: Which part of cc-connect-next does this relate to?
+      description: Which part of codex-on-lark does this relate to?
       options:
         - Core / Engine
         - Agent (Claude Code, Codex, Cursor, Gemini, etc.)
