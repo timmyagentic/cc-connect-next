@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/timmyagentic/codex-on-lark/core"
 	"github.com/stretchr/testify/require"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 const integrationSharedAgentName = "integration-shared-routing-agent"

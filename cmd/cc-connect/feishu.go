@@ -12,7 +12,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"sort"
 	"strings"
 	"time"
 
@@ -732,26 +731,6 @@ func parseAppPair(raw string) (appID, appSecret string, err error) {
 		return "", "", fmt.Errorf("--app format must be app_id:app_secret")
 	}
 	return appID, appSecret, nil
-}
-
-func resolveTargetProject(project string) (string, error) {
-	project = strings.TrimSpace(project)
-	if project != "" {
-		return project, nil
-	}
-	projects, err := config.ListProjects()
-	if err != nil {
-		return "", err
-	}
-	switch len(projects) {
-	case 0:
-		return "", fmt.Errorf("no project found in config")
-	case 1:
-		return projects[0], nil
-	default:
-		sort.Strings(projects)
-		return "", fmt.Errorf("multiple projects found, please specify --project (%s)", strings.Join(projects, ", "))
-	}
 }
 
 func normalizeFeishuPlatformType(raw string) (string, error) {

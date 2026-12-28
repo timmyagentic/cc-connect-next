@@ -93,6 +93,7 @@ scripts/*
 !scripts/release-policy.test.js
 !scripts/web-cron-session-targets.test.js
 !scripts/web-cron-model.test.js
+!scripts/web-project-settings.test.js
 tmp/
 temp/
 *.tmp

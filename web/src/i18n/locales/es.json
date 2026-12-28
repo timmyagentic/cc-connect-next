@@ -44,6 +44,7 @@
     "injectSender": "Inyectar remitente",
     "injectSenderHint": "Anteponer la identidad del remitente a los mensajes enviados al agente",
     "platformAccess": "Control de acceso a plataformas",
+    "platformAccessMultiBotHint": "Varios bots de {{platform}} usan listas allow_from diferentes. Edítalos individualmente en config.toml.",
     "deleteTitle": "Eliminar proyecto",
     "deleteConfirm": "¿Está seguro de que desea eliminar el proyecto \"{{name}}\"? Se eliminará del archivo de configuración.",
     "dangerZone": "Zona de peligro",

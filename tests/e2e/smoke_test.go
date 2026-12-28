@@ -13,13 +13,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 	"github.com/timmyagentic/codex-on-lark/config"
 	"github.com/timmyagentic/codex-on-lark/core"
 	"github.com/timmyagentic/codex-on-lark/tests/mocks"
 	"github.com/timmyagentic/codex-on-lark/tests/mocks/fake"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/mock"
-	"github.com/stretchr/testify/require"
 )
 
 // ---------------------------------------------------------------------------
@@ -38,7 +38,7 @@ data_dir = "~/.codex-on-lark"
 name = "test-project"
 
 [projects.agent]
-type = "claudecode"
+type = "codex"
 
 [[projects.platforms]]
 type = "feishu"
@@ -58,7 +58,7 @@ level = "info"
 	assert.Equal(t, "~/.codex-on-lark", cfg.DataDir)
 	assert.Len(t, cfg.Projects, 1)
 	assert.Equal(t, "test-project", cfg.Projects[0].Name)
-	assert.Equal(t, "claudecode", cfg.Projects[0].Agent.Type)
+	assert.Equal(t, "codex", cfg.Projects[0].Agent.Type)
 
 	t.Log("Config loading: PASS")
 }
@@ -118,13 +118,7 @@ func TestSmoke_AllAgentsInit(t *testing.T) {
 }
 
 func listRegisteredAgents() []string {
-	// This requires access to the internal registry
-	// We'll test via the factory pattern
-	agents := []string{
-		"claudecode", "codex", "cursor", "gemini",
-		"iflow", "opencode", "pi", "qoder",
-	}
-	return agents
+	return []string{"codex"}
 }
 
 // ---------------------------------------------------------------------------
@@ -159,11 +153,7 @@ func TestSmoke_AllPlatformsInit(t *testing.T) {
 }
 
 func listRegisteredPlatforms() []string {
-	platforms := []string{
-		"feishu", "telegram", "discord", "slack",
-		"dingtalk", "wecom", "qq", "qqbot", "line",
-	}
-	return platforms
+	return []string{"feishu", "lark"}
 }
 
 // ---------------------------------------------------------------------------
@@ -374,10 +364,10 @@ func TestSmoke_EventTypes(t *testing.T) {
 		{Type: core.EventResult, Content: "final result", Done: true},
 		{Type: core.EventError, Error: context.DeadlineExceeded, Done: true},
 		{
-			Type:       core.EventPermissionRequest,
-			ToolName:   "Bash",
-			ToolInput:  "rm -rf /",
-			RequestID:  "req-001",
+			Type:      core.EventPermissionRequest,
+			ToolName:  "Bash",
+			ToolInput: "rm -rf /",
+			RequestID: "req-001",
 		},
 	}
 
@@ -395,14 +385,14 @@ func TestSmoke_EventTypes(t *testing.T) {
 func TestSmoke_WorkspaceSwitch(t *testing.T) {
 	// Create simple workspace state maps to verify isolation concept
 	ws1 := map[string]string{
-		"id":       "workspace-1",
-		"session":  "session-A",
-		"agent":    "claudecode",
+		"id":      "workspace-1",
+		"session": "session-A",
+		"agent":   "codex",
 	}
 	ws2 := map[string]string{
-		"id":       "workspace-2",
-		"session":  "session-B",
-		"agent":    "gemini",
+		"id":      "workspace-2",
+		"session": "session-B",
+		"agent":   "codex",
 	}
 
 	assert.Equal(t, "workspace-1", ws1["id"])
@@ -559,4 +549,3 @@ func TestSmoke_WebhookCallback(t *testing.T) {
 
 	t.Log("Webhook callback: PASS")
 }
-

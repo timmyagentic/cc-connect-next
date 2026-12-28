@@ -349,9 +349,6 @@ func main() {
 				os.Exit(code)
 			}
 			return
-		case "weixin":
-			runWeixin(os.Args[2:])
-			return
 		case "doctor":
 			runDoctor(os.Args[2:])
 			return
@@ -364,7 +361,7 @@ func main() {
 			// would silently do the wrong thing. Flags fall through to
 			// flag.Parse below unchanged.
 			if !strings.HasPrefix(os.Args[1], "-") {
-				fmt.Fprintf(os.Stderr, "unknown command %q\n\nSubcommands: config, config-example, capabilities, update, check-update, migrate, provider,\n  send, feedback, cron, timer, at, relay, sessions, agent-sid, daemon, feishu, lark-cli, weixin,\n  doctor, web\nRun 'codex-on-lark --help' for flags.\n", os.Args[1])
+				fmt.Fprintf(os.Stderr, "unknown command %q\n\nSubcommands: config, config-example, capabilities, update, check-update, migrate, provider,\n  send, feedback, cron, timer, at, relay, sessions, agent-sid, daemon, feishu, lark-cli,\n  doctor, permissions, web\nRun 'codex-on-lark --help' for flags.\n", os.Args[1])
 				os.Exit(2)
 			}
 		}
@@ -372,8 +369,6 @@ func main() {
 
 	configFlag := flag.String("config", "", "path to config file (default: ./config.toml or ~/.codex-on-lark/config.toml)")
 	showVersion := flag.Bool("version", false, "print version and exit")
-	observeFlag := flag.Bool("observe", false, "observe native terminal Claude Code sessions and forward to Slack")
-	observeChannel := flag.String("observe-channel", "", "Slack channel ID to forward terminal observations to (requires --observe)")
 	forceFlag := flag.Bool("force", false, "kill any existing instance with the same config before starting")
 	logMaxSizeFlag := flag.String("log-max-size", "", "max bytes for the rotating log file (e.g. 10MB, 512K, 10485760); overrides CC_LOG_MAX_SIZE env var (default: 10MB)")
 	logMaxBackupsFlag := flag.Int("log-max-backups", 0, "number of rotated log files to retain (.log.1 .. .log.N); overrides CC_LOG_MAX_BACKUPS env var (default: 3)")
@@ -652,42 +647,6 @@ func main() {
 				engine.SetSkipGit(*proj.SkipGit)
 			}
 			slog.Info("multi-workspace mode enabled", "project", proj.Name, "base_dir", baseDir)
-		}
-
-		// Wire terminal observation (--observe / [projects.observe])
-		observeEnabled := *observeFlag
-		obsChan := *observeChannel
-		if proj.Observe != nil {
-			if !observeEnabled && proj.Observe.Enabled {
-				observeEnabled = true
-			}
-			if obsChan == "" && proj.Observe.Channel != "" {
-				obsChan = proj.Observe.Channel
-			}
-		}
-		if observeEnabled {
-			if obsChan == "" {
-				slog.Error("observe: channel is required (use --observe-channel or set channel in [projects.observe])")
-				os.Exit(1)
-			}
-			hasSlack := false
-			for _, p := range platforms {
-				if p.Name() == "slack" {
-					hasSlack = true
-					break
-				}
-			}
-			if !hasSlack {
-				slog.Warn("observe requires a Slack platform; ignoring")
-			} else {
-				projectDir := resolveClaudeProjectDir(workDir)
-				if projectDir == "" {
-					slog.Warn("observe: could not find Claude Code project directory", "workDir", workDir)
-				} else {
-					sessionKey := fmt.Sprintf("slack:%s", obsChan)
-					engine.SetObserveConfig(projectDir, sessionKey)
-				}
-			}
 		}
 
 		// Wire global custom commands
@@ -1348,45 +1307,13 @@ func main() {
 			if platType == "" {
 				platType = "feishu"
 			}
-			saved, err := config.ConfigureFeishuProject(config.EnsureProjectWithFeishuOptions{
-				ProjectName:  req.ProjectName,
-				PlatformType: platType,
-				QRSoleUserID: webQRSoleUser(req, platType),
-				WorkDir:      req.WorkDir,
-				AgentType:    req.AgentType,
-			}, config.FeishuCredentialUpdateOptions{
-				ProjectName:     req.ProjectName,
-				PlatformType:    platType,
-				AppID:           req.AppID,
-				AppSecret:       req.AppSecret,
-				OwnerOpenID:     req.OwnerOpenID,
-				FailClosedOwner: true,
-			})
+			saved, err := saveWebFeishuSetup(req, webQRSoleUser(req, platType))
 			if err == nil && saved.Created && req.AgentType == config.StarterAgentType && config.IsFeishuOwner(req.OwnerOpenID) {
 				target := larkCLITarget{ProjectName: saved.ProjectName, PlatformType: platType, PlatformIndex: 1, AppID: req.AppID, AppSecret: req.AppSecret}
 				if toolErr := prepareProjectTools(target, realLarkCLIProcess{}); toolErr != nil {
 					slog.Warn("lark-cli unavailable for new project", "project", saved.ProjectName)
 				}
 			}
-			return err
-		})
-		mgmtSrv.SetSetupWeixinSave(func(req core.WeixinSetupSaveRequest) error {
-			_, err := config.EnsureProjectWithWeixinPlatform(config.EnsureProjectWithWeixinOptions{
-				ProjectName: req.ProjectName,
-				WorkDir:     req.WorkDir,
-				AgentType:   req.AgentType,
-			})
-			if err != nil {
-				return fmt.Errorf("ensure project: %w", err)
-			}
-			_, err = config.SaveWeixinPlatformCredentials(config.WeixinCredentialUpdateOptions{
-				ProjectName:       req.ProjectName,
-				Token:             req.Token,
-				BaseURL:           req.BaseURL,
-				AccountID:         req.IlinkBotID,
-				ScannedUserID:     req.IlinkUserID,
-				SetAllowFromEmpty: true,
-			})
 			return err
 		})
 		mgmtSrv.SetAddPlatformToProject(func(projectName, platType string, opts map[string]any, workDir, agentType string) error {
@@ -1737,23 +1664,6 @@ func applyProjectStateOverride(projectName string, agent core.Agent, configuredW
 	return override
 }
 
-// resolveClaudeProjectDir returns the Claude Code project directory for a given
-// work directory, or "" if it doesn't exist.
-func resolveClaudeProjectDir(workDir string) string {
-	homeDir, err := os.UserHomeDir()
-	if err != nil {
-		return ""
-	}
-	// Claude Code encodes paths by replacing os.PathSeparator with "-"
-	// e.g. /home/leigh/workspace/codex-on-lark -> -home-leigh-workspace-codex-on-lark
-	encoded := strings.ReplaceAll(workDir, string(os.PathSeparator), "-")
-	dir := filepath.Join(homeDir, ".claude", "projects", encoded)
-	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
-		return ""
-	}
-	return dir
-}
-
 // resolveConfigPath determines which config file to use.
 // Priority: explicit flag → ./config.toml → ~/.codex-on-lark/config.toml
 func resolveConfigPath(explicit string) string {
@@ -1798,9 +1708,8 @@ func printUsage() {
 | (_| (_|_____|  (_| (_) | | | | | | |  __/ (__| |_
  \___\__|      \___\___/|_| |_|_| |_|\___|\___|\__|  %s%s
 
-  Bridge your messaging platforms to local AI coding agents.
-  Supports: Claude Code, Codex, Cursor, Gemini CLI, Qoder CLI, OpenCode
-  Platforms: Feishu, Telegram, Slack, DingTalk, Discord, LINE, WeChat Work, Weixin, QQ, QQ Bot
+  Codex on Lark: connect local Codex sessions to Feishu / Lark.
+  Agent: Codex | Platforms: Feishu, Lark
 
   GitHub:  https://github.com/timmyagentic/codex-on-lark
   Docs:    https://github.com/timmyagentic/codex-on-lark/blob/main/INSTALL.md
@@ -1861,11 +1770,6 @@ Commands:
   lark-cli           Install and bind the official lark-cli companion
     setup            Reuse a Feishu/Lark bot as the default bot profile
 
-  weixin             Setup Weixin personal (ilink) via QR or token
-    setup            QR login, or bind when --token is provided
-    new              Force QR login
-    bind             Bind existing ilink bot token
-
   config             Manage configuration
     example          Print a complete annotated config.toml example
     capabilities     Explain this build's configuration capabilities (Markdown/JSON)
@@ -1896,7 +1800,6 @@ Examples:
   codex-on-lark feishu setup             Setup Feishu/Lark bot credentials
   codex-on-lark lark-cli setup           Bind the bot as the default bot profile
   codex-on-lark doctor                   Diagnose the configured setup
-  codex-on-lark weixin setup             Setup Weixin (ilink) with QR or --token
   codex-on-lark update [stable|beta]     Update on an explicit release channel
   codex-on-lark migrate --dry-run        Preview migration from official CC Connect
   codex-on-lark config format            Format the config file

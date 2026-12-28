@@ -72,7 +72,7 @@ func TestRecommendedFeishuProfileTracksTheAgent(t *testing.T) {
 		want  string
 	}{
 		{"codex", `["codex"]`},
-		{"claudecode", `["claudecode"]`},
+		{"claudecode", `["all"]`},
 		{"", `["all"]`},
 		{"gemini", `["all"]`},
 	}
@@ -96,7 +96,7 @@ func recommendedFeishuProfileConfig(t *testing.T, agent string) *Config {
 	t.Helper()
 	agentType := agent
 	if agentType == "" {
-		agentType = "claudecode"
+		agentType = "codex"
 	}
 	var display, references, options strings.Builder
 	for _, setting := range RecommendedFeishuProfile(agent) {

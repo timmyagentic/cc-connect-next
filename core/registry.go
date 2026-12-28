@@ -120,6 +120,16 @@ func ListRegisteredPlatforms() []string {
 	return names
 }
 
+func IsRegisteredAgent(name string) bool {
+	_, ok := agentFactories[name]
+	return ok
+}
+
+func IsRegisteredPlatform(name string) bool {
+	_, ok := platformFactories[name]
+	return ok
+}
+
 func CreateAgent(name string, opts map[string]any) (Agent, error) {
 	if err := ValidateAgentOptions(name, opts); err != nil {
 		return nil, err

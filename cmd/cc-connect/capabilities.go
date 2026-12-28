@@ -144,7 +144,7 @@ Options:
 Examples:
   codex-on-lark capabilities --search "switch model"
   codex-on-lark capabilities --search "已有话题" --lang zh
-  codex-on-lark capabilities --all --search "Slack"
+  codex-on-lark capabilities --all --search "Feishu"
   codex-on-lark capabilities --format json
 `)
 }

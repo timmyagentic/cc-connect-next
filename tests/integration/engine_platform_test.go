@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/timmyagentic/codex-on-lark/core"
-	"github.com/timmyagentic/codex-on-lark/tests/mocks"
-	"github.com/timmyagentic/codex-on-lark/tests/mocks/fake"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"github.com/timmyagentic/codex-on-lark/core"
+	"github.com/timmyagentic/codex-on-lark/tests/mocks"
+	"github.com/timmyagentic/codex-on-lark/tests/mocks/fake"
 )
 
 // ---------------------------------------------------------------------------

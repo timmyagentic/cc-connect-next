@@ -44,6 +44,7 @@
     "injectSender": "注入發送者",
     "injectSenderHint": "在發送給 Agent 的訊息前附加發送者身份資訊",
     "platformAccess": "平台存取控制",
+    "platformAccessMultiBotHint": "多個 {{platform}} 機器人使用了不同的 allow_from 名單，請在 config.toml 中分別編輯。",
     "deleteTitle": "刪除專案",
     "deleteConfirm": "確定要刪除專案「{{name}}」嗎？這將從設定檔中移除該專案。",
     "dangerZone": "危險操作",

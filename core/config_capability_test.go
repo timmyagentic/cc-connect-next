@@ -26,7 +26,7 @@ func TestConfigOptionRegistry_NormalizesAndClones(t *testing.T) {
 
 func TestDescribeAgentAndPlatformOptions_HaveAgentFriendlyMetadata(t *testing.T) {
 	agent := DescribeAgentOptions([]string{"work_dir", "service_tier"})
-	platform := DescribePlatformOptions([]string{"allow_from", "proxy_password"})
+	platform := DescribePlatformOptions([]string{"allow_from", "app_secret"})
 	for _, option := range append(agent, platform...) {
 		if option.Description == "" || option.DescriptionZH == "" {
 			t.Errorf("%s missing bilingual description: %#v", option.Key, option)
@@ -36,7 +36,7 @@ func TestDescribeAgentAndPlatformOptions_HaveAgentFriendlyMetadata(t *testing.T)
 		}
 	}
 	if !platform[1].Sensitive {
-		t.Fatal("proxy_password must be marked sensitive")
+		t.Fatal("app_secret must be marked sensitive")
 	}
 }
 
