@@ -9,7 +9,7 @@
   },
   "migrations": [{"tag": "feedback-reports-v1", "new_sqlite_classes": ["FeedbackReport"]}],
   "vars": {
-    "GITHUB_REPO": "timmyagentic/cc-connect-next",
+    "GITHUB_REPO": "timmyagentic/codex-on-lark",
     "GITHUB_LABEL": "user-feedback",
     "GITHUB_APP_ID": "4781408",
     "GITHUB_APP_INSTALLATION_ID": "157971931"

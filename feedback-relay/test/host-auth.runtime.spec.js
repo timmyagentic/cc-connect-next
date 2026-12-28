@@ -1,4 +1,6 @@
 import {env} from "cloudflare:workers";
+import {runInDurableObject} from "cloudflare:test";
+import {reportHash} from "../src/diagnostic.js";
 import {setupNetwork} from "@msw/cloudflare";
 import {http, HttpResponse} from "msw";
 import {afterAll, afterEach, beforeAll, describe, expect, it} from "vitest";
@@ -51,6 +53,18 @@ describe("GitHub App auth in the Workers runtime", () => {
     expect((await (await worker.fetch(request(value), configured)).json()).deduplicated).toBe(true);
     expect(authentications).toBe(2);
     expect(limits).toBe(2);
+    expect(posts).toBe(1);
+    // Existing confirmations belong to the same Durable Object after rename.
+    const persisted = {...value, report_id: crypto.randomUUID().replaceAll("-", "")};
+    const legacyStub = env.FEEDBACK_REPORTS.getByName(`timmyagentic/cc-connect-next:${persisted.report_id}`);
+    const receipt = {reference_url: "https://github.com/timmyagentic/cc-connect-next/issues/42", deduplicated: false};
+    const hash = await reportHash(persisted);
+    await runInDurableObject(legacyStub, (_instance, state) => state.storage.put("report", {hash, state: "submitted", receipt}));
+    const migrated = await worker.fetch(request(persisted), configured);
+    expect(migrated.status).toBe(200);
+    expect(await migrated.json()).toEqual({...receipt, deduplicated: true});
+    expect(posts).toBe(1);
+    expect((await worker.fetch(request({...persisted, description: "changed after approval"}), configured)).status).toBe(409);
     expect(posts).toBe(1);
   });
 
