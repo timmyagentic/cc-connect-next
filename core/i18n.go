@@ -857,8 +857,10 @@ const (
 	MsgBridgeOnline           MsgKey = "transition_online"
 	MsgBridgeOffline          MsgKey = "transition_offline"
 	MsgBridgeTitle            MsgKey = "transition_title"
-	MsgBridgeIntro            MsgKey = "transition_intro"
-	MsgBridgeCheck            MsgKey = "transition_check"
+	MsgBridgeRelease          MsgKey = "transition_release"
+	MsgBridgeContinuity       MsgKey = "transition_continuity"
+	MsgBridgeSwitch           MsgKey = "transition_switch"
+	MsgBridgeBlocked          MsgKey = "transition_blocked"
 	MsgBridgeKeep             MsgKey = "transition_keep"
 	MsgBridgeResume           MsgKey = "transition_resume"
 	MsgBridgeKept             MsgKey = "transition_kept"
@@ -1102,19 +1104,33 @@ var messages = map[MsgKey]map[Language]string{
 		LangJapanese:           "Codex on Lark への移行準備",
 		LangSpanish:            "Preparar la actualización a Codex on Lark",
 	},
-	MsgBridgeIntro: {
-		LangEnglish:            "The next product line supports Codex and Feishu/Lark only. You can stay on 0.4.1. Check without installing with /upgrade prepare.",
-		LangChinese:            "新版仅支持 Codex 和飞书 / Lark。你可以继续使用 0.4.1。发送 /upgrade prepare 检查兼容性，不会安装新版。",
-		LangTraditionalChinese: "新版僅支援 Codex 和飛書 / Lark。可繼續使用 0.4.1。傳送 /upgrade prepare 檢查相容性，不會安裝新版。",
-		LangJapanese:           "次期版は Codex と Feishu/Lark 専用です。0.4.1 のままでも使えます。/upgrade prepare でインストールせずに確認できます。",
-		LangSpanish:            "La próxima línea solo admite Codex y Feishu/Lark. Puedes seguir con 0.4.1. Usa /upgrade prepare para comprobar sin instalar.",
+	MsgBridgeRelease: {
+		LangEnglish:            "Codex on Lark %s is now available",
+		LangChinese:            "Codex on Lark %s 正式发布",
+		LangTraditionalChinese: "Codex on Lark %s 正式發布",
+		LangJapanese:           "Codex on Lark %s 正式リリース",
+		LangSpanish:            "Codex on Lark %s ya está disponible",
 	},
-	MsgBridgeCheck: {
-		LangEnglish:            "Check compatibility",
-		LangChinese:            "检查兼容性",
-		LangTraditionalChinese: "檢查相容性",
-		LangJapanese:           "互換性を確認",
-		LangSpanish:            "Comprobar compatibilidad",
+	MsgBridgeContinuity: {
+		LangEnglish:            "CC Connect Next has a new name. Your bot connections, settings and conversation history carry over.",
+		LangChinese:            "CC Connect Next 现已更名。升级后，原有机器人绑定、配置和历史会话都会保留。",
+		LangTraditionalChinese: "CC Connect Next 已更名。升級後，原有機器人綁定、設定和對話記錄都會保留。",
+		LangJapanese:           "CC Connect Next の名称が変わりました。ボットの連携、設定、会話履歴は引き継がれます。",
+		LangSpanish:            "CC Connect Next cambia de nombre. Se conservan tus bots, la configuración y el historial de conversaciones.",
+	},
+	MsgBridgeSwitch: {
+		LangEnglish:            "The new version supports only Codex and Feishu/Lark. The updater checks compatibility, makes a backup and restarts the service after active tasks finish.",
+		LangChinese:            "新版仅支持 Codex 和飞书 / Lark。更新前会自动检查兼容性并备份，等当前任务结束后再重启服务。",
+		LangTraditionalChinese: "新版僅支援 Codex 和飛書 / Lark。更新前會自動檢查相容性並備份，等目前任務完成後再重新啟動服務。",
+		LangJapanese:           "新版は Codex と Feishu/Lark 専用です。互換性の確認とバックアップは自動で行われ、実行中のタスクが完了してからサービスを再起動します。",
+		LangSpanish:            "La nueva versión solo admite Codex y Feishu/Lark. Se comprobará la compatibilidad, se creará una copia y se reiniciará el servicio al terminar las tareas.",
+	},
+	MsgBridgeBlocked: {
+		LangEnglish:            "Can’t upgrade yet",
+		LangChinese:            "暂时无法升级",
+		LangTraditionalChinese: "暫時無法升級",
+		LangJapanese:           "現在は更新できません",
+		LangSpanish:            "No se puede actualizar todavía",
 	},
 	MsgBridgeKeep: {
 		LangEnglish:            "Stay on 0.4.1",

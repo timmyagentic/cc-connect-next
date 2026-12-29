@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/timmyagentic/cc-connect-next/internal/updatechannel"
 	"golang.org/x/mod/semver"
 )
 
@@ -58,32 +59,10 @@ func (e *Engine) setTransitionMarker(kind string, on bool) error {
 	return f.Close()
 }
 
-// The notification uses the existing private delivery rules. It never runs
-// diagnostic subprocesses or takes a snapshot in the background.
-func (e *Engine) announceTransition() {
-	if e.transitionCheck == nil || e.dataDir == "" || e.hasTransitionMarker("seen") || e.hasTransitionMarker("keep") {
-		return
-	}
-	targets := e.updateNoticeTargets()
-	if len(targets) == 0 {
-		return
-	}
-	delivered := true
-	for _, t := range targets {
-		if sender, ok := t.platform.(DirectUserCardSender); ok {
-			c := NewCard().Title(e.i18n.T(MsgBridgeTitle), "blue").Markdown(e.i18n.T(MsgBridgeIntro)).
-				Buttons(DefaultBtn(e.i18n.T(MsgBridgeCheck), "cmd:/upgrade prepare"), DefaultBtn(e.i18n.T(MsgBridgeKeep), "cmd:/upgrade keep")).Build()
-			if sender.SendDirectUserCard(e.ctx, t.userID, e.renderCardForPlatform(t.platform, c)) == nil {
-				continue
-			}
-		}
-		if t.sender.SendDirectUser(e.ctx, t.userID, e.i18n.T(MsgBridgeTitle)+"\n"+e.i18n.T(MsgBridgeIntro)) != nil {
-			delivered = false
-		}
-	}
-	if delivered {
-		_ = e.setTransitionMarker("seen", true)
-	}
+// A beta opt-in or a maintenance patch must not announce a stable migration.
+func (e *Engine) isStableTransition(release ReleaseInfo, channel updatechannel.Channel) bool {
+	return e.transitionCheck != nil && channel == updatechannel.Stable && !release.Prerelease &&
+		semver.Prerelease(release.TagName) == "" && IsProductTransition(release.TagName)
 }
 
 func (e *Engine) transitionReport(keys []MsgKey) string {
@@ -102,8 +81,11 @@ func (e *Engine) transitionCard(keys []MsgKey) *Card {
 	if len(keys) == 0 {
 		color = "green"
 	}
-	b := NewCard().Title(e.i18n.T(MsgBridgeTitle), color).Markdown(e.transitionReport(keys)).
-		Markdown(e.i18n.T(MsgBridgeHelp))
+	title := MsgBridgeTitle
+	if len(keys) > 0 {
+		title = MsgBridgeBlocked
+	}
+	b := NewCard().Title(e.i18n.T(title), color).Markdown(e.transitionReport(keys))
 	if e.hasTransitionMarker("keep") {
 		b.Buttons(DefaultBtn(e.i18n.T(MsgBridgeResume), "cmd:/upgrade resume"))
 	} else {

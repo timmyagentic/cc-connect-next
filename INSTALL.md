@@ -10,7 +10,7 @@ Repository: <https://github.com/timmyagentic/codex-on-lark>
 
 ## Preparing an existing installation (0.4.1)
 
-This release keeps the existing adapters, command and signing identity. Run `cc-connect-next transition check` for a local compatibility check, or use `/upgrade prepare` in a private administrator chat. Use `/upgrade keep` to pause this project's migration notices and chat upgrades, and `/upgrade resume` to resume. No dependency is installed by these checks.
+This release keeps the existing adapters, command and signing identity. No preparation prompt is sent after upgrading to 0.4.1. When a stable Codex on Lark release becomes available, the regular stable-channel check sends the administrator a dedicated notice with review and direct-update actions. Compatibility checks run automatically when you request the update. Optional diagnostics are available through `cc-connect-next transition check` locally or `/upgrade prepare` in a private administrator chat. Use `/upgrade keep` to pause this project's migration notices and chat upgrades, and `/upgrade resume` to resume. No dependency is installed by these checks.
 
 For the Codex and Feishu/Lark product line, all configured projects must be compatible. Use `/upgrade stable` when ready. For CLI updates, let tasks finish and stop the service first. A private recovery copy is made before switching. You can also run `cc-connect-next transition backup` manually. On macOS and Linux, `cc-connect-next transition alias` optionally links the new command to the existing install without replacing another program.
 

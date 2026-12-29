@@ -9,7 +9,7 @@
 
 ## v0.4.1 (unreleased)
 
-- Keep existing adapters and service identity while preparing for Codex on Lark. Check all projects before switching, save a private recovery copy and let administrators pause migration notices.
+- Improve update safety with compatibility checks and local recovery copies. Existing adapters and service identity are unchanged.
 - See [release notes](changelogs/v0.4.1.md).
 
 ## v0.4.0 (2026-12-28)

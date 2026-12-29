@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/timmyagentic/cc-connect-next/internal/updatechannel"
+	"golang.org/x/mod/semver"
 )
 
 // Update notice: a daemon-side reminder that a newer release exists on the
@@ -132,20 +133,13 @@ func (n *UpdateNotifier) CheckOnce() {
 		return
 	}
 	if release == nil || release.TagName == "" {
-		n.mu.Lock()
-		engines := make([]*Engine, 0, len(n.engines))
-		for _, e := range n.engines {
-			engines = append(engines, e)
-		}
-		n.mu.Unlock()
-		for _, e := range engines {
-			e.announceTransition()
-		}
 		return
 	}
-
 	if release.Channel == "" {
 		release.Channel = string(n.channel)
+	}
+	if release.Channel != string(n.channel) || (n.channel == updatechannel.Stable && (release.Prerelease || semver.Prerelease(release.TagName) != "")) {
+		return
 	}
 	slog.Info("update notice: newer release available",
 		"current", cur,
@@ -168,9 +162,6 @@ func (n *UpdateNotifier) CheckOnce() {
 		}
 		if !e.NotifyUpdateAvailable(release) {
 			continue
-		}
-		if e.transitionCheck != nil && IsProductTransition(release.TagName) {
-			_ = e.setTransitionMarker("seen", true)
 		}
 		n.mu.Lock()
 		n.notified[name] = updateNoticeVersionKey(n.channel, release.TagName)
@@ -325,6 +316,9 @@ func (e *Engine) NotifyUpdateAvailable(release *ReleaseInfo) bool {
 	}
 	channel := updatechannel.Channel(release.Channel).Effective()
 	text := e.i18n.Tf(MsgUpdateNoticeAvailable, release.TagName, channel, CurrentVersion)
+	if e.isStableTransition(*release, channel) {
+		text = strings.Join([]string{e.i18n.Tf(MsgBridgeRelease, release.TagName), e.i18n.T(MsgBridgeContinuity), e.i18n.T(MsgBridgeSwitch), e.i18n.T(MsgUpdateHintReplyUpdate)}, "\n")
+	}
 	delivered := 0
 	for _, target := range targets {
 		shortcut, err := e.sendUpdateNoticeTarget(target, *release, channel, text)
@@ -354,8 +348,11 @@ func (e *Engine) updateNoticeCard(release ReleaseInfo, channel updatechannel.Cha
 		DefaultBtn(e.i18n.T(MsgUpdateBtnNow), command),
 		PrimaryBtn(e.i18n.T(MsgUpdateBtnDirect), command+" direct "+id),
 	}
-	if e.transitionCheck != nil && IsProductTransition(release.TagName) {
-		buttons = append([]CardButton{DefaultBtn(e.i18n.T(MsgBridgeCheck), "cmd:/upgrade prepare")}, buttons...)
+	if e.isStableTransition(release, channel) {
+		return NewCard().Title(e.i18n.Tf(MsgBridgeRelease, release.TagName), "blue").
+			Markdown(e.i18n.T(MsgBridgeContinuity)).
+			Markdown(e.i18n.T(MsgBridgeSwitch)).
+			Buttons(buttons...).Build()
 	}
 	details := releaseNotesLink(release, e.i18n.T(MsgUpdateDetails))
 	if details == "" {
