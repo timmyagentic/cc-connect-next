@@ -38,6 +38,41 @@ const (
 	FeishuSetupModeAdd    = "add"
 )
 
+// FeishuSetupSaveResult describes the persisted Feishu/Lark onboarding target
+// so the Web UI can distinguish config persistence from live runtime readiness
+// and verify the exact project, domain, and bot binding after restart.
+type FeishuSetupSaveResult struct {
+	ProjectName        string `json:"project"`
+	PlatformType       string `json:"platform_type"`
+	BindingFingerprint string `json:"binding_fingerprint"`
+	BotName            string `json:"bot_name,omitempty"`
+	BotOpenURL         string `json:"bot_open_url,omitempty"`
+	WorkDir            string `json:"work_dir,omitempty"`
+	AgentType          string `json:"agent_type,omitempty"`
+	AgentMode          string `json:"agent_mode,omitempty"`
+	AllowFromScope     string `json:"allow_from_scope,omitempty"`
+	AllowFromClosed    bool   `json:"allow_from_closed"`
+	OwnerVerified      bool   `json:"owner_verified"`
+	Created            bool   `json:"created"`
+	ConfigSaved        bool   `json:"config_saved"`
+	RestartRequired    bool   `json:"restart_required"`
+	Message            string `json:"message"`
+}
+
+func (m *ManagementServer) feishuAccountsURL() string {
+	if strings.TrimSpace(m.setupFeishuAccountsBaseURL) != "" {
+		return strings.TrimSpace(m.setupFeishuAccountsBaseURL)
+	}
+	return feishuAccountsBaseURL
+}
+
+func (m *ManagementServer) larkAccountsURL() string {
+	if strings.TrimSpace(m.setupLarkAccountsBaseURL) != "" {
+		return strings.TrimSpace(m.setupLarkAccountsBaseURL)
+	}
+	return larkAccountsBaseURL
+}
+
 // NormalizeFeishuSetupMode returns the effective save mode, defaulting to the
 // non-destructive create mode, or an error for unknown values.
 func NormalizeFeishuSetupMode(raw string) (string, error) {
@@ -60,30 +95,31 @@ func (m *ManagementServer) handleSetupFeishuBegin(w http.ResponseWriter, r *http
 	}
 
 	client := &http.Client{Timeout: 15 * time.Second}
+	feishuBase := m.feishuAccountsURL()
 
-	initResp, err := feishuRegistrationCall(client, feishuAccountsBaseURL, "init", nil)
+	initResp, err := feishuRegistrationCall(client, feishuBase, "init", nil)
 	if err != nil {
-		mgmtError(w, http.StatusBadGateway, "feishu init: "+err.Error())
+		mgmtError(w, http.StatusBadGateway, "feishu init: "+redactHealthReason(err.Error()))
 		return
 	}
 	if errMsg, _ := initResp["error"].(string); errMsg != "" {
 		desc, _ := initResp["error_description"].(string)
-		mgmtError(w, http.StatusBadGateway, fmt.Sprintf("feishu init: %s: %s", errMsg, desc))
+		mgmtError(w, http.StatusBadGateway, "feishu init: "+redactHealthReason(fmt.Sprintf("%s: %s", errMsg, desc)))
 		return
 	}
 
-	beginResp, err := feishuRegistrationCall(client, feishuAccountsBaseURL, "begin", map[string]string{
+	beginResp, err := feishuRegistrationCall(client, feishuBase, "begin", map[string]string{
 		"archetype":         "PersonalAgent",
 		"auth_method":       "client_secret",
 		"request_user_info": "open_id",
 	})
 	if err != nil {
-		mgmtError(w, http.StatusBadGateway, "feishu begin: "+err.Error())
+		mgmtError(w, http.StatusBadGateway, "feishu begin: "+redactHealthReason(err.Error()))
 		return
 	}
 	if errMsg, _ := beginResp["error"].(string); errMsg != "" {
 		desc, _ := beginResp["error_description"].(string)
-		mgmtError(w, http.StatusBadGateway, fmt.Sprintf("feishu begin: %s: %s", errMsg, desc))
+		mgmtError(w, http.StatusBadGateway, "feishu begin: "+redactHealthReason(fmt.Sprintf("%s: %s", errMsg, desc)))
 		return
 	}
 
@@ -123,9 +159,15 @@ func (m *ManagementServer) handleSetupFeishuPoll(w http.ResponseWriter, r *http.
 		return
 	}
 
-	baseURL := feishuAccountsBaseURL
-	if req.BaseURL != "" {
-		baseURL = req.BaseURL
+	feishuBase := m.feishuAccountsURL()
+	larkBase := m.larkAccountsURL()
+	baseURL := feishuBase
+	if raw := strings.TrimSpace(req.BaseURL); raw != "" {
+		if raw != feishuBase && raw != larkBase {
+			mgmtError(w, http.StatusBadRequest, "invalid base_url")
+			return
+		}
+		baseURL = raw
 	}
 
 	client := &http.Client{Timeout: 15 * time.Second}
@@ -136,28 +178,32 @@ func (m *ManagementServer) handleSetupFeishuPoll(w http.ResponseWriter, r *http.
 			"device_code": req.DeviceCode,
 		})
 		if err != nil {
-			mgmtError(w, http.StatusBadGateway, "feishu poll: "+err.Error())
+			mgmtError(w, http.StatusBadGateway, "feishu poll: "+redactHealthReason(err.Error()))
 			return
 		}
 
 		if userInfo, ok := pollResp["user_info"].(map[string]any); ok {
 			if brand, _ := userInfo["tenant_brand"].(string); strings.EqualFold(brand, "lark") {
-				if baseURL != larkAccountsBaseURL {
-					baseURL = larkAccountsBaseURL
+				if baseURL != larkBase {
+					baseURL = larkBase
 					continue
 				}
 			}
 		}
 
+		platform := "feishu"
+		if baseURL == larkBase {
+			platform = "lark"
+		}
 		result := map[string]any{
 			"status":   "pending",
 			"base_url": baseURL,
+			"platform": platform,
 		}
 
 		clientID, _ := pollResp["client_id"].(string)
 		clientSecret, _ := pollResp["client_secret"].(string)
 		if clientID != "" && clientSecret != "" {
-			platform := "feishu"
 			if userInfo, ok := pollResp["user_info"].(map[string]any); ok {
 				if brand, _ := userInfo["tenant_brand"].(string); strings.EqualFold(brand, "lark") {
 					platform = "lark"
@@ -212,10 +258,12 @@ func (m *ManagementServer) handleSetupFeishuSave(w http.ResponseWriter, r *http.
 		mgmtError(w, http.StatusBadRequest, "project, app_id, app_secret required")
 		return
 	}
-	if pt := strings.TrimSpace(req.PlatformType); pt != "" && pt != "feishu" && pt != "lark" {
-		mgmtError(w, http.StatusBadRequest, fmt.Sprintf("unsupported platform %q", pt))
+	platType := strings.ToLower(strings.TrimSpace(req.PlatformType))
+	if platType != "" && platType != "feishu" && platType != "lark" {
+		mgmtError(w, http.StatusBadRequest, fmt.Sprintf("unsupported platform %q", platType))
 		return
 	}
+	req.PlatformType = platType
 	if at := strings.TrimSpace(req.AgentType); at != "" && !IsRegisteredAgent(at) {
 		mgmtError(w, http.StatusBadRequest, fmt.Sprintf("unsupported agent %q", at))
 		return
@@ -226,17 +274,60 @@ func (m *ManagementServer) handleSetupFeishuSave(w http.ResponseWriter, r *http.
 		return
 	}
 	req.Mode = mode
+	if m.setupFeishuSaveDetailed != nil {
+		res, err := m.setupFeishuSaveDetailed(req)
+		if err != nil {
+			mgmtError(w, http.StatusInternalServerError, "save: "+redactHealthReason(RedactToken(err.Error(), req.AppSecret)))
+			return
+		}
+		if res == nil {
+			res = &FeishuSetupSaveResult{}
+		}
+		if res.ProjectName == "" {
+			res.ProjectName = req.ProjectName
+		}
+		if res.PlatformType == "" {
+			if platType != "" {
+				res.PlatformType = platType
+			} else {
+				res.PlatformType = "feishu"
+			}
+		}
+		if res.BindingFingerprint == "" {
+			res.BindingFingerprint = BindingFingerprint(req.AppID)
+		}
+		if res.AllowFromClosed {
+			res.BotOpenURL = ""
+		}
+		res.ConfigSaved = true
+		res.RestartRequired = true
+		if res.Message == "" {
+			res.Message = fmt.Sprintf("feishu platform configuration saved for project %q; restart required to connect", res.ProjectName)
+		}
+		mgmtJSON(w, http.StatusOK, res)
+		return
+	}
 	if m.setupFeishuSave == nil {
 		mgmtError(w, http.StatusServiceUnavailable, "feishu setup save not configured")
 		return
 	}
 	if err := m.setupFeishuSave(req); err != nil {
-		mgmtError(w, http.StatusInternalServerError, "save: "+err.Error())
+		mgmtError(w, http.StatusInternalServerError, "save: "+redactHealthReason(RedactToken(err.Error(), req.AppSecret)))
 		return
 	}
-	mgmtJSON(w, http.StatusOK, map[string]any{
-		"message":          fmt.Sprintf("feishu platform configured for project %q", req.ProjectName),
-		"restart_required": true,
+	effectivePlat := platType
+	if effectivePlat == "" {
+		effectivePlat = "feishu"
+	}
+	mgmtJSON(w, http.StatusOK, FeishuSetupSaveResult{
+		ProjectName:        req.ProjectName,
+		PlatformType:       effectivePlat,
+		BindingFingerprint: BindingFingerprint(req.AppID),
+		WorkDir:            req.WorkDir,
+		AgentType:          req.AgentType,
+		ConfigSaved:        true,
+		RestartRequired:    true,
+		Message:            fmt.Sprintf("feishu platform configured for project %q", req.ProjectName),
 	})
 }
 

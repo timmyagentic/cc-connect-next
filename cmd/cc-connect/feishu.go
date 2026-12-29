@@ -207,15 +207,20 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 	// A completed setup is read-only, including after a lost terminal receipt.
 	if plainRetry && target.serviceReady(configPath) {
 		// The status probe can race a rebind. Never report the old snapshot.
-		if _, err := target.loadBinding(configPath); err != nil {
+		if err := target.verifyConfiguredBinding(configPath); err != nil {
 			return fmt.Errorf("%s (%w)", i18n.Tf(core.MsgSetupServiceFailed, configPath), err)
 		}
 		return target.chatReady(out, configPath, "")
 	}
 	resume := plainRetry && sameDir && target.hasPendingStart(configPath)
 	if firstQR || resume {
+		if firstQR {
+			_, _ = fmt.Fprintln(out, setupStepCodexCheck(target.lang, target.project, target.workDir))
+		} else {
+			_, _ = fmt.Fprintln(out, setupStepResuming(target.lang, target.project, target.platform))
+		}
 		if err := deps.checkCodex(target.workDir, target.privacy); err != nil {
-			return fmt.Errorf("%s (%w)", i18n.T(core.MsgSetupCheckCodex), err)
+			return fmt.Errorf("%s %s (%w)", i18n.T(core.MsgSetupCheckCodex), setupCodexNextStep(target.lang), err)
 		}
 		if resume {
 			if target.allowFrom == config.PlaceholderFeishuAllowFrom {
@@ -223,6 +228,7 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 			}
 			return target.startAndReport(deps, out, configPath, "")
 		}
+		_, _ = fmt.Fprintln(out, setupStepScanIntro(target.lang, target.project, target.workDir))
 		_, _ = fmt.Fprintln(out, i18n.Tf(core.MsgSetupScanProject, target.workDir))
 	}
 
@@ -358,6 +364,7 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 			return errors.New(i18n.Tf(core.MsgSetupMissingOwner, configPath))
 		}
 		target.markPendingStart(configPath)
+		_, _ = fmt.Fprintln(out, setupStepSavedConfig(target.lang, target.project, target.platform, configPath))
 	} else {
 		if target.configured {
 			target.clearPendingStart(configPath)
@@ -366,7 +373,7 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 			return fmt.Errorf("bot saved, but writing the Feishu setup receipt failed: %w", err)
 		}
 		if target.newProject && target.agent == config.StarterAgentType {
-			summary := "Codex: Full Access (yolo)\n"
+			summary := "Codex: Full Access (yolo) — runs without per-step confirmation or sandbox limits; may read/edit files beyond the project directory, run commands, and access the network within OS/privacy rules (change later via /mode or config.toml).\n"
 			if !*noRecommended {
 				summary += "Feishu: @mentions only in groups, with recent group or topic context.\n"
 			}

@@ -158,19 +158,7 @@ func NewAPIServer(dataDir string) (*APIServer, error) {
 	return s, nil
 }
 
-func (s *APIServer) handleHealth(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		http.Error(w, "GET only", http.StatusMethodNotAllowed)
-		return
-	}
-
-	s.mu.RLock()
-	engines := make(map[string]*Engine, len(s.engines))
-	for name, engine := range s.engines {
-		engines[name] = engine
-	}
-	s.mu.RUnlock()
-
+func snapshotRuntimeHealth(engines map[string]*Engine, sanitizeReason func(string) string) RuntimeHealth {
 	names := make([]string, 0, len(engines))
 	for name := range engines {
 		names = append(names, name)
@@ -195,6 +183,9 @@ func (s *APIServer) handleHealth(w http.ResponseWriter, r *http.Request) {
 			default:
 				platform.Reason = "waiting for platform connection"
 			}
+			if sanitizeReason != nil && platform.Reason != "" {
+				platform.Reason = sanitizeReason(platform.Reason)
+			}
 			project.Platforms = append(project.Platforms, platform)
 		}
 		if !project.Ready {
@@ -202,6 +193,23 @@ func (s *APIServer) handleHealth(w http.ResponseWriter, r *http.Request) {
 		}
 		health.Projects = append(health.Projects, project)
 	}
+	return health
+}
+
+func (s *APIServer) handleHealth(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "GET only", http.StatusMethodNotAllowed)
+		return
+	}
+
+	s.mu.RLock()
+	engines := make(map[string]*Engine, len(s.engines))
+	for name, engine := range s.engines {
+		engines[name] = engine
+	}
+	s.mu.RUnlock()
+
+	health := snapshotRuntimeHealth(engines, nil)
 
 	statusCode := http.StatusOK
 	if !health.Ready {
