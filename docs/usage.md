@@ -560,7 +560,7 @@ Differences:
 - `new`: forces QR onboarding and rejects `--app`. **On an already configured project, replaces credentials on the targeted platform slot (`--platform-index`, default `1`).**
 - `bind`: forces credential binding or **replacement**; requires credentials.
 
-> **Adding a second bot vs rebinding**: to attach another Feishu/Lark bot to an existing project without touching existing bots or differing `allow_from` lists, use the Web dashboard `add` flow or append another `[[projects.platforms]]` block in `config.toml`. CLI `feishu bind` / `feishu new` replaces credentials on the targeted slot instead.
+> **Adding a second bot vs rebinding**: starting with `v0.5.0-beta.1`, use Web **Project Detail → Add platform** to append another Feishu/Lark bot safely without touching existing bots or differing `allow_from` lists. On the v0.4 stable line, back up `config.toml` first and append a separate `[[projects.platforms]]` block manually instead of using Web QR (older Web QR can overwrite the existing binding). CLI `feishu bind` / `feishu new` replaces credentials on the targeted slot instead. See [INSTALL.md](../INSTALL.md#4-configure-feishu).
 
 Behavior:
 - If `--project` does not exist, it is created automatically. If the project exists without a `feishu`/`lark` platform, one is added.
@@ -988,7 +988,7 @@ type = "codex"
 
 A full-featured management UI embedded in the binary — project CRUD, Feishu/Lark QR setup, session management, cron job editor, global settings, chat interface, and i18n support.
 
-> **Multi-bot safeguards**: Web QR setup separates `create` (new project; refuses to overwrite an existing project name) from `add` (appends another Feishu/Lark bot to an existing project without touching existing bots, `work_dir`, or differing `allow_from` lists). Project settings display differing multi-bot `allow_from` values read-only to prevent accidental overwrites, and `PATCH /api/v1/projects/{name}` validates and persists before mutating runtime state.
+> **Multi-bot safeguards (starting with `v0.5.0-beta.1`)**: starting with `v0.5.0-beta.1`, creating a project refuses to overwrite an existing project name, **Project Detail → Add platform** appends another Feishu/Lark bot without touching existing bots, `work_dir`, or differing `allow_from` lists, project settings display differing multi-bot `allow_from` values read-only to prevent accidental overwrites, and `PATCH /api/v1/projects/{name}` validates and persists before mutating runtime state. On the v0.4 stable line, back up `config.toml` and add a separate `[[projects.platforms]]` block manually instead of using Web QR to add a second bot.
 
 ### Quick Setup (Chat Command)
 
@@ -1264,8 +1264,9 @@ Saving `config.toml` or completing `feishu setup` does not by itself verify that
 
 ### Adding a second Feishu/Lark bot: Web UI vs CLI?
 
-- **Append a second bot**: use the Web dashboard `add` flow (or append another `[[projects.platforms]]` block in `config.toml`). Existing bots, `work_dir`, and differing `allow_from` lists stay intact.
-- **Replace an existing bot's credentials**: use CLI `cc-connect-next feishu bind --project <name> --app cli_xxx:sec_xxx` (or `feishu new`), adding `--platform-index <N>` when a project has multiple bots.
+- **Append a second bot on `v0.5.0-beta.1`+**: use Web **Project Detail → Add platform** (or append a separate `[[projects.platforms]]` block in `config.toml`). Existing bots, `work_dir`, and differing `allow_from` lists stay intact.
+- **Append a second bot on the v0.4 stable line**: back up `config.toml` first and manually append a separate `[[projects.platforms]]` block, then restart; do not use Web QR on v0.4, as it can overwrite the existing binding.
+- **Replace an existing bot's credentials**: use CLI `cc-connect-next feishu bind --project <name> --app cli_xxx:sec_xxx` (or `feishu new`), adding `--platform-index <N>` when a project has multiple bots. See [INSTALL.md](../INSTALL.md#4-configure-feishu).
 
 ### Choosing between `app_server` and `exec` backends
 

@@ -69,7 +69,7 @@ cc-connect-next feishu setup
 
 - **配置完成不等于已接通**：保存配置后请用 `cc-connect-next daemon status` 与 `cc-connect-next doctor` 核对状态，并以飞书里收到真实任务答复作为最终验证。
 - **中断恢复**：扫码保存后若首次启动中断，回到原项目目录重跑 `cc-connect-next feishu setup` 即可继续，无需重新扫码。
-- **新增机器人 vs 换绑**：给已有项目追加第二个飞书 / Lark 机器人请使用 Web 管理台的「追加（`add`）」流程（不改动原有机器人及差异化 `allow_from`）；CLI 的 `feishu bind` / `feishu new` 会替换所选平台槽位的凭证。
+- **新增机器人 vs 换绑**：在具有安全追加能力的版本（`v0.5.0-beta.1` 起）可通过 Web 管理台「**项目详情 → 添加平台**」为已有项目追加第二个飞书 / Lark 机器人；使用 v0.4 稳定版时请先备份 `config.toml` 并手工新增一块独立的 `[[projects.platforms]]`（避免旧版扫码覆盖已有绑定）；CLI `feishu bind` / `feishu new` 会替换目标槽位凭证。[多机器人版本边界](INSTALL.md#4-configure-feishu)
 
 [首次安装说明](docs/getting-started.zh-CN.md) · [完整安装与运维手册](INSTALL.md) · [飞书 / Lark 接入指南](docs/feishu.md)
 

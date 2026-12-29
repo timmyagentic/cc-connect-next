@@ -69,7 +69,7 @@ If an older version skips automatic startup and no service conflicts, start the 
 
 - **Saved config is not proof of delivery**: verify readiness with `cc-connect-next daemon status` and `cc-connect-next doctor`, and confirm you receive an actual reply to your task in Feishu/Lark.
 - **Recovering an interrupted first start**: rerun `cc-connect-next feishu setup` in the same project directory; it resumes without scanning again.
-- **Adding a second bot vs rebinding**: use the Web UI `add` flow to append another Feishu/Lark bot to an existing project without overwriting existing bots or differing `allow_from` rules; CLI `feishu bind` / `feishu new` replaces credentials on the targeted platform slot.
+- **Adding a second bot vs rebinding**: on versions with safe Web append (`v0.5.0-beta.1`+), use Web **Project Detail → Add platform** to attach a second Feishu/Lark bot; on the v0.4 stable line, back up `config.toml` first and add a separate `[[projects.platforms]]` block manually instead of using Web QR (older Web QR can overwrite the existing binding). CLI `feishu bind` / `feishu new` replaces credentials on the targeted slot. [Multi-bot version boundary](INSTALL.md#4-configure-feishu)
 
 [First installation guide](docs/getting-started.md) · [Installation runbook](INSTALL.md) · [Feishu / Lark setup guide](docs/feishu.md)
 

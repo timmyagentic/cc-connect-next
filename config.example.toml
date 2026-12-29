@@ -85,7 +85,7 @@ busy_message_mode = "steer" # "steer" (default, merges into active app_server tu
 # Voice input (STT, requires ffmpeg on PATH) and voice reply (TTS) / 语音转文字与语音回复
 # [speech]
 # enabled = true
-# provider = "openai"          # "openai" | "groq"
+# provider = "openai"          # STT provider (not Agent): "openai" | "groq" | "qwen" | "gemini"
 # language = ""                # "zh" | "en" | "" (auto-detect)
 #
 # [speech.openai]
@@ -113,7 +113,7 @@ busy_message_mode = "steer" # "steer" (default, merges into active app_server tu
 
 # [cron]
 # silent = false               # Suppress scheduled job notifications when true
-# session_mode = "reuse"       # "reuse" (default) | "new-per-run"
+# session_mode = "reuse"       # "reuse" (default) | "new_per_run"
 
 # =============================================================================
 # Minimal Runnable Project (Codex + Feishu) / 最小可用项目（Codex + 飞书）
@@ -238,8 +238,11 @@ group_context = true                    # Fresh-install recommended for Codex: r
 # image_batch_window_ms = 500           # Coalesce window for consecutive mobile images (default: 500)
 
 # Optional: attach a second bot (international Lark) to the same project above.
-# Note: Web dashboard "add" appends a platform safely; CLI `feishu bind`/`new` replaces the targeted slot.
-# 可选：为同一项目追加第二个机器人（国际版 Lark）；Web「追加」安全新增，CLI bind/new 会替换指定槽位。
+# Note: Web "Project Detail → Add platform" appends safely starting with v0.5.0-beta.1
+# (on v0.4 stable, back up config.toml and append [[projects.platforms]] manually;
+# CLI `feishu bind`/`new` replaces the targeted slot). See INSTALL.md#4-configure-feishu.
+# 可选：为同一项目追加第二个机器人（国际版 Lark）；v0.5.0-beta.1 起可用 Web「项目详情 → 添加平台」
+# 安全追加（v0.4 稳定版请先备份后手工新增 [[projects.platforms]]；CLI bind/new 会替换指定槽位）。
 # [[projects.platforms]]
 # type = "lark"
 #
@@ -248,9 +251,9 @@ group_context = true                    # Fresh-install recommended for Codex: r
 # app_secret = "your-lark-app-secret"
 # allow_from = "ou_your_lark_open_id"
 # domain = "https://open.larksuite.com" # Optional override
-# encrypt_key = ""                      # Leave empty for WebSocket (recommended); set to enable webhook mode
-# port = "8080"                         # Webhook mode only
-# callback_path = "/feishu/webhook"     # Webhook mode only
+# encrypt_key = ""                      # Both feishu/lark: empty/unset = WebSocket long connection (recommended); non-empty = Webhook mode
+# port = "8080"                         # Webhook mode only (when encrypt_key is non-empty)
+# callback_path = "/feishu/webhook"     # Webhook mode only (when encrypt_key is non-empty)
 
 # =============================================================================
 # Optional: Second Project, Multi-Workspace & Legacy `exec` Backend

@@ -252,8 +252,18 @@ func TestUserDocsAndMetadataStayAlignedWithCodexFeishuScope(t *testing.T) {
 	if err := json.Unmarshal(pkgRaw, &pkg); err != nil {
 		t.Fatal(err)
 	}
-	if pkg.Name != "cc-connect-next" || pkg.Bin["cc-connect-next"] != "run.js" {
-		t.Errorf("npm/package.json identity changed: name=%q bin=%v", pkg.Name, pkg.Bin)
+	if pkg.Name == "" || pkg.Bin[pkg.Name] != "run.js" {
+		t.Errorf("npm/package.json must declare a package name with matching run.js bin: name=%q bin=%v", pkg.Name, pkg.Bin)
+	}
+	for _, docRel := range []string{"README.md", "README.en.md", "INSTALL.md"} {
+		docRaw, readErr := os.ReadFile(filepath.Join(root, docRel))
+		if readErr != nil {
+			t.Fatal(readErr)
+		}
+		docText := string(docRaw)
+		if !strings.Contains(docText, "npm install -g "+pkg.Name) || !strings.Contains(docText, pkg.Name+" feishu setup") {
+			t.Errorf("%s install/setup commands do not match npm/package.json package/bin %q", docRel, pkg.Name)
+		}
 	}
 	for _, want := range []string{"codex", "feishu", "lark"} {
 		if !slices.Contains(pkg.Keywords, want) {

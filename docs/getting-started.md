@@ -45,7 +45,7 @@ If the saved project points to a different directory, setup pauses. Return to th
 
 - **Interrupted first start**: if startup is interrupted after saving the bot, rerun `cc-connect-next feishu setup` in the same project directory to resume verification without scanning again. Existing services (including stopped ones) stay untouched.
 - **Older builds (such as `v0.3.8`)**: older versions only print startup instructions. After verifying scanner binding and ruling out conflicting services, run `cc-connect-next daemon install --config <saved-config-path> --no-capture-secrets` and check `cc-connect-next daemon status`. Keep the saved configuration and inspect logs instead of rescanning or force-reinstalling.
-- **Adding a second bot vs rebinding**: to append a second Feishu/Lark bot to an existing project, use the Web UI `add` flow (or add another `[[projects.platforms]]` block in `config.toml`), which leaves existing bots and differing `allow_from` lists intact. CLI `feishu bind` / `feishu new` replaces credentials on the targeted platform slot instead.
+- **Adding a second bot vs rebinding**: on versions with safe Web append (`v0.5.0-beta.1`+), use Web **Project Detail → Add platform** to append a second Feishu/Lark bot; on the v0.4 stable line, back up `config.toml` first and add a separate `[[projects.platforms]]` block manually instead of using Web QR (older Web QR can overwrite an existing binding). CLI `feishu bind` / `feishu new` replaces credentials on the targeted platform slot. See [INSTALL.md](../INSTALL.md#4-configure-feishu).
 
 ## 4. Permissions and group scope
 

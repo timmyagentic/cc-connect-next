@@ -238,8 +238,9 @@ cc-connect-next feishu setup --project my-project --app cli_xxx:sec_xxx
 ```
 
 **Adding a second bot vs rebinding an existing bot:**
-- **Web dashboard QR setup** separates `create` (new project; refuses to overwrite an existing project name) from `add` (appends an additional Feishu/Lark bot to an existing project without changing existing bots, `work_dir`, or differing `allow_from` lists; project detail settings keep differing multi-bot `allow_from` lists read-only to prevent accidental overwrites).
-- **CLI `feishu bind` / `feishu new`** on an already configured project replaces credentials on the targeted platform slot (`--platform-index`, default `1`). Use Web `add` or add a new `[[projects.platforms]]` block in `config.toml` when you want to append a second bot rather than rebind the first one.
+- **Web dashboard (`Project Detail → Add platform` / 「项目详情 → 添加平台」)**: safe non-overwriting append and duplicate-project / multi-bot `allow_from` safeguards apply **starting with `v0.5.0-beta.1`** (builds with `create`/`add` separation). On those versions, creating a project refuses to overwrite an existing project name, **Project Detail → Add platform** appends an additional Feishu/Lark bot without modifying existing bots, `work_dir`, or differing `allow_from` lists, and project settings keep differing multi-bot `allow_from` lists read-only.
+- **Stable `v0.4` users**: Web QR setup in `v0.4` does not separate create vs add and can update/overwrite an existing first platform binding. Back up `config.toml` first and manually append a separate `[[projects.platforms]]` block instead of using Web QR to add another bot on `v0.4`.
+- **CLI `feishu bind` / `feishu new`**: on an already configured project, replaces credentials on the targeted platform slot (`--platform-index`, default `1`). Use **Project Detail → Add platform** (`v0.5.0-beta.1`+) or add a separate `[[projects.platforms]]` block in `config.toml` when appending a second bot rather than rebinding the first one.
 
 New Codex projects use Full Access (`yolo`) and the recommended Feishu profile
 even in unattended setup. Full Access allows Codex to run commands, reach the
