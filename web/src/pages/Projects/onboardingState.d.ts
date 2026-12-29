@@ -51,6 +51,20 @@ export function verifyTargetBotOnline(options: {
   onProgress?: (progress: VerifyTargetBotProgress) => void;
 }): Promise<VerifyTargetBotOutcome>;
 
+export type SaveFeishuOutcome<T> =
+  | { outcome: 'saved'; data: T }
+  | { outcome: 'rejected'; error: string }
+  | { outcome: 'uncertain'; error: string }
+  | { outcome: 'cancelled' };
+
+export function classifySaveError(err: unknown): 'rejected' | 'uncertain';
+
+export function saveFeishuWithTimeout<T>(options: {
+  saveFn: (opts?: { signal?: AbortSignal }) => Promise<T>;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+}): Promise<SaveFeishuOutcome<T>>;
+
 export function validateNewProjectDraft(
   name: string,
   workDir: string,

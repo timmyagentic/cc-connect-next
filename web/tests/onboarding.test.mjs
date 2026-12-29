@@ -271,6 +271,82 @@ test('verifyTargetBotOnline transitions through restart downtime and stops clean
   assert.equal(resLateReady.outcome, 'timeout');
 });
 
+test('saveFeishuWithTimeout distinguishes hanging timeout, disconnect, late response, cancel, definite rejection, and normal success', async () => {
+  const { saveFeishuWithTimeout, classifySaveError } = await loadOnboardingHelpers();
+
+  // 1. Normal success path does not regress.
+  let seenNormalSignal = null;
+  const okRes = await saveFeishuWithTimeout({
+    saveFn: async ({ signal } = {}) => {
+      seenNormalSignal = signal;
+      return { project: 'beta', config_saved: true, restart_required: true };
+    },
+    timeoutMs: 1000,
+  });
+  assert.equal(okRes.outcome, 'saved');
+  assert.equal(okRes.data.project, 'beta');
+  assert.ok(seenNormalSignal && !seenNormalSignal.aborted);
+
+  // 2. Hanging save times out cleanly, aborts signal, and ignores late resolution.
+  let hangSignal = null;
+  let resolveLateSave;
+  const hangRes = await saveFeishuWithTimeout({
+    saveFn: ({ signal } = {}) => {
+      hangSignal = signal;
+      return new Promise((resolve) => { resolveLateSave = resolve; });
+    },
+    timeoutMs: 50,
+  });
+  resolveLateSave({ project: 'beta', config_saved: true });
+  assert.equal(hangRes.outcome, 'uncertain');
+  assert.ok(hangSignal && hangSignal.aborted, 'hanging save must abort its fetch signal on deadline');
+
+  // 3. Network disconnect (TypeError / no HTTP status) is classified as uncertain, never definite failure.
+  const disconnectRes = await saveFeishuWithTimeout({
+    saveFn: async () => {
+      throw new TypeError('Failed to fetch');
+    },
+    timeoutMs: 1000,
+  });
+  assert.equal(disconnectRes.outcome, 'uncertain');
+
+  // 4. Gateway 502/503/504 and 408 are classified as uncertain.
+  for (const status of [408, 502, 503, 504]) {
+    assert.equal(classifySaveError(Object.assign(new Error('gateway'), { status })), 'uncertain');
+  }
+
+  // 5. Definite validation / server rejection (400/409/500 ApiError) is distinguished as rejected.
+  for (const status of [400, 403, 409, 500]) {
+    const rej = await saveFeishuWithTimeout({
+      saveFn: async () => {
+        throw Object.assign(new Error('project already exists'), { status });
+      },
+      timeoutMs: 1000,
+    });
+    assert.equal(rej.outcome, 'rejected');
+    assert.equal(rej.error, 'project already exists');
+  }
+
+  // 6. External cancel aborts in-flight save and isolates late resolution.
+  const ac = new AbortController();
+  let cancelSignal = null;
+  let resolveAfterCancel;
+  const cancelPromise = saveFeishuWithTimeout({
+    saveFn: ({ signal } = {}) => {
+      cancelSignal = signal;
+      return new Promise((resolve) => { resolveAfterCancel = resolve; });
+    },
+    timeoutMs: 5000,
+    signal: ac.signal,
+  });
+  await new Promise((r) => setTimeout(r, 10));
+  ac.abort();
+  resolveAfterCancel({ project: 'beta', config_saved: true });
+  const cancelRes = await cancelPromise;
+  assert.equal(cancelRes.outcome, 'cancelled');
+  assert.ok(cancelSignal && cancelSignal.aborted);
+});
+
 test('validateNewProjectDraft catches duplicates and invalid inputs before QR scan', async () => {
   const { validateNewProjectDraft, isSafeBotOpenUrl } = await loadOnboardingHelpers();
 
@@ -306,7 +382,14 @@ test('Web onboarding components never blind-wait 3s, thread AbortSignal, support
   // persist savedResult across any close path (X/Esc/backdrop) via onSaved,
   // disable modal close while saving, and reset cancelledRef on StrictMode remount.
   assert.match(setupQR, /useEffect\(\(\) => \{\s*cancelledRef\.current = false;/);
-  assert.match(setupQR, /onSaved\?\.\(saved\)/);
+  assert.match(setupQR, /onSaved\?\.\(saveOutcome\.data\)/);
+  assert.match(setupQR, /saveFeishuWithTimeout/);
+  // save_uncertain view must never offer a rescan/retry button.
+  const uncertainStart = setupQR.indexOf("phase === 'save_uncertain'");
+  const savedStart = setupQR.indexOf("phase === 'saved'");
+  assert.ok(uncertainStart > 0 && savedStart > uncertainStart);
+  const uncertainBlock = setupQR.slice(uncertainStart, savedStart);
+  assert.doesNotMatch(uncertainBlock, /handleRetryScan|startFeishuFlow/);
   assert.match(projectList, /initialSaved=\{resumeSaved\}/);
   assert.match(projectList, /onSaved=/);
   assert.match(projectList, /disableClose=\{savingSetup\}/);
@@ -369,6 +452,8 @@ test('all shipped Web locales include complete onboarding keys and matching plac
     'pendingFailClosedBanner',
     'resumeVerification',
     'restartTimeoutError',
+    'saveUncertainTitle',
+    'saveUncertainBody',
     'done',
   ];
 

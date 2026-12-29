@@ -283,7 +283,9 @@
     "done": "Done",
     "restartTimeoutError": "Restart request timed out.",
     "resumeVerification": "Check status / Resume",
-    "pendingFailClosedBanner": "Project \"{{project}}\" was saved with access closed (unverified scanner identity). Bind allow_from in config.toml before using this bot."
+    "pendingFailClosedBanner": "Project \"{{project}}\" was saved with access closed (unverified scanner identity). Bind allow_from in config.toml before using this bot.",
+    "saveUncertainTitle": "Save result unconfirmed — do not scan again",
+    "saveUncertainBody": "The save request timed out or the connection was lost, so the bot may already be saved in config.toml. Check project \"{{project}}\" configuration and bot bindings first — do not scan a new QR code to avoid creating a duplicate bot."
   },
   "fields": {
     "botToken": "Bot Token",

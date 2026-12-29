@@ -283,7 +283,9 @@
     "done": "Listo",
     "restartTimeoutError": "La solicitud de reinicio agotó el tiempo de espera.",
     "resumeVerification": "Comprobar estado / Reanudar",
-    "pendingFailClosedBanner": "El proyecto \"{{project}}\" se guardó con el acceso cerrado (identidad no verificada). Configura allow_from en config.toml antes de usar este bot."
+    "pendingFailClosedBanner": "El proyecto \"{{project}}\" se guardó con el acceso cerrado (identidad no verificada). Configura allow_from en config.toml antes de usar este bot.",
+    "saveUncertainTitle": "Resultado de guardado sin confirmar — no vuelvas a escanear",
+    "saveUncertainBody": "La solicitud de guardado agotó el tiempo o perdió la conexión, por lo que el bot podría haberse guardado ya en config.toml. Revisa primero la configuración y los vínculos del proyecto \"{{project}}\" y no escanees otro QR para evitar duplicar bots."
   },
   "fields": {
     "botToken": "Token del bot",

@@ -28,6 +28,7 @@ import { getHealth, restartSystem } from '@/api/status';
 import { cn } from '@/lib/utils';
 import {
   isSafeBotOpenUrl,
+  saveFeishuWithTimeout,
   verifyTargetBotOnline,
   type TargetBotStatus,
 } from './onboardingState';
@@ -37,6 +38,7 @@ type Phase =
   | 'loading'
   | 'scanning'
   | 'saving'
+  | 'save_uncertain'
   | 'saved'
   | 'verifying'
   | 'verify_failed'
@@ -115,6 +117,7 @@ export default function PlatformSetupQR({
   const flowGenRef = useRef(0);
   const verifyAbortRef = useRef<AbortController | null>(null);
   const restartAbortRef = useRef<AbortController | null>(null);
+  const saveAbortRef = useRef<AbortController | null>(null);
   const feishuRef = useRef({ deviceCode: '', baseUrl: '', interval: 5 });
 
   // Reset cancelledRef on mount/remount (including React StrictMode double-mount).
@@ -125,6 +128,7 @@ export default function PlatformSetupQR({
       flowGenRef.current += 1;
       verifyAbortRef.current?.abort();
       restartAbortRef.current?.abort();
+      saveAbortRef.current?.abort();
     };
   }, []);
 
@@ -140,6 +144,8 @@ export default function PlatformSetupQR({
     verifyAbortRef.current = null;
     restartAbortRef.current?.abort();
     restartAbortRef.current = null;
+    saveAbortRef.current?.abort();
+    saveAbortRef.current = null;
   }, []);
 
   const pollFeishu = useCallback(async (gen: number) => {
@@ -161,25 +167,45 @@ export default function PlatformSetupQR({
           switch (res.status) {
             case 'completed': {
               setPhase('saving');
-              const saved = await setupFeishuSave({
-                project: projectName,
-                app_id: res.app_id!,
-                app_secret: res.app_secret!,
-                platform_type: res.platform || 'feishu',
-                owner_open_id: res.owner_open_id,
-                work_dir: workDir,
-                agent_type: agentType,
-                mode,
+              const saveAc = new AbortController();
+              saveAbortRef.current = saveAc;
+              const saveOutcome = await saveFeishuWithTimeout({
+                saveFn: ({ signal } = {}) =>
+                  setupFeishuSave({
+                    project: projectName,
+                    app_id: res.app_id!,
+                    app_secret: res.app_secret!,
+                    platform_type: res.platform || 'feishu',
+                    owner_open_id: res.owner_open_id,
+                    work_dir: workDir,
+                    agent_type: agentType,
+                    mode,
+                  }, { signal }),
+                timeoutMs: 20000,
+                signal: saveAc.signal,
               });
-              if (cancelledRef.current || flowGenRef.current !== gen) {
+              saveAbortRef.current = null;
+              if (cancelledRef.current || flowGenRef.current !== gen || saveOutcome.outcome === 'cancelled') {
                 pollingRef.current = false;
                 return;
               }
-              setSavedResult(saved);
-              onSaved?.(saved);
-              setRestartError('');
-              setVerifyFailure(null);
-              setPhase('saved');
+              if (saveOutcome.outcome === 'saved') {
+                setSavedResult(saveOutcome.data);
+                onSaved?.(saveOutcome.data);
+                setRestartError('');
+                setVerifyFailure(null);
+                setPhase('saved');
+                pollingRef.current = false;
+                return;
+              }
+              if (saveOutcome.outcome === 'uncertain') {
+                setError(saveOutcome.error || '');
+                setPhase('save_uncertain');
+                pollingRef.current = false;
+                return;
+              }
+              setError(saveOutcome.error || 'Unknown error');
+              setPhase('error');
               pollingRef.current = false;
               return;
             }
@@ -373,7 +399,13 @@ export default function PlatformSetupQR({
 
   const offset = mode === 'create' ? 1 : 0;
   let activeStep = offset; // scan
-  if (phase === 'saving' || phase === 'saved' || phase === 'verifying' || phase === 'verify_failed') {
+  if (
+    phase === 'saving' ||
+    phase === 'save_uncertain' ||
+    phase === 'saved' ||
+    phase === 'verifying' ||
+    phase === 'verify_failed'
+  ) {
     activeStep = offset + 1;
   } else if (phase === 'ready') {
     activeStep = offset + 2;
@@ -577,6 +609,41 @@ export default function PlatformSetupQR({
               <ExternalLink size={12} aria-hidden />
             </a>
           )}
+        </div>
+      )}
+
+      {/* SAVE OUTCOME UNKNOWN — DO NOT SUGGEST RESCANNING */}
+      {phase === 'save_uncertain' && (
+        <div role="alert" className="flex flex-col items-center gap-3 py-3 text-center">
+          <AlertTriangle size={42} className="text-amber-500" aria-hidden />
+          <div className="space-y-1.5 max-w-sm">
+            <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
+              {t('setup.saveUncertainTitle', 'Save result unconfirmed — do not scan again')}
+            </p>
+            <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
+              {t(
+                'setup.saveUncertainBody',
+                'The save request timed out or the connection was lost, so the bot may already be saved in config.toml. Check project "{{project}}" configuration and bot bindings first — do not scan a new QR code to avoid creating a duplicate bot.',
+                { project: projectName },
+              )}
+            </p>
+            {error && (
+              <p className="text-[11px] text-gray-500 dark:text-gray-400 break-words">
+                {error}
+              </p>
+            )}
+          </div>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              cancelledRef.current = true;
+              flowGenRef.current += 1;
+              stopPendingOps();
+              onComplete({ ready: false });
+            }}
+          >
+            {t('common.close', 'Close')}
+          </Button>
         </div>
       )}
 
@@ -859,6 +926,7 @@ export default function PlatformSetupQR({
       )}
 
       {phase !== 'saving' &&
+        phase !== 'save_uncertain' &&
         phase !== 'saved' &&
         phase !== 'verifying' &&
         phase !== 'verify_failed' &&

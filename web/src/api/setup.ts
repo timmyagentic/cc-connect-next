@@ -50,7 +50,10 @@ export interface FeishuSetupSaveResponse {
   message: string;
 }
 
-export const setupFeishuSave = (body: {
-  project: string; app_id: string; app_secret: string; platform_type: string;
-  owner_open_id?: string; work_dir?: string; agent_type?: string; mode?: FeishuSetupSaveMode;
-}) => api.post<FeishuSetupSaveResponse>('/setup/feishu/save', body);
+export const setupFeishuSave = (
+  body: {
+    project: string; app_id: string; app_secret: string; platform_type: string;
+    owner_open_id?: string; work_dir?: string; agent_type?: string; mode?: FeishuSetupSaveMode;
+  },
+  options?: { signal?: AbortSignal },
+) => api.post<FeishuSetupSaveResponse>('/setup/feishu/save', body, options);

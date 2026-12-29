@@ -283,7 +283,9 @@
     "done": "完了",
     "restartTimeoutError": "再起動リクエストがタイムアウトしました。",
     "resumeVerification": "状態確認 / 確認を再開",
-    "pendingFailClosedBanner": "プロジェクト「{{project}}」はアクセス無効の状態で保存されました（スキャン本人未確認）。使用する前に config.toml で allow_from を設定してください。"
+    "pendingFailClosedBanner": "プロジェクト「{{project}}」はアクセス無効の状態で保存されました（スキャン本人未確認）。使用する前に config.toml で allow_from を設定してください。",
+    "saveUncertainTitle": "保存結果が未確認です — 再スキャンしないでください",
+    "saveUncertainBody": "保存リクエストがタイムアウトまたは切断されたため、ボットはすでに config.toml に保存されている可能性があります。重複作成を防ぐため再スキャンせず、先にプロジェクト「{{project}}」の設定とボット紐付けを確認してください。"
   },
   "fields": {
     "botToken": "ボットトークン",

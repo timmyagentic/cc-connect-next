@@ -230,6 +230,51 @@ export async function verifyTargetBotOnline({
   }
 }
 
+export function classifySaveError(err) {
+  if (!err || err.name === 'TimeoutError' || err.name === 'AbortError') {
+    return 'uncertain';
+  }
+  const status = typeof err.status === 'number' ? err.status : 0;
+  if (status === 0 || status === 408 || status === 502 || status === 503 || status === 504) {
+    return 'uncertain';
+  }
+  if (status >= 400 && status < 600) {
+    return 'rejected';
+  }
+  return 'uncertain';
+}
+
+/**
+ * Run POST /api/v1/setup/feishu/save with a bounded deadline and AbortSignal.
+ * Distinguishes definite server rejections from timeout/disconnect outcomes
+ * where the server may have already persisted the bot.
+ */
+export async function saveFeishuWithTimeout({
+  saveFn,
+  timeoutMs = 20000,
+  signal,
+}) {
+  if (signal?.aborted) {
+    return { outcome: 'cancelled' };
+  }
+  try {
+    const data = await raceWithAbortAndDeadline(saveFn, timeoutMs, signal);
+    if (signal?.aborted) {
+      return { outcome: 'cancelled' };
+    }
+    return { outcome: 'saved', data };
+  } catch (err) {
+    if (signal?.aborted) {
+      return { outcome: 'cancelled' };
+    }
+    const kind = classifySaveError(err);
+    return {
+      outcome: kind === 'rejected' ? 'rejected' : 'uncertain',
+      error: err?.message || String(err || ''),
+    };
+  }
+}
+
 export function validateNewProjectDraft(name, workDir, existingNames = []) {
   const trimmedName = (name || '').trim();
   const trimmedDir = (workDir || '').trim();

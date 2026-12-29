@@ -283,7 +283,9 @@
     "done": "完成",
     "restartTimeoutError": "触发重启请求超时。",
     "resumeVerification": "检查状态 / 继续核验",
-    "pendingFailClosedBanner": "项目「{{project}}」已保存但访问权限处于关闭状态（未核实扫码人身份），请先在 config.toml 绑定 allow_from 后再使用。"
+    "pendingFailClosedBanner": "项目「{{project}}」已保存但访问权限处于关闭状态（未核实扫码人身份），请先在 config.toml 绑定 allow_from 后再使用。",
+    "saveUncertainTitle": "保存结果未确认，请勿重复扫码",
+    "saveUncertainBody": "保存请求超时或网络连接中断，机器人可能已写入 config.toml。请先核对项目「{{project}}」的配置与机器人绑定，切勿直接重新扫码以免重复创建机器人。"
   },
   "fields": {
     "botToken": "机器人 Token",

@@ -283,7 +283,9 @@
     "done": "完成",
     "restartTimeoutError": "觸發重啟請求逾時。",
     "resumeVerification": "檢查狀態 / 繼續核驗",
-    "pendingFailClosedBanner": "專案「{{project}}」已儲存但存取權限處於關閉狀態（未核實掃碼者身分），請先於 config.toml 綁定 allow_from 後再使用。"
+    "pendingFailClosedBanner": "專案「{{project}}」已儲存但存取權限處於關閉狀態（未核實掃碼者身分），請先於 config.toml 綁定 allow_from 後再使用。",
+    "saveUncertainTitle": "儲存結果未確認，請勿重複掃碼",
+    "saveUncertainBody": "儲存請求逾時或網路連線中斷，機器人可能已寫入 config.toml。請先核對專案「{{project}}」的設定與機器人綁定，切勿直接重新掃碼以免重複建立機器人。"
   },
   "fields": {
     "botToken": "機器人 Token",
