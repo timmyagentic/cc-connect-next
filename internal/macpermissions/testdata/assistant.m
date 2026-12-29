@@ -168,6 +168,9 @@ int main(int argc, const char **argv) {
         }
         [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
+        NSImage *logo = [[[NSImage alloc] initWithContentsOfFile:@"a7.png"] autorelease];
+        assert(logo.isValid);
+        NSApp.applicationIconImage = logo;
         [NSApp finishLaunching];
         NSApp.appearance = [NSAppearance appearanceNamed:getenv("LARK_TEST_DARK") ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
         NSData *input = [NSFileHandle.fileHandleWithStandardInput readDataToEndOfFile];

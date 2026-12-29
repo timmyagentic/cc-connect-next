@@ -174,8 +174,8 @@
     "rawConfig": "生の設定"
   },
   "login": {
-    "title": "CC-Connect 管理コンソール",
-    "subtitle": "CC-Connect インスタンスに接続",
+    "title": "Codex on Lark 管理コンソール",
+    "subtitle": "Codex on Lark インスタンスに接続",
     "token": "API トークン",
     "serverUrl": "サーバー URL",
     "connect": "接続",

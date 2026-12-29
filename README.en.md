@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/images/codex-on-lark.png" width="112" alt="Codex on Lark" /></p>
+
 <h1 align="center"><a href="https://codex-on-lark.timmyagentic.si/?lang=en">Codex on Lark</a></h1>
 
 <p align="center">
