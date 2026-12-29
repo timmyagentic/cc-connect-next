@@ -8,7 +8,7 @@ import (
 
 const defaultAvatar = "https://codex-on-lark.timmyagentic.si/icons/a7.png"
 
-// NewAppURL applies the registration SDK's AppPreset.Avatar and CreateOnly
+// NewAppURL applies the registration SDK's AppPreset and CreateOnly
 // options to the returned verification URL. The scanning user can edit the
 // preset before submitting. Never use an existing app's update link.
 func NewAppURL(raw string) (string, error) {
@@ -21,6 +21,8 @@ func NewAppURL(raw string) (string, error) {
 		return "", errors.New("invalid new app registration parameters")
 	}
 	q.Set("avatar", defaultAvatar)
+	// Feishu resolves {user} for the person scanning the code.
+	q.Set("name", "{user}的 Codex on Lark")
 	q.Set("createOnly", "true")
 	u.RawQuery = q.Encode()
 	return u.String(), nil
