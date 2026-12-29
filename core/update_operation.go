@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/timmyagentic/cc-connect-next/internal/appfeatures"
+	"github.com/timmyagentic/cc-connect-next/internal/transition"
 )
 
 const updateWaitLimit = 30 * time.Minute
@@ -313,6 +314,25 @@ func (e *Engine) installPreparedUpdate(p Platform, msg *Message, token string, p
 		e.finishUpdatePresentation(op)
 		return
 	}
+	var recoveryDir string
+	if e.transitionCheck != nil && IsProductTransition(plan.Release.TagName) {
+		var issues []MsgKey
+		if e.hasTransitionMarker("keep") {
+			issues = []MsgKey{MsgBridgeKept}
+		} else {
+			issues, recoveryDir = e.transitionCheck(waitCtx, true)
+		}
+		if len(issues) > 0 || recoveryDir == "" || waitCtx.Err() != nil {
+			stopPresentation()
+			if len(issues) == 0 {
+				issues = []MsgKey{MsgBridgeBackupError}
+			}
+			op.stage("failed", e.transitionReport(issues))
+			e.clearUpdatePlan(msg.SessionKey, msg.UserID, token)
+			e.finishUpdatePresentation(op)
+			return
+		}
+	}
 	op.stage("installing", "")
 	if err := op.persist(); err != nil {
 		stopPresentation()
@@ -349,6 +369,9 @@ func (e *Engine) installPreparedUpdate(p Platform, msg *Message, token string, p
 		}
 		if errors.Is(err, ErrUpdateInstalledUnverified) {
 			detail = e.i18n.Tf(MsgUpgradeInstalledUnverified, appfeatures.RedactFeedbackText(err.Error()))
+			if recoveryDir != "" && transition.RestoreFailedInstall(recoveryDir, restartPath) == nil {
+				detail = e.i18n.T(MsgBridgeRestored)
+			}
 		}
 		slog.Warn("update apply failed", "error", appfeatures.RedactFeedbackText(err.Error()))
 		op.stage("failed", detail)
@@ -382,7 +405,7 @@ func (e *Engine) installPreparedUpdate(p Platform, msg *Message, token string, p
 		return
 	}
 	select {
-	case RestartCh <- RestartRequest{SessionKey: msg.SessionKey, Platform: p.Name(), UpdateID: token, ExecutablePath: restartPath}:
+	case RestartCh <- RestartRequest{SessionKey: msg.SessionKey, Platform: p.Name(), UpdateID: token, ExecutablePath: restartPath, RecoveryDir: recoveryDir}:
 		restarting = true
 	default:
 		op.stage("failed", e.i18n.T(MsgUpdateRecoveryHint))

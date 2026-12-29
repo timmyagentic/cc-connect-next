@@ -122,6 +122,7 @@ type RestartRequest struct {
 	Platform       string `json:"platform"`
 	UpdateID       string `json:"update_id,omitempty"`
 	ExecutablePath string `json:"executable_path,omitempty"`
+	RecoveryDir    string `json:"-"`
 }
 
 func SaveRestartNotify(dataDir string, req RestartRequest) error {
@@ -488,6 +489,7 @@ type Engine struct {
 	updateIntents updateIntentState
 	// updateServices prepare one immutable, channel-bound Plan and apply that
 	// same Plan only after the host receives explicit approval.
+	transitionCheck   TransitionCheck
 	updateServiceMu   sync.Mutex
 	updateChannel     updatechannel.Channel
 	updateServices    map[updatechannel.Channel]UpdateService
@@ -17588,6 +17590,9 @@ func (e *Engine) cmdDoctor(p Platform, msg *Message) {
 }
 
 func (e *Engine) cmdUpgrade(p Platform, msg *Message, args []string) {
+	if e.transitionCommand(p, msg, args) {
+		return
+	}
 	configured := e.updateChannel.Effective()
 	channel := configured
 	selected := false
@@ -17685,6 +17690,16 @@ func (e *Engine) checkUpdate(p Platform, msg *Message, channel updatechannel.Cha
 	if !plan.Available {
 		view.show(NewCard().Title(e.i18n.Tf(MsgUpgradeUpToDateChannel, channel, CurrentVersion), "green").Build(), false)
 		return
+	}
+	if e.transitionCheck != nil && IsProductTransition(plan.Release.TagName) {
+		if e.hasTransitionMarker("keep") {
+			e.reply(p, msg.ReplyCtx, e.i18n.T(MsgBridgeKept))
+			return
+		}
+		if issues, _ := e.transitionCheck(ctx, false); len(issues) > 0 {
+			view.show(e.transitionCard(issues), false)
+			return
+		}
 	}
 	token, err := e.rememberUpdatePlan(msg.SessionKey, msg.UserID, plan)
 	if err != nil {

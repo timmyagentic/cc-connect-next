@@ -854,6 +854,33 @@ const (
 	MsgUpdateRecoveryHint     MsgKey = "update_flow_recoveryhint"
 	MsgUpdateAdmissionClosed  MsgKey = "update_flow_admissionclosed"
 	MsgUpdateNPMScripts       MsgKey = "update_npm_scripts_blocked"
+	MsgBridgeOnline           MsgKey = "transition_online"
+	MsgBridgeOffline          MsgKey = "transition_offline"
+	MsgBridgeTitle            MsgKey = "transition_title"
+	MsgBridgeRelease          MsgKey = "transition_release"
+	MsgBridgeContinuity       MsgKey = "transition_continuity"
+	MsgBridgeSwitch           MsgKey = "transition_switch"
+	MsgBridgeBlocked          MsgKey = "transition_blocked"
+	MsgBridgeKeep             MsgKey = "transition_keep"
+	MsgBridgeResume           MsgKey = "transition_resume"
+	MsgBridgeKept             MsgKey = "transition_kept"
+	MsgBridgeResumed          MsgKey = "transition_resumed"
+	MsgBridgeStoreError       MsgKey = "transition_storeerror"
+	MsgBridgePrivate          MsgKey = "transition_private"
+	MsgBridgeReady            MsgKey = "transition_ready"
+	MsgBridgeHelp             MsgKey = "transition_help"
+	MsgBridgeConfig           MsgKey = "transition_config"
+	MsgBridgeAdapter          MsgKey = "transition_adapter"
+	MsgBridgeCodex            MsgKey = "transition_codex"
+	MsgBridgeLark             MsgKey = "transition_lark"
+	MsgBridgeConflict         MsgKey = "transition_conflict"
+	MsgBridgeBackupError      MsgKey = "transition_backuperror"
+	MsgBridgeBusy             MsgKey = "transition_busy"
+	MsgBridgeInstall          MsgKey = "transition_install"
+	MsgBridgeSaved            MsgKey = "transition_saved"
+	MsgBridgeStopped          MsgKey = "transition_stopped"
+	MsgBridgeAlias            MsgKey = "transition_alias"
+	MsgBridgeRestored         MsgKey = "transition_restored"
 	MsgUpdateSafeFailure      MsgKey = "update_flow_safefailure"
 	MsgUpdateUncertainFailure MsgKey = "update_flow_uncertainfailure"
 	MsgUpdateMismatch         MsgKey = "update_flow_mismatch"
@@ -1055,6 +1082,195 @@ var messages = map[MsgKey]map[Language]string{
 		LangTraditionalChinese: "npm 阻擋了更新所需的安裝指令碼。請檢查此安裝目錄的 npm 設定，確認 ignore-scripts 已關閉、allow-scripts 已包含 cc-connect-next，然後重試。",
 		LangJapanese:           "更新に必要なインストールスクリプトが npm によってブロックされました。このインストール先の npm 設定で ignore-scripts が無効で、allow-scripts に cc-connect-next が含まれていることを確認してから、もう一度お試しください。",
 		LangSpanish:            "npm bloqueó el script de instalación necesario. Antes de reintentar, comprueba que ignore-scripts esté desactivado y que allow-scripts incluya cc-connect-next para este prefijo de instalación.",
+	},
+	MsgBridgeOnline: {
+		LangEnglish:            "The service is running and all saved bot bindings are connected.",
+		LangChinese:            "服务正在运行，备份中的机器人绑定均已连接。",
+		LangTraditionalChinese: "服務執行中，備份中的機器人綁定均已連線。",
+		LangJapanese:           "サービスが起動し、保存済みの全ボットの接続を確認しました。",
+		LangSpanish:            "El servicio está activo y todos los bots guardados están conectados.",
+	},
+	MsgBridgeOffline: {
+		LangEnglish:            "Could not confirm all bot connections. Check daemon status. To roll back, stop the service first and run transition rollback from this copy.",
+		LangChinese:            "尚未确认所有机器人上线。请检查服务状态。如需回退，请先停止服务，再用此恢复副本运行 transition rollback。",
+		LangTraditionalChinese: "尚未確認所有機器人上線。請檢查服務狀態。如需還原，請先停止服務，再用此副本執行 transition rollback。",
+		LangJapanese:           "すべての接続を確認できません。復元するにはサービス停止後にこのコピーで transition rollback を実行してください。",
+		LangSpanish:            "No se confirmaron todas las conexiones. Para volver atrás, detén el servicio y ejecuta transition rollback desde esta copia.",
+	},
+	MsgBridgeTitle: {
+		LangEnglish:            "Preparing for Codex on Lark",
+		LangChinese:            "为升级到 Codex on Lark 做准备",
+		LangTraditionalChinese: "準備升級至 Codex on Lark",
+		LangJapanese:           "Codex on Lark への移行準備",
+		LangSpanish:            "Preparar la actualización a Codex on Lark",
+	},
+	MsgBridgeRelease: {
+		LangEnglish:            "Codex on Lark %s is now available",
+		LangChinese:            "Codex on Lark %s 正式发布",
+		LangTraditionalChinese: "Codex on Lark %s 正式發布",
+		LangJapanese:           "Codex on Lark %s 正式リリース",
+		LangSpanish:            "Codex on Lark %s ya está disponible",
+	},
+	MsgBridgeContinuity: {
+		LangEnglish:            "CC Connect Next has a new name. Your bot connections, settings and conversation history carry over.",
+		LangChinese:            "CC Connect Next 现已更名。升级后，原有机器人绑定、配置和历史会话都会保留。",
+		LangTraditionalChinese: "CC Connect Next 已更名。升級後，原有機器人綁定、設定和對話記錄都會保留。",
+		LangJapanese:           "CC Connect Next の名称が変わりました。ボットの連携、設定、会話履歴は引き継がれます。",
+		LangSpanish:            "CC Connect Next cambia de nombre. Se conservan tus bots, la configuración y el historial de conversaciones.",
+	},
+	MsgBridgeSwitch: {
+		LangEnglish:            "The new version supports only Codex and Feishu/Lark. The updater checks compatibility, makes a backup and restarts the service after active tasks finish.",
+		LangChinese:            "新版仅支持 Codex 和飞书 / Lark。更新前会自动检查兼容性并备份，等当前任务结束后再重启服务。",
+		LangTraditionalChinese: "新版僅支援 Codex 和飛書 / Lark。更新前會自動檢查相容性並備份，等目前任務完成後再重新啟動服務。",
+		LangJapanese:           "新版は Codex と Feishu/Lark 専用です。互換性の確認とバックアップは自動で行われ、実行中のタスクが完了してからサービスを再起動します。",
+		LangSpanish:            "La nueva versión solo admite Codex y Feishu/Lark. Se comprobará la compatibilidad, se creará una copia y se reiniciará el servicio al terminar las tareas.",
+	},
+	MsgBridgeBlocked: {
+		LangEnglish:            "Can’t upgrade yet",
+		LangChinese:            "暂时无法升级",
+		LangTraditionalChinese: "暫時無法升級",
+		LangJapanese:           "現在は更新できません",
+		LangSpanish:            "No se puede actualizar todavía",
+	},
+	MsgBridgeKeep: {
+		LangEnglish:            "Stay on 0.4.1",
+		LangChinese:            "保留当前版本",
+		LangTraditionalChinese: "保留目前版本",
+		LangJapanese:           "現行版を維持",
+		LangSpanish:            "Mantener versión",
+	},
+	MsgBridgeResume: {
+		LangEnglish:            "Resume notices",
+		LangChinese:            "恢复提醒",
+		LangTraditionalChinese: "恢復提醒",
+		LangJapanese:           "通知を再開",
+		LangSpanish:            "Reanudar avisos",
+	},
+	MsgBridgeKept: {
+		LangEnglish:            "Migration reminders paused for this project. Send /upgrade resume to resume.",
+		LangChinese:            "已暂停本项目的跨版本提醒。发送 /upgrade resume 可恢复。",
+		LangTraditionalChinese: "已暫停此專案的跨版本提醒。傳送 /upgrade resume 可恢復。",
+		LangJapanese:           "このプロジェクトの移行通知を停止しました。/upgrade resume で再開できます。",
+		LangSpanish:            "Avisos de migración pausados para este proyecto. Usa /upgrade resume para reanudar.",
+	},
+	MsgBridgeResumed: {
+		LangEnglish:            "Migration reminders enabled. No install was started.",
+		LangChinese:            "已恢复升级提醒，未安装新版本。",
+		LangTraditionalChinese: "已恢復升級提醒，未安裝新版本。",
+		LangJapanese:           "移行通知を再開しました。インストールは行いません。",
+		LangSpanish:            "Avisos reanudados. No se ha instalado nada.",
+	},
+	MsgBridgeStoreError: {
+		LangEnglish:            "Could not save the preference.",
+		LangChinese:            "无法保存提醒偏好。",
+		LangTraditionalChinese: "無法儲存提醒偏好。",
+		LangJapanese:           "通知設定を保存できません。",
+		LangSpanish:            "No se pudo guardar la preferencia.",
+	},
+	MsgBridgePrivate: {
+		LangEnglish:            "Use the private chat of a configured administrator.",
+		LangChinese:            "请由已明确配置的管理员在私聊中操作。",
+		LangTraditionalChinese: "請由已設定的管理員在私訊中操作。",
+		LangJapanese:           "指定した管理者の個別チャットで操作してください。",
+		LangSpanish:            "Usa el chat privado de un administrador configurado.",
+	},
+	MsgBridgeReady: {
+		LangEnglish:            "Codex and Feishu/Lark configuration detected. Executables and built-in Skills found. Bot connectivity has not been tested.",
+		LangChinese:            "项目使用 Codex 和飞书 / Lark。已找到所需程序并确认内置 Skills 可读。尚未验证机器人连接。",
+		LangTraditionalChinese: "專案使用 Codex 和飛書 / Lark。已找到所需程式並確認內建 Skills 可讀。尚未驗證機器人連線。",
+		LangJapanese:           "Codex と Feishu/Lark の構成、実行ファイル、内蔵 Skills を確認しました。ボット接続は未確認です。",
+		LangSpanish:            "Se detectaron Codex, Feishu/Lark, los ejecutables y Skills integradas. No se verificó la conexión del bot.",
+	},
+	MsgBridgeHelp: {
+		LangEnglish:            "Check locally with cc-connect-next transition check. After the stable release, use /upgrade stable. Switching requires a backup. macOS may ask for access again.",
+		LangChinese:            "在本机运行 cc-connect-next transition check 查看详情。正式版发布后可用 /upgrade stable。切换前会先备份，Mac 可能需要重新授权。",
+		LangTraditionalChinese: "在本機執行 cc-connect-next transition check 查看詳情。正式版推出後可用 /upgrade stable。切換前會備份，Mac 可能需重新授權。",
+		LangJapanese:           "詳細は cc-connect-next transition check。正式公開後は /upgrade stable。切り替え前にバックアップし、Mac では再許可が必要な場合があります。",
+		LangSpanish:            "Consulta cc-connect-next transition check. Tras el lanzamiento usa /upgrade stable. Se hará una copia antes de migrar. macOS podría pedir permisos de nuevo.",
+	},
+	MsgBridgeConfig: {
+		LangEnglish:            "Cannot verify the configuration. Check the active config file.",
+		LangChinese:            "无法核实配置。请检查服务实际使用的配置文件。",
+		LangTraditionalChinese: "無法確認設定。請檢查服務實際使用的設定檔。",
+		LangJapanese:           "使用中の設定ファイルを確認してください。",
+		LangSpanish:            "No se pudo verificar la configuración activa.",
+	},
+	MsgBridgeAdapter: {
+		LangEnglish:            "Some projects use an unsupported agent or platform. Keep this version until they are migrated.",
+		LangChinese:            "部分项目使用了新版不支持的 Agent 或平台。请保留当前版本，先处理这些项目。",
+		LangTraditionalChinese: "部分專案使用新版不支援的 Agent 或平台。請先保留目前版本。",
+		LangJapanese:           "非対応のエージェントまたはプラットフォームがあります。現行版をご利用ください。",
+		LangSpanish:            "Hay proyectos con agentes o plataformas no compatibles. Conserva esta versión hasta migrarlos.",
+	},
+	MsgBridgeCodex: {
+		LangEnglish:            "Codex executable missing. Check the configured command or install Codex.",
+		LangChinese:            "找不到 Codex 可执行程序。请检查项目命令或安装 Codex。",
+		LangTraditionalChinese: "找不到 Codex 執行檔。請檢查專案指令或安裝 Codex。",
+		LangJapanese:           "Codex の実行ファイルまたは設定したコマンドを確認してください。",
+		LangSpanish:            "No se encontró Codex. Revisa el comando configurado o instala Codex.",
+	},
+	MsgBridgeLark: {
+		LangEnglish:            "Official Lark CLI or built-in Skills unavailable. Run npm install -g @larksuite/cli@latest locally, then recheck.",
+		LangChinese:            "无法读取官方 Lark CLI 的内置 Skills。请在本机运行 npm install -g @larksuite/cli@latest 后重新检查。",
+		LangTraditionalChinese: "無法讀取官方 Lark CLI 的內建 Skills。請在本機執行 npm install -g @larksuite/cli@latest 後重新檢查。",
+		LangJapanese:           "公式 Lark CLI の内蔵 Skills を確認できません。npm install -g @larksuite/cli@latest を実行し再確認してください。",
+		LangSpanish:            "No se pueden leer las Skills de Lark CLI. Ejecuta npm install -g @larksuite/cli@latest y vuelve a comprobar.",
+	},
+	MsgBridgeConflict: {
+		LangEnglish:            "Separate or unavailable data stores. Back up both and resolve the paths before switching.",
+		LangChinese:            "新旧数据目录相互独立或不可用。请分别备份并核对路径，程序不会自动合并。",
+		LangTraditionalChinese: "新舊資料目錄不同或無法使用。請分別備份並確認路徑。",
+		LangJapanese:           "データの保存先が異なるか利用できません。両方をバックアップして確認してください。",
+		LangSpanish:            "Los directorios de datos son distintos o no están disponibles. Haz copias y revisa las rutas.",
+	},
+	MsgBridgeBackupError: {
+		LangEnglish:            "Backup failed. The new program was not installed.",
+		LangChinese:            "备份失败，已停止升级，未替换程序。",
+		LangTraditionalChinese: "備份失敗，已停止升級，未替換程式。",
+		LangJapanese:           "バックアップに失敗したため更新を停止しました。",
+		LangSpanish:            "No se pudo crear la copia. Se canceló la actualización.",
+	},
+	MsgBridgeBusy: {
+		LangEnglish:            "Service active. Use /upgrade from a private admin chat or stop the service after active tasks finish.",
+		LangChinese:            "服务仍在运行。请在管理员私聊使用 /upgrade，或等任务结束、停止服务后再更新。",
+		LangTraditionalChinese: "服務執行中。請使用管理員私訊 /upgrade，或等任務完成並停止服務再更新。",
+		LangJapanese:           "管理者の個別チャットで /upgrade を使うか、処理完了後にサービスを停止してください。",
+		LangSpanish:            "Usa /upgrade en el chat privado o detén el servicio al finalizar las tareas.",
+	},
+	MsgBridgeInstall: {
+		LangEnglish:            "Installation",
+		LangChinese:            "安装方式",
+		LangTraditionalChinese: "安裝方式",
+		LangJapanese:           "インストール方法",
+		LangSpanish:            "Instalación",
+	},
+	MsgBridgeSaved: {
+		LangEnglish:            "Recovery copy saved",
+		LangChinese:            "恢复副本已保存",
+		LangTraditionalChinese: "已儲存復原副本",
+		LangJapanese:           "バックアップを保存しました",
+		LangSpanish:            "Copia de recuperación guardada",
+	},
+	MsgBridgeStopped: {
+		LangEnglish:            "Upgrade stopped. Your existing installation was not changed.",
+		LangChinese:            "已停止升级，原安装保持不变。",
+		LangTraditionalChinese: "已停止升級，原安裝未變更。",
+		LangJapanese:           "更新を停止し、現行版を維持しました。",
+		LangSpanish:            "Actualización detenida sin cambios en la instalación.",
+	},
+	MsgBridgeAlias: {
+		LangEnglish:            "Alias created for this installation",
+		LangChinese:            "已为此安装建立命令别名",
+		LangTraditionalChinese: "已為此安裝建立指令別名",
+		LangJapanese:           "コマンドの別名を作成しました",
+		LangSpanish:            "Alias creado para esta instalación",
+	},
+	MsgBridgeRestored: {
+		LangEnglish:            "Previous program restored. Check service health after restarting. User data was left intact.",
+		LangChinese:            "已恢复旧程序，未覆盖用户数据。重启服务后请检查连接。",
+		LangTraditionalChinese: "已還原舊程式，未覆寫使用者資料。重新啟動後請檢查連線。",
+		LangJapanese:           "旧版を復元しました。データは変更していません。再起動後に接続を確認してください。",
+		LangSpanish:            "Se restauró el programa anterior sin modificar datos. Comprueba la conexión al reiniciar.",
 	},
 	MsgUpdateSafeFailure: {
 		LangEnglish:            "The update was not installed. The current service is still running.",
