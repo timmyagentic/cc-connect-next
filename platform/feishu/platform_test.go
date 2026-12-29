@@ -1437,6 +1437,16 @@ func TestBuildRichCard_StreamingShowsOnlyAnswer(t *testing.T) {
 	}
 }
 
+func TestBuildRichCard_UserStopped(t *testing.T) {
+	for _, partial := range []string{"", "部分回答"} {
+		card := buildRichCard(core.CardStatusStopped, "stopped", nil, partial, false, "")
+		if !strings.Contains(card, "⏹ 已停止") || !strings.Contains(card, "用户已停止本次执行。") ||
+			!strings.Contains(card, partial) || strings.Contains(card, "请稍后重试") {
+			t.Fatalf("unexpected stopped card: %s", card)
+		}
+	}
+}
+
 func TestBuildRichCard_CompletedAndErrorStatesAreClean(t *testing.T) {
 	steps := []core.ToolStep{
 		{Kind: core.ToolStepKindThinking, Summary: "private reasoning"},

@@ -26,6 +26,7 @@ import (
 
 	"github.com/timmyagentic/codex-on-lark/internal/updatechannel"
 
+	"github.com/timmyagentic/codex-on-lark/internal/identity"
 	"github.com/timmyagentic/codex-on-lark/internal/macpermissions"
 )
 
@@ -693,6 +694,7 @@ type interactiveState struct {
 	mu                       sync.Mutex
 	stopCh                   chan struct{}
 	stopped                  bool
+	stoppedByUser            bool
 	turnCancelCh             chan struct{}
 	turnCancelMessageID      string
 	turnCancelClosed         bool
@@ -931,12 +933,17 @@ func (s *interactiveState) isStopped() bool {
 }
 
 func (s *interactiveState) markStopped() {
+	s.markStoppedBy(false)
+}
+
+func (s *interactiveState) markStoppedBy(userStop bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.stopped {
 		return
 	}
 	s.stopped = true
+	s.stoppedByUser = userStop
 	if !s.restartSuspended {
 		s.chatRecovery.finish()
 	}
@@ -1045,6 +1052,15 @@ func NewEngine(name string, ag Agent, platforms []Platform, sessionStorePath str
 	for _, platform := range platforms {
 		if binder, ok := platform.(ProjectBinder); ok {
 			binder.BindProject(name)
+		}
+		if welcomeSource, ok := platform.(DirectWelcomeSource); ok {
+			welcomeSource.SetDirectWelcomeCallbacks(DirectWelcomeCallbacks{
+				WelcomeAllowed: func(userID string) bool {
+					return !e.isCommandDisabledForUser(userID, "start")
+				},
+				HasPriorConversation: e.hasPriorDirectConversation,
+				SendWelcome:          e.handleDirectWelcome,
+			})
 		}
 	}
 
@@ -6336,11 +6352,21 @@ func (t *turnProcessor) run() {
 		if len(safeBody) > 0 {
 			body = safeBody[0]
 		}
-		body = richCardFailureBody(turnRichCardCopy, phase, body)
+		// An explicit stop can wake the event loop, a permission wait or
+		// terminal delivery. Preserve only the already visible answer.
+		state.mu.Lock()
+		userStopped := state.stoppedByUser
+		state.mu.Unlock()
+		status := CardStatusError
+		if userStopped && phase == richCardGenericErrorPhase {
+			status, phase = CardStatusStopped, "stopped"
+		} else {
+			body = richCardFailureBody(turnRichCardCopy, phase, body)
+		}
 		body = prepareRichCardMarkdown(p, replyCtx, body, true)
-		card := buildRichCard(p, supporter, CardStatusError, phase, nil, body, false, "")
+		card := buildRichCard(p, supporter, status, phase, nil, body, false, "")
 		if err := updater.UpdateMessage(e.ctx, handle, card); err != nil {
-			slog.Debug("rich card: failed to update error state", "platform", p.Name(), "error", err)
+			slog.Debug("rich card: failed to update terminal state", "status", status, "platform", p.Name(), "error", err)
 			return false
 		}
 		return true
@@ -9790,7 +9816,7 @@ func (e *Engine) handleCommand(p Platform, msg *Message, raw string) bool {
 			}
 			return "–"
 		}
-		e.reply(p, msg.ReplyCtx, e.i18n.Tf(MsgPermissionReport, state(ax), state(screen)))
+		e.reply(p, msg.ReplyCtx, e.i18n.Tf(MsgPermissionReport, state(ax), state(screen), identity.Command()))
 	case "doctor":
 		e.cmdDoctor(p, msg)
 	case "upgrade":
@@ -12110,22 +12136,18 @@ func (e *Engine) cmdHelp(p Platform, msg *Message) {
 
 // cmdStart handles the `/start` slash command.
 //
-// On Telegram, `/start` is a protocol convention sent by the client when a
-// user first opens a bot (or taps the Start button). Without a native
-// handler, the message previously fell through to the default branch and
-// got forwarded verbatim to the agent — and Claude Code's CLI interprets a
-// leading "/" as a slash-command request, replying "Unknown command:
-// /start. Did you mean /stats?" instead of greeting the user.
-//
-// Replying with a localized welcome that names the project keeps the
-// behavior consistent with every other Telegram bot framework, and is a
-// no-op improvement on platforms where /start has no special meaning.
+// In verified private chats, it renders the same concise welcome card (or
+// plain-text fallback) shown on verified first-time private chats. In group
+// chats, it sends only a brief group greeting without disclosing private-chat
+// project or permission details.
 func (e *Engine) cmdStart(p Platform, msg *Message) {
-	name := e.name
-	if name == "" {
-		name = e.agent.Name()
+	if !msg.IsDirect {
+		e.deliverGroupStartReply(p, msg)
+		return
 	}
-	e.reply(p, msg.ReplyCtx, fmt.Sprintf(e.i18n.T(MsgWelcome), name))
+	if err := e.deliverWelcome(e.ctx, p, msg.ReplyCtx, effectiveWorkspaceChannelKey(msg), msg.UserID, false, true); err != nil {
+		slog.Warn("welcome reply failed", "platform", p.Name(), "project", e.name, "error", err)
+	}
 }
 
 const defaultHelpGroup = "session"
@@ -12196,6 +12218,7 @@ func helpCardGroups() []helpCardGroup {
 			titleKey: MsgHelpSystemSection,
 			items: []helpCardItem{
 				{command: "/status", action: "nav:/status"},
+				{command: "/start", action: "cmd:/start"},
 				{command: "/doctor", action: "nav:/doctor"},
 				{command: "/feedback", action: "cmd:/feedback"},
 				{command: "/usage", action: "cmd:/usage"},
@@ -12754,7 +12777,7 @@ func (e *Engine) stopInteractiveSessionSilently(sessionKey string) bool {
 	return e.stopInteractiveSessionWithOptions(sessionKey, false)
 }
 
-func (e *Engine) stopInteractiveSessionWithOptions(sessionKey string, notifyQueued bool) bool {
+func (e *Engine) stopInteractiveSessionWithOptions(sessionKey string, userStop bool) bool {
 	e.interactiveMu.Lock()
 	state, ok := e.interactiveStates[sessionKey]
 	if !ok || state == nil {
@@ -12784,7 +12807,7 @@ func (e *Engine) stopInteractiveSessionWithOptions(sessionKey string, notifyQueu
 	if cancelSteerPreparation != nil {
 		cancelSteerPreparation()
 	}
-	if !notifyQueued {
+	if !userStop {
 		state.cancelTurnSilently(currentMessageID)
 	}
 
@@ -12800,7 +12823,7 @@ func (e *Engine) stopInteractiveSessionWithOptions(sessionKey string, notifyQueu
 		if pending != nil {
 			pending.resolve()
 		}
-		if notifyQueued {
+		if userStop {
 			e.notifyDroppedQueuedMessages(state, fmt.Errorf("session cancelled"))
 		} else {
 			state.mu.Lock()
@@ -12840,7 +12863,7 @@ func (e *Engine) stopInteractiveSessionWithOptions(sessionKey string, notifyQueu
 	}
 
 normalCleanup:
-	state.markStopped()
+	state.markStoppedBy(userStop)
 	// Register before removing the state so a following message sees the fence.
 	e.closeAgentSessionAsync(sessionKey, agentSession, closeTarget)
 	delete(e.interactiveStates, sessionKey)
@@ -12849,7 +12872,7 @@ normalCleanup:
 	if pending != nil {
 		pending.resolve()
 	}
-	if notifyQueued {
+	if userStop {
 		e.notifyDroppedQueuedMessages(state, fmt.Errorf("session reset"))
 	} else {
 		state.mu.Lock()

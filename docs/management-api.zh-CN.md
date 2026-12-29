@@ -169,7 +169,7 @@ GET /api/v1/status?token=mgmt-secret
   "data": {
     "version": "v1.2.0",
     "uptime_seconds": 3600,
-    "connected_platforms": ["feishu", "telegram"],
+    "connected_platforms": ["feishu", "lark"],
     "projects_count": 2,
     "bridge_adapters": [
       {
@@ -200,8 +200,8 @@ GET /api/v1/status?token=mgmt-secret
 
 ```json
 {
-  "session_key": "telegram:123:456",
-  "platform": "telegram"
+  "session_key": "feishu:oc_xxx:ou_yyy",
+  "platform": "feishu"
 }
 ```
 
@@ -258,7 +258,7 @@ GET /api/v1/status?token=mgmt-secret
       {
         "name": "my-backend",
         "agent": {
-          "type": "claudecode",
+          "type": "codex",
           "providers": [
             {
               "name": "anthropic",
@@ -333,8 +333,8 @@ GET /api/v1/status?token=mgmt-secret
     "projects": [
       {
         "name": "my-backend",
-        "agent_type": "claudecode",
-        "platforms": ["feishu", "telegram"],
+        "agent_type": "codex",
+        "platforms": ["feishu", "lark"],
         "sessions_count": 3,
         "heartbeat_enabled": true
       }
@@ -362,24 +362,24 @@ GET /api/v1/status?token=mgmt-secret
   "ok": true,
   "data": {
     "name": "my-backend",
-    "agent_type": "claudecode",
+    "agent_type": "codex",
     "platforms": [
       {
         "type": "feishu",
         "connected": true
       },
       {
-        "type": "telegram",
+        "type": "lark",
         "connected": true
       }
     ],
     "sessions_count": 3,
-    "active_session_keys": ["telegram:123:456", "feishu:ou_xxx:chat_xxx"],
+    "active_session_keys": ["feishu:oc_xxx:ou_yyy", "lark:oc_aaa:ou_bbb"],
     "heartbeat": {
       "enabled": true,
       "paused": false,
       "interval_mins": 30,
-      "session_key": "telegram:123:456"
+      "session_key": "feishu:oc_xxx:ou_yyy"
     },
     "settings": {
       "quiet": false,
@@ -477,9 +477,9 @@ GET /api/v1/status?token=mgmt-secret
     "sessions": [
       {
         "id": "sess_abc123",
-        "session_key": "telegram:123:456",
+        "session_key": "feishu:oc_xxx:ou_yyy",
         "name": "work",
-        "platform": "telegram",
+        "platform": "feishu",
         "active": true,
         "created_at": "2026-03-10T09:00:00Z",
         "updated_at": "2026-03-10T10:30:00Z",
@@ -500,14 +500,14 @@ GET /api/v1/status?token=mgmt-secret
 
 ```json
 {
-  "session_key": "telegram:123:456",
+  "session_key": "feishu:oc_xxx:ou_yyy",
   "name": "work"
 }
 ```
 
 | 字段          | 类型   | 必填 | 说明                                      |
 |---------------|--------|------|-------------------------------------------|
-| `session_key` | string | 是   | 平台路由键（如 `telegram:123:456`）       |
+| `session_key` | string | 是   | 平台路由键（如 `feishu:oc_xxx:ou_yyy`）       |
 | `name`        | string | 否   | 人类可读的会话名称                        |
 
 **响应：**
@@ -517,7 +517,7 @@ GET /api/v1/status?token=mgmt-secret
   "ok": true,
   "data": {
     "id": "sess_xyz789",
-    "session_key": "telegram:123:456",
+    "session_key": "feishu:oc_xxx:ou_yyy",
     "name": "work",
     "created_at": "2026-03-10T10:35:00Z"
   }
@@ -550,9 +550,9 @@ GET /api/v1/status?token=mgmt-secret
   "ok": true,
   "data": {
     "id": "sess_abc123",
-    "session_key": "telegram:123:456",
+    "session_key": "feishu:oc_xxx:ou_yyy",
     "name": "work",
-    "platform": "telegram",
+    "platform": "feishu",
     "active": true,
     "agent_session_id": "as_xxx",
     "created_at": "2026-03-10T09:00:00Z",
@@ -600,7 +600,7 @@ GET /api/v1/status?token=mgmt-secret
 
 ```json
 {
-  "session_key": "telegram:123:456",
+  "session_key": "feishu:oc_xxx:ou_yyy",
   "session_id": "sess_xyz789"
 }
 ```
@@ -632,7 +632,7 @@ GET /api/v1/status?token=mgmt-secret
 
 ```json
 {
-  "session_key": "telegram:123:456",
+  "session_key": "feishu:oc_xxx:ou_yyy",
   "message": "Review the latest commit"
 }
 ```
@@ -847,7 +847,7 @@ GET /api/v1/status?token=mgmt-secret
       {
         "id": "cron_abc123",
         "project": "my-backend",
-        "session_key": "telegram:123:456",
+        "session_key": "feishu:oc_xxx:ou_yyy",
         "cron_expr": "0 6 * * *",
         "prompt": "Summarize GitHub trending",
         "exec": "",
@@ -875,7 +875,7 @@ GET /api/v1/status?token=mgmt-secret
 ```json
 {
   "project": "my-backend",
-  "session_key": "telegram:123:456",
+  "session_key": "feishu:oc_xxx:ou_yyy",
   "cron_expr": "0 6 * * *",
   "prompt": "Summarize GitHub trending",
   "description": "Daily GitHub Trending",
@@ -888,7 +888,7 @@ GET /api/v1/status?token=mgmt-secret
 ```json
 {
   "project": "my-backend",
-  "session_key": "telegram:123:456",
+  "session_key": "feishu:oc_xxx:ou_yyy",
   "cron_expr": "0 9 * * 1",
   "exec": "npm run weekly-report",
   "work_dir": "/path/to/project",
@@ -918,7 +918,7 @@ GET /api/v1/status?token=mgmt-secret
   "data": {
     "id": "cron_xyz789",
     "project": "my-backend",
-    "session_key": "telegram:123:456",
+    "session_key": "feishu:oc_xxx:ou_yyy",
     "cron_expr": "0 6 * * *",
     "prompt": "Summarize GitHub trending",
     "description": "Daily GitHub Trending",
@@ -982,7 +982,7 @@ GET /api/v1/status?token=mgmt-secret
     "paused": false,
     "interval_mins": 30,
     "only_when_idle": true,
-    "session_key": "telegram:123:456",
+    "session_key": "feishu:oc_xxx:ou_yyy",
     "silent": true,
     "run_count": 42,
     "error_count": 0,
@@ -1146,10 +1146,8 @@ GET /api/v1/status?token=mgmt-secret
 
 示例：
 
-- `telegram:123456789:123456789` — Telegram 用户 123456789，会话 123456789
-- `feishu:ou_xxx:chat_yyy` — 飞书用户与会话
-- `slack:C01234:U05678` — Slack 频道与用户
-- `discord:123456789:987654321` — Discord 服务器与用户
+- `feishu:oc_xxx:ou_yyy` — 飞书用户与会话
+- `lark:oc_xxx:ou_yyy` — 国际版 Lark 用户与会话
 
 多工作区模式下，格式可能包含工作区前缀：
 
@@ -1185,6 +1183,6 @@ cors_origins = ["http://localhost:3000", "https://dashboard.example.com"]
 
 ## 10. 参考
 
-- [Bridge 协议](bridge-protocol.md) — 外部平台适配器的 WebSocket 协议
-- [使用指南](usage.md) — 终端用户功能与斜杠命令
+- [Bridge 协议](bridge-protocol.zh-CN.md) — 外部平台适配器的 WebSocket 协议
+- [使用指南](usage.zh-CN.md) — 终端用户功能与斜杠命令
 - [config.example.toml](../config.example.toml) — 配置模板

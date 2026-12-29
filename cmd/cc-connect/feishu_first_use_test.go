@@ -169,8 +169,11 @@ func TestFeishuSetup_FirstQRStartsOnceAfterBindingAndRetryIsReadOnly(t *testing.
 			if !bytes.Equal(beforeRetry, afterRetry) {
 				t.Fatal("retry modified already-configured config.toml")
 			}
-			if strings.Contains(retryOut.String(), "https://applink.feishu.cn/client/bot/open?appId=cli_shop") == tc.wantUnverified {
-				t.Fatalf("only verified owners should get a chat link:\n%s", retryOut.String())
+			if strings.Contains(retryOut.String(), "/client/bot/open") {
+				t.Fatalf("unverified read-only retry must not expose a live DM link:\n%s", retryOut.String())
+			}
+			if !tc.wantUnverified && !strings.Contains(retryOut.String(), "cli_shop") {
+				t.Fatalf("read-only retry should retain saved bot identity:\n%s", retryOut.String())
 			}
 		})
 	}
@@ -245,12 +248,12 @@ allow_from = "ou_old_owner"
 		t.Fatalf("existing daemon metadata was mutated: %+v err=%v", meta, err)
 	}
 	outStr := out.String()
-	if !strings.Contains(outStr, "https://applink.feishu.cn/client/bot/open?appId=cli_botB") ||
+	if !strings.Contains(outStr, "cli_botB") ||
 		!strings.Contains(outStr, "codex-on-lark daemon restart") {
-		t.Fatalf("expected bot B link and manual restart instruction:\n%s", outStr)
+		t.Fatalf("expected bot B identity and manual restart instruction:\n%s", outStr)
 	}
-	if strings.Contains(outStr, "后台已连接") || strings.Contains(outStr, "Connected in the background") {
-		t.Fatalf("must never report running service ready after rebind:\n%s", outStr)
+	if strings.Contains(outStr, "/client/bot/open") || strings.Contains(outStr, "后台已连接") || strings.Contains(outStr, "Connected in the background") {
+		t.Fatalf("must never report running service ready or offer a DM link after unverified rebind:\n%s", outStr)
 	}
 }
 
@@ -337,8 +340,8 @@ app_secret = "your-feishu-app-secret"
 	if err := executeFeishuSetup([]string{"--project", "multi", "--platform-index", "2"}, feishuSetupModeAuto, &out, strings.NewReader(""), deps); err != nil {
 		t.Fatalf("setup for --platform-index 2 failed: %v", err)
 	}
-	if !strings.Contains(out.String(), "https://applink.larksuite.com/client/bot/open?appId=cli_second") {
-		t.Fatalf("expected second platform Lark link, got:\n%s", out.String())
+	if !strings.Contains(out.String(), "cli_second") || !strings.Contains(out.String(), "Platform: lark") || strings.Contains(out.String(), "/client/bot/open") {
+		t.Fatalf("expected saved Lark platform #2 receipt without premature DM link, got:\n%s", out.String())
 	}
 
 	cfg, err := config.Load(path)
@@ -516,8 +519,8 @@ app_secret = "fixture"
 			if string(after) != initial {
 				t.Fatalf("read-only setup mutated config bytes:\n--- got ---\n%s\n--- want ---\n%s", string(after), initial)
 			}
-			if !strings.Contains(out.String(), "https://applink.feishu.cn/client/bot/open?appId=cli_original") {
-				t.Fatalf("missing bot link in read-only receipt:\n%s", out.String())
+			if !strings.Contains(out.String(), "cli_original") || strings.Contains(out.String(), "/client/bot/open") {
+				t.Fatalf("expected saved bot identity without unverified DM link in read-only receipt:\n%s", out.String())
 			}
 			if tc.wantHint && !strings.Contains(out.String(), "feishu bind") {
 				t.Fatalf("expected hint to use feishu bind for updating credentials:\n%s", out.String())
@@ -789,5 +792,34 @@ func TestFeishuSetup_ResumeInterruptedFirstQR(t *testing.T) {
 	}
 	if after, err := os.ReadFile(path); err != nil || !bytes.Equal(before, after) {
 		t.Fatal("config changed on retry")
+	}
+}
+
+func TestRenamePreservesPendingFeishuSetupScope(t *testing.T) {
+	current, dir := firstSetupTestDir(t)
+	old := filepath.Join(os.Getenv("HOME"), ".cc-connect-next", "config.toml")
+	if err := os.MkdirAll(filepath.Dir(old), 0700); err != nil {
+		t.Fatal(err)
+	}
+	target := feishuSetupTarget{project: "demo", workDir: dir, agent: config.StarterAgentType, platform: "feishu", appID: "cli_demo", allowFrom: "ou_owner"}
+	target.markPendingStart(old)
+	if target.hasPendingStart(current) {
+		t.Fatal("independent paths must not share pending setup")
+	}
+	if err := prepareUpgrade([]string{"feishu", "setup"}); err != nil {
+		t.Fatal(err)
+	}
+	path, err := feishuConfigPath("")
+	if err != nil || !target.hasPendingStart(path) {
+		t.Fatalf("lost pending setup after upgrade: %s, %v", path, err)
+	}
+	changed := target
+	changed.allowFrom = "*"
+	if changed.hasPendingStart(path) || target.hasPendingStart(filepath.Join(filepath.Dir(path), "other.toml")) {
+		t.Fatal("pending setup leaked to another sender scope or config")
+	}
+	target.clearPendingStart(path)
+	if target.hasPendingStart(old) {
+		t.Fatal("completed setup still pending under legacy path")
 	}
 }

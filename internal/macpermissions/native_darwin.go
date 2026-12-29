@@ -29,6 +29,7 @@ import (
 	"unsafe"
 
 	"github.com/timmyagentic/codex-on-lark/daemon"
+	"github.com/timmyagentic/codex-on-lark/internal/identity"
 )
 
 func init() {
@@ -65,7 +66,7 @@ func Offer() {
 		return
 	}
 	if err := Run("once"); err != nil {
-		slog.Info("macOS setup deferred; run codex-on-lark permissions setup on your Mac", "reason", err)
+		slog.Info("macOS setup deferred", "retry", identity.Command()+" permissions setup", "reason", err)
 	}
 }
 
@@ -146,7 +147,7 @@ func Run(mode string) error {
 
 func Serve(args []string, localize func(string) map[string]string) error {
 	if len(args) != 2 || os.Getppid() != 1 {
-		return errors.New("use codex-on-lark permissions setup")
+		return fmt.Errorf("use %s permissions setup", identity.Command())
 	}
 	conn, err := net.Dial("unix", args[1])
 	if err != nil {

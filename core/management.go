@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -49,8 +50,11 @@ type ManagementServer struct {
 	heartbeatScheduler *HeartbeatScheduler
 	bridgeServer       *BridgeServer
 
-	setupFeishuSave      func(req FeishuSetupSaveRequest) error
-	addPlatformToProject func(projectName, platType string, opts map[string]any, workDir, agentType string) error
+	setupFeishuSave            func(req FeishuSetupSaveRequest) error
+	setupFeishuSaveDetailed    func(req FeishuSetupSaveRequest) (*FeishuSetupSaveResult, error)
+	setupFeishuAccountsBaseURL string
+	setupLarkAccountsBaseURL   string
+	addPlatformToProject       func(projectName, platType string, opts map[string]any, workDir, agentType string) error
 	removeProject        func(projectName string) error
 	saveProjectSettings  func(projectName string, update ProjectSettingsUpdate) error
 	getProjectConfig     func(projectName string) map[string]any
@@ -94,6 +98,10 @@ func (m *ManagementServer) SetHeartbeatScheduler(hs *HeartbeatScheduler) { m.hea
 func (m *ManagementServer) SetBridgeServer(bs *BridgeServer)             { m.bridgeServer = bs }
 func (m *ManagementServer) SetSetupFeishuSave(fn func(FeishuSetupSaveRequest) error) {
 	m.setupFeishuSave = fn
+}
+
+func (m *ManagementServer) SetSetupFeishuSaveDetailed(fn func(FeishuSetupSaveRequest) (*FeishuSetupSaveResult, error)) {
+	m.setupFeishuSaveDetailed = fn
 }
 
 func (m *ManagementServer) SetAddPlatformToProject(fn func(string, string, map[string]any, string, string) error) {
@@ -212,6 +220,7 @@ func (m *ManagementServer) buildHandler(mux *http.ServeMux) http.Handler {
 
 	// System
 	mux.HandleFunc(prefix+"/status", m.wrap(m.handleStatus))
+	mux.HandleFunc(prefix+"/health", m.wrap(m.handleHealth))
 	mux.HandleFunc(prefix+"/restart", m.wrap(m.handleRestart))
 	mux.HandleFunc(prefix+"/reload", m.wrap(m.handleReload))
 	mux.HandleFunc(prefix+"/config", m.wrap(m.handleConfig))
@@ -429,6 +438,47 @@ func (m *ManagementServer) handleStatus(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 	mgmtJSON(w, http.StatusOK, resp)
+}
+
+func (m *ManagementServer) handleHealth(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		mgmtError(w, http.StatusMethodNotAllowed, "GET only")
+		return
+	}
+
+	m.mu.RLock()
+	engines := make(map[string]*Engine, len(m.engines))
+	for name, engine := range m.engines {
+		engines[name] = engine
+	}
+	startedAt := m.startedAt
+	m.mu.RUnlock()
+
+	health := snapshotRuntimeHealth(engines, redactHealthReason)
+
+	mgmtJSON(w, http.StatusOK, map[string]any{
+		"ready":          health.Ready,
+		"started_at":     startedAt.UTC().Format(time.RFC3339Nano),
+		"uptime_seconds": int(time.Since(startedAt).Seconds()),
+		"projects":       health.Projects,
+	})
+}
+
+var (
+	healthBearerSecretRE = regexp.MustCompile(`(?i)\b(bearer\s+)([^\s,;]+)`)
+	healthKeyValueSecRE  = regexp.MustCompile(`(?i)\b((?:app_secret|client_secret|api_key|access_token|tenant_access_token|token|password|secret)\s*[:=]\s*)([^\s,;"'&]+)`)
+	healthURLCredRE      = regexp.MustCompile(`(https?://)([^/\s:@]+:[^/\s@]+@)`)
+)
+
+func redactHealthReason(raw string) string {
+	cleaned := redactFeedbackText(strings.TrimSpace(raw))
+	cleaned = healthBearerSecretRE.ReplaceAllString(cleaned, "${1}[REDACTED]")
+	cleaned = healthKeyValueSecRE.ReplaceAllString(cleaned, "${1}[REDACTED]")
+	cleaned = healthURLCredRE.ReplaceAllString(cleaned, "${1}[REDACTED]@")
+	if len(cleaned) > 240 {
+		cleaned = cleaned[:237] + "..."
+	}
+	return cleaned
 }
 
 func (m *ManagementServer) handleRestart(w http.ResponseWriter, r *http.Request) {

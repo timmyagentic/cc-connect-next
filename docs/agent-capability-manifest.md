@@ -27,7 +27,7 @@ Examples:
 codex-on-lark capabilities --search "existing Feishu topics"
 codex-on-lark capabilities --search "switch model"
 codex-on-lark capabilities --search "native audio" --format json
-codex-on-lark capabilities --all --search "Slack"
+codex-on-lark capabilities --all --search "lark"
 ```
 
 Default queries focus on adapters active in the current project. Use `--all` for a compiled but inactive Agent/Platform; the Manifest then includes every adapter's configuration contract and an explicit `compiled but not active` / `configure-and-restart` activation entry.

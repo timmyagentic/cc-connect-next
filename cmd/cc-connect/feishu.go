@@ -18,9 +18,9 @@ import (
 	qrterminal "github.com/mdp/qrterminal/v3"
 	"github.com/timmyagentic/codex-on-lark/config"
 	"github.com/timmyagentic/codex-on-lark/core"
-	"rsc.io/qr"
-
+	"github.com/timmyagentic/codex-on-lark/internal/identity"
 	"github.com/timmyagentic/codex-on-lark/internal/macpermissions"
+	"rsc.io/qr"
 )
 
 const (
@@ -212,15 +212,20 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 	// A completed setup is read-only, including after a lost terminal receipt.
 	if plainRetry && target.serviceReady(configPath) {
 		// The status probe can race a rebind. Never report the old snapshot.
-		if _, err := target.loadBinding(configPath); err != nil {
+		if err := target.verifyConfiguredBinding(configPath); err != nil {
 			return fmt.Errorf("%s (%w)", i18n.Tf(core.MsgSetupServiceFailed, configPath), err)
 		}
 		return target.chatReady(out, configPath, "")
 	}
 	resume := plainRetry && sameDir && target.hasPendingStart(configPath)
 	if firstQR || resume {
+		if firstQR {
+			_, _ = fmt.Fprintln(out, setupStepCodexCheck(target.lang, target.project, target.workDir))
+		} else {
+			_, _ = fmt.Fprintln(out, setupStepResuming(target.lang, target.project, target.platform))
+		}
 		if err := deps.checkCodex(target.workDir, target.privacy); err != nil {
-			return fmt.Errorf("%s (%w)", i18n.T(core.MsgSetupCheckCodex), err)
+			return fmt.Errorf("%s %s (%w)", i18n.T(core.MsgSetupCheckCodex), setupCodexNextStep(target.lang), err)
 		}
 		if resume {
 			if target.allowFrom == config.PlaceholderFeishuAllowFrom {
@@ -228,6 +233,7 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 			}
 			return target.startAndReport(deps, out, configPath, "")
 		}
+		_, _ = fmt.Fprintln(out, setupStepScanIntro(target.lang, target.project, target.workDir))
 		_, _ = fmt.Fprintln(out, i18n.Tf(core.MsgSetupScanProject, target.workDir))
 	}
 
@@ -240,7 +246,7 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 			return fmt.Errorf("write Feishu setup receipt: %w", err)
 		}
 		if resolvedAppID != "" {
-			if _, err := fmt.Fprintln(out, "ℹ️  To rotate or update credentials for this bot, run `codex-on-lark feishu bind` explicitly."); err != nil {
+			if _, err := fmt.Fprintf(out, "ℹ️  To rotate or update credentials for this bot, run `%s feishu bind` explicitly.\n", identity.Command()); err != nil {
 				return fmt.Errorf("write Feishu bind hint: %w", err)
 			}
 		}
@@ -265,7 +271,7 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 		return nil
 	}
 	if target.configured && requestedMode == feishuSetupModeAuto && target.appID != resolvedAppID {
-		return fmt.Errorf("project %q is already connected (%s); use `codex-on-lark feishu bind` or `feishu new` to replace its bot", target.project, target.appID)
+		return fmt.Errorf("project %q is already connected (%s); use `%s feishu bind` or `feishu new` to replace its bot", target.project, target.appID, identity.Command())
 	}
 
 	finalPlatformType := normalizedType
@@ -296,7 +302,7 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 			Debug:          *debug,
 		})
 		if err != nil {
-			return fmt.Errorf("onboarding failed: %w (tip: bind an existing bot with `codex-on-lark feishu bind --app app_id:app_secret`)", err)
+			return fmt.Errorf("onboarding failed: %w (tip: bind an existing bot with `%s feishu bind --app app_id:app_secret`)", err, identity.Command())
 		}
 		rawResult = *result
 		resolvedAppID = result.AppID
@@ -363,6 +369,7 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 			return errors.New(i18n.Tf(core.MsgSetupMissingOwner, configPath))
 		}
 		target.markPendingStart(configPath)
+		_, _ = fmt.Fprintln(out, setupStepSavedConfig(target.lang, target.project, target.platform, configPath))
 	} else {
 		if target.configured {
 			target.clearPendingStart(configPath)
@@ -371,7 +378,7 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 			return fmt.Errorf("bot saved, but writing the Feishu setup receipt failed: %w", err)
 		}
 		if target.newProject && target.agent == config.StarterAgentType {
-			summary := "Codex: Full Access (yolo)\n"
+			summary := "Codex: Full Access (yolo) — runs without per-step confirmation or sandbox limits; may read/edit files beyond the project directory, run commands, and access the network within OS/privacy rules (change later via /mode or config.toml).\n"
 			if !*noRecommended {
 				summary += "Feishu: @mentions only in groups, with recent group or topic context.\n"
 			}
@@ -415,7 +422,7 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 		},
 	); err != nil {
 		if _, writeErr := fmt.Fprintf(out, "⚠️  飞书机器人已配置，但 lark-cli companion 未完成：%v\n"+
-			"   稍后运行：codex-on-lark lark-cli setup --config %s --project %s\n\n", err, config.ConfigPath, saveResult.ProjectName); writeErr != nil {
+			"   稍后运行：%s lark-cli setup --config %s --project %s\n\n", err, identity.Command(), config.ConfigPath, saveResult.ProjectName); writeErr != nil {
 			return fmt.Errorf("write lark-cli setup warning: %w", errors.Join(err, writeErr))
 		}
 	}
@@ -516,7 +523,7 @@ func applyRecommendedFeishuProfile(out io.Writer, in io.Reader, projectName stri
 		}
 		printRecommendedFeishuProfile(out, projectName, settings)
 		if !promptYesNo(in, out, "是否套用以上推荐配置？", true) {
-			_, _ = fmt.Fprintln(out, "已跳过。稍后可运行 `codex-on-lark feishu setup --recommended` 套用。")
+			_, _ = fmt.Fprintf(out, "已跳过。稍后可运行 `%s feishu setup --recommended` 套用。\n", identity.Command())
 			_, _ = fmt.Fprintln(out)
 			return
 		}
@@ -633,7 +640,7 @@ func soleVisibleFeishuUser(client *http.Client, base, appID, token string) strin
 }
 
 func printFeishuUsage() {
-	fmt.Println(`Usage: codex-on-lark feishu <command> [options]
+	fmt.Println(strings.ReplaceAll(`Usage: codex-on-lark feishu <command> [options]
 
 Commands:
   setup   First-time QR setup checks Codex and starts the user service.
@@ -677,7 +684,7 @@ Examples:
   codex-on-lark feishu setup --project my-project --app cli_xxx:sec_xxx --recommended --lark-cli
 
   # Force QR onboarding (including replacing an existing bot)
-  codex-on-lark feishu new --project my-project --platform-type lark`)
+  codex-on-lark feishu new --project my-project --platform-type lark`, identity.Name, identity.Command()))
 }
 
 func resolveFeishuSetupInputs(mode, app, appID, appSecret string) (effectiveMode, resolvedAppID, resolvedAppSecret string, err error) {
@@ -714,7 +721,7 @@ func resolveFeishuSetupInputs(mode, app, appID, appSecret string) (effectiveMode
 		return "", "", "", fmt.Errorf("bind mode requires credentials: use --app id:secret or --app-id/--app-secret")
 	}
 	if mode == feishuSetupModeNew && (appID != "" || appSecret != "") {
-		return "", "", "", fmt.Errorf("new mode does not accept credentials; use `codex-on-lark feishu bind`")
+		return "", "", "", fmt.Errorf("new mode does not accept credentials; use `%s feishu bind`", identity.Command())
 	}
 
 	return effectiveMode, appID, appSecret, nil

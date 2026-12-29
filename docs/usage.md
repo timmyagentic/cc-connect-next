@@ -1,32 +1,39 @@
 # Usage Guide
 
-Complete guide to using codex-on-lark features.
+Daily usage and operational reference for Codex on Lark (`codex-on-lark`). Starting with v0.5, builds focus exclusively on **Codex** (`app_server` / `exec`) and **Feishu / Lark** (domestic and international); stay on the v0.4 stable line if you still need legacy adapters (see [release channels and rollback](../INSTALL.md#2-install)).
 
 ## Table of Contents
 
+**Getting started**
+- [First installation](getting-started.md) · [Installation runbook](../INSTALL.md) · [Feishu / Lark setup](feishu.md)
+- [Feishu Setup CLI](#feishu-setup-cli)
+- [Daemon Mode](#daemon-mode)
+
+**Daily use**
 - [Session Management](#session-management)
 - [Account Quotas (`/usage`)](#account-quotas-usage)
 - [Busy Messages: Queue vs Steer](#busy-messages-queue-vs-steer)
-- [Feedback Channel (`/feedback`)](#feedback-channel-feedback)
 - [Permission Modes](#permission-modes)
+- [One-shot Answer Profiles (Codex)](#one-shot-answer-profiles-codex)
 - [API Provider Management](#api-provider-management)
 - [Model Selection](#model-selection)
 - [Work Directory Switching (`/dir`, `/cd`)](#work-directory-switching-dir-cd)
-- [Feishu Setup CLI](#feishu-setup-cli)
-- [Weixin (personal) Setup CLI](#weixin-personal-setup-cli)
-- [Claude Code Router Integration](#claude-code-router-integration)
-- [Claude Code PermissionRequest Hooks](#claude-code-permissionrequest-hooks)
-- [Voice Messages (STT)](#voice-messages-speech-to-text)
-- [Voice Reply (TTS)](#voice-reply-text-to-speech)
-- [Image and File Send-Back](#image-and-file-send-back)
+- [Voice Messages (Speech-to-Text)](#voice-messages-speech-to-text)
+- [Voice Reply (Text-to-Speech)](#voice-reply-text-to-speech)
+- [Image, File, and Voice Send-Back](#image-file-and-voice-send-back)
 - [Scheduled Tasks (Cron)](#scheduled-tasks-cron)
+- [Feedback Channel (`/feedback`)](#feedback-channel-feedback)
+
+**Advanced & reference**
+- [Running agents as a different Unix user (`run_as_user`)](#running-agents-as-a-different-unix-user-run_as_user)
 - [Shell Configuration](#shell-configuration)
 - [Multi-Bot Relay](#multi-bot-relay)
-- [Daemon Mode](#daemon-mode)
 - [Multi-Workspace Mode](#multi-workspace-mode)
 - [Web Admin Dashboard (Beta)](#web-admin-dashboard-beta)
 - [Bridge — External Adapter Access (Beta)](#bridge--external-adapter-access-beta)
+- [Agent Capability Manifest](#agent-capability-manifest)
 - [Configuration Reference](#configuration-reference)
+- [FAQ](#faq)
 
 ---
 
@@ -99,10 +106,7 @@ command prevents cleanup until its outcome is known. The runtime Manifest expose
 
 ## Account Quotas (`/usage`)
 
-`/usage` queries the current agent's provider account on demand and shows quota
-percentages and reset times. Codex uses the locally signed-in ChatGPT OAuth
-account; Claude Code runs its native `/usage` command to read the current
-five-hour and weekly limits. Other agents report that this command is unsupported.
+`/usage` queries the locally signed-in ChatGPT OAuth account on demand and shows Codex five-hour and weekly quota percentages and reset times.
 
 Conversation context percentages and per-turn token accounting have been
 removed. `/usage` remains independent of them and does not read CPA's usage
@@ -232,65 +236,29 @@ closed before Relay I/O.
 
 ## Permission Modes
 
-All agents support permission modes switchable at runtime via `/mode`.
-
-### Claude Code Modes
-
-| Mode | Config Value | Behavior |
-|------|-------------|----------|
-| Default | `default` | Every tool call requires approval |
-| Accept Edits | `acceptEdits` / `edit` | File edits auto-approved |
-| Auto | `auto` | Claude decides when to ask for permission |
-| Plan Mode | `plan` | Claude only plans, no execution |
-| YOLO | `bypassPermissions` / `yolo` | All tools auto-approved |
+Codex supports switching approval and sandbox modes via `config.toml` or `/mode` at runtime.
 
 ### Codex Modes
 
 | Mode | Config Value | Behavior |
 |------|-------------|----------|
-| Suggest | `suggest` | Only trusted commands run without approval |
+| Suggest | `suggest` | Only trusted commands run without approval (omitted runtime fallback when `mode` is unset) |
 | Auto Edit | `auto-edit` | Model decides when to ask |
-| Full Auto | `full-auto` | Auto-approve with sandbox |
-| YOLO | `yolo` | Bypass all approvals and sandbox |
-
-### Cursor Agent Modes
-
-| Mode | Config Value | Behavior |
-|------|-------------|----------|
-| Default | `default` | Trust workspace, ask before tools |
-| Force (YOLO) | `force` / `yolo` | Auto-approve all |
-| Plan | `plan` | Read-only analysis |
-| Ask | `ask` | Q&A style, read-only |
-
-### Gemini CLI Modes
-
-| Mode | Config Value | Behavior |
-|------|-------------|----------|
-| Default | `default` | Prompt for approval |
-| Auto Edit | `auto_edit` / `edit` | Auto-approve edits |
-| YOLO | `yolo` | Auto-approve all |
-| Plan | `plan` | Read-only plan mode |
-
-### Qoder CLI / OpenCode / iFlow CLI
-
-| Mode | Config Value | Behavior |
-|------|-------------|----------|
-| Default | `default` | Standard permissions |
-| YOLO | `yolo` | Skip all checks |
+| Full Auto | `full-auto` | Auto-approve with workspace sandbox |
+| YOLO (Full Access) | `yolo` | Bypass all approvals and sandbox; can access files outside `work_dir` and the network (fresh-install default written by `feishu setup`; subject to OS permissions and macOS personal-directory protection) |
 
 ### Configuration
 
 ```toml
 [projects.agent.options]
-mode = "default"
-# allowed_tools = ["Read", "Grep", "Glob"]
+mode = "yolo"   # or "suggest" | "auto-edit" | "full-auto"
 ```
 
 Switch at runtime:
 ```
 /mode          # show current and available modes
-/mode yolo     # switch to YOLO mode
-/mode default  # switch back
+/mode yolo     # switch to Full Access (YOLO) mode
+/mode suggest  # switch back to approval prompts
 ```
 
 High-risk codex-on-lark chat commands are separately protected by `projects.admin_from`: `/shell`, `/show`, `/dir`, `/diff`, `/web`, `/upgrade`, and `/restart` are always admin-only; `/commands addexec`, `/cron addexec`, and `/timer addexec` require admin only when registering shell execution. The unified Manifest exposes these permissions and the current availability reason.
@@ -343,51 +311,42 @@ Switch between API providers at runtime without restart.
 ```toml
 [projects.agent.options]
 work_dir = "/path/to/project"
-provider = "anthropic"   # active provider
+provider = "openai"   # active provider
 
 [[projects.agent.providers]]
-name = "anthropic"
-api_key = "sk-ant-xxx"
+name = "openai"
+api_key = "${OPENAI_API_KEY}"
 
 [[projects.agent.providers]]
 name = "relay"
-api_key = "sk-xxx"
-base_url = "https://api.relay-service.com"
-model = "claude-sonnet-4-20250514"
+api_key = "${RELAY_API_KEY}"
+base_url = "https://api.relay-service.com/v1"
+model = "gpt-5.3-codex"
 
 [[projects.agent.providers.models]]
-model = "claude-sonnet-4-20250514"
-alias = "sonnet"
+model = "gpt-5.3-codex"
+alias = "codex"
 
 [[projects.agent.providers.models]]
-model = "claude-opus-4-20250514"
-alias = "opus"
+model = "gpt-5.4"
+alias = "gpt"
 
-[[projects.agent.providers.models]]
-model = "claude-haiku-3-5-20241022"
-alias = "haiku"
-
-# MiniMax — OpenAI-compatible agent provider, 1M context
+# MiniMax — OpenAI-compatible Codex provider
 [[projects.agent.providers]]
 name = "minimax"
-api_key = "your-minimax-api-key"
+api_key = "${MINIMAX_API_KEY}"
 # Use https://api.minimaxi.com/v1 for China-region accounts.
 base_url = "https://api.minimax.io/v1"
 model = "MiniMax-M2.7"
-
-# For Bedrock, Vertex, etc.
-[[projects.agent.providers]]
-name = "bedrock"
-env = { CLAUDE_CODE_USE_BEDROCK = "1", AWS_PROFILE = "bedrock" }
 ```
 
 ### CLI Commands
 
 ```bash
-codex-on-lark provider add --project my-backend --name relay --api-key sk-xxx --base-url https://api.relay.com
+codex-on-lark provider add --project my-backend --name relay --api-key sk-xxx --base-url https://api.relay.com/v1
 codex-on-lark provider list --project my-backend
 codex-on-lark provider remove --project my-backend --name relay
-codex-on-lark provider import --project my-backend  # from cc-switch
+codex-on-lark provider import --project my-backend  # import Codex providers from cc-switch
 ```
 
 ### Chat Commands
@@ -405,11 +364,7 @@ codex-on-lark provider import --project my-backend  # from cc-switch
 
 | Agent | api_key → | base_url → |
 |-------|-----------|------------|
-| Claude Code | `ANTHROPIC_API_KEY` | `ANTHROPIC_BASE_URL` |
 | Codex | `OPENAI_API_KEY` | `OPENAI_BASE_URL` |
-| Gemini CLI | `GEMINI_API_KEY` | use `env` map |
-| OpenCode | `ANTHROPIC_API_KEY` | use `env` map |
-| iFlow CLI | `IFLOW_API_KEY` | `IFLOW_BASE_URL` |
 
 ---
 
@@ -575,360 +530,43 @@ Examples:
 ## Running agents as a different Unix user (`run_as_user`)
 
 > **Platform support**: Linux and macOS. Not supported on Windows.
-> **Agent support**: Claude Code today. Other agents fall back to the
-> supervisor user; see the tracking issue for migration status.
+> **Verified Codex behavior**: on Linux/macOS, `config.toml` validation (`config/config.go`), startup preflight/audit (`runRunAsUserStartupChecks`), and `codex-on-lark doctor user-isolation` check configured `run_as_user` values, and the supervisor injects `run_as_user` / `run_as_env` into project agent options. However, `agent/codex` does not consume `run_as_user` or spawn via `sudo -n -iu`: Codex sessions run as the supervisor OS user and do **not** receive `run_as_user` OS-user isolation.
 
-### What this is
+### What is verified today
 
-By default, every agent session codex-on-lark spawns runs as the same Unix
-user that runs `codex-on-lark` itself. If an agent misbehaves — reads a
-secret, overwrites a sibling repo, trashes `~/.ssh/` — it has the
-supervisor user's full file-system reach.
-
-`run_as_user` sets a per-project target Unix user. When it is set,
-codex-on-lark spawns that project's agent command via
-
-```
-sudo -n -iu <target-user> -- claude ...
-```
-
-The target user is a real, unprivileged Unix account that you create.
-The agent runs under that account's uid/gid, with **its own** home
-directory, shell profile, PATH, and tool credentials. File-system
-isolation is enforced by the kernel, not by hooks or allowlists.
-
-### Security guarantee and non-guarantee
-
-**This provides OS-user isolation from any file or process the target
-user cannot reach.** An agent can no longer read or clobber the
-supervisor's `~/.ssh/`, another project user's `~/.pgpass`, or a repo
-whose UNIX permissions don't grant access to the target user.
-
-**This does not automatically isolate projects from each other** if they
-share the same `run_as_user`. If you want per-project isolation, create
-a separate Unix user per project.
-
-**This is not a sandbox in the sense of Linux namespaces, seccomp, or
-container isolation.** It is strictly file-system scoping by uid.
-
-### Setup
-
-#### 1. Create the target user and install their tooling
-
-The target user needs its own copy of everything the agent touches,
-because `sudo -i` loads the *target* user's login environment — not the
-supervisor's.
-
-```bash
-sudo useradd -m -s /bin/bash partseeker-coder
-sudo -iu partseeker-coder
-
-# Install the agent CLI under the target user's PATH
-#   (for Claude Code, follow the normal install instructions)
-
-# Set up the target user's ~/.claude/
-mkdir -p ~/.claude
-# Copy or re-create:
-#   ~/.claude/settings.json     (MCP servers, hooks, model settings)
-#   ~/.claude.json              (Claude Code auth)
-#   ~/.claude/plugins/          (claude-mem and any other plugin state)
-
-exit
-```
-
-#### 2. Grant the supervisor passwordless sudo to the target
-
-Add a scoped sudoers rule. Do **not** use `NOPASSWD: ALL` for the
-supervisor — that grants the supervisor root, which is irrelevant here
-and dangerous.
-
-```
-# /etc/sudoers.d/codex-on-lark (install with `sudo visudo -f ...`)
-partseeker-orchestrator ALL=(partseeker-coder) NOPASSWD: ALL
-```
-
-Adjust the usernames for your setup. The rule says: *"the supervisor
-user may run any command as this specific target user, without a
-password."*
-
-#### 3. Verify the target user cannot sudo
-
-The whole point of stepping down into a target user is that the target
-cannot immediately escalate back. Verify:
-
-```bash
-sudo -n -iu partseeker-coder -- sudo -n true
-# must FAIL with "a password is required" or similar
-```
-
-If that command succeeds, codex-on-lark will refuse to start. Remove any
-`NOPASSWD` sudo grants for the target user first.
-
-#### 4. Make the project's `work_dir` accessible to the target user
-
-The target user needs read AND write on the project's `work_dir`. If
-the directory is owned by the supervisor, either `chown` it to the
-target, add group ownership the target is in, or apply a POSIX ACL:
-
-```bash
-sudo setfacl -R -m u:partseeker-coder:rwX /home/leigh/workspace/sandboxed-repo
-sudo setfacl -R -dm u:partseeker-coder:rwX /home/leigh/workspace/sandboxed-repo
-```
-
-codex-on-lark refuses to start if the target user cannot read+write the
-`work_dir` root, and warns (non-fatal) for descendant paths that look
-inaccessible.
-
-#### 5. Audit the setup before starting codex-on-lark
-
-```bash
-codex-on-lark doctor user-isolation
-```
-
-This runs the full preflight (the three go/no-go gates from
-[#496](https://github.com/chenhg5/cc-connect/issues/496)) and an
-**isolation probe**: it spawns a fixed shell script as the target user
-and reports what the target can read, what it's denied, and any
-cross-user leaks. Output goes to stdout plus a JSON report in
-`~/.codex-on-lark/audits/<timestamp>-<project>.json`.
-
-Exit code 0 = clean. Exit code 1 = at least one fatal problem.
-
-You can inspect the probe script itself with:
-
-```bash
-codex-on-lark doctor user-isolation --print-script
-```
-
-### Configuration
-
-```toml
-[[projects]]
-name = "claude-sandboxed"
-run_as_user = "partseeker-coder"
-
-# Optional: extend the default env var allowlist that crosses the sudo
-# boundary. The defaults (PATH, LANG, LC_*, TERM) are always included.
-# Only list vars the target user cannot reasonably set in their own
-# shell profile. Secrets belong in the target user's ~/.claude/settings.json
-# env block, NOT here.
-run_as_env = ["PGSSLROOTCERT", "PGSSLMODE"]
-
-[projects.agent]
-type = "claudecode"
-
-[projects.agent.options]
-mode = "default"
-model = "sonnet"
-work_dir = "/home/leigh/workspace/sandboxed-repo"
-```
-
-### Environment propagation: what moves into the target user's home
-
-This is the 2am-debugging section. When you switch a project to
-`run_as_user`, the supervisor's environment is **not** forwarded across
-the sudo boundary — that's the whole point. Everything the agent needs
-has to live in the target user's home.
-
-Migration checklist:
-
-- [ ] **Agent config** — `~/.claude/settings.json` (MCP servers, hooks,
-      model settings), `~/.claude.json` (auth). Copy from the supervisor
-      or re-create from scratch.
-- [ ] **Plugin state** — `~/.claude/plugins/` — claude-mem, any other
-      Claude Code plugins.
-- [ ] **MCP server binaries** — must be on the target user's `PATH`, not
-      just the supervisor's. Either install under the target user or
-      reference full paths in `settings.json`.
-- [ ] **Postgres TLS** — `PGSSLROOTCERT`, `PGSSLCERT`, `PGSSLKEY` belong
-      in the target user's `~/.claude/settings.json` `env` block. Their
-      referenced cert files must be readable by the target user.
-- [ ] **Claude OAuth credentials** — if you authenticate via `claude.ai`
-      (OAuth), the token lives in `~/.claude/.credentials.json`. OAuth
-      access tokens expire after a few hours and are refreshed
-      automatically by whichever Claude CLI session is running. The
-      target user's token will **not** be refreshed unless the target
-      user has an active session — which it often doesn't between
-      codex-on-lark spawns. The recommended fix is to symlink the target
-      user's credentials to the supervisor's file so both share one
-      token that stays fresh:
-
-      ```bash
-      # Grant target user read access via ACL (keeps 600 for everyone else)
-      setfacl -m u:<target-user>:rx ~/.claude/
-      setfacl -m u:<target-user>:r  ~/.claude/.credentials.json
-
-      # Replace the target user's credentials with a symlink
-      sudo -iu <target-user> bash -c \
-        'rm -f ~/.claude/.credentials.json && \
-         ln -s /home/<supervisor>/.claude/.credentials.json \
-               ~/.claude/.credentials.json'
-      ```
-
-      **If you use an API key** (`ANTHROPIC_API_KEY`) instead of OAuth,
-      this is not an issue — set the key in the target user's
-      `~/.claude/settings.json` `env` block and it won't expire.
-- [ ] **Credential files** — `~/.pgpass`, `~/.gitconfig`, `~/.netrc`,
-      `~/.aws/`, `~/.config/gh/`, `~/.kube/` — whichever the agent
-      actually uses. Each needs its own copy or a group-readable shared
-      copy.
-- [ ] **SSH keys** — `~/.ssh/id_ed25519` etc., if the agent runs `git
-      push` over SSH. Same story: copy or group-share.
-- [ ] **Key material under** `~/keys/` — custom directories the
-      supervisor uses need an equivalent under the target user's home
-      or a group-readable shared copy.
-- [ ] **Language toolchains** — if the agent uses `asdf`, `mise`, `nvm`,
-      `rustup`, etc., those live in `~`. The target user needs either
-      its own install or a system-wide install that both users can run.
-- [ ] **Shell profile** — `~/.profile` / `~/.bashrc` on the target user
-      needs to set `PATH` and any tool init the agent depends on. Test
-      with `sudo -iu partseeker-coder` before wiring codex-on-lark.
-
-After migration, run `codex-on-lark doctor user-isolation` again. The
-`target home` section reports which expected paths are present and
-which are missing — missing isn't necessarily wrong, but it's your
-checklist.
-
-### Opting out
-
-Remove `run_as_user` from the project entry, or set it to `""`. Legacy
-behavior (spawn as supervisor) returns on the next restart.
-
-### Failure modes and error messages
-
-- **"passwordless sudo to user X is not configured"** — step 2 of setup
-  is missing or the sudoers rule is scoped to the wrong supervisor. Fix
-  the rule, run `visudo -c` to validate syntax, then restart codex-on-lark.
-- **"target user X can run passwordless sudo"** — step 3 failed. The
-  error includes the output of `sudo -l` from the target context; find
-  the offending rule and remove it.
-- **"target user X cannot read AND write work_dir Y"** — step 4 failed.
-  `chown` the directory or add an ACL as shown above.
-- **"CROSS_LEAKED"** or **"SUPERVISOR_LEAKED"** in the audit — the
-  target user can read another user's secrets. Tighten the offending
-  file's permissions (usually `chmod 600 file; chown user:user file`)
-  and re-audit.
-- **"descendant scan timed out"** — non-fatal. The `work_dir` is large
-  enough that the permission walk exceeded its timeout. Run
-  `codex-on-lark doctor user-isolation` manually if you want the full
-  walk, or narrow the project's `work_dir`.
+- `config.toml` rejects `run_as_user` on Windows, rejects `root`, and validates the Unix username format.
+- When `run_as_user` is configured on a project, startup runs preflight and isolation-audit probes for that account and refuses to start on fatal probe errors.
+- `codex-on-lark doctor user-isolation` runs the same audit probe and writes JSON reports to `~/.codex-on-lark/audits/<timestamp>-<project>.json`.
+- Because `agent/codex` ignores `run_as_user`, setting it does not isolate Codex child processes from the supervisor user. Leave `run_as_user` unset on Codex projects unless you are explicitly exercising the preflight/doctor checks.
 
 ---
 
 ## Feishu Setup CLI
 
-Use CLI to create or bind Feishu/Lark bot credentials and write them back to `config.toml`.
+Use the CLI to create or bind Feishu/Lark bot credentials and write them back to `config.toml`.
 
 ```bash
 # Recommended: unified entry
 codex-on-lark feishu setup --project my-project
 codex-on-lark feishu setup --project my-project --app cli_xxx:sec_xxx
 
-# Force modes (usually unnecessary)
+# Explicit rebind / replace modes (overwrites targeted platform slot)
 codex-on-lark feishu new --project my-project
 codex-on-lark feishu bind --project my-project --app cli_xxx:sec_xxx
 ```
 
 Differences:
-- `setup`: unified entry. No credentials => behaves like `new`; with `--app` => behaves like `bind`.
-- `new`: force QR onboarding flow; rejects `--app`.
-- `bind`: force credential binding flow; requires credentials.
+- `setup`: unified entry. On an unconfigured project, runs QR onboarding without `--app` or binds with `--app`. On an already configured project, keeps the existing bot intact instead of silently replacing it.
+- `new`: forces QR onboarding and rejects `--app`. **On an already configured project, replaces credentials on the targeted platform slot (`--platform-index`, default `1`).**
+- `bind`: forces credential binding or **replacement**; requires credentials.
+
+> **Adding a second bot vs rebinding**: starting with `v0.5.0-beta.1`, use Web **Project Detail → Add platform** to append another Feishu/Lark bot safely without touching existing bots or differing `allow_from` lists. On the v0.4 stable line, back up `config.toml` first and append a separate `[[projects.platforms]]` block manually instead of using Web QR (older Web QR can overwrite the existing binding). CLI `feishu bind` / `feishu new` replaces credentials on the targeted slot instead. See [INSTALL.md](../INSTALL.md#4-configure-feishu).
 
 Behavior:
-- `setup` uses QR onboarding by default, or bind mode when `--app` is provided.
-- If `--project` does not exist, it is created automatically.
-- If project exists but has no `feishu/lark` platform, one is added automatically.
-- The command writes credentials (`app_id`, `app_secret`); in QR onboarding flow, Feishu usually pre-configures permissions and event subscriptions.
-- Still verify app publish status and availability scope in Feishu Open Platform.
-- Runtime platform config also supports an optional `domain` override for Feishu/Lark API endpoints; this does not change setup/onboarding URLs.
-
----
-
-## Weixin (personal) Setup CLI
-
-Weixin personal chat uses the **ilink bot HTTP API** (long polling + `sendMessage`, same family as OpenClaw `openclaw-weixin`). Use the CLI to scan a QR code or bind an existing Bearer token and write `config.toml`.
-
-**Full walkthrough (Chinese): [docs/weixin.md](./weixin.md).**
-
-```bash
-codex-on-lark weixin setup --project my-project
-codex-on-lark weixin bind --project my-project --token '<token>'
-codex-on-lark weixin new --project my-project
-```
-
-Notes:
-- `setup` without `--token` runs QR login; with `--token` behaves like bind.
-- Auto-creates the project and/or a `weixin` platform block when missing.
-- After login, send a message from WeChat once so `context_token` is cached.
-- See `codex-on-lark weixin help` for flags (`--api-url`, `--cdn-url`, `--route-tag`, etc.).
-
----
-
-## Claude Code Router Integration
-
-[Claude Code Router](https://github.com/musistudio/claude-code-router) routes requests to different model providers.
-
-### Setup
-
-1. Install: `npm install -g @musistudio/claude-code-router`
-
-2. Configure `~/.claude-code-router/config.json`:
-```json
-{
-  "APIKEY": "your-secret-key",
-  "Providers": [
-    {
-      "name": "deepseek",
-      "api_base_url": "https://api.deepseek.com/chat/completions",
-      "api_key": "sk-xxx",
-      "models": ["deepseek-chat", "deepseek-reasoner"],
-      "transformer": { "use": ["deepseek"] }
-    }
-  ],
-  "Router": {
-    "default": "deepseek,deepseek-chat",
-    "think": "deepseek,deepseek-reasoner"
-  }
-}
-```
-
-3. Start: `ccr start`
-
-4. Configure codex-on-lark:
-```toml
-[projects.agent.options]
-router_url = "http://127.0.0.1:3456"
-router_api_key = "your-secret-key"  # optional
-```
-
----
-
-## Claude Code PermissionRequest Hooks
-
-If you have [PermissionRequest hooks](https://docs.anthropic.com/en/docs/claude-code/hooks) configured in your Claude Code `settings.json`, codex-on-lark will respect them — matching hooks can auto-approve or deny tool requests before they reach the messaging platform.
-
-### Why hooks run twice
-
-codex-on-lark launches Claude Code with `--permission-prompt-tool stdio`, which means Claude Code's own hook execution output is discarded (stdout is consumed by the protocol). To make your hooks actually take effect, codex-on-lark reads the hook definitions from `settings.json` and **re-runs them independently**.
-
-This means your hook command is executed **twice** per permission request:
-
-1. Once by Claude Code (result discarded)
-2. Once by codex-on-lark (result used)
-
-### Avoiding double cost for LLM-based hooks
-
-If your hook is rule-based (e.g. "deny `rm -rf`"), running twice is harmless. But if your hook calls an LLM (like [ccgate](https://github.com/tak848/ccgate)), the first execution wastes tokens. Add this guard at the top of your hook:
-
-```bash
-#!/bin/bash
-if [ -n "$CC_CONNECT_PERMISSION_HOOK_SKIP" ]; then
-  exit 0  # codex-on-lark will re-run us without this flag
-fi
-# ... your actual hook logic ...
-```
-
-codex-on-lark sets `CC_CONNECT_PERMISSION_HOOK_SKIP=1` in the Claude Code subprocess environment. When your hook sees this variable, it's running inside Claude Code (result will be discarded) — skip the expensive work. codex-on-lark strips this variable when it runs the hook itself, so the second execution proceeds normally.
+- If `--project` does not exist, it is created automatically. If the project exists without a `feishu`/`lark` platform, one is added.
+- Credentials (`app_id`, `app_secret`) are written to `config.toml`; QR onboarding usually pre-configures Feishu permissions and event subscriptions.
+- **Saving configuration does not verify that the bot is online or replying**: run `codex-on-lark daemon status` and `codex-on-lark doctor`, then send a real task in chat and confirm you receive a reply.
+- Runtime platform config supports `type = "lark"` (international) and an optional `domain` override for Feishu/Lark API endpoints; this does not change setup/onboarding URLs.
 
 ---
 
@@ -936,7 +574,7 @@ codex-on-lark sets `CC_CONNECT_PERMISSION_HOOK_SKIP=1` in the Claude Code subpro
 
 Send voice messages — codex-on-lark transcribes them automatically.
 
-**Supported:** Feishu, WeChat Work, Telegram, LINE, Discord, Slack
+**Supported:** Feishu / Lark
 
 **Requirements:** OpenAI/Groq API key, `ffmpeg`
 
@@ -974,7 +612,7 @@ brew install ffmpeg
 
 Synthesize AI replies into voice messages.
 
-**Supported:** Platforms that implement audio sending, such as Feishu/Lark, DingTalk, Telegram, Max, and Weixin.
+**Supported:** Feishu / Lark.
 
 ### Configure
 
@@ -1017,8 +655,7 @@ Switch: `/tts always` or `/tts voice_only`
 When an agent generates a local image, PDF, report, bundle, or other file and needs to deliver it directly to the current chat, use attachment mode in `codex-on-lark send`. When the user explicitly asks for a voice message, the agent can also send synthesized speech through the same CLI.
 
 **Currently supported platforms:**
-- Feishu
-- Telegram
+- Feishu / Lark
 
 ### When to run setup first
 
@@ -1169,16 +806,16 @@ The optional `backend` field defaults to project inheritance. An explicit backen
 Persisted cron jobs and one-shot timers require a durable messaging target.
 Browser-connected Web/Bridge chat sessions are intentionally rejected because
 their adapter disappears when the tab or browser closes. In the Web cron
-editor, choose a durable platform session such as Feishu, Telegram, or Discord.
+editor, choose a durable Feishu or Lark platform session.
 Existing unsupported jobs are kept for inspection, but enabling or manually
 triggering them returns a synchronous error instead of reporting a misleading
 `triggered` state.
 
-### Natural Language (Claude Code)
+### Natural Language Cron Setup
 
 > "Every day at 6am, summarize GitHub trending"
 
-Claude Code auto-creates the cron job. For other agents that rely on memory files, run `/cron setup` or `/bind setup` once first; both write the same instructions.
+Run `/cron setup` or `/bind setup` once in chat to write the codex-on-lark instructions for Codex; both commands write the same instructions.
 
 ---
 
@@ -1256,21 +893,21 @@ The shell configuration applies to all command execution in codex-on-lark:
 
 ## Multi-Bot Relay
 
-Cross-platform bot communication in group chats.
+Coordinate multiple Codex projects / bots inside the same group chat.
 
 ### Group Chat Binding
 
 ```
-/bind              Show bindings
-/bind claudecode   Add claudecode project
-/bind gemini       Add gemini project
-/bind -claudecode  Remove claudecode
+/bind               Show bindings
+/bind backend       Add backend project
+/bind reviewer      Add reviewer project
+/bind -backend      Remove backend
 ```
 
 ### Bot-to-Bot Communication
 
 ```bash
-codex-on-lark relay send --to gemini "What do you think about this architecture?"
+codex-on-lark relay send --to reviewer "What do you think about this architecture?"
 ```
 
 ---
@@ -1325,7 +962,7 @@ mode = "multi-workspace"
 base_dir = "~/workspaces"
 
 [projects.agent]
-type = "claudecode"
+type = "codex"
 ```
 
 ### Commands
@@ -1349,7 +986,9 @@ type = "claudecode"
 
 > **Status: Beta.** This feature is available since v1.2.2-beta.5. The UI and API may change in future releases.
 
-A full-featured management UI embedded in the binary — project CRUD, session management, cron job editor, global settings, chat interface, and i18n support.
+A full-featured management UI embedded in the binary — project CRUD, Feishu/Lark QR setup, session management, cron job editor, global settings, chat interface, and i18n support.
+
+> **Multi-bot safeguards (starting with `v0.5.0-beta.1`)**: starting with `v0.5.0-beta.1`, creating a project refuses to overwrite an existing project name, **Project Detail → Add platform** appends another Feishu/Lark bot without touching existing bots, `work_dir`, or differing `allow_from` lists, project settings display differing multi-bot `allow_from` values read-only to prevent accidental overwrites, and `PATCH /api/v1/projects/{name}` validates and persists before mutating runtime state. On the v0.4 stable line, back up `config.toml` and add a separate `[[projects.platforms]]` block manually instead of using Web QR to add a second bot.
 
 ### Quick Setup (Chat Command)
 
@@ -1521,27 +1160,26 @@ the generated contract is the exhaustive option reference.
 name = "my-project"
 
 [projects.agent]
-type = "claudecode"  # or codex, cursor, gemini, qoder, opencode, iflow
+type = "codex"
 
 [projects.agent.options]
 work_dir = "/path/to/project"
-mode = "default"
-provider = "anthropic"
+mode = "yolo"             # fresh-install recommended; omitted runtime default is "suggest"
+backend = "app_server"    # or "exec"
+app_server_url = "stdio"
 
 [[projects.platforms]]
-type = "feishu"  # or wps-xiezuo, dingtalk, telegram, slack, discord, wecom, weixin, line, qq, qqbot
+type = "feishu"           # or "lark" for international Lark
 
 [projects.platforms.options]
-# platform-specific options
+app_id = "your-feishu-app-id"
+app_secret = "your-feishu-app-secret"
+allow_from = "your-feishu-open-id"
 ```
 
 ---
 
 ## FAQ
-
-Quick answers to questions that came up repeatedly in issues and that the
-maintainers have resolved. Each entry links back to the originating issue
-or PR so you can dig further if needed.
 
 ### Read recent Feishu/Lark discussion when mentioned
 
@@ -1615,107 +1253,26 @@ Login failures do not automatically offer bug feedback. An explicit
 When a feedback description is omitted, a fresh error summary precedes the
 bounded diagnostic context so the resulting Issue has a meaningful title.
 
-### Does codex-on-lark support OpenClaw? (issue #501)
+### Configuration is saved, why isn't the bot replying?
 
-Yes. OpenClaw is supported via the [Agent Client Protocol (ACP)](https://agentclientprotocol.com/get-started/agents). codex-on-lark ships an `acp` agent type that talks to any ACP-compatible CLI, including OpenClaw's `openclaw acp` subcommand.
+Saving `config.toml` or completing `feishu setup` does not by itself verify that the bot is online or replying. Check in order:
 
-Minimal config snippet (full version is in `config.example.toml` under
-`# --- Example: OpenClaw (Gateway-backed ACP bridge) ---`):
+1. Run `codex-on-lark daemon status` and `codex-on-lark doctor` to verify both the daemon and the Feishu/Lark platform report Ready.
+2. Inspect `codex-on-lark daemon logs -f` for invalid credentials, coexistence conflicts with official `cc-connect` using the same app, or missing Feishu event permissions.
+3. Verify `allow_from` / `allow_chat` and group mention settings (`group_reply_all = false` requires mentioning the bot in groups).
+4. If first-time startup was interrupted after saving the bot, rerun `codex-on-lark feishu setup` in the same project directory to resume without scanning again.
 
-```toml
-[[projects]]
-name = "openclaw-acp"
+### Adding a second Feishu/Lark bot: Web UI vs CLI?
 
-[projects.agent]
-type = "acp"
+- **Append a second bot on `v0.5.0-beta.1`+**: use Web **Project Detail → Add platform** (or append a separate `[[projects.platforms]]` block in `config.toml`). Existing bots, `work_dir`, and differing `allow_from` lists stay intact.
+- **Append a second bot on the v0.4 stable line**: back up `config.toml` first and manually append a separate `[[projects.platforms]]` block, then restart; do not use Web QR on v0.4, as it can overwrite the existing binding.
+- **Replace an existing bot's credentials**: use CLI `codex-on-lark feishu bind --project <name> --app cli_xxx:sec_xxx` (or `feishu new`), adding `--platform-index <N>` when a project has multiple bots. See [INSTALL.md](../INSTALL.md#4-configure-feishu).
 
-[projects.agent.options]
-work_dir = "/path/to/project"
-command = "openclaw"
-args = ["acp"]
-display_name = "OpenClaw ACP"
-```
+### Choosing between `app_server` and `exec` backends
 
-**Pairing is required for remote gateways.** If you point codex-on-lark at a
-remote OpenClaw Gateway (`args = ["acp", "--url", "wss://..."]`) you must
-pair first or every reply comes back empty:
+- Default `backend = "app_server"` (`app_server_url = "stdio"`): persistent JSON-RPC subprocess supporting native `turn/steer` mid-task instructions, interactive approvals, and restart recovery.
+- Explicit `backend = "exec"`: spawns a `codex exec --json` subprocess per turn; busy messages fall back to the FIFO queue.
 
-1. Start the gateway: `openclaw acp --url wss://your-gateway:18789`
-2. In another terminal: `openclaw pair`
-3. Approve the pairing request in the OpenClaw UI
-4. Now codex-on-lark can talk to the authorized gateway
+### Rolling back from a v0.5 beta build to the v0.4 stable line
 
-Empty responses from OpenClaw are almost always a missing pairing step
-(issue #432). Re-run `openclaw pair` and re-approve before debugging
-anything else. Reference: <https://zhuanlan.zhihu.com/p/2005687480976970296>
-
-### Personal WeChat group chat — finding the right `chat_id` (issue #805)
-
-Personal WeChat (the `weixin` platform) supports group chats. To bind the
-bot to a specific group, set `chat_id` in `[[projects.platforms.options]]`
-to the **group chat ID**, not an individual user ID. Group chat IDs always
-end with `@chatroom`, for example:
-
-```toml
-[[projects.platforms]]
-type = "weixin"
-
-[projects.platforms.options]
-token = "ilink_bot_bearer_token"
-chat_id = "your_group_chat_id@chatroom"   # group chats end with @chatroom
-```
-
-**How to find the group chat ID:**
-
-1. Start codex-on-lark and let the bot be in the target group.
-2. Send any message in the group from a known allowed account.
-3. Check the codex-on-lark logs — the incoming `chat_id` (ending in
-   `@chatroom`) is logged at the moment the message is received. Copy
-   that value into `chat_id`.
-
-Leave `chat_id` empty (or omit the key) to respond to every chat the bot
-is in. Set it to a specific value to restrict the bot to that group or
-user only.
-
-Common pitfalls:
-
-- **"How do I add the bot to a group?"** Personal WeChat bots are added
-  by scanning the QR code *inside* the group with the linked WeChat
-  account, or by sharing the QR via the personal chat and then opening
-  it inside the target group. There is no API-side "invite bot to group"
-  call; the bot becomes a group member the same way any other WeChat
-  contact does.
-- **Bot never receives group messages** — make sure the group is bound
-  to your codex-on-lark instance. If `allow_from` is set, the first user
-  to message in the group is recorded; if the binding is to a
-  different user, the bot stays silent.
-- **Bot replies in private but ignores the group (or vice versa)** —
-  duplicate the `[[projects.platforms]]` block, one with `chat_id` set
-  to the group and one without, to cover both surfaces.
-
-For more on the `weixin` platform, see [docs/weixin.md](./weixin.md).
-
-### Telegram proxy / outbound restrictions (issue #245)
-
-The Telegram platform supports HTTP and SOCKS5 forward proxies directly in
-`[projects.platforms.options]`. You do not need a system-wide proxy or a
-sidecar — set the proxy per Telegram instance.
-
-```toml
-[[projects.platforms]]
-type = "telegram"
-
-[projects.platforms.options]
-token = "${TELEGRAM_BOT_TOKEN}"
-proxy = "http://127.0.0.1:7890"     # or socks5://127.0.0.1:1080
-proxy_username = ""                  # leave empty if no auth
-proxy_password = ""
-```
-
-`proxy` accepts both `http://` and `socks5://` URLs. Authentication is
-optional. The proxy only affects the Telegram Bot API calls for that
-platform instance; other platforms and the management API are not
-tunneled through it.
-
-Full reference: [docs/telegram.md](./telegram.md#21-optional-use-a-proxy).
-This option was added in PR #389.
+v0.5+ builds compile only Codex + Feishu/Lark. Switching channels with `/upgrade stable` will not downgrade from a higher beta version to an earlier stable release. Wait for active tasks to finish, then follow the explicit version-pin rollback steps in the [installation runbook](../INSTALL.md#2-install) and restart the daemon.

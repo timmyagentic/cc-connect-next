@@ -189,97 +189,121 @@ const (
 )
 
 const (
-	MsgStarting                  MsgKey = "starting"
-	MsgThinking                  MsgKey = "thinking"
-	MsgTool                      MsgKey = "tool"
-	MsgToolResult                MsgKey = "tool_result"
-	MsgToolResultFmtStatus       MsgKey = "tool_result_fmt_status"
-	MsgToolResultFmtExit         MsgKey = "tool_result_fmt_exit"
-	MsgToolResultFmtNoOutput     MsgKey = "tool_result_fmt_no_output"
-	MsgToolResultFmtOk           MsgKey = "tool_result_fmt_ok"
-	MsgToolResultFmtFailed       MsgKey = "tool_result_fmt_failed"
-	MsgExecutionStopped          MsgKey = "execution_stopped"
-	MsgSessionCancelled          MsgKey = "session_cancelled"
-	MsgNoExecution               MsgKey = "no_execution"
-	MsgPreviousProcessing        MsgKey = "previous_processing"
-	MsgQueueFull                 MsgKey = "queue_full"
-	MsgMessageQueued             MsgKey = "message_queued"
-	MsgProfileUsage              MsgKey = "answer_profile_usage"
-	MsgProfileNotConfigured      MsgKey = "answer_profile_not_configured"
-	MsgProfileNotSupported       MsgKey = "answer_profile_not_supported"
-	MsgTaskModelNotSupported     MsgKey = "task_model_not_supported"
-	MsgTaskReasoningNotSupported MsgKey = "task_reasoning_not_supported"
-	MsgNoToolsAllowed            MsgKey = "no_tools_allowed"
-	MsgCurrentTools              MsgKey = "current_tools"
-	MsgCurrentSession            MsgKey = "current_session"
-	MsgToolAuthNotSupported      MsgKey = "tool_auth_not_supported"
-	MsgToolAllowFailed           MsgKey = "tool_allow_failed"
-	MsgToolAllowedNew            MsgKey = "tool_allowed_new"
-	MsgError                     MsgKey = "error"
-	MsgSessionNotFound           MsgKey = "session_not_found"
-	MsgFailedToStartAgentSession MsgKey = "failed_to_start_agent_session"
-	MsgFailedToDeleteSession     MsgKey = "failed_to_delete_session"
-	MsgEmptyResponse             MsgKey = "empty_response"
-	MsgPermissionPrompt          MsgKey = "permission_prompt"
-	MsgPermissionAllowed         MsgKey = "permission_allowed"
-	MsgPermissionApproveAll      MsgKey = "permission_approve_all"
-	MsgPermissionDenied          MsgKey = "permission_denied_msg"
-	MsgPermissionHint            MsgKey = "permission_hint"
-	MsgQuietOn                   MsgKey = "quiet_on"
-	MsgQuietOff                  MsgKey = "quiet_off"
-	MsgDisplayModeCompact        MsgKey = "display_mode_compact"
-	MsgQuietGlobalOn             MsgKey = "quiet_global_on"
-	MsgQuietGlobalOff            MsgKey = "quiet_global_off"
-	MsgModeChanged               MsgKey = "mode_changed"
-	MsgModeNotSupported          MsgKey = "mode_not_supported"
-	MsgSessionRestarting         MsgKey = "session_restarting"
-	MsgSessionNotStarted         MsgKey = "session_not_started"
-	MsgUntitled                  MsgKey = "untitled"
-	MsgNewConversationTitle      MsgKey = "new_conversation_title"
-	MsgLangChanged               MsgKey = "lang_changed"
-	MsgLangInvalid               MsgKey = "lang_invalid"
-	MsgLangCurrent               MsgKey = "lang_current"
-	MsgUnknownCommand            MsgKey = "unknown_command"
-	MsgWelcome                   MsgKey = "welcome"
-	MsgHelp                      MsgKey = "message_help" // change from "help", which is used now for builtin command help
-	MsgHelpTitle                 MsgKey = "help_title"
-	MsgHelpSessionSection        MsgKey = "help_session_section"
-	MsgHelpAgentSection          MsgKey = "help_agent_section"
-	MsgHelpToolsSection          MsgKey = "help_tools_section"
-	MsgHelpSystemSection         MsgKey = "help_system_section"
-	MsgHelpTip                   MsgKey = "help_tip"
-	MsgListTitle                 MsgKey = "list_title"
-	MsgListTitlePaged            MsgKey = "list_title_paged"
-	MsgListEmpty                 MsgKey = "list_empty"
-	MsgListMore                  MsgKey = "list_more"
-	MsgListPageHint              MsgKey = "list_page_hint"
-	MsgListSwitchHint            MsgKey = "list_switch_hint"
-	MsgListError                 MsgKey = "list_error"
-	MsgHistoryEmpty              MsgKey = "history_empty"
-	MsgNameUsage                 MsgKey = "name_usage"
-	MsgNameSet                   MsgKey = "name_set"
-	MsgNameNoSession             MsgKey = "name_no_session"
-	MsgProviderNotSupported      MsgKey = "provider_not_supported"
-	MsgProviderNone              MsgKey = "provider_none"
-	MsgProviderCurrent           MsgKey = "provider_current"
-	MsgProviderListTitle         MsgKey = "provider_list_title"
-	MsgProviderListEmpty         MsgKey = "provider_list_empty"
-	MsgProviderSwitchHint        MsgKey = "provider_switch_hint"
-	MsgProviderNotFound          MsgKey = "provider_not_found"
-	MsgProviderSwitched          MsgKey = "provider_switched"
-	MsgProviderCleared           MsgKey = "provider_cleared"
-	MsgProviderAdded             MsgKey = "provider_added"
-	MsgProviderAddUsage          MsgKey = "provider_add_usage"
-	MsgProviderAddFailed         MsgKey = "provider_add_failed"
-	MsgProviderRemoved           MsgKey = "provider_removed"
-	MsgProviderRemoveFailed      MsgKey = "provider_remove_failed"
-	MsgCardTitleProviderAdd      MsgKey = "card_title_provider_add"
-	MsgProviderAddPickHint       MsgKey = "provider_add_pick_hint"
-	MsgProviderAddOther          MsgKey = "provider_add_other"
-	MsgProviderAddApiKeyPrompt   MsgKey = "provider_add_api_key_prompt"
-	MsgProviderAddInviteHint     MsgKey = "provider_add_invite_hint"
-	MsgProviderLinkGlobal        MsgKey = "provider_link_global"
-	MsgProviderLinked            MsgKey = "provider_linked"
+	MsgStarting                            MsgKey = "starting"
+	MsgThinking                            MsgKey = "thinking"
+	MsgTool                                MsgKey = "tool"
+	MsgToolResult                          MsgKey = "tool_result"
+	MsgToolResultFmtStatus                 MsgKey = "tool_result_fmt_status"
+	MsgToolResultFmtExit                   MsgKey = "tool_result_fmt_exit"
+	MsgToolResultFmtNoOutput               MsgKey = "tool_result_fmt_no_output"
+	MsgToolResultFmtOk                     MsgKey = "tool_result_fmt_ok"
+	MsgToolResultFmtFailed                 MsgKey = "tool_result_fmt_failed"
+	MsgExecutionStopped                    MsgKey = "execution_stopped"
+	MsgSessionCancelled                    MsgKey = "session_cancelled"
+	MsgNoExecution                         MsgKey = "no_execution"
+	MsgPreviousProcessing                  MsgKey = "previous_processing"
+	MsgQueueFull                           MsgKey = "queue_full"
+	MsgMessageQueued                       MsgKey = "message_queued"
+	MsgProfileUsage                        MsgKey = "answer_profile_usage"
+	MsgProfileNotConfigured                MsgKey = "answer_profile_not_configured"
+	MsgProfileNotSupported                 MsgKey = "answer_profile_not_supported"
+	MsgTaskModelNotSupported               MsgKey = "task_model_not_supported"
+	MsgTaskReasoningNotSupported           MsgKey = "task_reasoning_not_supported"
+	MsgNoToolsAllowed                      MsgKey = "no_tools_allowed"
+	MsgCurrentTools                        MsgKey = "current_tools"
+	MsgCurrentSession                      MsgKey = "current_session"
+	MsgToolAuthNotSupported                MsgKey = "tool_auth_not_supported"
+	MsgToolAllowFailed                     MsgKey = "tool_allow_failed"
+	MsgToolAllowedNew                      MsgKey = "tool_allowed_new"
+	MsgError                               MsgKey = "error"
+	MsgSessionNotFound                     MsgKey = "session_not_found"
+	MsgFailedToStartAgentSession           MsgKey = "failed_to_start_agent_session"
+	MsgFailedToDeleteSession               MsgKey = "failed_to_delete_session"
+	MsgEmptyResponse                       MsgKey = "empty_response"
+	MsgPermissionPrompt                    MsgKey = "permission_prompt"
+	MsgPermissionAllowed                   MsgKey = "permission_allowed"
+	MsgPermissionApproveAll                MsgKey = "permission_approve_all"
+	MsgPermissionDenied                    MsgKey = "permission_denied_msg"
+	MsgPermissionHint                      MsgKey = "permission_hint"
+	MsgQuietOn                             MsgKey = "quiet_on"
+	MsgQuietOff                            MsgKey = "quiet_off"
+	MsgDisplayModeCompact                  MsgKey = "display_mode_compact"
+	MsgQuietGlobalOn                       MsgKey = "quiet_global_on"
+	MsgQuietGlobalOff                      MsgKey = "quiet_global_off"
+	MsgModeChanged                         MsgKey = "mode_changed"
+	MsgModeNotSupported                    MsgKey = "mode_not_supported"
+	MsgSessionRestarting                   MsgKey = "session_restarting"
+	MsgSessionNotStarted                   MsgKey = "session_not_started"
+	MsgUntitled                            MsgKey = "untitled"
+	MsgNewConversationTitle                MsgKey = "new_conversation_title"
+	MsgLangChanged                         MsgKey = "lang_changed"
+	MsgLangInvalid                         MsgKey = "lang_invalid"
+	MsgLangCurrent                         MsgKey = "lang_current"
+	MsgUnknownCommand                      MsgKey = "unknown_command"
+	MsgWelcome                             MsgKey = "welcome"
+	MsgWelcomeCardTitle                    MsgKey = "welcome_card_title"
+	MsgWelcomeCardTitleGeneric             MsgKey = "welcome_card_title_generic"
+	MsgWelcomeIntro                        MsgKey = "welcome_intro"
+	MsgWelcomeProjectLine                  MsgKey = "welcome_project_line"
+	MsgWelcomePermissionLine               MsgKey = "welcome_permission_line"
+	MsgWelcomeProjectUnknown               MsgKey = "welcome_project_unknown"
+	MsgWelcomeProjectMulti                 MsgKey = "welcome_project_multi"
+	MsgWelcomeProjectMultiWorkspaceUnbound MsgKey = "welcome_project_multi_workspace_unbound"
+	MsgWelcomeProjectMultiWorkspaceBound   MsgKey = "welcome_project_multi_workspace_bound"
+	MsgWelcomePermissionUnknown            MsgKey = "welcome_permission_unknown"
+	MsgWelcomePermissionMulti              MsgKey = "welcome_permission_multi"
+	MsgWelcomeExamplesHeader               MsgKey = "welcome_examples_header"
+	MsgWelcomeExample1                     MsgKey = "welcome_example_1"
+	MsgWelcomeExample2                     MsgKey = "welcome_example_2"
+	MsgWelcomeExample3                     MsgKey = "welcome_example_3"
+	MsgWelcomeBtnStatus                    MsgKey = "welcome_btn_status"
+	MsgWelcomeBtnHelp                      MsgKey = "welcome_btn_help"
+	MsgWelcomeHintStatus                   MsgKey = "welcome_hint_status"
+	MsgWelcomeHintHelp                     MsgKey = "welcome_hint_help"
+	MsgWelcomeHintStart                    MsgKey = "welcome_hint_start"
+	MsgWelcomeHintSep                      MsgKey = "welcome_hint_sep"
+	MsgWelcomeFooterFormat                 MsgKey = "welcome_footer_format"
+	MsgWelcomeGroupGreeting                MsgKey = "welcome_group_greeting"
+	MsgWelcomeGroupGreetingWithHelp        MsgKey = "welcome_group_greeting_with_help"
+	MsgHelp                                MsgKey = "message_help" // change from "help", which is used now for builtin command help
+	MsgHelpTitle                           MsgKey = "help_title"
+	MsgHelpSessionSection                  MsgKey = "help_session_section"
+	MsgHelpAgentSection                    MsgKey = "help_agent_section"
+	MsgHelpToolsSection                    MsgKey = "help_tools_section"
+	MsgHelpSystemSection                   MsgKey = "help_system_section"
+	MsgHelpTip                             MsgKey = "help_tip"
+	MsgListTitle                           MsgKey = "list_title"
+	MsgListTitlePaged                      MsgKey = "list_title_paged"
+	MsgListEmpty                           MsgKey = "list_empty"
+	MsgListMore                            MsgKey = "list_more"
+	MsgListPageHint                        MsgKey = "list_page_hint"
+	MsgListSwitchHint                      MsgKey = "list_switch_hint"
+	MsgListError                           MsgKey = "list_error"
+	MsgHistoryEmpty                        MsgKey = "history_empty"
+	MsgNameUsage                           MsgKey = "name_usage"
+	MsgNameSet                             MsgKey = "name_set"
+	MsgNameNoSession                       MsgKey = "name_no_session"
+	MsgProviderNotSupported                MsgKey = "provider_not_supported"
+	MsgProviderNone                        MsgKey = "provider_none"
+	MsgProviderCurrent                     MsgKey = "provider_current"
+	MsgProviderListTitle                   MsgKey = "provider_list_title"
+	MsgProviderListEmpty                   MsgKey = "provider_list_empty"
+	MsgProviderSwitchHint                  MsgKey = "provider_switch_hint"
+	MsgProviderNotFound                    MsgKey = "provider_not_found"
+	MsgProviderSwitched                    MsgKey = "provider_switched"
+	MsgProviderCleared                     MsgKey = "provider_cleared"
+	MsgProviderAdded                       MsgKey = "provider_added"
+	MsgProviderAddUsage                    MsgKey = "provider_add_usage"
+	MsgProviderAddFailed                   MsgKey = "provider_add_failed"
+	MsgProviderRemoved                     MsgKey = "provider_removed"
+	MsgProviderRemoveFailed                MsgKey = "provider_remove_failed"
+	MsgCardTitleProviderAdd                MsgKey = "card_title_provider_add"
+	MsgProviderAddPickHint                 MsgKey = "provider_add_pick_hint"
+	MsgProviderAddOther                    MsgKey = "provider_add_other"
+	MsgProviderAddApiKeyPrompt             MsgKey = "provider_add_api_key_prompt"
+	MsgProviderAddInviteHint               MsgKey = "provider_add_invite_hint"
+	MsgProviderLinkGlobal                  MsgKey = "provider_link_global"
+	MsgProviderLinked                      MsgKey = "provider_linked"
 
 	MsgVoiceNotEnabled               MsgKey = "voice_not_enabled"
 	MsgVoiceUsingPlatformRecognition MsgKey = "voice_using_platform_recognition"
@@ -462,6 +486,8 @@ const (
 	MsgRichCardAuthRequiredSummary   MsgKey = "rich_card_authentication_required_summary"
 	// Steer / presentation handoff (issue #27)
 	MsgRichCardSteering          MsgKey = "rich_card_steering"
+	MsgRichCardStopped           MsgKey = "rich_card_stopped"
+	MsgRichCardStoppedBody       MsgKey = "rich_card_stopped_body"
 	MsgRichCardRedirected        MsgKey = "rich_card_redirected"
 	MsgRichCardRedirectedBody    MsgKey = "rich_card_redirected_body"
 	MsgRichCardRedirectedSummary MsgKey = "rich_card_redirected_summary"
@@ -796,6 +822,7 @@ const (
 	MsgBuiltinCmdUsage       MsgKey = "usage"
 	MsgBuiltinCmdVersion     MsgKey = "version"
 	MsgBuiltinCmdHelp        MsgKey = "help"
+	MsgBuiltinCmdStart       MsgKey = "start"
 	MsgBuiltinCmdBind        MsgKey = "bind"
 	MsgBuiltinCmdShell       MsgKey = "shell"
 	MsgBuiltinCmdDir         MsgKey = "dir"
@@ -1591,6 +1618,174 @@ var messages = map[MsgKey]map[Language]string{
 		LangJapanese:           "👋 こんにちは！codex-on-lark が **%s** に接続しました。\n\nメッセージを送信すればエージェントと会話できます。/help で組み込みコマンド一覧を確認できます。",
 		LangSpanish:            "👋 ¡Hola! Soy codex-on-lark, conectándote con **%s**.\n\nEnvía un mensaje para chatear con el agente. Usa /help para ver los comandos integrados.",
 	},
+	MsgWelcomeCardTitle: {
+		LangEnglish:            "👋 Connected to local %s",
+		LangChinese:            "👋 已连接到本机 %s",
+		LangTraditionalChinese: "👋 已連接到本機 %s",
+		LangJapanese:           "👋 ローカルの %s に接続しました",
+		LangSpanish:            "👋 Conectado a %s local",
+	},
+	MsgWelcomeCardTitleGeneric: {
+		LangEnglish:            "👋 Ready to chat",
+		LangChinese:            "👋 已连接到本机助手",
+		LangTraditionalChinese: "👋 已連接到本機助手",
+		LangJapanese:           "👋 ローカルアシスタントに接続しました",
+		LangSpanish:            "👋 Listo para conversar",
+	},
+	MsgWelcomeIntro: {
+		LangEnglish:            "Just send a message to start a task — no slash command needed first.",
+		LangChinese:            "直接发消息就可以布置任务，不需要先输入命令。",
+		LangTraditionalChinese: "直接發送訊息就可以布置任務，不需要先輸入命令。",
+		LangJapanese:           "そのままメッセージを送るだけでタスクを始められます。先にコマンドを入力する必要はありません。",
+		LangSpanish:            "Envía un mensaje directamente para empezar una tarea; no necesitas escribir ningún comando primero.",
+	},
+	MsgWelcomeProjectLine: {
+		LangEnglish:            "• **Project**: %s",
+		LangChinese:            "• **当前项目**：%s",
+		LangTraditionalChinese: "• **目前專案**：%s",
+		LangJapanese:           "• **現在のプロジェクト**: %s",
+		LangSpanish:            "• **Proyecto actual**: %s",
+	},
+	MsgWelcomePermissionLine: {
+		LangEnglish:            "• **Permissions**: %s",
+		LangChinese:            "• **执行权限**：%s",
+		LangTraditionalChinese: "• **執行權限**：%s",
+		LangJapanese:           "• **実行権限**: %s",
+		LangSpanish:            "• **Permisos de ejecución**: %s",
+	},
+	MsgWelcomeProjectUnknown: {
+		LangEnglish:            "Unknown (not yet resolved)",
+		LangChinese:            "未知（暂未确定）",
+		LangTraditionalChinese: "未知（暫未確定）",
+		LangJapanese:           "不明（未確定）",
+		LangSpanish:            "Desconocido (aún sin resolver)",
+	},
+	MsgWelcomeProjectMulti: {
+		LangEnglish:            "Multiple projects share this bot (not pinned to a single project)",
+		LangChinese:            "多个项目共用此机器人（未指定单个项目）",
+		LangTraditionalChinese: "多個專案共用此機器人（未指定單一專案）",
+		LangJapanese:           "複数のプロジェクトがこのボットを共有しています（単一プロジェクトに未固定）",
+		LangSpanish:            "Varios proyectos comparten este bot (sin fijar a un solo proyecto)",
+	},
+	MsgWelcomeProjectMultiWorkspaceUnbound: {
+		LangEnglish:            "%s (multi-workspace; not bound yet)",
+		LangChinese:            "%s（多工作区模式，暂未绑定仓库）",
+		LangTraditionalChinese: "%s（多工作區模式，暫未綁定儲存庫）",
+		LangJapanese:           "%s（マルチワークスペース未バインド）",
+		LangSpanish:            "%s (modo multiespacio; aún sin vincular)",
+	},
+	MsgWelcomeProjectMultiWorkspaceBound: {
+		LangEnglish:            "%s (workspace bound)",
+		LangChinese:            "%s（已绑定工作区）",
+		LangTraditionalChinese: "%s（已綁定工作區）",
+		LangJapanese:           "%s（ワークスペース連携済み）",
+		LangSpanish:            "%s (espacio de trabajo vinculado)",
+	},
+	MsgWelcomePermissionUnknown: {
+		LangEnglish:            "Unknown (to be confirmed)",
+		LangChinese:            "未知（待确认）",
+		LangTraditionalChinese: "未知（待確認）",
+		LangJapanese:           "不明（未確認）",
+		LangSpanish:            "Desconocido (por confirmar)",
+	},
+	MsgWelcomePermissionMulti: {
+		LangEnglish:            "Varies by project",
+		LangChinese:            "以各项目实际配置为准",
+		LangTraditionalChinese: "以各專案實際設定為準",
+		LangJapanese:           "プロジェクトごとの設定に従います",
+		LangSpanish:            "Depende de cada proyecto",
+	},
+	MsgWelcomeExamplesHeader: {
+		LangEnglish:            "**You can copy and ask directly:**",
+		LangChinese:            "**你可以直接这样说：**",
+		LangTraditionalChinese: "**你可以直接這樣說：**",
+		LangJapanese:           "**そのまま送れる例：**",
+		LangSpanish:            "**Puedes copiar y preguntar directamente:**",
+	},
+	MsgWelcomeExample1: {
+		LangEnglish:            "Summarize this project's folder structure and main modules",
+		LangChinese:            "帮我总结当前项目的目录结构和主要模块",
+		LangTraditionalChinese: "幫我總結目前專案的目錄結構和主要模組",
+		LangJapanese:           "このプロジェクトのディレクトリ構成と主なモジュールを要約して",
+		LangSpanish:            "Resume la estructura de carpetas y los módulos principales de este proyecto",
+	},
+	MsgWelcomeExample2: {
+		LangEnglish:            "Show the last 5 git commits and summarize recent changes",
+		LangChinese:            "查看最近 5 次 git 提交，概括近期改动",
+		LangTraditionalChinese: "查看最近 5 次 git 提交，概括近期改動",
+		LangJapanese:           "直近5件の git コミットを確認し、最近の変更をまとめて",
+		LangSpanish:            "Muestra los últimos 5 commits de git y resume los cambios recientes",
+	},
+	MsgWelcomeExample3: {
+		LangEnglish:            "List open TODOs or explain what a specific file does",
+		LangChinese:            "列出待处理的 TODO，或解释某个文件的作用",
+		LangTraditionalChinese: "列出待處理的 TODO，或解釋某個檔案的作用",
+		LangJapanese:           "未対応の TODO を一覧にするか、指定したファイルの役割を説明して",
+		LangSpanish:            "Lista los TODO pendientes o explica qué hace un archivo concreto",
+	},
+	MsgWelcomeBtnStatus: {
+		LangEnglish:            "Project & Status",
+		LangChinese:            "项目与状态",
+		LangTraditionalChinese: "專案與狀態",
+		LangJapanese:           "プロジェクトと状態",
+		LangSpanish:            "Proyecto y estado",
+	},
+	MsgWelcomeBtnHelp: {
+		LangEnglish:            "Help",
+		LangChinese:            "查看帮助",
+		LangTraditionalChinese: "查看說明",
+		LangJapanese:           "ヘルプを見る",
+		LangSpanish:            "Ver ayuda",
+	},
+	MsgWelcomeHintStatus: {
+		LangEnglish:            "/status (project & permissions)",
+		LangChinese:            "/status 查看项目与权限",
+		LangTraditionalChinese: "/status 查看專案與權限",
+		LangJapanese:           "/status でプロジェクトと権限",
+		LangSpanish:            "/status (proyecto y permisos)",
+	},
+	MsgWelcomeHintHelp: {
+		LangEnglish:            "/help (commands)",
+		LangChinese:            "/help 查看命令",
+		LangTraditionalChinese: "/help 查看命令",
+		LangJapanese:           "/help でコマンド一覧",
+		LangSpanish:            "/help (comandos)",
+	},
+	MsgWelcomeHintStart: {
+		LangEnglish:            "/start (reopen this guide)",
+		LangChinese:            "/start 再看本说明",
+		LangTraditionalChinese: "/start 再看本說明",
+		LangJapanese:           "/start でこの案内を再表示",
+		LangSpanish:            "/start (volver a ver esta guía)",
+	},
+	MsgWelcomeHintSep: {
+		LangEnglish:            " · ",
+		LangChinese:            "、",
+		LangTraditionalChinese: "、",
+		LangJapanese:           "・",
+		LangSpanish:            " · ",
+	},
+	MsgWelcomeFooterFormat: {
+		LangEnglish:            "Shortcuts: %s",
+		LangChinese:            "随时可发：%s。",
+		LangTraditionalChinese: "隨時可發：%s。",
+		LangJapanese:           "ショートカット: %s",
+		LangSpanish:            "Atajos: %s",
+	},
+	MsgWelcomeGroupGreeting: {
+		LangEnglish:            "👋 Ready in this group. Mention me with a task to get started.",
+		LangChinese:            "👋 已在当前群就绪，直接 @ 我即可发起任务。",
+		LangTraditionalChinese: "👋 已在目前群組就緒，直接 @ 我即可發起任務。",
+		LangJapanese:           "👋 このグループで利用できます。メンションしてタスクを送ってください。",
+		LangSpanish:            "👋 Listo en este grupo. Menciónenme con una tarea para empezar.",
+	},
+	MsgWelcomeGroupGreetingWithHelp: {
+		LangEnglish:            "👋 Ready in this group. Mention me with a task, or send /help to view commands.",
+		LangChinese:            "👋 已在当前群就绪，直接 @ 我即可发起任务，或发送 /help 查看命令。",
+		LangTraditionalChinese: "👋 已在目前群組就緒，直接 @ 我即可發起任務，或發送 /help 查看命令。",
+		LangJapanese:           "👋 このグループで利用できます。メンションしてタスクを送るか、/help でコマンド一覧を確認できます。",
+		LangSpanish:            "👋 Listo en este grupo. Menciónenme con una tarea o envíen /help para ver los comandos.",
+	},
 	MsgHelp: {
 		LangEnglish: "📖 Available Commands\n\n" +
 			"/new [prompt]\n  Start a new session and optionally handle its first prompt\n\n" +
@@ -1631,6 +1826,7 @@ var messages = map[MsgKey]map[Language]string{
 			"/status\n  Show system status\n\n" +
 			"/version\n  Show codex-on-lark version\n\n" +
 			"/whoami\n  Show your User ID (for allow_from / admin_from)\n\n" +
+			"/start\n  Show welcome guide, project, and permissions\n\n" +
 			"/help\n  Show this help\n\n" +
 			"Tip: Commands support prefix matching, e.g. `/pro l` = `/provider list`, `/sw 2` = `/switch 2`.\n\n" +
 			"Custom commands: define via `/commands add` or `[[commands]]` in config.toml.\n\n" +
@@ -1676,6 +1872,7 @@ var messages = map[MsgKey]map[Language]string{
 			"/status\n  查看系统状态\n\n" +
 			"/version\n  查看 codex-on-lark 版本\n\n" +
 			"/whoami\n  查看你的 User ID（用于 allow_from / admin_from 配置）\n\n" +
+			"/start\n  查看欢迎引导、当前项目与执行权限\n\n" +
 			"/help\n  显示此帮助\n\n" +
 			"提示：命令支持前缀匹配，如 `/pro l` = `/provider list`，`/sw 2` = `/switch 2`。\n\n" +
 			"自定义命令：通过 `/commands add` 添加，或在 config.toml 中配置 `[[commands]]`。\n\n" +
@@ -1720,6 +1917,7 @@ var messages = map[MsgKey]map[Language]string{
 			"/status\n  查看系統狀態\n\n" +
 			"/version\n  查看 codex-on-lark 版本\n\n" +
 			"/whoami\n  查看你的 User ID（用於 allow_from / admin_from 設定）\n\n" +
+			"/start\n  查看歡迎引導、目前專案與執行權限\n\n" +
 			"/help\n  顯示此說明\n\n" +
 			"提示：命令支持前綴匹配，如 `/pro l` = `/provider list`，`/sw 2` = `/switch 2`。\n\n" +
 			"自訂命令：透過 `/commands add` 新增，或在 config.toml 中配置 `[[commands]]`。\n\n" +
@@ -1763,6 +1961,7 @@ var messages = map[MsgKey]map[Language]string{
 			"/status\n  システム状態を表示\n\n" +
 			"/version\n  codex-on-lark のバージョンを表示\n\n" +
 			"/whoami\n  あなたの User ID を表示（allow_from / admin_from 設定用）\n\n" +
+			"/start\n  ウェルカム案内・プロジェクト・実行権限を表示\n\n" +
 			"/help\n  このヘルプを表示\n\n" +
 			"ヒント：コマンドはプレフィックスマッチに対応しています。例: `/pro l` = `/provider list`、`/sw 2` = `/switch 2`。\n\n" +
 			"カスタムコマンド: `/commands add` または config.toml の `[[commands]]` で定義。\n\n" +
@@ -1806,6 +2005,7 @@ var messages = map[MsgKey]map[Language]string{
 			"/status\n  Mostrar estado del sistema\n\n" +
 			"/version\n  Mostrar versión de codex-on-lark\n\n" +
 			"/whoami\n  Mostrar tu User ID (para allow_from / admin_from)\n\n" +
+			"/start\n  Mostrar guía de bienvenida, proyecto y permisos\n\n" +
 			"/help\n  Mostrar esta ayuda\n\n" +
 			"Consejo: Los comandos admiten coincidencia por prefijo, ej. `/pro l` = `/provider list`, `/sw 2` = `/switch 2`.\n\n" +
 			"Comandos personalizados: use `/commands add` o defina `[[commands]]` en config.toml.\n\n" +
@@ -1970,6 +2170,7 @@ var messages = map[MsgKey]map[Language]string{
 			"/upgrade — Check for updates\n" +
 			"/restart — Restart service\n" +
 			"/status — System status\n" +
+			"/start — Show welcome guide, project, and permissions\n" +
 			"/version — Show version",
 		LangChinese: "**系统**\n" +
 			"/config [get|set|reload] — 运行时配置\n" +
@@ -1979,6 +2180,7 @@ var messages = map[MsgKey]map[Language]string{
 			"/upgrade — 检查更新\n" +
 			"/restart — 重启服务\n" +
 			"/status — 系统状态\n" +
+			"/start — 查看欢迎引导、当前项目与执行权限\n" +
 			"/version — 查看版本",
 		LangTraditionalChinese: "**系統**\n" +
 			"/config [get|set|reload] — 執行階段配置\n" +
@@ -1988,6 +2190,7 @@ var messages = map[MsgKey]map[Language]string{
 			"/upgrade — 檢查更新\n" +
 			"/restart — 重啟服務\n" +
 			"/status — 系統狀態\n" +
+			"/start — 查看歡迎引導、目前專案與執行權限\n" +
 			"/version — 查看版本",
 		LangJapanese: "**システム**\n" +
 			"/config [get|set|reload] — ランタイム設定\n" +
@@ -1997,6 +2200,7 @@ var messages = map[MsgKey]map[Language]string{
 			"/upgrade — アップデート確認\n" +
 			"/restart — サービス再起動\n" +
 			"/status — システム状態\n" +
+			"/start — ウェルカム案内・プロジェクト・実行権限を表示\n" +
 			"/version — バージョン表示",
 		LangSpanish: "**Sistema**\n" +
 			"/config [get|set|reload] — Configuración\n" +
@@ -2006,6 +2210,7 @@ var messages = map[MsgKey]map[Language]string{
 			"/upgrade — Buscar actualizaciones\n" +
 			"/restart — Reiniciar servicio\n" +
 			"/status — Estado del sistema\n" +
+			"/start — Mostrar guía de bienvenida, proyecto y permisos\n" +
 			"/version — Mostrar versión",
 	},
 	MsgHelpTip: {
@@ -3600,6 +3805,14 @@ var messages = map[MsgKey]map[Language]string{
 	MsgRichCardSteering: {
 		LangEnglish: "Adding this message to the current task...", LangChinese: "正在将此消息并入当前任务…", LangTraditionalChinese: "正在將此訊息併入目前任務…",
 		LangJapanese: "このメッセージを現在のタスクに追加しています…", LangSpanish: "Añadiendo este mensaje a la tarea en curso...",
+	},
+	MsgRichCardStopped: {
+		LangEnglish: "Stopped", LangChinese: "已停止", LangTraditionalChinese: "已停止",
+		LangJapanese: "停止済み", LangSpanish: "Detenido",
+	},
+	MsgRichCardStoppedBody: {
+		LangEnglish: "Stopped by the user.", LangChinese: "用户已停止本次执行。", LangTraditionalChinese: "使用者已停止本次執行。",
+		LangJapanese: "ユーザーが実行を停止しました。", LangSpanish: "El usuario detuvo la ejecución.",
 	},
 	MsgRichCardRedirected: {
 		LangEnglish: "Continued in a newer message", LangChinese: "已转到更新的消息", LangTraditionalChinese: "已轉到較新的訊息",
@@ -5434,11 +5647,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Envía /permissions sin argumentos en un chat privado de administrador. Autoriza en el Mac.",
 	},
 	MsgPermissionReport: {
-		LangEnglish:            "Accessibility %s · Screen recording %s\n✓ available, – unconfirmed, ? unknown. Other access was not checked. On your Mac run codex-on-lark permissions setup",
-		LangChinese:            "辅助功能 %s · 屏幕录制 %s\n✓ 可用，– 未确认，? 未知。文件夹和自动化等权限未检测。在 Mac 上运行 codex-on-lark permissions setup",
-		LangTraditionalChinese: "輔助使用 %s · 螢幕錄製 %s\n✓ 可用，– 未確認，? 未知。其他權限未檢查。在 Mac 上執行 codex-on-lark permissions setup",
-		LangJapanese:           "アクセシビリティ %s · 画面収録 %s\n✓ 利用可、– 未確認、? 不明。その他は未確認です。Mac で codex-on-lark permissions setup を実行してください。",
-		LangSpanish:            "Accesibilidad %s · Grabación de pantalla %s\n✓ disponible, – sin confirmar, ? desconocido. Otros permisos sin verificar. En el Mac ejecuta codex-on-lark permissions setup",
+		LangEnglish:            "Accessibility %s · Screen recording %s\n✓ available, – unconfirmed, ? unknown. Other access was not checked. On your Mac run %s permissions setup",
+		LangChinese:            "辅助功能 %s · 屏幕录制 %s\n✓ 可用，– 未确认，? 未知。文件夹和自动化等权限未检测。在 Mac 上运行 %s permissions setup",
+		LangTraditionalChinese: "輔助使用 %s · 螢幕錄製 %s\n✓ 可用，– 未確認，? 未知。其他權限未檢查。在 Mac 上執行 %s permissions setup",
+		LangJapanese:           "アクセシビリティ %s · 画面収録 %s\n✓ 利用可、– 未確認、? 不明。その他は未確認です。Mac で %s permissions setup を実行してください。",
+		LangSpanish:            "Accesibilidad %s · Grabación de pantalla %s\n✓ disponible, – sin confirmar, ? desconocido. Otros permisos sin verificar. En el Mac ejecuta %s permissions setup",
 	},
 	MsgBuiltinCmdDoctor: {
 		LangEnglish:            "Run system diagnostics",
@@ -5488,6 +5701,13 @@ var messages = map[MsgKey]map[Language]string{
 		LangTraditionalChinese: "顯示此說明",
 		LangJapanese:           "このヘルプを表示",
 		LangSpanish:            "Mostrar esta ayuda",
+	},
+	MsgBuiltinCmdStart: {
+		LangEnglish:            "Show welcome guide, project, and permissions",
+		LangChinese:            "查看欢迎引导、当前项目与执行权限",
+		LangTraditionalChinese: "查看歡迎引導、目前專案與執行權限",
+		LangJapanese:           "ウェルカム案内・プロジェクト・実行権限を表示",
+		LangSpanish:            "Mostrar guía de bienvenida, proyecto y permisos",
 	},
 	MsgBuiltinCmdBind: {
 		LangEnglish:            "Bind current session to a target, arg: <target>",
@@ -6020,6 +6240,8 @@ func richCardCopyForLanguage(lang Language) RichCardCopy {
 		AuthRequiredBody:     t(MsgRichCardAuthRequiredBody),
 		AuthRequiredSummary:  t(MsgRichCardAuthRequiredSummary),
 		Steering:             t(MsgRichCardSteering),
+		Stopped:              t(MsgRichCardStopped),
+		StoppedBody:          t(MsgRichCardStoppedBody),
 		Redirected:           t(MsgRichCardRedirected),
 		RedirectedBody:       t(MsgRichCardRedirectedBody),
 		RedirectedSummary:    t(MsgRichCardRedirectedSummary),

@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/timmyagentic/codex-on-lark/internal/identity"
 )
 
 const ID = "com.timmyagentic.codex-on-lark"
@@ -46,5 +48,5 @@ func Mode(args []string) (string, error) {
 	if len(args) == 1 && (args[0] == "check" || args[0] == "setup") {
 		return args[0], nil
 	}
-	return "", fmt.Errorf("usage: codex-on-lark permissions [setup|check]")
+	return "", fmt.Errorf("usage: %s permissions [setup|check]", identity.Command())
 }

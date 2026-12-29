@@ -238,7 +238,7 @@ func runtimePositionalArgError(args []string) error {
 	if len(args) == 0 {
 		return nil
 	}
-	return fmt.Errorf("unexpected argument %q; subcommands must come before global flags (for example: codex-on-lark doctor --config <path>)", args[0])
+	return fmt.Errorf("unexpected argument %q; subcommands must come before global flags (for example: %s doctor --config <path>)", args[0], identity.Command())
 }
 
 func prepareUpgrade(args []string) error {
@@ -361,7 +361,7 @@ func main() {
 			// would silently do the wrong thing. Flags fall through to
 			// flag.Parse below unchanged.
 			if !strings.HasPrefix(os.Args[1], "-") {
-				fmt.Fprintf(os.Stderr, "unknown command %q\n\nSubcommands: config, config-example, capabilities, update, check-update, migrate, provider,\n  send, feedback, cron, timer, at, relay, sessions, agent-sid, daemon, feishu, lark-cli,\n  doctor, permissions, web\nRun 'codex-on-lark --help' for flags.\n", os.Args[1])
+				fmt.Fprintf(os.Stderr, "unknown command %q\n\nSubcommands: config, config-example, capabilities, update, check-update, migrate, provider,\n  send, feedback, cron, timer, at, relay, sessions, agent-sid, daemon, feishu, lark-cli,\n  doctor, permissions, web\nRun '%s --help' for flags.\n", os.Args[1], identity.Command())
 				os.Exit(2)
 			}
 		}
@@ -380,7 +380,7 @@ func main() {
 	}
 
 	if *showVersion {
-		fmt.Printf("%s %s\ncommit:  %s\nbuilt:   %s\n", identity.VersionName(os.Args[0]), version, commit, buildTime)
+		fmt.Printf("%s %s\ncommit:  %s\nbuilt:   %s\n", identity.Command(), version, commit, buildTime)
 		return
 	}
 
@@ -443,8 +443,8 @@ func main() {
 			os.Exit(1)
 		}
 		fmt.Printf("Created default config at %s\n", configPath)
-		fmt.Println("From your project directory, run `codex-on-lark feishu setup` to connect Feishu.")
-		fmt.Println("Then run codex-on-lark again; `codex-on-lark doctor` checks the result.")
+		fmt.Printf("From your project directory, run `%s feishu setup` to connect Feishu.\n", identity.Command())
+		fmt.Printf("Then run %[1]s again; `%[1]s doctor` checks the result.\n", identity.Command())
 		os.Exit(0)
 	}
 
@@ -466,7 +466,7 @@ func main() {
 	if len(cfg.Projects) == 0 {
 		fmt.Fprintf(os.Stderr, "Error: no projects configured in %s\n", configPath)
 		fmt.Fprintln(os.Stderr, "Add at least one [[project]] section to your config.toml, or run:")
-		fmt.Fprintln(os.Stderr, "  codex-on-lark init")
+		fmt.Fprintf(os.Stderr, "  %s feishu setup\n", identity.Command())
 		os.Exit(1)
 	}
 
@@ -1302,19 +1302,22 @@ func main() {
 		if bridgeSrv != nil {
 			mgmtSrv.SetBridgeServer(bridgeSrv)
 		}
-		mgmtSrv.SetSetupFeishuSave(func(req core.FeishuSetupSaveRequest) error {
-			platType := req.PlatformType
-			if platType == "" {
-				platType = "feishu"
-			}
-			saved, err := saveWebFeishuSetup(req, webQRSoleUser(req, platType))
-			if err == nil && saved.Created && req.AgentType == config.StarterAgentType && config.IsFeishuOwner(req.OwnerOpenID) {
-				target := larkCLITarget{ProjectName: saved.ProjectName, PlatformType: platType, PlatformIndex: 1, AppID: req.AppID, AppSecret: req.AppSecret}
+		mgmtSrv.SetSetupFeishuSaveDetailed(func(req core.FeishuSetupSaveRequest) (*core.FeishuSetupSaveResult, error) {
+			res, saved, err := saveWebFeishuSetupDetailed(req, fetchSetupBot)
+			if err == nil && saved != nil && saved.Created && res != nil && !res.AllowFromClosed &&
+				res.AgentType == config.StarterAgentType && config.IsFeishuOwner(req.OwnerOpenID) {
+				target := larkCLITarget{
+					ProjectName:   saved.ProjectName,
+					PlatformType:  saved.PlatformType,
+					PlatformIndex: 1,
+					AppID:         req.AppID,
+					AppSecret:     req.AppSecret,
+				}
 				if toolErr := prepareProjectTools(target, realLarkCLIProcess{}); toolErr != nil {
 					slog.Warn("lark-cli unavailable for new project", "project", saved.ProjectName)
 				}
 			}
-			return err
+			return res, err
 		})
 		mgmtSrv.SetAddPlatformToProject(func(projectName, platType string, opts map[string]any, workDir, agentType string) error {
 			if opts == nil {
@@ -1715,8 +1718,8 @@ func printUsage() {
   Docs:    https://github.com/timmyagentic/codex-on-lark/blob/main/INSTALL.md
 
 Usage:
-  codex-on-lark [flags]
-  codex-on-lark <command> [args]
+  %[3]s [flags]
+  %[3]s <command> [args]
 
 Flags:
   --config <path>    Path to config file (default: ./config.toml or ~/.codex-on-lark/config.toml)
@@ -1790,24 +1793,24 @@ Commands:
   config-example     (deprecated: use 'config example' instead)
 
 Examples:
-  codex-on-lark                          Start with default config
-  codex-on-lark --config /path/to.toml   Start with a specific config file
-  codex-on-lark daemon install           Install as a system service
-  codex-on-lark daemon logs -f           Follow daemon logs
-  codex-on-lark send -m "hello"          Send a message to the active session
-  codex-on-lark feedback preview --description "missing capability"
-  codex-on-lark cron list                List all scheduled tasks
-  codex-on-lark feishu setup             Setup Feishu/Lark bot credentials
-  codex-on-lark lark-cli setup           Bind the bot as the default bot profile
-  codex-on-lark doctor                   Diagnose the configured setup
-  codex-on-lark update [stable|beta]     Update on an explicit release channel
-  codex-on-lark migrate --dry-run        Preview migration from official CC Connect
-  codex-on-lark config format            Format the config file
-  codex-on-lark capabilities --search "switch model"
-  codex-on-lark config capabilities --search "hide reasoning"
-  codex-on-lark config example > c.toml  Save example config to a file
+  %[3]s                          Start with default config
+  %[3]s --config /path/to.toml   Start with a specific config file
+  %[3]s daemon install           Install as a system service
+  %[3]s daemon logs -f           Follow daemon logs
+  %[3]s send -m "hello"          Send a message to the active session
+  %[3]s feedback preview --description "missing capability"
+  %[3]s cron list                List all scheduled tasks
+  %[3]s feishu setup             Setup Feishu/Lark bot credentials
+  %[3]s lark-cli setup           Bind the bot as the default bot profile
+  %[3]s doctor                   Diagnose the configured setup
+  %[3]s update [stable|beta]     Update on an explicit release channel
+  %[3]s migrate --dry-run        Preview migration from official CC Connect
+  %[3]s config format            Format the config file
+  %[3]s capabilities --search "switch model"
+  %[3]s config capabilities --search "hide reasoning"
+  %[3]s config example > c.toml  Save example config to a file
 
-`, v, updateHint)
+`, v, updateHint, identity.Command())
 }
 
 // configLanguage maps the top-level language setting to the engine language.

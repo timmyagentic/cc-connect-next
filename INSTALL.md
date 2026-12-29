@@ -17,6 +17,7 @@ command -v cc-connect || true
 command -v cc-connect-next || true
 command -v codex-on-lark || true
 cc-connect --version 2>/dev/null || true
+cc-connect-next --version 2>/dev/null || true
 codex-on-lark --version 2>/dev/null || true
 ```
 
@@ -24,7 +25,7 @@ Do not modify official CC Connect during inspection, installation, or copy-only 
 
 ## Upgrading from CC Connect Next
 
-With an existing installation, use `cc-connect-next update` in its current npm prefix or standalone location. Once tasks finish, run `cc-connect-next daemon restart` for a managed service. The old package continues to own that command. Replace `codex-on-lark` with `cc-connect-next` in examples when using it. Avoid two concurrent services. The migration command is for original CC Connect installations.
+Use `cc-connect-next update` for stable or `cc-connect-next update beta` to opt into beta, in the existing npm prefix or standalone location. Once tasks finish, run `cc-connect-next daemon restart` for a managed service. The old package continues to own that command. Replace `codex-on-lark` with `cc-connect-next` in examples when using it. Avoid two concurrent services. The migration command is for original CC Connect installations.
 
 On macOS and Linux, first startup with an existing `~/.cc-connect-next` backs up regular files into a private `~/.cc-connect-next-backup-*` directory, then links `~/.codex-on-lark` to the existing store. Keep both paths. Old absolute paths, configuration, active threads, history, bindings and scheduled tasks continue to reference the same data. Existing service registrations keep their installed name. Windows uses the original directory directly when it exists. Explicit config and data paths remain in effect. Back up external data directories separately. The snapshot skips links, sockets and devices. Protect it like the original configuration.
 
@@ -34,14 +35,30 @@ If both directories already exist independently, startup stops without merging o
 
 ### Published release
 
+Choose the channel that matches your environment (see [GitHub Releases](https://github.com/timmyagentic/codex-on-lark/releases) for exact current tags):
+
+- **Stable (`@latest`)**: default install channel. The v0.4 stable line (e.g. `cc-connect-next@0.4.0`, available only under the old package name) retains legacy multi-adapter compatibility if your setup still uses agents or platforms outside Codex + Feishu/Lark.
+- **Beta (`@beta`)**: explicit prerelease channel. Starting with v0.5, builds focus exclusively on **Codex** (`app_server` / `exec`) and **Feishu / Lark** (domestic and international), with reduced dependencies and stricter config/multi-bot boundaries.
+
 ```bash
+# Stable channel (default)
 npm install -g codex-on-lark
 codex-on-lark --version
+
+# Public beta channel (explicit opt-in; v0.5+ is Codex + Feishu/Lark only)
+npm install -g codex-on-lark@beta
 ```
 
-`codex-on-lark@beta` installs the newest prerelease instead, when one exists.
-
 The npm installer downloads the same-version native asset from the GitHub release. Supported targets are macOS, Linux, and Windows on amd64 or arm64.
+
+**Rolling back an existing `cc-connect-next` installation from a v0.5 beta to an earlier stable release (e.g. `v0.4.0`):** `/upgrade stable` does not downgrade from a higher beta version. Wait for active tasks to finish, install the pinned release version explicitly, and restart the daemon:
+
+```bash
+npm install -g cc-connect-next@0.4.0
+cc-connect-next daemon restart
+```
+
+Do not install the old package alongside a new `codex-on-lark` service. For standalone binary installs, replace the binary with the matching GitHub Release archive before restarting the daemon.
 
 ### Update a published installation
 
@@ -109,9 +126,9 @@ your task needs. Do not reset the TCC database or grant unrelated directory acce
 to work around an identity mismatch. See the [macOS signing runbook](docs/macos-signing.md)
 for release setup and the separate real-device upgrade acceptance check.
 
-Supported local Codex sessions now receive native macOS filesystem deny rules:
+Supported local Codex sessions receive native macOS filesystem deny rules:
 accidental personal-folder reads are blocked, including in YOLO mode.
-Other Agents and standalone shell jobs are unchanged. See [macOS privacy](docs/macos-privacy.md)
+Standalone shell jobs, hooks, and external processes are unchanged. See [macOS privacy](docs/macos-privacy.md)
 for selected-workspace exceptions, intentional access, external-process limits,
 and the clean-account release acceptance checklist. App Data consent can be
 process-lifetime even with stable signing; signing alone cannot prevent it.
@@ -119,8 +136,8 @@ process-lifetime even with stable signing; signing alone cannot prevent it.
 从旧的 ad hoc 版本首次切换到 Developer ID 签名版本时，可能需要重新授权一次。
 后续版本保持相同产品签名身份；Agent 搜索使用实际数据目录，找不到文件时不应自动
 扩大到整个用户目录。不要通过清空 TCC 或授予无关目录权限处理签名失配。
-受支持的本地 Codex 会话现在默认应用原生目录访问限制，包括 YOLO 模式。
-其他 Agent 和独立 Shell 任务保持原行为；正常开发不需要修改本机指令或授予完全磁盘访问。
+受支持的本地 Codex 会话默认应用原生目录访问限制，包括 YOLO 模式。
+独立 Shell 任务、Hook 和外部进程保持原行为；正常开发不需要修改本机指令或授予完全磁盘访问。
 明确访问个人目录的例外、覆盖范围与验收要求见上面的 macOS privacy 文档。
 
 ## 3. Create or migrate configuration
@@ -133,9 +150,9 @@ Use the [first-install task](docs/getting-started.md) or run the following comma
 codex-on-lark feishu setup
 ```
 
-For a fresh install or untouched starter, setup checks Codex before showing the QR code. After scanning, it saves the bot and starts a user-level background service. The link appears when the current project and its platform are ready. Send your first task in the chat. Keep the configuration private.
+For a fresh install or untouched starter, setup checks Codex before showing the QR code. After scanning, it saves the bot and starts a user-level background service. The link appears when the current project and its platform are ready. **Saving configuration alone does not prove the bot is online or replying**: confirm service readiness with `codex-on-lark daemon status` and `codex-on-lark doctor`, then send a real task in Feishu/Lark and verify you receive an actual reply. Keep the configuration private.
 
-If a service already exists, setup leaves it in place. The Web console runs inside an existing service and retains its restart controls.
+If startup is interrupted after saving the bot, rerun `codex-on-lark feishu setup` in the same project directory to resume verification without scanning again. If a service already exists, setup leaves it in place. The Web console runs inside an existing service and retains its restart controls.
 
 New Codex QR projects prepare the official `lark-cli` automatically.
 See [section 4](#4-configure-feishu) for profile and identity handling.
@@ -191,7 +208,10 @@ codex-on-lark migrate --source-version v1.5.0 --switch
 ```
 
 Unknown configuration fields and unavailable Agent/platform implementations
-fail before target writes instead of being silently discarded. See the
+fail before target writes instead of being silently discarded. Starting with v0.5,
+only `codex` and `feishu`/`lark` are compiled in; if your official config still
+contains other agents or messaging platforms, stay on the v0.4 stable line or remove those
+projects before migrating. See the
 [migration compatibility matrix](docs/migration-compatibility.md) for the exact
 version-specific boundary.
 
@@ -227,8 +247,16 @@ If you already have bot credentials, bind them in place of the QR step. Skip thi
 codex-on-lark feishu setup --project my-project --app cli_xxx:sec_xxx
 ```
 
+**Adding a second bot vs rebinding an existing bot:**
+- **Web dashboard (`Project Detail → Add platform` / 「项目详情 → 添加平台」)**: safe non-overwriting append and duplicate-project / multi-bot `allow_from` safeguards apply **starting with `v0.5.0-beta.1`** (builds with `create`/`add` separation). On those versions, creating a project refuses to overwrite an existing project name, **Project Detail → Add platform** appends an additional Feishu/Lark bot without modifying existing bots, `work_dir`, or differing `allow_from` lists, and project settings keep differing multi-bot `allow_from` lists read-only.
+- **Stable `v0.4` users**: Web QR setup in `v0.4` does not separate create vs add and can update/overwrite an existing first platform binding. Back up `config.toml` first and manually append a separate `[[projects.platforms]]` block instead of using Web QR to add another bot on `v0.4`.
+- **CLI `feishu bind` / `feishu new`**: on an already configured project, replaces credentials on the targeted platform slot (`--platform-index`, default `1`). Use **Project Detail → Add platform** (`v0.5.0-beta.1`+) or add a separate `[[projects.platforms]]` block in `config.toml` when appending a second bot rather than rebinding the first one.
+
 New Codex projects use Full Access (`yolo`) and the recommended Feishu profile
-even in unattended setup. Use `--no-recommended` to skip the profile. Existing
+even in unattended setup. Full Access allows Codex to run commands, reach the
+network, and read or modify files outside `work_dir` (subject to OS permissions
+and macOS personal-directory protection); omitting `mode` in a hand-written
+config still falls back to `suggest`. Use `--no-recommended` to skip the profile. Existing
 projects keep their execution mode. Applying `--recommended` fills missing
 settings and preserves explicit values.
 
@@ -284,10 +312,11 @@ enclosure_style = "code"
 [projects.platforms.options]
 enable_feishu_card = true        # interactive card client instead of plain messages
 reply_to_trigger = true          # reply in a quote of the triggering message
+share_session_in_channel = true  # share ordinary group conversations across users
 thread_isolation = "topics_only" # isolate real Feishu topics; use topic_per_message to auto-topic every group message
 done_emoji = "Done"              # react when a turn finishes, so the chat pushes a notification
 group_reply_all = false          # require a mention in groups
-group_context = true             # include recent context for Codex
+group_context = true             # include recent context for Codex (omitted runtime default: false)
 ```
 
 Most of these already match the built-in defaults. The profile still spells them out, so a configuration you accepted keeps producing the same chat surface when a future release changes what an unset key means.

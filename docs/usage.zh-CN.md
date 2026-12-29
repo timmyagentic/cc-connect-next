@@ -1,33 +1,40 @@
 # 使用指南
 
-codex-on-lark 完整功能使用指南。
+Codex on Lark（`codex-on-lark`）功能使用与排查指南。v0.5 起专注 **Codex**（`app_server` / `exec`）与 **飞书 / Lark**（国内与国际双域）；如需旧多适配器兼容，请留在 v0.4 稳定系列（详见[安装与通道说明](../INSTALL.md#2-install)）。
 
 ## 目录
 
+**开始使用**
+- [首次安装说明](getting-started.zh-CN.md) · [安装与运维手册](../INSTALL.md) · [飞书 / Lark 接入指南](feishu.md)
+- [飞书配置 CLI](#飞书配置-cli)
+- [守护进程模式](#守护进程模式)
+
+**日常使用**
 - [会话管理](#会话管理)
 - [账户额度（`/usage`）](#账户额度usage)
 - [忙时消息：排队 vs 并入（steer）](#忙时消息排队-vs-并入steer)
-- [反馈通道（`/feedback`）](#反馈通道feedback)
 - [权限模式](#权限模式)
+- [单回合回答档位（Codex）](#单回合回答档位codex)
 - [API Provider 管理](#api-provider-管理)
 - [模型选择](#模型选择)
 - [工作目录切换（`/dir`、`/cd`）](#工作目录切换dircd)
+- [本地引用展示配置（`[projects.references]`）](#本地引用展示配置projectsreferences)
 - [引用查看（`/show`）](#引用查看show)
-- [飞书配置 CLI](#飞书配置-cli)
-- [微信个人号配置 CLI](#微信个人号配置-cli)
-- [Claude Code Router 集成](#claude-code-router-集成)
-- [Claude Code PermissionRequest Hooks](#claude-code-permissionrequest-hooks)
 - [语音消息（语音转文字）](#语音消息语音转文字)
 - [语音回复（文字转语音）](#语音回复文字转语音)
-- [图片与文件回传](#图片与文件回传)
+- [图片、文件与语音回传](#图片文件与语音回传)
 - [定时任务 (Cron)](#定时任务-cron)
+- [反馈通道（`/feedback`）](#反馈通道feedback)
+
+**高级与管理参考**
 - [Shell 配置](#shell-配置)
 - [多机器人中继](#多机器人中继)
-- [守护进程模式](#守护进程模式)
 - [多工作区模式](#多工作区模式)
 - [Web 管理后台（Beta）](#web-管理后台beta)
 - [Bridge — 外部适配器接入（Beta）](#bridge--外部适配器接入beta)
+- [Agent Capability Manifest](#agent-capability-manifest)
 - [配置参考](#配置参考)
+- [常见问题（FAQ）](#常见问题faq)
 
 ---
 
@@ -88,9 +95,7 @@ reset_on_idle_mins = 60
 
 ## 账户额度（`/usage`）
 
-`/usage` 按需查询当前 Agent 的供应商账户，显示额度使用百分比和重置时间。
-Codex 查询本机登录的 ChatGPT OAuth 账户；Claude Code 调用自身的 `/usage`，
-读取当前 5 小时和一周的额度。其他 Agent 会提示不支持该命令。
+`/usage` 按需查询本机登录的 ChatGPT OAuth 账户，显示 Codex 5 小时和一周的额度使用百分比和重置时间。
 
 会话 context 百分比和每轮 token 统计已移除，`/usage` 独立保留。
 它不读取 CPA 的用量数据库。使用 CPA 或仅 API Key 的 Codex 配置时，仍需本机
@@ -204,65 +209,29 @@ platform 或 endpoint。若用户尚未明确要求提交，Agent 必须先展�
 
 ## 权限模式
 
-所有 Agent 支持运行时切换权限模式，通过 `/mode` 命令。
-
-### Claude Code 模式
-
-| 模式 | 配置值 | 行为 |
-|------|--------|------|
-| 默认 | `default` | 每次工具调用需确认 |
-| 接受编辑 | `acceptEdits` / `edit` | 文件编辑自动通过 |
-| 自动模式 | `auto` | 由 Claude 自动判断何时需要确认 |
-| 计划模式 | `plan` | 只规划不执行 |
-| YOLO | `bypassPermissions` / `yolo` | 全部自动通过 |
+Codex 支持通过配置或聊天命令 `/mode` 切换审批与沙箱模式。
 
 ### Codex 模式
 
 | 模式 | 配置值 | 行为 |
 |------|--------|------|
-| 建议 | `suggest` | 仅受信命令自动执行 |
-| 自动编辑 | `auto-edit` | 模型自行决定 |
-| 全自动 | `full-auto` | 自动通过 + 沙箱保护 |
-| YOLO | `yolo` | 跳过所有审批 |
-
-### Cursor Agent 模式
-
-| 模式 | 配置值 | 行为 |
-|------|--------|------|
-| 默认 | `default` | 工具调用前询问 |
-| 强制执行 | `force` / `yolo` | 自动批准所有 |
-| 规划模式 | `plan` | 只读分析 |
-| 问答模式 | `ask` | 问答风格，只读 |
-
-### Gemini CLI 模式
-
-| 模式 | 配置值 | 行为 |
-|------|--------|------|
-| 默认 | `default` | 每次需确认 |
-| 自动编辑 | `auto_edit` / `edit` | 编辑自动通过 |
-| 全自动 | `yolo` | 自动批准所有 |
-| 规划模式 | `plan` | 只读规划 |
-
-### Qoder CLI / OpenCode / iFlow CLI
-
-| 模式 | 配置值 | 行为 |
-|------|--------|------|
-| 默认 | `default` | 标准权限 |
-| YOLO | `yolo` | 跳过所有检查 |
+| 建议 | `suggest` | 仅受信命令自动执行（手写配置省略 `mode` 时的运行时回退默认值） |
+| 自动编辑 | `auto-edit` | 模型自行决定何时询问 |
+| 全自动 | `full-auto` | 自动通过 + 工作区沙箱保护 |
+| YOLO（Full Access） | `yolo` | 跳过所有审批与沙箱，允许访问项目外文件与网络（通过 `feishu setup` 新建项目的默认推荐值；受操作系统权限与 macOS 个人目录保护约束） |
 
 ### 配置示例
 
 ```toml
 [projects.agent.options]
-mode = "default"
-# allowed_tools = ["Read", "Grep", "Glob"]
+mode = "yolo"   # 或 "suggest" | "auto-edit" | "full-auto"
 ```
 
 运行时切换：
 ```
 /mode          # 查看当前和可用模式
-/mode yolo     # 切换到 YOLO 模式
-/mode default  # 切回默认
+/mode yolo     # 切换到 Full Access (YOLO) 模式
+/mode suggest  # 切回需确认模式
 ```
 
 codex-on-lark 自身的高风险聊天命令另受 `projects.admin_from` 保护：`/shell`、`/show`、`/dir`、`/diff`、`/web`、`/upgrade`、`/restart` 始终需要管理员；`/commands addexec`、`/cron addexec`、`/timer addexec` 仅在注册 Shell 执行时需要管理员。统一 Manifest 会按当前项目/会话显示这些权限和可用性原因。
@@ -315,51 +284,42 @@ service_tier = "default"
 ```toml
 [projects.agent.options]
 work_dir = "/path/to/project"
-provider = "anthropic"
+provider = "openai"
 
 [[projects.agent.providers]]
-name = "anthropic"
-api_key = "sk-ant-xxx"
+name = "openai"
+api_key = "${OPENAI_API_KEY}"
 
 [[projects.agent.providers]]
 name = "relay"
-api_key = "sk-xxx"
-base_url = "https://api.relay-service.com"
-model = "claude-sonnet-4-20250514"
+api_key = "${RELAY_API_KEY}"
+base_url = "https://api.relay-service.com/v1"
+model = "gpt-5.3-codex"
 
 [[projects.agent.providers.models]]
-model = "claude-sonnet-4-20250514"
-alias = "sonnet"
+model = "gpt-5.3-codex"
+alias = "codex"
 
 [[projects.agent.providers.models]]
-model = "claude-opus-4-20250514"
-alias = "opus"
+model = "gpt-5.4"
+alias = "gpt"
 
-[[projects.agent.providers.models]]
-model = "claude-haiku-3-5-20241022"
-alias = "haiku"
-
-# MiniMax — 兼容 OpenAI 接口的 Agent provider，1M 超长上下文
+# MiniMax — 兼容 OpenAI 接口的 Codex provider
 [[projects.agent.providers]]
 name = "minimax"
-api_key = "your-minimax-api-key"
+api_key = "${MINIMAX_API_KEY}"
 # 中国区账号可使用 https://api.minimaxi.com/v1
 base_url = "https://api.minimax.io/v1"
 model = "MiniMax-M2.7"
-
-# Bedrock、Vertex 等
-[[projects.agent.providers]]
-name = "bedrock"
-env = { CLAUDE_CODE_USE_BEDROCK = "1", AWS_PROFILE = "bedrock" }
 ```
 
 ### CLI 命令
 
 ```bash
-codex-on-lark provider add --project my-backend --name relay --api-key sk-xxx --base-url https://api.relay.com
+codex-on-lark provider add --project my-backend --name relay --api-key sk-xxx --base-url https://api.relay.com/v1
 codex-on-lark provider list --project my-backend
 codex-on-lark provider remove --project my-backend --name relay
-codex-on-lark provider import --project my-backend  # 从 cc-switch 导入
+codex-on-lark provider import --project my-backend  # 从 cc-switch 导入 Codex Provider
 ```
 
 ### 聊天命令
@@ -377,11 +337,7 @@ codex-on-lark provider import --project my-backend  # 从 cc-switch 导入
 
 | Agent | api_key → | base_url → |
 |-------|-----------|------------|
-| Claude Code | `ANTHROPIC_API_KEY` | `ANTHROPIC_BASE_URL` |
 | Codex | `OPENAI_API_KEY` | `OPENAI_BASE_URL` |
-| Gemini CLI | `GEMINI_API_KEY` | 使用 `env` 字段 |
-| OpenCode | `ANTHROPIC_API_KEY` | 使用 `env` 字段 |
-| iFlow CLI | `IFLOW_API_KEY` | `IFLOW_BASE_URL` |
 
 ---
 
@@ -568,11 +524,11 @@ enclosure_style = "code"
 
 - `normalize_agents`
   - 控制哪些 Agent 输出参与这套引用处理
-  - 当前初始支持：`codex`、`claudecode`、`all`
+  - 当前支持：`codex`、`all`
 
 - `render_platforms`
   - 控制在哪些平台发送前应用展示重写
-  - 当前初始支持：`feishu`、`weixin`、`all`
+  - 当前支持：`feishu`、`all`
 
 - `display_path`
   - 控制路径主体的显示层级
@@ -598,7 +554,7 @@ enclosure_style = "code"
 - `path:start-end`
 - `path#L42`
 - Markdown 本地文件链接
-- Claude 风格的反引号绝对路径引用
+- 反引号绝对路径引用
 
 ### 行为说明
 
@@ -690,134 +646,30 @@ enclosure_style = "code"
 
 ## 飞书配置 CLI
 
-可以直接通过 CLI 完成飞书/Lark 机器人创建或关联，并自动写回 `config.toml`：
+可以直接通过 CLI 完成飞书 / Lark 机器人创建或关联，并自动写回 `config.toml`：
 
 ```bash
 # 推荐：统一入口
 codex-on-lark feishu setup --project my-project
 codex-on-lark feishu setup --project my-project --app cli_xxx:sec_xxx
 
-# 强制模式（一般不需要）
+# 显式替换已有槽位凭证（谨慎使用）
 codex-on-lark feishu new --project my-project
 codex-on-lark feishu bind --project my-project --app cli_xxx:sec_xxx
 ```
 
 区别说明：
-- `setup`：统一入口。没传凭证时等价 `new`，传了 `--app` 时等价 `bind`。
-- `new`：强制二维码新建，不接受 `--app`。
-- `bind`：强制关联已有机器人，必须提供凭证。
+- `setup`：统一入口。未配置项目没传凭证时走扫码，传 `--app` 时走绑定；已配置项目保留原机器人，不会静默替换。
+- `new`：强制二维码新建，不接受 `--app`；**对已配置项目会替换目标平台槽位（`--platform-index`，默认 `1`）的凭证**。
+- `bind`：强制绑定或**替换**已有凭证，必须提供凭证。
+
+> **新增第二个机器人请按版本区分**：自 `v0.5.0-beta.1` 起可通过 Web 管理台「**项目详情 → 添加平台**」安全追加第二个飞书 / Lark 机器人（保留原有机器人、工作目录与差异化 `allow_from`）；v0.4 稳定版用户请先备份 `config.toml` 再手工追加一块独立的 `[[projects.platforms]]`（避免旧版 Web 扫码覆盖已有绑定）。不要直接对已有项目执行 `feishu bind` / `feishu new`，否则会覆盖目标槽位。详见[安装手册](../INSTALL.md#4-configure-feishu)。
 
 行为说明（通用）：
-- `setup` 默认走二维码新建；传入 `--app` 时自动切换到关联已有机器人。
-- `--project` 不存在会自动创建。
-- 项目存在但没有 `feishu/lark` 平台时会自动补一个平台配置。
+- `--project` 不存在会自动创建；项目存在但没有 `feishu`/`lark` 平台时会自动补一个平台配置。
 - 命令会回填凭证（`app_id` / `app_secret`）；扫码新建场景下飞书通常会预配权限和事件订阅。
-- 建议在飞书开放平台再核验一次发布状态与可用范围。
-- 运行时平台配置还支持可选 `domain` 覆盖 Feishu/Lark API 域名；这不会改变 `setup/new/bind` 的引导地址。
-
----
-
-## 微信个人号配置 CLI
-
-个人微信走 **ilink 机器人网关**（HTTP 长轮询，与 OpenClaw `openclaw-weixin` 同类）。可直接用 CLI 扫码登录或绑定已有 Token，并写回 `config.toml`。
-
-**完整图文流程与配置项说明见：[docs/weixin.md](./weixin.md)。**
-
-```bash
-# 推荐：终端展示二维码 + URL，微信扫码确认后自动写配置
-codex-on-lark weixin setup --project my-project
-
-# 已有 Bearer Token（例如从 OpenClaw 导出）
-codex-on-lark weixin bind --project my-project --token '<token>'
-codex-on-lark weixin setup --project my-project --token '<token>'
-
-# 强制只走扫码（不接受 --token）
-codex-on-lark weixin new --project my-project
-```
-
-区别说明：
-
-- `setup`：未传 `--token` 时走扫码；传了 `--token` 时等同绑定并可选校验。
-- `new`：强制扫码。
-- `bind`：强制绑定，必须 `--token`。
-
-行为说明：
-
-- `--project` 不存在时会自动创建项目；项目里没有 `weixin` 平台时会自动追加一块 `[[projects.platforms]]`。
-- 扫码成功后会写入 `token`，以及网关返回的 `base_url`（若有）、`ilink_bot_id` → `account_id` 等。
-- 默认 `--set-allow-from-empty=true`：若 `allow_from` 为空，会用扫码用户的 ilink ID 预填，便于收紧权限。
-- 绑定时默认调用 `getUpdates` 校验 Token；可用 `--skip-verify` 跳过。
-- 首次使用后请在微信里 **先发一条消息**，以便缓存 `context_token`，否则可能无法回复。
-
-常用参数：`--api-url`、`--cdn-url`、`--timeout`、`--qr-image`、`--route-tag`、`--bot-type`、`--debug`（详见 `codex-on-lark weixin help` 或 [weixin.md](./weixin.md)）。
-
----
-
-## Claude Code Router 集成
-
-[Claude Code Router](https://github.com/musistudio/claude-code-router) 可将请求路由到不同模型提供商。
-
-### 安装配置
-
-1. 安装：`npm install -g @musistudio/claude-code-router`
-
-2. 配置 `~/.claude-code-router/config.json`：
-```json
-{
-  "APIKEY": "your-secret-key",
-  "Providers": [
-    {
-      "name": "deepseek",
-      "api_base_url": "https://api.deepseek.com/chat/completions",
-      "api_key": "sk-xxx",
-      "models": ["deepseek-chat", "deepseek-reasoner"],
-      "transformer": { "use": ["deepseek"] }
-    }
-  ],
-  "Router": {
-    "default": "deepseek,deepseek-chat",
-    "think": "deepseek,deepseek-reasoner"
-  }
-}
-```
-
-3. 启动：`ccr start`
-
-4. 配置 codex-on-lark：
-```toml
-[projects.agent.options]
-router_url = "http://127.0.0.1:3456"
-router_api_key = "your-secret-key"
-```
-
----
-
-## Claude Code PermissionRequest Hooks
-
-如果你在 Claude Code 的 `settings.json` 中配置了 [PermissionRequest hooks](https://docs.anthropic.com/en/docs/claude-code/hooks)，codex-on-lark 会读取并执行它们——匹配的 hook 可以在请求到达消息平台之前自动批准或拒绝。
-
-### 为什么 hook 会被执行两次
-
-codex-on-lark 使用 `--permission-prompt-tool stdio` 模式启动 Claude Code，这意味着 Claude Code 自身执行 hook 的输出会被丢弃（stdout 被协议占用）。为了让你的 hook 真正生效，codex-on-lark 会从 `settings.json` 中读取 hook 定义，然后**独立重新执行一次**。
-
-也就是说，每次权限请求你的 hook 命令会被执行**两次**：
-
-1. Claude Code 执行一次（结果丢弃）
-2. codex-on-lark 执行一次（结果生效）
-
-### LLM 类 hook 如何避免重复消耗
-
-如果你的 hook 是规则类的（例如"拒绝 `rm -rf`"），执行两次无所谓。但如果你的 hook 调用了 LLM（如 [ccgate](https://github.com/tak848/ccgate)），第一次执行就是在白白浪费 token。在 hook 开头加上这个判断：
-
-```bash
-#!/bin/bash
-if [ -n "$CC_CONNECT_PERMISSION_HOOK_SKIP" ]; then
-  exit 0  # codex-on-lark 会在不含此变量的环境下重新执行我们
-fi
-# ... 你的 hook 逻辑 ...
-```
-
-codex-on-lark 启动 Claude Code 子进程时会在环境中设置 `CC_CONNECT_PERMISSION_HOOK_SKIP=1`。当你的 hook 检测到这个变量时，说明它运行在 Claude Code 内部（结果会被丢弃）——跳过昂贵的逻辑即可。codex-on-lark 在自己执行 hook 时会剥离这个变量，所以第二次执行会正常运行。
+- **保存配置不等于机器人已在线或能真实回复**：请运行 `codex-on-lark daemon status` 与 `codex-on-lark doctor`，再在飞书发一条真实任务确认回复。
+- 运行时平台配置支持 `type = "lark"`（国际版）及可选 `domain` 覆盖 Feishu/Lark API 域名；这不会改变 `setup/new/bind` 的引导地址。
 
 ---
 
@@ -825,7 +677,7 @@ codex-on-lark 启动 Claude Code 子进程时会在环境中设置 `CC_CONNECT_P
 
 发送语音消息，自动转文字。
 
-**支持平台：** 飞书、企业微信、Telegram、LINE、Discord、Slack
+**支持平台：** 飞书 / Lark
 
 **前置条件：** OpenAI/Groq API Key，`ffmpeg`
 
@@ -861,7 +713,7 @@ brew install ffmpeg
 
 将 AI 回复合成语音发送。
 
-**支持平台：** 实现音频发送的平台，例如飞书/Lark、钉钉、Telegram、Max、微信。
+**支持平台：** 飞书 / Lark。
 
 ### 配置
 
@@ -904,8 +756,7 @@ speed = 0.96
 当 Agent 在本地生成了图片、PDF、日志包、报表等文件，需要把结果直接发回当前聊天时，可以使用 `codex-on-lark send` 的附件模式。用户明确要求“发语音”时，Agent 也可以用同一个 CLI 走 TTS 合成并发送语音。
 
 **当前支持平台：**
-- 飞书
-- Telegram
+- 飞书 / Lark
 
 ### 什么时候需要先执行 setup
 
@@ -1055,15 +906,15 @@ codex-on-lark cron edit <job-id> backend ""  # 恢复继承项目后端
 
 持久 Cron 和一次性 Timer 必须使用可持久主动投递的消息目标。浏览器连接型
 Web/Bridge 聊天会话会被明确拒绝，因为关闭标签页或浏览器后 adapter 即会消失。
-在 Web 定时任务编辑器中，请选择飞书、Telegram 或 Discord 等持久平台会话。
+在 Web 定时任务编辑器中，请选择飞书或 Lark 持久平台会话。
 已有的不支持任务会保留以供查看，但重新启用或手动触发时会同步返回错误，
 不会先显示具有误导性的 `triggered` 状态。
 
-### 自然语言（Claude Code）
+### 自然语言创建定时任务
 
 > "每天早上6点帮我总结 GitHub trending"
 
-Claude Code 会自动创建定时任务。对依赖记忆文件的其他 Agent，先执行一次 `/cron setup` 或 `/bind setup`，效果相同。
+若希望 Codex 通过记忆文件熟悉定时任务与多机器人中继指令，先执行一次 `/cron setup` 或 `/bind setup`，两者写入同一份指令。
 
 ---
 
@@ -1141,21 +992,21 @@ Shell 配置适用于 codex-on-lark 中所有命令执行路径：
 
 ## 多机器人中继
 
-跨平台机器人通信，群聊多机器人协作。
+多个 Codex 项目 / 机器人在同一群聊内协作通信。
 
 ### 群聊绑定
 
 ```
-/bind              查看绑定
-/bind claudecode   添加 claudecode 项目
-/bind gemini       添加 gemini 项目
-/bind -claudecode  移除 claudecode
+/bind               查看绑定
+/bind backend       添加 backend 项目
+/bind reviewer      添加 reviewer 项目
+/bind -backend      移除 backend
 ```
 
 ### 机器人间通信
 
 ```bash
-codex-on-lark relay send --to gemini "你觉得这个架构怎么样？"
+codex-on-lark relay send --to reviewer "你觉得这个架构怎么样？"
 ```
 
 ---
@@ -1207,7 +1058,7 @@ mode = "multi-workspace"
 base_dir = "~/workspaces"
 
 [projects.agent]
-type = "claudecode"
+type = "codex"
 ```
 
 ### 命令
@@ -1231,7 +1082,9 @@ type = "claudecode"
 
 > **状态：Beta。** 此功能自 v1.2.2-beta.5 起可用，UI 和 API 在后续版本中可能调整。
 
-内嵌在二进制中的全功能管理界面，支持项目管理、会话管理、定时任务编辑、全局设置、聊天界面、多语言等。
+内嵌在二进制中的全功能管理界面，支持项目管理、飞书 / Lark 扫码接入、会话管理、定时任务编辑、全局设置、聊天界面、多语言等。
+
+> **多机器人安全边界（自 `v0.5.0-beta.1` 起）**：自 `v0.5.0-beta.1` 起，Web 新建项目在同名项目已存在时拒绝覆盖，「**项目详情 → 添加平台**」向已有项目追加飞书 / Lark 机器人而不修改原有机器人、工作目录或差异化 `allow_from`；同一项目下多个同类型机器人若 `allow_from` 不同，项目详情页会以只读方式展示，防止误覆盖；`PATCH /api/v1/projects/{name}` 先校验并落盘再更新运行态。v0.4 稳定版不具备该防误写保护，新增第二个机器人请先备份 `config.toml` 后手工新增 `[[projects.platforms]]`。
 
 ### 快速启用（聊天命令）
 
@@ -1400,26 +1253,26 @@ codex-on-lark capabilities --search "原生音频" --format json
 name = "my-project"
 
 [projects.agent]
-type = "claudecode"  # 或 codex, cursor, gemini, qoder, opencode, iflow
+type = "codex"
 
 [projects.agent.options]
 work_dir = "/path/to/project"
-mode = "default"
-provider = "anthropic"
+mode = "yolo"             # 新装推荐；省略该键回落到 "suggest"
+backend = "app_server"    # 或 "exec"
+app_server_url = "stdio"
 
 [[projects.platforms]]
-type = "feishu"  # 或 wps-xiezuo, dingtalk, telegram, slack, discord, wecom, weixin, line, qq, qqbot
+type = "feishu"           # 国际版 Lark 设为 "lark"
 
 [projects.platforms.options]
-# 平台特定配置
+app_id = "your-feishu-app-id"
+app_secret = "your-feishu-app-secret"
+allow_from = "your-feishu-open-id"
 ```
 
 ---
 
 ## 常见问题（FAQ）
-
-下面这些是 issue 区里反复出现、维护者已经回答过的问题。每条都附上了
-原始 issue / PR 链接，方便继续深入。
 
 ### Codex 提示需要重新登录
 
@@ -1437,100 +1290,26 @@ codex-on-lark 会显示当前语言的重新登录指引，并在认证阻止恢
 `/feedback <问题描述>`。省略描述时，反馈会把有效近期错误摘要放在有限诊断上下文之前，
 让生成的 Issue 标题反映实际问题。
 
-### codex-on-lark 是否支持 OpenClaw？(issue #501)
+### 配置文件已保存，为什么机器人还是不回复？
 
-支持。OpenClaw 通过 [Agent Client Protocol (ACP)](https://agentclientprotocol.com/get-started/agents) 接入。
-codex-on-lark 内置了 `acp` agent 类型，可以和任何 ACP 兼容的 CLI 通信，
-包括 OpenClaw 的 `openclaw acp` 子命令。
+保存配置或完成 `feishu setup` 本身不等于机器人已在线或消息链路已通。按顺序核对：
 
-最小配置示例（完整版见 `config.example.toml` 中 `# --- Example:
-OpenClaw (Gateway-backed ACP bridge) ---` 段）：
+1. 运行 `codex-on-lark daemon status` 与 `codex-on-lark doctor`，确认后台服务和对应飞书 / Lark 平台都处于 Ready 状态。
+2. 查看 `codex-on-lark daemon logs -f`，确认没有 `app_id` 错误、凭证冲突（例如与官方 `cc-connect` 共用同一应用）或缺少事件权限的日志。
+3. 核对 `allow_from` / `allow_chat` 和群聊 `@` 规则（默认 `group_reply_all = false` 需要先 `@机器人`）。
+4. 若首次启动中途中断，在原项目目录重跑 `codex-on-lark feishu setup` 即可继续，无需重新扫码。
 
-```toml
-[[projects]]
-name = "openclaw-acp"
+### 给已有项目加第二个飞书/Lark 机器人，用 Web 还是 CLI？
 
-[projects.agent]
-type = "acp"
+- **v0.5+（自 `v0.5.0-beta.1` 起）追加第二个机器人**：使用 Web 管理台「**项目详情 → 添加平台**」（或在 `config.toml` 里新增一块独立的 `[[projects.platforms]]`），它不会改动原有机器人或差异化 `allow_from`。
+- **v0.4 稳定版追加第二个机器人**：先备份 `config.toml`，再手工新增一块独立的 `[[projects.platforms]]` 并重启服务；不要在 v0.4 上用旧版 Web 扫码追加，以免覆写已有绑定。
+- **替换已有机器人凭证**：使用 CLI `codex-on-lark feishu bind --project <name> --app cli_xxx:sec_xxx`（或 `feishu new`），多机器人项目配合 `--platform-index <N>` 指定要替换的槽位。详见[安装手册](../INSTALL.md#4-configure-feishu)。
 
-[projects.agent.options]
-work_dir = "/path/to/project"
-command = "openclaw"
-args = ["acp"]
-display_name = "OpenClaw ACP"
-```
+### `app_server` 和 `exec` 后端怎么选？
 
-**远端 Gateway 必须先完成配对授权。** 如果你把 codex-on-lark 指向
-远程 OpenClaw Gateway（`args = ["acp", "--url", "wss://..."]`），
-必须先配对，否则所有回复都会是空消息：
+- 默认 `backend = "app_server"`（`app_server_url = "stdio"`）：常驻进程，支持原生 `turn/steer` 执行中追加指令、聊天审批与重启恢复。
+- 显式 `backend = "exec"`：每回合启动独立 `codex exec --json` 子进程，适合需要逐回合独立进程或兼容旧路径的场景；忙时消息自动按 FIFO 队列处理。
 
-1. 启动 Gateway：`openclaw acp --url wss://your-gateway:18789`
-2. 另开终端执行：`openclaw pair`
-3. 在 OpenClaw UI 里同意配对请求
-4. 完成后 codex-on-lark 才能与已授权的 Gateway 通信
+### 从 v0.5 Beta 回退到 v0.4 稳定系列
 
-OpenClaw 回复空消息几乎都是漏掉了配对步骤（issue #432）。在排查其他
-原因之前，先重跑 `openclaw pair` 并在 UI 中重新授权一次。
-参考：<https://zhuanlan.zhihu.com/p/2005687480976970296>
-
-### 个人微信群聊 — 如何获取正确的 `chat_id`(issue #805)
-
-个人微信（`weixin` 平台）支持群聊。要把机器人绑定到某个群，需要把
-`[[projects.platforms.options]]` 里的 `chat_id` 设置为**群聊 ID**，
-而不是个人用户 ID。群聊 ID 一定以 `@chatroom` 结尾，例如：
-
-```toml
-[[projects.platforms]]
-type = "weixin"
-
-[projects.platforms.options]
-token = "ilink_bot_bearer_token"
-chat_id = "your_group_chat_id@chatroom"   # 群聊 ID 以 @chatroom 结尾
-```
-
-**获取群聊 ID 的方法：**
-
-1. 启动 codex-on-lark，并让机器人加入目标群。
-2. 让群里任意已知允许的用户在群里发一条消息。
-3. 查看 codex-on-lark 日志，消息到达时会打印带 `@chatroom` 后缀的
-   `chat_id`。把那个值原样填到 `chat_id` 即可。
-
-把 `chat_id` 留空（或不写这个键）就表示响应机器人所在的所有聊天。
-填具体值则只响应那个群/个人。
-
-常见坑：
-
-- **「怎么把机器人加进群？」** 个人微信机器人没有"邀请机器人入群"
-  的 API；只能由已经扫码绑定 ilink 的微信号，在群里发起"添加"或把
-  机器人的二维码发到群里、让群里的人扫码添加。和把普通好友拉进群
-  一样。
-- **群里发消息机器人不响应** — 检查是否把 `chat_id` 绑到了别的用户/
-  群，或 `allow_from` 限制了别的用户，把当前用户也加入。
-- **私聊能回、群聊不回（或反之）** — 复制一份 `[[projects.platforms]]`
-  块，一份 `chat_id` 填群 ID、另一份留空，就能同时覆盖私聊和群聊。
-
-更多关于 `weixin` 平台的内容见 [docs/weixin.md](./weixin.md)。
-
-### Telegram 代理 / 出站限制 (issue #245)
-
-Telegram 平台在 `[projects.platforms.options]` 里直接支持 HTTP 和
-SOCKS5 正向代理。不需要配系统级代理或 sidecar，per Telegram 实例
-设置即可。
-
-```toml
-[[projects.platforms]]
-type = "telegram"
-
-[projects.platforms.options]
-token = "${TELEGRAM_BOT_TOKEN}"
-proxy = "http://127.0.0.1:7890"     # 或 socks5://127.0.0.1:1080
-proxy_username = ""                  # 代理无鉴权时留空
-proxy_password = ""
-```
-
-`proxy` 同时接受 `http://` 和 `socks5://` 两种 URL，鉴权可选。
-代理只作用于该 Telegram 实例的 Bot API 请求，不会影响其他平台或
-管理后台的出站。
-
-完整说明见 [docs/telegram.md](./telegram.md#21-optional-use-a-proxy)（英文原文，
-`docs/telegram.md` 目前只有英文版）。该配置由 PR #389 引入。
+v0.5 起仅编译 Codex + 飞书 / Lark。`/upgrade stable` 不会从更高版本的 Beta 自动降级到旧稳定版。如需回退，等待当前任务结束，按[安装与运维手册中的回退步骤](../INSTALL.md#2-install)显式安装目标 v0.4 稳定版本（独立二进制请替换对应 Release 压缩包）后再重启服务。

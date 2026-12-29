@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -43,6 +44,23 @@ func TestGetUpdateHintIfAvailableUsesStableFoundationComparison(t *testing.T) {
 	setCachedUpdate("v1.2.3", time.Now())
 	if hint := getUpdateHintIfAvailable(); hint != "" {
 		t.Fatalf("same-version hint = %q", hint)
+	}
+}
+
+func TestLegacyUpdateHintAndUsageKeepInstalledCommand(t *testing.T) {
+	original := os.Args[0]
+	t.Cleanup(func() { os.Args[0] = original })
+	os.Args[0] = "cc-connect-next"
+	withCLIUpdateVersion(t, "v1.2.3")
+	setCachedUpdate("v1.2.4", time.Now())
+	if hint := getUpdateHintIfAvailable(); !strings.Contains(hint, "run: cc-connect-next update") {
+		t.Errorf("legacy update hint: %q", hint)
+	}
+	usage := captureStderr(t, printUsage)
+	for _, want := range []string{"cc-connect-next feishu setup", "cc-connect-next update [stable|beta]", "github.com/timmyagentic/codex-on-lark"} {
+		if !strings.Contains(usage, want) {
+			t.Errorf("missing %q in legacy CLI help", want)
+		}
 	}
 }
 

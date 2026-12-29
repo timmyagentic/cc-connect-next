@@ -1,14 +1,14 @@
 # 飞书 (Feishu/Lark) 接入指南
 
-本文档介绍如何将 **codex-on-lark** 接入飞书，让你可以通过飞书机器人远程调用 Codex、Claude Code 等本机助手。
+本文档介绍如何将 **Codex on Lark**（`codex-on-lark`）接入国内飞书（`type = "feishu"`）或国际 Lark（`type = "lark"`），让你可以通过机器人远程使用本机 Codex。
 
-机器人即时私聊完成通知（附原对话链接，Codex / Claude 通用）：见[完成通知配置](completion-notifications.md)。
+机器人即时私聊完成通知（附原对话链接）：见[完成通知配置](completion-notifications.md)。
 
 ## 前置要求
 
-- 飞书账号（个人或企业均可）
-- 一台可运行 codex-on-lark 的设备（无需公网 IP）
-- 已安装并登录本机 Codex、Claude Code 或其他受支持的助手
+- 飞书或 Lark 账号（个人或企业均可）
+- 一台可运行 `codex-on-lark` 的设备（无需公网 IP）
+- 已安装并登录本机 Codex CLI
 
 > 💡 **优势**：使用长连接模式，无需公网 IP、无需域名、无需反向代理（ngrok/frp）
 
@@ -22,17 +22,21 @@
 codex-on-lark feishu setup
 ```
 
-首次接入显示后台已连接后，打开私聊链接就能发送任务。[安装提示词与旧版说明](getting-started.zh-CN.md)
+首次接入显示后台已连接后，先用 `codex-on-lark daemon status` 与 `codex-on-lark doctor` 核对状态，再打开私聊链接发送第一条真实任务。**保存配置本身不等于机器人已在线或能真实回复**，收到实际答复才算接通完成。[安装提示词与旧版说明](getting-started.zh-CN.md)
 
-### 已有机器人与其他命令
+### 已有机器人、追加多机器人与 CLI 换绑
 
-| 命令 | 作用 | 何时用 |
+| 入口 / 命令 | 作用 | 何时用 |
 |------|------|--------|
-| `setup` | 首次配置入口：未配置项目无凭证走扫码、带 `--app` 走绑定；已绑定的项目保留原机器人 | **默认就用这个** |
-| `new` | 强制二维码新建（不接受 `--app`，已配置项目也会替换） | 明确要重走扫码新建或换新机器人 |
-| `bind` | 显式绑定或替换已有凭证（必须 `app_id/app_secret`） | 明确关联或换绑已有机器人 |
+| `feishu setup` | 首次配置入口：未配置项目无凭证走扫码、带 `--app` 走绑定；已绑定的项目保留原机器人（不静默替换） | **默认就用这个** |
+| Web「项目详情 → 添加平台」（`v0.5.0-beta.1` 起） | 为已有项目安全追加第二个飞书 / Lark 机器人，不改动原有机器人、工作目录与差异化 `allow_from`（详情页对差异化多机器人 `allow_from` 保持只读保护） | **v0.5+ 给已有项目新增第二个机器人** |
+| 手工新增 `[[projects.platforms]]` | 先备份 `config.toml`，在对应 `[[projects]]` 下新增独立平台块后重启服务 | **v0.4 稳定版新增第二个机器人（或脚本/版本控制管理）** |
+| `feishu new` | 强制二维码新建（不接受 `--app`，**已配置项目会替换目标槽位凭证**） | 明确要重走扫码并换绑已有机器人 |
+| `feishu bind` | 显式绑定或**替换**已有凭证（必须 `app_id/app_secret`，默认作用于第 1 个飞书/Lark 槽位，可用 `--platform-index` 指定） | 明确关联或换绑已有机器人 |
 
-新建 Codex 项目默认使用 **Full Access**（`yolo`），可直接运行命令、联网和修改文件。既有的 macOS 隐私限制仍然生效。群里需要有使用权限的人 @ 机器人，当前群或话题的近期讨论会随问题发送给模型。已有项目保留原执行模式和显式设置。
+> ⚠️ **注意区分版本、追加与换绑**：Web「项目详情 → 添加平台」的防误覆写与同名项目保护仅自 `v0.5.0-beta.1` 起生效；**v0.4 稳定版的旧 Web 扫码不会区分新建与追加，可能覆盖第一个已有绑定**，因此 v0.4 用户请先备份 `config.toml` 再手工新增一块独立的 `[[projects.platforms]]` 后重启。CLI 的 `feishu new` / `feishu bind` 同样会替换已有项目的目标平台凭证，不会自动追加。详见[安装手册](../INSTALL.md#4-configure-feishu)。
+
+新建 Codex 项目默认使用 **Full Access**（`yolo`），可直接运行命令、联网，并访问或修改项目目录之外的文件（受操作系统权限与既有的 macOS 个人目录保护约束）。群里需要有使用权限的人 @ 机器人，当前群或话题的近期讨论会随问题发送给模型。已有项目保留原执行模式和显式设置。
 
 - 在目标项目目录直接运行 `codex-on-lark feishu setup` 即可完成首次配置（配置尚不存在或仍是未编辑的 starter 模板时会自动创建项目并写入当前目录为 `work_dir`，不会误写入项目目录里的无关 `config.toml`）。
 - 新建 Codex 项目扫码后，会核对一次飞书当前的应用可用范围。仅当完整名单只有扫码人、没有部门或用户组，且该机器人未绑定其他项目时，才写入 `allow_from = "*"`、`group_reply_all = false` 和 `group_context = true`。群成员 @ 机器人即可发起任务，模型会收到当前群或话题的近期讨论。请只把机器人加入可信的群。
@@ -93,7 +97,7 @@ codex-on-lark lark-cli setup --project my-project
 | 字段 | 填写建议 |
 |------|---------|
 | 应用名称 | `codex-on-lark` 或你喜欢的名称 |
-| 应用描述 | `Claude Code 远程助手` |
+| 应用描述 | `Codex 远程助手` |
 | 应用图标 | 上传一个喜欢的图标 |
 
 ---
@@ -133,28 +137,31 @@ hide_agent_footer = true
 name = "my-project"
 
 [projects.agent]
-type = "claudecode"
+type = "codex"
 
 [projects.agent.options]
 work_dir = "/path/to/your/project"
-mode = "yolo"
+mode = "yolo"             # 新装推荐 Full Access；省略该键时回退为 "suggest"
+backend = "app_server"    # 默认常驻后端，支持原生 steer；也可显式改为 "exec"
+app_server_url = "stdio"
 
 [projects.references]
-normalize_agents = ["codex", "claudecode"]
+normalize_agents = ["codex"]
 render_platforms = ["feishu"]
 display_path = "smart"
 marker_style = "emoji"
 enclosure_style = "code"
 
 [[projects.platforms]]
-type = "feishu"
+type = "feishu"           # 国际版 Lark 改为 "lark"
 
 [projects.platforms.options]
 app_id = "cli_axxxxxxxxxxxx"
 app_secret = "QhkMpxxxxxxxxxxxxxxxxxxxx"
+allow_from = "ou_your_feishu_open_id" # 从 feishu setup 自动写入或飞书开放平台查询当前应用的 open_id；不要为图省事设为 "*"
 reply_to_trigger = true
 done_emoji = "Done"
-# domain = "https://open.feishu.cn" # 可选：覆盖运行时 API/WebSocket 域名
+# domain = "https://open.feishu.cn" # 可选：覆盖运行时 API/WebSocket 域名（国际版默认 https://open.larksuite.com）
 # enable_feishu_card = true  # 可选：关闭后统一回退纯文本回复
 share_session_in_channel = true # 全局默认：普通群聊内跨用户共享 Agent 会话
 thread_isolation = "topics_only" # 全局默认：仅隔离真实飞书话题
@@ -221,7 +228,7 @@ Explicit replies are read independently of the background window and delivered p
 | 配置项 | 建议值 |
 |-------|--------|
 | 机器人名称 | `codex-on-lark` |
-| 机器人描述 | `Claude Code 远程助手` |
+| 机器人描述 | `Codex 远程助手` |
 | 机器人头像 | 与应用图标一致 |
 
 ---
@@ -397,7 +404,7 @@ codex-on-lark: ✅ 已完成
 ┌─────────────────────────────────────────────────────────────┐
 │                      你的本地环境                            │
 │                                                              │
-│   codex-on-lark ◄──► Claude Code CLI ◄──► 你的项目代码         │
+│   codex-on-lark ◄──► Codex CLI ◄──► 你的项目代码               │
 │                                                              │
 └─────────────────────────────────────────────────────────────┘
 ```
@@ -565,11 +572,10 @@ enable_feishu_card = false
 
 ## 下一步
 
-- [接入钉钉](./dingtalk.md)
-- [接入微博](./weibo.md)
-- [接入 Telegram](./telegram.md)
-- [接入 Slack](./slack.md)
-- [接入 Discord](./discord.md)
+- [日常使用指南（会话、模型、档位、语音、Cron、FAQ）](./usage.zh-CN.md)
+- [私聊完成通知配置](./completion-notifications.md)
+- [飞书回答卡片契约](./feishu-card-contract.md)
+- [完整配置能力参考](./configuration.zh-CN.md)
 - [返回首页](../README.md)
 
 

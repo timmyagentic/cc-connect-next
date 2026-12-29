@@ -17,6 +17,7 @@ import (
 	"github.com/timmyagentic/codex-on-lark/config"
 	"github.com/timmyagentic/codex-on-lark/core"
 	"github.com/timmyagentic/codex-on-lark/daemon"
+	"github.com/timmyagentic/codex-on-lark/internal/identity"
 )
 
 func runDaemon(args []string) {
@@ -102,11 +103,11 @@ func daemonInstall(args []string) {
 	fmt.Printf("  LogMax:    %d MB\n", cfg.LogMaxSize/1024/1024)
 	fmt.Println()
 	fmt.Println("Commands:")
-	fmt.Println("  codex-on-lark daemon status    - Check status")
-	fmt.Println("  codex-on-lark daemon logs -f   - Follow logs")
-	fmt.Println("  codex-on-lark daemon restart   - Restart")
-	fmt.Println("  codex-on-lark daemon stop      - Stop")
-	fmt.Println("  codex-on-lark daemon uninstall - Remove")
+	fmt.Printf("  %s daemon status    - Check status\n", identity.Command())
+	fmt.Printf("  %s daemon logs -f   - Follow logs\n", identity.Command())
+	fmt.Printf("  %s daemon restart   - Restart\n", identity.Command())
+	fmt.Printf("  %s daemon stop      - Stop\n", identity.Command())
+	fmt.Printf("  %s daemon uninstall - Remove\n", identity.Command())
 
 	// Check linger for user-mode systemd
 	if strings.Contains(mgr.Platform(), "user") {
@@ -386,7 +387,7 @@ func requireInstalled(mgr daemon.Manager) {
 	st, _ := mgr.Status()
 	if st == nil || !st.Installed {
 		fmt.Fprintln(os.Stderr, "Service is not installed. Run first:")
-		fmt.Fprintln(os.Stderr, "  codex-on-lark daemon install --config /path/to/config.toml --work-dir /path/to/runtime-dir")
+		fmt.Fprintf(os.Stderr, "  %s daemon install --config /path/to/config.toml --work-dir /path/to/runtime-dir\n", identity.Command())
 		os.Exit(1)
 	}
 }
@@ -408,7 +409,7 @@ func daemonStatus() {
 		fmt.Println("  Status:    Not installed")
 		fmt.Printf("  Platform:  %s\n", st.Platform)
 		fmt.Println()
-		fmt.Println("  Run: codex-on-lark daemon install")
+		fmt.Printf("  Run: %s daemon install\n", identity.Command())
 		return
 	}
 
@@ -579,7 +580,7 @@ func mustManager() daemon.Manager {
 }
 
 func printDaemonUsage() {
-	fmt.Println(`Usage: codex-on-lark daemon <command> [flags]
+	fmt.Printf(`Usage: %s daemon <command> [flags]
 
 Commands:
   install     Install and start as system service
@@ -613,5 +614,6 @@ Supported platforms:
   Linux (root)     - systemd system service (/etc/systemd/system/)
   Linux (non-root) - systemd user service (~/.config/systemd/user/)
   macOS            - launchd LaunchAgent
-  Windows          - Task Scheduler task (schtasks)`)
+  Windows          - Task Scheduler task (schtasks)
+`, identity.Command())
 }

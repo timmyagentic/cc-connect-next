@@ -24,7 +24,13 @@ class ApiClient {
     return h;
   }
 
-  async request<T = any>(method: string, path: string, body?: any, params?: Record<string, string>): Promise<T> {
+  async request<T = any>(
+    method: string,
+    path: string,
+    body?: any,
+    params?: Record<string, string>,
+    options?: { signal?: AbortSignal },
+  ): Promise<T> {
     let url = `${API_BASE}${path}`;
     if (params) {
       const qs = new URLSearchParams(params).toString();
@@ -34,6 +40,7 @@ class ApiClient {
       method,
       headers: this.headers(),
       body: body ? JSON.stringify(body) : undefined,
+      signal: options?.signal,
     });
     if (res.status === 401 && this.onUnauthorized) {
       this.onUnauthorized();
@@ -46,8 +53,12 @@ class ApiClient {
     return json.data as T;
   }
 
-  get<T = any>(path: string, params?: Record<string, string>) { return this.request<T>('GET', path, undefined, params); }
-  post<T = any>(path: string, body?: any) { return this.request<T>('POST', path, body); }
+  get<T = any>(path: string, params?: Record<string, string>, options?: { signal?: AbortSignal }) {
+    return this.request<T>('GET', path, undefined, params, options);
+  }
+  post<T = any>(path: string, body?: any, options?: { signal?: AbortSignal }) {
+    return this.request<T>('POST', path, body, undefined, options);
+  }
   put<T = any>(path: string, body?: any) { return this.request<T>('PUT', path, body); }
   patch<T = any>(path: string, body?: any) { return this.request<T>('PATCH', path, body); }
   delete<T = any>(path: string) { return this.request<T>('DELETE', path); }

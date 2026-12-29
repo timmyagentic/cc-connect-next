@@ -15,7 +15,7 @@ body:
     attributes:
       label: codex-on-lark Version
       description: Run `codex-on-lark --version` to get the version.
-      placeholder: "e.g. v0.3.0"
+      placeholder: "Output of codex-on-lark --version"
     validations:
       required: true
 
@@ -36,14 +36,12 @@ body:
   - type: dropdown
     id: agent
     attributes:
-      label: Agent Type
-      description: Which AI agent are you using?
+      label: Codex Backend / Agent
+      description: Which Codex backend are you using? (v0.5+ supports Codex only; mention the agent if reporting on v0.4.x)
       options:
-        - Claude Code
-        - Codex (OpenAI)
-        - Cursor Agent
-        - Gemini CLI
-        - Other
+        - Codex (app_server)
+        - Codex (exec)
+        - Legacy agent on v0.4.x (specify below)
     validations:
       required: true
 
@@ -51,18 +49,13 @@ body:
     id: platform
     attributes:
       label: Platform
-      description: Which messaging platform(s) are involved?
+      description: Which surface(s) are involved?
       multiple: true
       options:
-        - Feishu (Lark)
-        - DingTalk
-        - Telegram
-        - Slack
-        - Discord
-        - LINE
-        - WeChat Work (企业微信)
-        - QQ (NapCat/OneBot)
-        - Other
+        - Feishu (国内 · feishu)
+        - Lark (国际 · lark)
+        - Web UI / Management API / Bridge
+        - Legacy platform on v0.4.x (specify below)
         - N/A
     validations:
       required: true

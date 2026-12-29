@@ -11,6 +11,7 @@ import (
 
 	"github.com/timmyagentic/codex-on-lark/core"
 	"github.com/timmyagentic/codex-on-lark/internal/appfeatures"
+	"github.com/timmyagentic/codex-on-lark/internal/identity"
 	"github.com/timmyagentic/codex-on-lark/internal/updatechannel"
 )
 
@@ -62,12 +63,12 @@ func getUpdateHintIfAvailable() string {
 	if err != nil || !newer {
 		return ""
 	}
-	return fmt.Sprintf("\n📦 Update available: %s → %s  (run: codex-on-lark update)\n", version, cachedVersion)
+	return fmt.Sprintf("\n📦 Update available: %s → %s  (run: %s update)\n", version, cachedVersion, identity.Command())
 }
 
 func runUpdate() {
 	if len(os.Args) == 3 && (os.Args[2] == "--help" || os.Args[2] == "-h") {
-		fmt.Println("Usage: codex-on-lark update [stable|beta]\n       codex-on-lark update --channel <stable|beta>\n\nStable is the default. Beta is an explicit prerelease opt-in. The installation method is detected automatically.")
+		fmt.Printf("Usage: %[1]s update [stable|beta]\n       %[1]s update --channel <stable|beta>\n\nStable is the default. Beta is an explicit prerelease opt-in. The installation method is detected automatically.\n", identity.Command())
 		return
 	}
 	options, err := parseUpdateOptions(os.Args[2:])
@@ -119,7 +120,7 @@ func parseUpdateOptions(args []string) (updateOptions, error) {
 
 func runChannelUpdate(options updateOptions) error {
 	channel := options.Channel.Effective()
-	fmt.Printf("codex-on-lark %s\n", version)
+	fmt.Printf("%s %s\n", identity.Command(), version)
 	fmt.Printf("Checking the %s update channel...\n", channel)
 
 	service, err := appfeatures.NewUpdateService(appfeatures.UpdateConfig{
@@ -163,7 +164,7 @@ func runChannelUpdate(options updateOptions) error {
 	if result.BackupRetainedAt != "" {
 		fmt.Printf("Recovery backup retained at %s\n", result.BackupRetainedAt)
 	}
-	fmt.Println("Restart codex-on-lark to use the new version.")
+	fmt.Printf("Restart %s to use the new version.\n", identity.Command())
 	return nil
 }
 
@@ -198,6 +199,6 @@ func checkUpdate(args []string) {
 	release, err := appfeatures.CheckForUpdateChannel(ctx, version, options.Channel, nil)
 	if err == nil && release != nil {
 		channel := options.Channel.Effective()
-		fmt.Fprintf(os.Stderr, "%s update available on the %s channel: %s → %s (run: codex-on-lark update %s)\n", channel.ReleaseType(release.Prerelease), channel, version, release.Tag, channel)
+		fmt.Fprintf(os.Stderr, "%s update available on the %s channel: %s → %s (run: %s update %s)\n", channel.ReleaseType(release.Prerelease), channel, version, release.Tag, identity.Command(), channel)
 	}
 }

@@ -25,7 +25,7 @@ codex-on-lark capabilities --search "2 到 4 个关键词"
 codex-on-lark capabilities --search "群聊 已有话题 隔离" --lang zh
 codex-on-lark capabilities --search "切换模型" --lang zh
 codex-on-lark capabilities --search "发送原生音频" --format json
-codex-on-lark capabilities --all --search "Slack"
+codex-on-lark capabilities --all --search "lark"
 ```
 
 默认查询聚焦当前项目的活动适配器；询问未配置但已编译的 Agent/Platform 时使用 `--all`。这会加入全部适配器配置契约，并为未激活适配器返回 `compiled but not active` 与 `configure-and-restart` 原因/退化说明。

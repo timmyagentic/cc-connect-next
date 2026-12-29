@@ -17,6 +17,9 @@ import (
 const Name = "codex-on-lark"
 const Legacy = "cc-connect-next"
 
+// Command returns a known CLI name for copyable instructions, never a raw argv value.
+func Command() string { return VersionName(os.Args[0]) }
+
 func VersionName(path string) string {
 	base := strings.TrimSuffix(filepath.Base(path), ".exe")
 	if base == Legacy || strings.HasPrefix(base, "."+Legacy+"-") || strings.HasPrefix(base, Legacy+"-v") || strings.HasPrefix(base, "."+Legacy+".staged-") {

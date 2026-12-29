@@ -34,7 +34,9 @@ codex-on-lark 是一个**独立后继**，不是补丁、代理或伴生插件�
 
 聊天里明确执行 `/feedback <描述>` 或点击 Feedback 动作，会立即经匿名作者中继提交有界、脱敏的 Foundation Draft，不展示预览、不要求二次确认，最终也不回显 Issue 链接。回合失败时 daemon 的自动提示在用户点击前始终零请求；一次点击即可提交，且不需要 GitHub 账号。
 
-其余能力（14 种 Agent × 15 个平台、cron 与 webhook、语音输入输出、Web 管理台、五种语言 i18n）见[主 README](../README.md)。
+其余能力（Codex `app_server` / `exec` 双后端、飞书/Lark 双域、多项目与多机器人、Provider 与模型管理、cron 与 webhook、语音输入输出、Web 管理台、五种语言 i18n）见[主 README](../README.md)。
+
+> **版本范围说明**：v0.5 起本仓库专注 **Codex + 飞书 / Lark**，不再编译其他 Agent 或 IM 适配器；若你仍在迁移前使用其他适配器，请留在 v0.4 稳定系列（详见[安装与通道说明](../INSTALL.md#2-install)）。
 
 ## 迁移不需要第二个飞书应用
 
@@ -92,5 +94,5 @@ codex-on-lark daemon status
 
 - **会删我的官方安装吗？** 不会。`--switch` 会停止并禁用官方服务，但 binary、配置和数据始终保留，失败恢复和手工回滚都有来源。
 - **上游以后更新了怎么办？** 逐条审计上游变更，采纳有价值的、记录刻意偏离的，不做整体 merge。
-- **我不用飞书，值得看吗？** steer、自更新、`/feedback`、doctor 与平台无关；飞书卡片契约只是差异最大的一块。
+- **我不用飞书或 Codex，还适合迁移吗？** v0.5 起 Codex on Lark 仅支持 Codex + 飞书 / Lark，预检会拒绝包含其他适配器的配置。若需使用其他 Agent 或聊天平台，请继续使用官方 CC Connect 或停留在 v0.4 稳定系列。
 - **许可证？** MIT，与上游一致；代码保留上游署名。感谢 [chenhg5](https://github.com/chenhg5) 和 CC Connect 的所有贡献者——没有上游就没有这个项目。

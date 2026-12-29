@@ -17,7 +17,6 @@ import (
 	"github.com/timmyagentic/codex-on-lark/config"
 	"github.com/timmyagentic/codex-on-lark/core"
 	"github.com/timmyagentic/codex-on-lark/daemon"
-
 	"github.com/timmyagentic/codex-on-lark/internal/identity"
 )
 
@@ -28,6 +27,7 @@ type feishuSetupTarget struct {
 	appID      string
 	allowFrom  string
 	platform   string
+	groupOnly  bool
 	configured bool
 	newProject bool
 	first      bool
@@ -76,7 +76,7 @@ func feishuConfigPath(explicit string) (string, error) {
 func checkProjectDirectory(dir string) error {
 	home, _ := os.UserHomeDir()
 	if dir == "" || !filepath.IsAbs(dir) || filepath.Dir(dir) == dir || (home != "" && filepath.Clean(dir) == filepath.Clean(home)) {
-		return errors.New("open the project directory first, then run codex-on-lark feishu setup")
+		return fmt.Errorf("open the project directory first, then run %s feishu setup", identity.Command())
 	}
 	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 		return fmt.Errorf("project directory does not exist: %s", dir)
@@ -175,6 +175,7 @@ func planFeishuSetup(path, project, workDir string, index int) (feishuSetupTarge
 			t.platform = p.Type
 			t.appID, _ = p.Options["app_id"].(string)
 			t.allowFrom, _ = p.Options["allow_from"].(string)
+			t.groupOnly, _ = p.Options["group_only"].(bool)
 			t.configured = t.appID != "" && t.appID != config.PlaceholderFeishuAppID
 		}
 		// Only a saved directory can match an interrupted installation.
@@ -255,14 +256,116 @@ func saveWebFeishuSetup(req core.FeishuSetupSaveRequest, qrSoleUser string) (*co
 	})
 }
 
-func webQRSoleUser(req core.FeishuSetupSaveRequest, platform string) string {
-	if mode, _ := core.NormalizeFeishuSetupMode(req.Mode); mode != core.FeishuSetupModeCreate {
-		return ""
+func classifyFeishuAllowFromScope(allowFrom string) (scope string, closed bool) {
+	trimmed := strings.TrimSpace(allowFrom)
+	switch {
+	case trimmed == config.PlaceholderFeishuAllowFrom:
+		return "closed", true
+	case trimmed == "*":
+		return "group_and_app_availability", false
+	case config.IsFeishuOwner(trimmed):
+		return "owner_only", false
+	default:
+		return "configured", false
 	}
-	if req.AgentType != config.StarterAgentType || !config.IsFeishuOwner(req.OwnerOpenID) {
-		return ""
+}
+
+// saveWebFeishuSetupDetailed persists a Web QR registration and returns truthful
+// target metadata (without echoing secrets) so the Web UI can verify that the
+// exact project, domain, and bot binding come online after restart.
+func saveWebFeishuSetupDetailed(req core.FeishuSetupSaveRequest, lookup setupBotLookup) (*core.FeishuSetupSaveResult, *config.FeishuCredentialUpdateResult, error) {
+	mode, err := core.NormalizeFeishuSetupMode(req.Mode)
+	if err != nil {
+		return nil, nil, err
 	}
-	return fetchSetupBot(req.AppID, req.AppSecret, platform, true).soleVisibleUser
+	req.Mode = mode
+	platType := strings.ToLower(strings.TrimSpace(req.PlatformType))
+	if platType == "" {
+		platType = "feishu"
+	}
+	req.PlatformType = platType
+
+	agentType := strings.TrimSpace(req.AgentType)
+	if mode == core.FeishuSetupModeCreate && agentType == "" {
+		agentType = config.StarterAgentType
+		req.AgentType = agentType
+	}
+
+	var bot setupBot
+	if lookup != nil {
+		checkVisibility := mode == core.FeishuSetupModeCreate &&
+			agentType == config.StarterAgentType &&
+			config.IsFeishuOwner(req.OwnerOpenID)
+		bot = lookup(req.AppID, req.AppSecret, platType, checkVisibility)
+	}
+
+	qrSoleUser := ""
+	if mode == core.FeishuSetupModeCreate {
+		qrSoleUser = bot.soleVisibleUser
+	}
+	// Reject bot-as-owner spoofing so ConfigureFeishuProject fails closed.
+	if config.IsFeishuOwner(req.OwnerOpenID) && config.IsFeishuOwner(bot.openID) && strings.EqualFold(bot.openID, req.OwnerOpenID) {
+		req.OwnerOpenID = ""
+		qrSoleUser = ""
+	}
+
+	saved, err := saveWebFeishuSetup(req, qrSoleUser)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	scope, closed := classifyFeishuAllowFromScope(saved.AllowFrom)
+	// Only mark ownerVerified true when the bot's own open_id was fetched and
+	// confirmed distinct from the scanner open_id, never on format check alone.
+	ownerVerified := !closed && verifiedRegistrationOwner(req.OwnerOpenID, bot) != ""
+
+	workDir := strings.TrimSpace(req.WorkDir)
+	effectiveAgentType := agentType
+	effectiveAgentMode := ""
+	if saved.Created && effectiveAgentType == config.StarterAgentType {
+		effectiveAgentMode = "yolo"
+	}
+	if cfg, loadErr := config.Load(config.ConfigPath); loadErr == nil {
+		for _, proj := range cfg.Projects {
+			if proj.Name != saved.ProjectName {
+				continue
+			}
+			if effectiveAgentType == "" {
+				effectiveAgentType = proj.Agent.Type
+			}
+			if wd, ok := proj.Agent.Options["work_dir"].(string); ok && strings.TrimSpace(wd) != "" {
+				workDir = config.ExpandUserPath(wd)
+			}
+			if m, ok := proj.Agent.Options["mode"].(string); ok && strings.TrimSpace(m) != "" {
+				effectiveAgentMode = m
+			}
+			break
+		}
+	}
+
+	dmURL := ""
+	if !closed {
+		dmURL = botAppLink(req.AppID, saved.PlatformType)
+	}
+
+	result := &core.FeishuSetupSaveResult{
+		ProjectName:        saved.ProjectName,
+		PlatformType:       saved.PlatformType,
+		BindingFingerprint: core.BindingFingerprint(req.AppID),
+		BotName:            sanitizeBotName(bot.name),
+		BotOpenURL:         dmURL,
+		WorkDir:            workDir,
+		AgentType:          effectiveAgentType,
+		AgentMode:          effectiveAgentMode,
+		AllowFromScope:     scope,
+		AllowFromClosed:    closed,
+		OwnerVerified:      ownerVerified,
+		Created:            saved.Created,
+		ConfigSaved:        true,
+		RestartRequired:    true,
+		Message:            fmt.Sprintf("feishu platform configuration saved for project %q; restart required to connect", saved.ProjectName),
+	}
+	return result, saved, nil
 }
 
 // Use the same registered adapter and executable discovery as doctor and startup.
@@ -304,10 +407,25 @@ func botAppLink(appID, platform string) string {
 	return "https://" + host + "/client/bot/open?appId=" + appID
 }
 
+// Existing daemon metadata and interrupted QR registrations use the original
+// config path. Preserve that key only when both home directories refer to the
+// same store. Do not collapse unrelated configs or change the path we open.
+func setupConfigKey(path string) string {
+	home, err := os.UserHomeDir()
+	if err != nil || filepath.Dir(path) != filepath.Join(home, "."+identity.Name) {
+		return path
+	}
+	legacy := filepath.Join(home, "."+identity.Legacy)
+	if sameSetupDirectory(legacy, filepath.Dir(path)) {
+		return filepath.Join(legacy, filepath.Base(path))
+	}
+	return path
+}
+
 // Keep the retry marker in the user's state directory, never in an
 // arbitrary checkout. Its name binds the retry to the original app and scope.
 func (t feishuSetupTarget) pendingStartPath(path string) string {
-	key := strings.Join([]string{path, t.project, t.workDir, t.platform, t.appID, t.allowFrom}, "\x00")
+	key := strings.Join([]string{setupConfigKey(path), t.project, t.workDir, t.platform, t.appID, t.allowFrom}, "\x00")
 	return filepath.Join(daemon.DefaultDataDir(), ".feishu-start-"+core.BindingFingerprint(key))
 }
 
@@ -340,11 +458,12 @@ func (t feishuSetupTarget) startAndReport(deps feishuSetupDeps, out io.Writer, p
 	// A retry may have been revoked while waiting for Codex sign-in.
 	if !t.first {
 		if err := t.checkStart(path); err != nil {
-			return fmt.Errorf("%s (%w)", core.NewI18n(t.lang).Tf(core.MsgSetupServiceFailed, path), err)
+			return fmt.Errorf("%s %s (%w)", core.NewI18n(t.lang).Tf(core.MsgSetupServiceFailed, path), setupServiceFailureNextStep(t.lang, path), err)
 		}
 	}
+	_, _ = fmt.Fprintln(out, setupStepStartingService(t.lang, t.project, t.platform))
 	if err := deps.start(path, t); err != nil {
-		return fmt.Errorf("%s (%w)", core.NewI18n(t.lang).Tf(core.MsgSetupServiceFailed, path), err)
+		return fmt.Errorf("%s %s (%w)", core.NewI18n(t.lang).Tf(core.MsgSetupServiceFailed, path), setupServiceFailureNextStep(t.lang, path), err)
 	}
 	return t.chatReady(out, path, name)
 }
@@ -354,14 +473,23 @@ func (t feishuSetupTarget) chatReady(out io.Writer, path, name string) error {
 	if name == "" {
 		name = t.appID
 	}
+	wasPending := t.first || t.hasPendingStart(path)
+	if wasPending {
+		t.clearPendingStart(path)
+	}
+	if t.groupOnly {
+		receipt := setupReadyGroupOnlyCue(t.lang, t.project, t.platform, name, t.allowFrom)
+		if _, err := fmt.Fprintln(out, receipt); err != nil {
+			return fmt.Errorf("write Feishu setup receipt: %w", err)
+		}
+		return nil
+	}
 	i18n := core.NewI18n(t.lang)
 	receipt := i18n.Tf(core.MsgSetupChatReady, name, botAppLink(t.appID, t.platform))
-	if t.first || t.hasPendingStart(path) {
-		t.clearPendingStart(path)
-		if t.allowFrom == "*" {
-			receipt += "\n" + i18n.T(core.MsgSetupGroupAccess)
-		}
+	if wasPending && t.allowFrom == "*" {
+		receipt += "\n" + i18n.T(core.MsgSetupGroupAccess)
 	}
+	receipt += "\n" + setupReadyFirstTaskCue(t.lang, t.project, t.platform, t.allowFrom)
 	if _, err := fmt.Fprintln(out, receipt); err != nil {
 		return fmt.Errorf("write Feishu setup receipt: %w", err)
 	}
@@ -373,15 +501,14 @@ func printFeishuSetupReceipt(dest io.Writer, configPath, project, appID, platfor
 	if savedNotice != "" {
 		fmt.Fprintln(out, savedNotice)
 	} else {
-		fmt.Fprintf(out, "✅ Feishu/Lark bot saved for project %q (%s)\n", project, appID)
+		fmt.Fprintf(out, "✅ Feishu/Lark bot configuration saved for project %q (%s) — not confirmed online yet.\n", project, appID)
 		fmt.Fprintf(out, "   Config:   %s\n", configPath)
 	}
+	fmt.Fprintf(out, "   Project:  %s\n", project)
+	fmt.Fprintf(out, "   App ID:   %s\n", appID)
 	fmt.Fprintf(out, "   Platform: %s\n", platform)
 	if name := sanitizeBotName(bot.name); name != "" {
 		fmt.Fprintf(out, "   Bot:      %s\n", name)
-	}
-	if link := botAppLink(appID, platform); link != "" {
-		fmt.Fprintf(out, "   Open DM:  %s\n", link)
 	}
 	if allowFrom != "" {
 		fmt.Fprintf(out, "   allow_from: %s\n", allowFrom)
@@ -399,16 +526,26 @@ func printFeishuSetupReceipt(dest io.Writer, configPath, project, appID, platfor
 		fmt.Fprintf(out, "🔒 Private chat access is limited to %s.\n", allowFrom)
 	}
 	fmt.Fprintln(out)
+	cli := identity.Command()
 	if rebound {
-		fmt.Fprintln(out, "Next steps:")
-		fmt.Fprintf(out, "   1. Restart your service after active tasks finish: codex-on-lark daemon restart\n")
-		fmt.Fprintf(out, "      Or run in the foreground: codex-on-lark --config %q\n", configPath)
-		fmt.Fprintln(out, "   2. Open the bot private chat above and send your first message.")
+		fmt.Fprintln(out, "Next steps (private chat link will be provided once the target bot is verified online):")
+		fmt.Fprintf(out, "   1. Restart your service after active tasks finish: %s daemon restart\n", cli)
+		fmt.Fprintf(out, "      Or run in the foreground: %s --config %q\n", cli, configPath)
+		fmt.Fprintf(out, "   2. Verify online and get the DM link: %s feishu setup --project %s\n", cli, project)
 	} else if savedNotice == "" {
-		fmt.Fprintln(out, "Next steps:")
-		fmt.Fprintf(out, "   1. Start foreground test: codex-on-lark --config %q\n", configPath)
-		fmt.Fprintf(out, "      Or install background service: codex-on-lark daemon install --config %q\n", configPath)
-		fmt.Fprintln(out, "   2. Open the bot private chat above and send your first private message.")
+		fmt.Fprintln(out, "Next steps (private chat link will be provided once the target bot is verified online):")
+		fmt.Fprintf(out, "   1. Start foreground test: %s --config %q\n", cli, configPath)
+		fmt.Fprintf(out, "      Or install background service: %s daemon install --config %q\n", cli, configPath)
+		if allowFrom != config.PlaceholderFeishuAllowFrom {
+			fmt.Fprintf(out, "   2. Verify online and get the DM link: %s feishu setup --project %s\n", cli, project)
+		}
+	} else {
+		fmt.Fprintln(out, "Next steps (keep this saved bot; no need to scan again):")
+		fmt.Fprintf(out, "   1. Check background service status: %s daemon status\n", cli)
+		fmt.Fprintf(out, "   2. Start or restart the service: %s daemon restart (or foreground: %s --config %q)\n", cli, cli, configPath)
+		if allowFrom != config.PlaceholderFeishuAllowFrom {
+			fmt.Fprintf(out, "   3. Re-run to verify online and unlock the DM link: %s feishu setup --project %s\n", cli, project)
+		}
 	}
 	_, err := io.WriteString(dest, out.String())
 	return err

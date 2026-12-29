@@ -1704,6 +1704,38 @@ func TestCUJ_C5_StopKeepsSameSession(t *testing.T) {
 	if env.activeSession(key).ID != oldID {
 		t.Fatalf("/stop changed active session %s → %s; should stay on same session", oldID, env.activeSession(key).ID)
 	}
+
+	t.Run("active rich card shows a user stop and the next turn succeeds", func(t *testing.T) {
+		env := newCUJEnv(t)
+		p := &stubRichCardSilentPlatform{stubPlatformEngine: stubPlatformEngine{n: "test"}}
+		first := newCUJAgentSession()
+		first.nextEventOverride = &Event{Type: EventText, Content: "Working"}
+		env.engine.agent = &controllableAgent{startSessionFn: func(context.Context, string) (AgentSession, error) {
+			if first.Alive() {
+				return first, nil
+			}
+			return newCUJAgentSession(), nil
+		}}
+		env.engine.SetDisplayConfig(DisplayCfg{CardMode: "rich"})
+		send := func(content string) {
+			env.engine.ReceiveMessage(p, &Message{SessionKey: key, Platform: p.Name(), UserID: "c5", MessageID: content, Content: content, ReplyCtx: key})
+		}
+		send("start")
+		env.waitFor("initial card", 2*time.Second, func() bool {
+			starts, _, _, _ := p.snapshot()
+			return len(starts) == 1
+		})
+		send("/stop")
+		env.waitFor("stopped card", 2*time.Second, func() bool {
+			_, _, updates, _ := p.snapshot()
+			return len(updates) > 0 && strings.Contains(updates[len(updates)-1], "status=stopped")
+		})
+		send("continue")
+		env.waitFor("completed reply after stop", 2*time.Second, func() bool {
+			_, _, updates, _ := p.snapshot()
+			return len(updates) > 0 && strings.Contains(updates[len(updates)-1], "status=done")
+		})
+	})
 }
 
 // CUJ-C6 · /mode switches permission mode; verified via i18n reply text.
@@ -3719,6 +3751,159 @@ func TestCUJ_CronServiceTierIsolation(t *testing.T) {
 				t.Fatal("task changed conversation or project defaults")
 			}
 		})
+	}
+}
+
+// TestCUJ_A_FirstDMWelcomeAndLosslessFirstTask verifies the end-to-end user
+// journey when an authorized user meets the bot in a private chat:
+//  1. Verified first-DM event delivers a concise welcome card naming local Codex,
+//     the active project, real permission mode, and copyable examples — without
+//     starting an agent session or mutating history.
+//  2. User invokes the welcome card's /status entry and receives real status.
+//  3. User sends their first real task; it executes once without welcome text
+//     leaking into the agent prompt or session history.
+//  4. Explicit /start later re-displays the welcome card while preserving the
+//     active session, conversation history, and detected language.
+func TestCUJ_A_FirstDMWelcomeAndLosslessFirstTask(t *testing.T) {
+	ag := &cujWelcomeAgent{
+		cujAgent:    &cujAgent{},
+		displayName: "Codex",
+		mode:        "suggest",
+		workDir:     "/Users/private/local-secret-repo",
+	}
+	p := &welcomeCardPlatform{stubCardPlatform: stubCardPlatform{stubPlatformEngine: stubPlatformEngine{n: "test"}}}
+	e := NewEngine("demo-app", ag, []Platform{p}, "", LangAuto)
+	env := &cujEnv{t: t, engine: e, plat: &p.stubPlatformEngine, agent: ag.cujAgent}
+
+	const key = "test:dm_alice:alice"
+
+	// Step 1: Verified first-DM entry delivers welcome card without touching agent or session.
+	if err := p.welcomeSource.SendWelcome(p, DirectWelcomeEvent{
+		Platform:   "test",
+		SessionKey: key,
+		ChannelKey: "dm_alice",
+		UserID:     "alice",
+		ReplyCtx:   "dm_alice",
+	}); err != nil {
+		t.Fatalf("SendWelcome error = %v", err)
+	}
+	sentCards, _ := p.getCards()
+	if len(sentCards) != 1 {
+		t.Fatalf("expected 1 first-DM welcome card, got %d", len(sentCards))
+	}
+	welcomeText := sentCards[0].RenderText()
+	if !strings.Contains(welcomeText, "Codex") || !strings.Contains(welcomeText, "demo-app") || !strings.Contains(welcomeText, "suggest") {
+		t.Fatalf("first-DM welcome card missing key info:\n%s", welcomeText)
+	}
+	if strings.Contains(welcomeText, ag.workDir) {
+		t.Fatalf("first-DM welcome card leaked absolute workDir:\n%s", welcomeText)
+	}
+	if starts := ag.sessionStartCount(); starts != 0 {
+		t.Fatalf("first-DM welcome must not start an agent session, got %d", starts)
+	}
+
+	// Step 2: User clicks the welcome card's /status entry.
+	e.ReceiveMessage(p, &Message{
+		SessionKey:   key,
+		Platform:     "test",
+		MessageID:    "m_status",
+		UserID:       "alice",
+		Content:      "/status",
+		ReplyCtx:     "dm_alice",
+		IsDirect:     true,
+		IsCardAction: true,
+	})
+	_, repliedCards := p.getCards()
+	if len(repliedCards) != 1 || !strings.Contains(repliedCards[0].RenderText(), "demo-app") {
+		t.Fatalf("expected status card reply from welcome entry, got %d cards", len(repliedCards))
+	}
+
+	// Step 3: User sends their first real task in Chinese; must execute once cleanly.
+	e.ReceiveMessage(p, &Message{
+		SessionKey: key,
+		Platform:   "test",
+		MessageID:  "m_task_1",
+		UserID:     "alice",
+		Content:    "帮我总结目录结构",
+		ReplyCtx:   "dm_alice",
+		IsDirect:   true,
+	})
+	env.waitFor("first task reply", 2*time.Second, func() bool {
+		return ag.sessionStartCount() == 1 && e.sessions.GetOrCreateActive(key).HistoryLen() == 2 && !e.sessions.GetOrCreateActive(key).Busy()
+	})
+	prompts := ag.firstSessionPrompts()
+	if len(prompts) != 1 || prompts[0] != "帮我总结目录结构" {
+		t.Fatalf("first task prompt was altered or polluted by welcome: %v", prompts)
+	}
+	activeBeforeStart := e.sessions.GetOrCreateActive(key)
+	historyBeforeStart := activeBeforeStart.HistoryLen()
+	if e.i18n.CurrentLang() != LangChinese {
+		t.Fatalf("expected detected language zh after Chinese task, got %q", e.i18n.CurrentLang())
+	}
+
+	// Step 4: Explicit /start re-shows localized welcome card without disturbing session, history, or language.
+	e.ReceiveMessage(p, &Message{
+		SessionKey: key,
+		Platform:   "test",
+		MessageID:  "m_start",
+		UserID:     "alice",
+		Content:    "/start",
+		ReplyCtx:   "dm_alice",
+		IsDirect:   true,
+	})
+	_, repliedCards = p.getCards()
+	if len(repliedCards) != 2 {
+		t.Fatalf("expected /start to reply with welcome card (total replied=2), got %d", len(repliedCards))
+	}
+	if !strings.Contains(repliedCards[1].RenderText(), "已连接到本机 Codex") {
+		t.Fatalf("expected /start welcome card in preserved Chinese locale:\n%s", repliedCards[1].RenderText())
+	}
+	if e.sessions.GetOrCreateActive(key).ID != activeBeforeStart.ID {
+		t.Fatal("/start replaced active session")
+	}
+	if activeBeforeStart.HistoryLen() != historyBeforeStart {
+		t.Fatalf("/start mutated session history: got %d, want %d", activeBeforeStart.HistoryLen(), historyBeforeStart)
+	}
+	if e.i18n.CurrentLang() != LangChinese {
+		t.Fatalf("/start altered language: got %q, want zh", e.i18n.CurrentLang())
+	}
+}
+
+type cujWelcomeAgent struct {
+	*cujAgent
+	displayName string
+	mode        string
+	workDir     string
+}
+
+func (a *cujWelcomeAgent) sessionStartCount() int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return len(a.startIDs)
+}
+
+func (a *cujWelcomeAgent) firstSessionPrompts() []string {
+	a.mu.Lock()
+	var s *cujAgentSession
+	if len(a.sessions) > 0 {
+		s = a.sessions[0]
+	}
+	a.mu.Unlock()
+	if s == nil {
+		return nil
+	}
+	return s.getSentPrompts()
+}
+
+func (a *cujWelcomeAgent) CLIBinaryName() string  { return "codex" }
+func (a *cujWelcomeAgent) CLIDisplayName() string { return a.displayName }
+func (a *cujWelcomeAgent) GetWorkDir() string     { return a.workDir }
+func (a *cujWelcomeAgent) SetWorkDir(dir string)  { a.workDir = dir }
+func (a *cujWelcomeAgent) SetMode(mode string)    { a.mode = mode }
+func (a *cujWelcomeAgent) GetMode() string        { return a.mode }
+func (a *cujWelcomeAgent) PermissionModes() []PermissionModeInfo {
+	return []PermissionModeInfo{
+		{Key: "suggest", Name: "Suggest", NameZh: "建议", Desc: "Read-only sandbox", DescZh: "只读沙箱"},
 	}
 }
 
