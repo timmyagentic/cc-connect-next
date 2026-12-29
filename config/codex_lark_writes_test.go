@@ -88,8 +88,8 @@ func TestConfigureFeishuProject_AddPlatformAppendsBotWithoutTouchingExistingBind
 	if err != nil {
 		t.Fatalf("ConfigureFeishuProject(add) error = %v", err)
 	}
-	if saved.Created || saved.PlatformAbsIndex != 1 {
-		t.Fatalf("saved = %+v, want existing project, second platform", saved)
+	if saved.Created || !saved.AddedPlatform || saved.PlatformAbsIndex != 1 || saved.FeishuPlatformIndex != 2 {
+		t.Fatalf("saved = %+v, want existing project, added second feishu/lark platform", saved)
 	}
 	cfg := readConfigFixture(t, path)
 	proj := cfg.Projects[0]
@@ -261,5 +261,152 @@ render_platforms = ["feishu", "weixin"]
 	refs := cfg.Projects[0].References
 	if len(refs.NormalizeAgents) != 2 || len(refs.RenderPlatforms) != 2 {
 		t.Fatalf("legacy reference scopes were rewritten: %#v", refs)
+	}
+}
+
+func TestConfigureFeishuProject_ProtectExistingBlocksConcurrentWriteToSlot(t *testing.T) {
+	path := writeConfigFixture(t, singleBotProjectFixture)
+	patchConfigPath(t, path)
+	before := fixtureBytes(t, path)
+
+	_, err := ConfigureFeishuProject(EnsureProjectWithFeishuOptions{
+		ProjectName:  "alpha",
+		PlatformType: "lark",
+	}, FeishuCredentialUpdateOptions{
+		ProjectName:     "alpha",
+		PlatformIndex:   1,
+		PlatformType:    "lark",
+		AppID:           "cli_replacement",
+		AppSecret:       "replacement_secret",
+		OwnerOpenID:     "ou_new_owner",
+		ProtectExisting: true,
+		FailClosedOwner: true,
+	})
+	if err == nil || !strings.Contains(err.Error(), "already has a configured bot") {
+		t.Fatalf("ProtectExisting error = %v, want already configured error", err)
+	}
+	assertConfigUnchanged(t, path, before)
+}
+
+func TestConfigureFeishuProject_RejectsCreateOnlyWithAddPlatform(t *testing.T) {
+	path := writeConfigFixture(t, singleBotProjectFixture)
+	patchConfigPath(t, path)
+	before := fixtureBytes(t, path)
+
+	if _, err := ConfigureFeishuProject(EnsureProjectWithFeishuOptions{
+		ProjectName: "alpha",
+		CreateOnly:  true,
+		AddPlatform: true,
+	}, FeishuCredentialUpdateOptions{
+		ProjectName:     "alpha",
+		AppID:           "cli_beta",
+		AppSecret:       "beta_secret",
+		FailClosedOwner: true,
+	}); err == nil {
+		t.Fatal("expected CreateOnly + AddPlatform to fail")
+	}
+	assertConfigUnchanged(t, path, before)
+}
+
+func TestConfigureFeishuProject_AddPlatformPreservesNeighborProjectsAndIndexes(t *testing.T) {
+	multiProject := `[log]
+level = "info"
+
+# Keep top comment
+[[projects]]
+name = "alpha"
+
+[projects.agent]
+type = "codex"
+
+[projects.agent.options]
+work_dir = "/tmp/alpha"
+mode = "suggest"
+
+[[projects.platforms]]
+type = "feishu"
+
+[projects.platforms.options]
+app_id = "cli_alpha_1"
+app_secret = "sec_alpha_1"
+allow_from = "ou_alpha_1"
+
+[[projects]]
+name = "beta"
+
+[projects.agent]
+type = "codex"
+
+[projects.agent.options]
+work_dir = "/tmp/beta"
+mode = "yolo"
+
+[[projects.platforms]]
+type = "lark"
+
+[projects.platforms.options]
+app_id = "cli_beta_1"
+app_secret = "sec_beta_1"
+allow_from = "ou_beta_1"
+`
+	path := writeConfigFixture(t, multiProject)
+	patchConfigPath(t, path)
+
+	res2, err := ConfigureFeishuProject(EnsureProjectWithFeishuOptions{
+		ProjectName:  "alpha",
+		PlatformType: "lark",
+		AddPlatform:  true,
+	}, FeishuCredentialUpdateOptions{
+		ProjectName:     "alpha",
+		PlatformType:    "lark",
+		AppID:           "cli_alpha_2",
+		AppSecret:       "sec_alpha_2",
+		OwnerOpenID:     "ou_alpha_2",
+		FailClosedOwner: true,
+	})
+	if err != nil {
+		t.Fatalf("append #2 failed: %v", err)
+	}
+	if res2.FeishuPlatformIndex != 2 || !res2.AddedPlatform || res2.Created {
+		t.Fatalf("res2 = %+v", res2)
+	}
+
+	res3, err := ConfigureFeishuProject(EnsureProjectWithFeishuOptions{
+		ProjectName:  "alpha",
+		PlatformType: "feishu",
+		AddPlatform:  true,
+	}, FeishuCredentialUpdateOptions{
+		ProjectName:     "alpha",
+		PlatformType:    "feishu",
+		AppID:           "cli_alpha_3",
+		AppSecret:       "sec_alpha_3",
+		FailClosedOwner: true,
+	})
+	if err != nil {
+		t.Fatalf("append #3 failed: %v", err)
+	}
+	if res3.FeishuPlatformIndex != 3 || !res3.AddedPlatform || res3.Created {
+		t.Fatalf("res3 = %+v", res3)
+	}
+
+	cfg := readConfigFixture(t, path)
+	if len(cfg.Projects) != 2 {
+		t.Fatalf("projects = %d, want 2", len(cfg.Projects))
+	}
+	alpha, beta := cfg.Projects[0], cfg.Projects[1]
+	if len(alpha.Platforms) != 3 {
+		t.Fatalf("alpha platforms = %d, want 3", len(alpha.Platforms))
+	}
+	if alpha.Platforms[0].Options["app_id"] != "cli_alpha_1" || alpha.Platforms[0].Options["allow_from"] != "ou_alpha_1" {
+		t.Fatalf("alpha platform #1 modified: %+v", alpha.Platforms[0])
+	}
+	if alpha.Platforms[1].Type != "lark" || alpha.Platforms[1].Options["app_id"] != "cli_alpha_2" || alpha.Platforms[1].Options["allow_from"] != "ou_alpha_2" {
+		t.Fatalf("alpha platform #2 mismatch: %+v", alpha.Platforms[1])
+	}
+	if alpha.Platforms[2].Type != "feishu" || alpha.Platforms[2].Options["app_id"] != "cli_alpha_3" || alpha.Platforms[2].Options["allow_from"] != PlaceholderFeishuAllowFrom {
+		t.Fatalf("alpha platform #3 mismatch: %+v", alpha.Platforms[2])
+	}
+	if len(beta.Platforms) != 1 || beta.Platforms[0].Type != "lark" || beta.Platforms[0].Options["app_id"] != "cli_beta_1" || beta.Platforms[0].Options["allow_from"] != "ou_beta_1" || beta.Agent.Options["work_dir"] != "/tmp/beta" {
+		t.Fatalf("beta was modified: %+v", beta)
 	}
 }

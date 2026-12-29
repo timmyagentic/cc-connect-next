@@ -653,20 +653,27 @@ enclosure_style = "code"
 codex-on-lark feishu setup --project my-project
 codex-on-lark feishu setup --project my-project --app cli_xxx:sec_xxx
 
-# 显式替换已有槽位凭证（谨慎使用）
-codex-on-lark feishu new --project my-project
+# 为已有项目显式追加第二个机器人（扫码或 --app，支持飞书 / Lark）
+codex-on-lark feishu add --project my-project
+codex-on-lark feishu add --project my-project --platform-type lark --app cli_yyy:sec_yyy
+
+# 仅新建或补全未配置目标（拒绝覆盖已绑定机器人）
+codex-on-lark feishu new --project new-project
+
+# 显式绑定或替换已有槽位凭证（多机器人配合 --platform-index）
 codex-on-lark feishu bind --project my-project --app cli_xxx:sec_xxx
 ```
 
 区别说明：
 - `setup`：统一入口。未配置项目没传凭证时走扫码，传 `--app` 时走绑定；已配置项目保留原机器人，不会静默替换。
-- `new`：强制二维码新建，不接受 `--app`；**对已配置项目会替换目标平台槽位（`--platform-index`，默认 `1`）的凭证**。
-- `bind`：强制绑定或**替换**已有凭证，必须提供凭证。
+- `add`：为已有项目显式追加新机器人（支持扫码或 `--app`、飞书或 Lark）。拒绝 `--platform-index`、不存在/歧义项目和重复应用，不会创建新项目或改动已有绑定；新绑定独立核验访问权限，无可靠身份时保守关闭（`your-feishu-open-id`）。
+- `new`：二维码新建，不接受 `--app`；**遇到已绑定目标会直接拒绝，不会覆盖旧绑定**。
+- `bind`：显式绑定、轮换密钥或**替换**已有凭证，必须提供凭证（多机器人可用 `--platform-index` 指定槽位）。
 
-> **新增第二个机器人请按版本区分**：自 `v0.5.0-beta.1` 起可通过 Web 管理台「**项目详情 → 添加平台**」安全追加第二个飞书 / Lark 机器人（保留原有机器人、工作目录与差异化 `allow_from`）；v0.4 稳定版用户请先备份 `config.toml` 再手工追加一块独立的 `[[projects.platforms]]`（避免旧版 Web 扫码覆盖已有绑定）。不要直接对已有项目执行 `feishu bind` / `feishu new`，否则会覆盖目标槽位。详见[安装手册](../INSTALL.md#4-configure-feishu)。
+> **新增第二个机器人请按版本区分**：可通过 CLI `codex-on-lark feishu add --project <项目名>` 或 Web 管理台「**项目详情 → 添加平台**」（Web 安全追加自 `v0.5.0-beta.1` 起）安全追加第二个飞书 / Lark 机器人（保留原有机器人、工作目录与差异化 `allow_from`）；v0.4 稳定版用户请先备份 `config.toml` 再手工追加一块独立的 `[[projects.platforms]]`（避免旧版 Web 扫码覆盖已有绑定）。换绑已有槽位请显式使用 `feishu bind`。详见[安装手册](../INSTALL.md#4-configure-feishu)。
 
 行为说明（通用）：
-- `--project` 不存在会自动创建；项目存在但没有 `feishu`/`lark` 平台时会自动补一个平台配置。
+- `setup` / `new` / `bind` 在 `--project` 不存在时会自动创建该项目；`add` 仅作用于已存在项目，不创建新项目。
 - 命令会回填凭证（`app_id` / `app_secret`）；扫码新建场景下飞书通常会预配权限和事件订阅。
 - **保存配置不等于机器人已在线或能真实回复**：请运行 `codex-on-lark daemon status` 与 `codex-on-lark doctor`，再在飞书发一条真实任务确认回复。
 - 运行时平台配置支持 `type = "lark"`（国际版）及可选 `domain` 覆盖 Feishu/Lark API 域名；这不会改变 `setup/new/bind` 的引导地址。
@@ -1301,9 +1308,9 @@ codex-on-lark 会显示当前语言的重新登录指引，并在认证阻止恢
 
 ### 给已有项目加第二个飞书/Lark 机器人，用 Web 还是 CLI？
 
-- **v0.5+（自 `v0.5.0-beta.1` 起）追加第二个机器人**：使用 Web 管理台「**项目详情 → 添加平台**」（或在 `config.toml` 里新增一块独立的 `[[projects.platforms]]`），它不会改动原有机器人或差异化 `allow_from`。
+- **追加第二个机器人**：使用 CLI `codex-on-lark feishu add --project <name>`（扫码或 `--app`，拒绝 `--platform-index`）或 Web 管理台「**项目详情 → 添加平台**」（自 `v0.5.0-beta.1` 起），也可以在 `config.toml` 里新增一块独立的 `[[projects.platforms]]`；它们都不会改动原有机器人、工作目录或差异化 `allow_from`。
 - **v0.4 稳定版追加第二个机器人**：先备份 `config.toml`，再手工新增一块独立的 `[[projects.platforms]]` 并重启服务；不要在 v0.4 上用旧版 Web 扫码追加，以免覆写已有绑定。
-- **替换已有机器人凭证**：使用 CLI `codex-on-lark feishu bind --project <name> --app cli_xxx:sec_xxx`（或 `feishu new`），多机器人项目配合 `--platform-index <N>` 指定要替换的槽位。详见[安装手册](../INSTALL.md#4-configure-feishu)。
+- **替换已有机器人凭证**：使用 CLI `codex-on-lark feishu bind --project <name> --app cli_xxx:sec_xxx`，多机器人项目配合 `--platform-index <N>` 指定要替换的槽位（`feishu new` 会拒绝覆盖已绑定目标）。详见[安装手册](../INSTALL.md#4-configure-feishu)。
 
 ### `app_server` 和 `exec` 后端怎么选？
 

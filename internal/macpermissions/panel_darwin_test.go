@@ -5,6 +5,7 @@ package macpermissions_test
 import (
 	"bytes"
 	"encoding/json"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
@@ -20,13 +21,23 @@ func TestNativePermissionAssistant(t *testing.T) {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("build AppKit test: %v\n%s", err, out)
 	}
-	for _, locale := range []string{"zh", "zh-TW", "en", "ja", "es"} {
-		t.Run(locale, func(t *testing.T) {
-			labels, err := json.Marshal(core.MacPermissionCopy(locale))
+	for _, tc := range []struct{ locale, name string }{
+		{"zh", "cc-connect-next"}, {"zh", "codex-on-lark"},
+		{"zh", ""}, {"zh-TW", ""}, {"en", ""}, {"ja", ""}, {"es", ""},
+	} {
+		t.Run(tc.locale+"/"+tc.name, func(t *testing.T) {
+			path := exe
+			if tc.name != "" {
+				path = filepath.Join(filepath.Dir(exe), tc.name)
+				if err := os.Link(exe, path); err != nil {
+					t.Fatal(err)
+				}
+			}
+			labels, err := json.Marshal(core.MacPermissionCopy(tc.locale))
 			if err != nil {
 				t.Fatal(err)
 			}
-			app := exec.Command(exe)
+			app := exec.Command(exe, path)
 			app.Stdin = bytes.NewReader(labels)
 			if out, err := app.CombinedOutput(); err != nil {
 				t.Fatalf("AppKit checks: %v\n%s", err, out)

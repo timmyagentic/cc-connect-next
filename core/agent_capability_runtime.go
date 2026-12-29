@@ -167,6 +167,14 @@ func (e *Engine) agentToolCapabilities(snapshot capabilitySnapshot) []AgentToolC
 			ReadOnly: definition.readOnly, SideEffects: expandSideEffects(definition.effects), Fallback: fallback, Availability: availability,
 		})
 	}
+	if e.platformTools != nil {
+		targetPlatform := snapshot.platform
+		if targetPlatform == nil && len(e.platforms) == 1 {
+			targetPlatform = e.platforms[0]
+		}
+		spec := e.resolvePlatformTools(targetPlatform)
+		result = append(result, spec.Tools...)
+	}
 	return result
 }
 

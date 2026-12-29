@@ -136,6 +136,9 @@ func TestCronModelExecFailureAndCancellationNeverFallback(t *testing.T) {
 			if err := s.SendWithTurnOptions(prompt, nil, nil, core.TurnOptions{Model: "task-B"}); err != nil {
 				t.Fatal(err)
 			}
+			// The fake CLI records the launch only after it finishes writing argv.
+			// A non-empty args file alone can still contain just a prefix.
+			waitForFileEquals(t, calls, "launch\n")
 			assertCronExecArgs(t, args, "task-B")
 			if prompt == "cancel" {
 				if err := s.Close(); err != nil {

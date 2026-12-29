@@ -17,6 +17,7 @@ func TestFeishuSetup_RetryScannerVerification(t *testing.T) {
 			path, _ := firstSetupTestDir(t)
 			scans, lookups, starts := 0, 0, 0
 			deps := feishuSetupDeps{
+				tools:      newReadyFakeLarkCLI(),
 				checkCodex: func(string, bool) error { return nil },
 				register: func(registrationFlowOptions) (*registrationFlowResult, error) {
 					scans++
@@ -60,7 +61,7 @@ func TestFeishuSetup_RetryScannerVerification(t *testing.T) {
 				},
 			}
 			var out bytes.Buffer
-			args := []string{"--no-lark-cli"}
+			var args []string
 			if tc == "opt-out" {
 				args = append(args, "--no-recommended")
 			}

@@ -14,6 +14,7 @@ import (
 	"github.com/BurntSushi/toml"
 
 	"github.com/timmyagentic/codex-on-lark/internal/identity"
+	"github.com/timmyagentic/codex-on-lark/internal/larkcli"
 )
 
 const (
@@ -168,6 +169,9 @@ func Resolve(cfg *Config) error {
 	}
 	if cfg.EnvPATH == "" {
 		cfg.EnvPATH = os.Getenv("PATH")
+		if larkDir := larkcli.DiscoverBinaryDir(nil); larkDir != "" {
+			cfg.EnvPATH = larkcli.AppendPathDir(cfg.EnvPATH, larkDir)
+		}
 	}
 	if len(cfg.EnvExtra) == 0 {
 		cfg.EnvExtra = captureDaemonEnv(cfg.NoCaptureSecrets)

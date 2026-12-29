@@ -13,6 +13,9 @@ import (
 	"time"
 
 	"github.com/BurntSushi/toml"
+	ccconfig "github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/internal/identity"
+	"github.com/timmyagentic/codex-on-lark/internal/larkcli"
 )
 
 type migrationReport struct {
@@ -48,6 +51,23 @@ func runMigrate(args []string) int {
 }
 
 func runMigrateCommand(args []string, stdout, stderr io.Writer) int {
+	return runMigrateCommandWithDeps(args, stdout, stderr, os.Stdin, stdinIsInteractive(), realLarkCLIProcess{}, defaultMigrationCutoverDeps)
+}
+
+func runMigrateCommandWithDeps(
+	args []string,
+	stdout, stderr io.Writer,
+	in io.Reader,
+	interactive bool,
+	proc larkCLIProcess,
+	cutoverDepsFn func() migrationCutoverDeps,
+) int {
+	if proc == nil {
+		proc = realLarkCLIProcess{}
+	}
+	if cutoverDepsFn == nil {
+		cutoverDepsFn = defaultMigrationCutoverDeps
+	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "migrate: resolve home directory: %v\n", err)
@@ -66,9 +86,9 @@ func runMigrateCommand(args []string, stdout, stderr io.Writer) int {
 	notifyProject := flags.String("notify-project", "", "project whose Feishu/Lark bot sends the private completion message")
 	notifyPlatform := flags.String("notify-platform", "", "choose feishu or lark when both are configured")
 	notifyUser := flags.String("notify-user", "", "Feishu/Lark open_id to receive the private completion message")
-	withLarkCLI := flags.Bool("lark-cli", false, "install/bind official lark-cli after migration and make the selected bot its default bot profile")
-	withoutLarkCLI := flags.Bool("no-lark-cli", false, "skip lark-cli installation/binding without asking")
-	larkCLIProject := flags.String("lark-cli-project", "", "project whose Feishu/Lark bot should become the default lark-cli profile")
+	withLarkCLI := flags.Bool("lark-cli", false, "allow non-interactive install/upgrade of required official lark-cli during preflight before migration")
+	withoutLarkCLI := flags.Bool("no-lark-cli", false, "deprecated (rejected): official lark-cli is required")
+	larkCLIProject := flags.String("lark-cli-project", "", "project whose Feishu/Lark bot should be bound to an isolated lark-cli profile")
 	larkCLIPlatformIndex := flags.Int("lark-cli-platform-index", 0, "1-based index among Feishu/Lark platforms in the selected project")
 	flags.Usage = func() {
 		_, _ = fmt.Fprintln(flags.Output(), "Usage: codex-on-lark migrate [--source DIR] [--target DIR] [--source-version RELEASE] [--runtime-work-dir DIR] [--dry-run] [--force] [--switch] [--notify-project NAME] [--notify-platform TYPE] [--notify-user OPEN_ID] [--lark-cli] [--no-lark-cli] [--lark-cli-project NAME] [--lark-cli-platform-index N] [--skip-project-data]")
@@ -85,7 +105,8 @@ func runMigrateCommand(args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintln(stderr, "migrate: --switch cannot be combined with --dry-run (the switchover stops a live daemon)")
 		return 2
 	}
-	if _, _, err := resolveLarkCLICompanionFlags(*withLarkCLI, *withoutLarkCLI); err != nil {
+	_, allowAutoInstallLarkCLI, err := resolveLarkCLICompanionFlags(*withLarkCLI, *withoutLarkCLI)
+	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "migrate: %v\n", err)
 		return 2
 	}
@@ -116,10 +137,34 @@ func runMigrateCommand(args []string, stdout, stderr io.Writer) int {
 		DryRun:             *dryRun,
 		IncludeProjectData: !*skipProjectData,
 	}
+	sourceConfigPath := filepath.Join(migrationOpts.Source, "config.toml")
+	larkProjectHint := strings.TrimSpace(*larkCLIProject)
+	if larkProjectHint == "" {
+		larkProjectHint = strings.TrimSpace(*notifyProject)
+	}
+	needsLarkCLI := migrationNeedsLarkCLI(sourceConfigPath, larkProjectHint, *larkCLIPlatformIndex, *withLarkCLI)
+	if !*dryRun && needsLarkCLI {
+		if _, err := resolveLarkCLITarget(sourceConfigPath, larkProjectHint, *larkCLIPlatformIndex); err != nil {
+			// If source config exists and parses cleanly, fail fast before
+			// touching target files or stopping any running service.
+			if _, loadErr := ccconfig.Load(sourceConfigPath); loadErr == nil {
+				_, _ = fmt.Fprintf(stderr, "migrate: preflight failed before writing files or stopping existing services: %v\n", err)
+				return 1
+			}
+		}
+		preflightCtx, preflightCancel := context.WithTimeout(context.Background(), 90*time.Second)
+		_, preflightErr := preflightRequiredLarkCLI(preflightCtx, stdout, in, allowAutoInstallLarkCLI, interactive, proc)
+		preflightCancel()
+		if preflightErr != nil {
+			_, _ = fmt.Fprintf(stderr, "migrate: preflight failed before writing files or stopping existing services: %v\n", preflightErr)
+			return 1
+		}
+	}
+
 	var notifyTarget *migrationNotifyTarget
 	notifyReason := ""
 	if *switchOver {
-		notifyTarget, notifyReason, err = resolveMigrationNotifyTarget(filepath.Join(migrationOpts.Source, "config.toml"), migrationNotifyHints{
+		notifyTarget, notifyReason, err = resolveMigrationNotifyTarget(sourceConfigPath, migrationNotifyHints{
 			Project: *notifyProject, Platform: *notifyPlatform, UserID: *notifyUser,
 		})
 		if err != nil {
@@ -134,7 +179,7 @@ func runMigrateCommand(args []string, stdout, stderr io.Writer) int {
 	var report migrationReport
 	var cutover migrationCutoverResult
 	if *switchOver {
-		cutover, err = runDirectMigrationCutover(migrationOpts, defaultMigrationCutoverDeps(), writeStdout)
+		cutover, err = runDirectMigrationCutover(migrationOpts, cutoverDepsFn(), writeStdout)
 		report = cutover.Report
 	} else {
 		report, err = migrateLegacyDataWithOptions(migrationOpts)
@@ -210,6 +255,62 @@ func runMigrateCommand(args []string, stdout, stderr io.Writer) int {
 	if !writeOutput("Source compatibility: %s.\n", report.SourceVersion) {
 		return 1
 	}
+	larkConfigPath := filepath.Join(expandMigrationPath(*target, home), "config.toml")
+	if *switchOver {
+		larkConfigPath = cutover.ConfigPath
+	}
+
+	var larkBindErr error
+	var larkRepairCmd string
+	if report.DryRun {
+		if needsLarkCLI {
+			probeCtx, probeCancel := context.WithTimeout(context.Background(), 20*time.Second)
+			probe := larkcli.Probe(probeCtx, proc)
+			probeCancel()
+			if probe.Status == larkcli.StatusReady {
+				if !writeOutput("Preflight: official lark-cli v%s is ready (%d built-in skills); dry-run made no lark-cli changes.\n", probe.Version, probe.SkillCount) {
+					return 1
+				}
+			} else {
+				if !writeOutput("Preflight: official lark-cli is %s (%s); dry-run made no lark-cli changes. %s\n", probe.Status, probe.Reason, probe.Remediation) {
+					return 1
+				}
+			}
+		}
+		return 0
+	}
+
+	if needsLarkCLI {
+		larkRepairCmd = identity.Command() + " lark-cli setup --config " + larkConfigPath + " --project <name>"
+		targetBot, resolveErr := resolveLarkCLITarget(larkConfigPath, larkProjectHint, *larkCLIPlatformIndex)
+		if resolveErr != nil {
+			larkBindErr = resolveErr
+		} else {
+			platformCount := 1
+			if cfg, loadErr := ccconfig.Load(larkConfigPath); loadErr == nil {
+				for _, proj := range cfg.Projects {
+					if proj.Name == targetBot.ProjectName {
+						if c := countProjectFeishuPlatforms(proj); c > 0 {
+							platformCount = c
+						}
+						break
+					}
+				}
+			}
+			larkRepairCmd = larkcli.RepairSetupCommand(targetBot.ProjectName, targetBot.PlatformIndex, platformCount) + " --config " + larkConfigPath
+			result, err := prepareProjectToolsWithResultInConfig(context.Background(), larkConfigPath, targetBot, larkCLISetupOptions{
+				InstallIfMissing:  false,
+				UpgradeIfOutdated: false,
+				PreserveDefaults:  true,
+			}, proc)
+			if err != nil {
+				larkBindErr = err
+			} else {
+				reportLarkCLISetupResult(stdout, result, false)
+			}
+		}
+	}
+
 	if !report.DryRun {
 		for _, backup := range report.Backups {
 			if !writeOutput("Previous target backup: %s -> %s\n", backup.Target, backup.Backup) {
@@ -220,8 +321,10 @@ func runMigrateCommand(args []string, stdout, stderr io.Writer) int {
 			return 1
 		}
 		if *switchOver {
-			if !writeOutput("Production cutover complete: official CC Connect is stopped and disabled; codex-on-lark is installed and running.\n") {
-				return 1
+			if larkBindErr == nil {
+				if !writeOutput("Production cutover complete: official CC Connect is stopped and disabled; codex-on-lark is installed and running.\n") {
+					return 1
+				}
 			}
 			if cutover.DaemonStatus != nil && cutover.DaemonStatus.PID > 0 {
 				if !writeOutput("codex-on-lark daemon: running (PID %d, platform %s).\n", cutover.DaemonStatus.PID, cutover.DaemonStatus.Platform) {
@@ -244,7 +347,7 @@ func runMigrateCommand(args []string, stdout, stderr io.Writer) int {
 					return 1
 				}
 			}
-			if notifyTarget != nil {
+			if larkBindErr == nil && notifyTarget != nil {
 				ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 				notifyErr := sendMigrationComplete(ctx, notifyTarget, filepath.Dir(cutover.ConfigPath))
 				cancel()
@@ -264,7 +367,7 @@ func runMigrateCommand(args []string, stdout, stderr io.Writer) int {
 			if !writeOutput("%s", renderOfficialCoexistenceGuidance(coexistState, overlap)) {
 				return 1
 			}
-			if !writeOutput("Next: codex-on-lark --config %s\n", targetConfig) {
+			if !writeOutput("Next: "+identity.Command()+" --config %s\n", targetConfig) {
 				return 1
 			}
 			if !writeOutput("Daemon config: %s\n", filepath.Join(expandMigrationPath(*target, home), "config.toml")) {
@@ -276,41 +379,28 @@ func runMigrateCommand(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 
-	larkConfigPath := filepath.Join(expandMigrationPath(*target, home), "config.toml")
-	if *switchOver {
-		larkConfigPath = cutover.ConfigPath
-	}
-	larkProjectHint := strings.TrimSpace(*larkCLIProject)
-	if larkProjectHint == "" {
-		larkProjectHint = strings.TrimSpace(*notifyProject)
-	}
-	if err := maybeSetupMigratedLarkCLI(
-		stdout,
-		os.Stdin,
-		*withLarkCLI,
-		*withoutLarkCLI,
-		stdinIsInteractive(),
-		report.DryRun,
-		larkConfigPath,
-		larkProjectHint,
-		*larkCLIPlatformIndex,
-		func(target larkCLITarget) error {
-			result, err := setupLarkCLICompanion(context.Background(), target, larkCLISetupOptions{InstallIfMissing: true}, realLarkCLIProcess{})
-			if err != nil {
-				return err
-			}
-			reportLarkCLISetupResult(stdout, result)
-			return nil
-		},
-	); err != nil {
-		if !writeOutput("Migration succeeded, but the lark-cli companion was not configured: %v\n", err) {
-			return 1
+	if larkBindErr != nil {
+		if *switchOver {
+			_, _ = fmt.Fprintf(stderr, "migrate: cutover saved config (%s) and switched services, but required official lark-cli binding failed (do not re-run --switch): %v\n", larkConfigPath, larkBindErr)
+		} else {
+			_, _ = fmt.Fprintf(stderr, "migrate: migrated files were saved (%s), but required official lark-cli binding failed (do not re-run migration): %v\n", larkConfigPath, larkBindErr)
 		}
-		if !writeOutput("Run `codex-on-lark lark-cli setup --config %s --project <name>` after choosing the intended bot.\n", larkConfigPath) {
-			return 1
-		}
+		_, _ = fmt.Fprintf(stderr, "Finish binding your bot with: %s\n", larkRepairCmd)
+		return 1
 	}
 	return 0
+}
+
+func migrationNeedsLarkCLI(sourceConfigPath, projectHint string, platformIndex int, explicitFlag bool) bool {
+	if explicitFlag || strings.TrimSpace(projectHint) != "" || platformIndex > 0 {
+		return true
+	}
+	cfg, err := ccconfig.Load(sourceConfigPath)
+	if err != nil {
+		return false
+	}
+	candidates, _ := collectLarkCLITargetCandidates(cfg, "")
+	return len(candidates) > 0
 }
 
 func migrateLegacyData(source, target string, force, dryRun bool) (migrationReport, error) {

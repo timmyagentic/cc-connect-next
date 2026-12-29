@@ -774,6 +774,8 @@ const (
 	MsgBuiltinCmdSkills    MsgKey = "skills"
 	MsgBuiltinCmdConfig    MsgKey = "config"
 	MsgMacTitle            MsgKey = "mac_setup_Title"
+	MsgMacLegacyIntro      MsgKey = "mac_setup_LegacyIntro"
+	MsgMacReopen           MsgKey = "mac_setup_Reopen"
 	MsgMacIntro            MsgKey = "mac_setup_Intro"
 	MsgMacAccess           MsgKey = "mac_setup_Access"
 	MsgMacAccessHint       MsgKey = "mac_setup_AccessHint"
@@ -809,7 +811,6 @@ const (
 	MsgMacAllow            MsgKey = "mac_setup_Allow"
 	MsgMacUnconfirmed      MsgKey = "mac_setup_Unconfirmed"
 	MsgMacNotRunning       MsgKey = "mac_setup_NotRunning"
-	MsgMacNext             MsgKey = "mac_setup_Next"
 	MsgMacAllowedDetail    MsgKey = "mac_setup_AllowedDetail"
 
 	MsgBuiltinCmdPermissions MsgKey = "permissions"
@@ -4578,11 +4579,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "🌐 **Administración Web**\n\nURL: %s",
 	},
 	MsgSetupToolsUnavailable: {
-		LangEnglish:            "lark-cli is unavailable. Chat setup will continue. Feishu document and history tools may be limited.",
-		LangChinese:            "飞书工具暂未就绪，文档和消息检索可能受限。继续连接聊天。",
-		LangTraditionalChinese: "飛書工具尚未就緒，文件與訊息搜尋可能受限。繼續連接聊天。",
-		LangJapanese:           "lark-cli を利用できません。文書や履歴の検索は制限されますが、チャットの設定を続けます。",
-		LangSpanish:            "lark-cli no está disponible. La búsqueda de documentos y mensajes puede estar limitada. Continúa la configuración del chat.",
+		LangEnglish:            "Official lark-cli is required for Codex on Lark, but setup could not verify it yet. Your bot config was saved (no need to scan again).",
+		LangChinese:            "Codex on Lark 依赖官方 lark-cli，但当前尚未完成核验。机器人配置已保存（无需重新扫码）。",
+		LangTraditionalChinese: "Codex on Lark 依賴官方 lark-cli，但目前尚未完成核驗。機器人設定已儲存（無須重新掃碼）。",
+		LangJapanese:           "Codex on Lark には公式 lark-cli が必要ですが、まだ検証が完了していません。ボット設定は保存済みです（再スキャン不要）。",
+		LangSpanish:            "Codex on Lark requiere lark-cli oficial, pero aún no se ha verificado. La configuración del bot se guardó (no hace falta volver a escanear).",
 	},
 	MsgAliasEmpty: {
 		LangEnglish:            "No aliases configured. Use `/alias add <trigger> <command>` to create one.",
@@ -5373,12 +5374,26 @@ var messages = map[MsgKey]map[Language]string{
 		LangJapanese:           "Mac のアクセス権",
 		LangSpanish:            "Permisos del Mac",
 	},
+	MsgMacLegacyIntro: {
+		LangEnglish:            "You can keep using cc-connect-next. macOS may ask again after an update. Chat needs no extra access.",
+		LangChinese:            "升级后，macOS 可能要求重新授权。只用飞书聊天可以跳过。",
+		LangTraditionalChinese: "升級後，macOS 可能要求重新授權。只用飛書聊天可以略過。",
+		LangJapanese:           "引き続き cc-connect-next を使えます。更新後に再許可が必要な場合があります。チャットのみなら不要です。",
+		LangSpanish:            "Puedes seguir usando cc-connect-next. macOS puede volver a pedir permisos tras actualizar. Para chatear no hacen falta.",
+	},
+	MsgMacReopen: {
+		LangEnglish:            "Reopen in Terminal",
+		LangChinese:            "稍后在终端重新打开",
+		LangTraditionalChinese: "稍後在終端機重新開啟",
+		LangJapanese:           "ターミナルから再度開く",
+		LangSpanish:            "Volver a abrir en Terminal",
+	},
 	MsgMacIntro: {
-		LangEnglish:            "Only enable what you need. Chat works without these permissions.",
-		LangChinese:            "按需开启即可。只用飞书聊天可以跳过。",
-		LangTraditionalChinese: "按需開啟即可。只用飛書聊天可以略過。",
-		LangJapanese:           "必要なものだけ許可してください。チャットのみなら不要です。",
-		LangSpanish:            "Elige lo que necesites. El chat funciona sin estos permisos.",
+		LangEnglish:            "Chat works without these permissions. Choose only what you need.",
+		LangChinese:            "只用飞书聊天可以跳过。需要 Codex 操作这台 Mac 时，再按需开启。",
+		LangTraditionalChinese: "只用飛書聊天可以略過。需要 Codex 操作這台 Mac 時，再選擇要開啟的項目。",
+		LangJapanese:           "チャットのみなら不要です。Mac での作業に必要な項目だけ許可してください。",
+		LangSpanish:            "Puedes chatear sin dar permisos. Activa solo lo que necesites.",
 	},
 	MsgMacAccess: {
 		LangEnglish:            "Accessibility",
@@ -5486,18 +5501,18 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Volver",
 	},
 	MsgMacDragAccess: {
-		LangEnglish:            "Drag the item below into the Accessibility list, then switch it on.",
-		LangChinese:            "把下方程序拖入「辅助功能」列表，再打开它旁边的开关。",
-		LangTraditionalChinese: "將下方程式拖入「輔助使用」列表，再打開旁邊的開關。",
-		LangJapanese:           "下の項目を「アクセシビリティ」のリストにドラッグし、スイッチをオンにしてください。",
-		LangSpanish:            "Arrastra el programa a la lista de Accesibilidad y activa su interruptor.",
+		LangEnglish:            "Drag the file below to Accessibility and turn on its switch. If listed, just switch it on.",
+		LangChinese:            "把下方程序拖到「辅助功能」列表，再打开开关。\n如果已在列表中，直接打开开关即可。",
+		LangTraditionalChinese: "將下方程式拖到「輔助使用」列表，再開啟開關。已在列表中可直接開啟。",
+		LangJapanese:           "下のファイルを「アクセシビリティ」にドラッグし、スイッチをオンにします。リストにあればオンにするだけです。",
+		LangSpanish:            "Arrastra el archivo a Accesibilidad y activa el interruptor. Si ya está en la lista, solo actívalo.",
 	},
 	MsgMacDragScreen: {
-		LangEnglish:            "Drag the item below into the screen recording list, then switch it on.",
-		LangChinese:            "把下方程序拖入「屏幕录制」列表，再打开它旁边的开关。",
-		LangTraditionalChinese: "將下方程式拖入「螢幕錄製」列表，再打開旁邊的開關。",
-		LangJapanese:           "下の項目を画面収録のリストにドラッグし、スイッチをオンにしてください。",
-		LangSpanish:            "Arrastra el programa a la lista de grabación de pantalla y activa su interruptor.",
+		LangEnglish:            "Drag the file below to Screen Recording and turn on its switch. If listed, just switch it on.",
+		LangChinese:            "把下方程序拖到「屏幕录制」列表，再打开开关。\n如果已在列表中，直接打开开关即可。",
+		LangTraditionalChinese: "將下方程式拖到「螢幕錄製」列表，再開啟開關。已在列表中可直接開啟。",
+		LangJapanese:           "下のファイルを「画面収録」にドラッグし、スイッチをオンにします。リストにあればオンにするだけです。",
+		LangSpanish:            "Arrastra el archivo a Grabación de pantalla y actívalo. Si ya está en la lista, activa el interruptor.",
 	},
 	MsgMacDrag: {
 		LangEnglish:            "Drag to System Settings",
@@ -5550,31 +5565,31 @@ var messages = map[MsgKey]map[Language]string{
 	},
 	MsgMacPending: {
 		LangEnglish:            "Access is still unconfirmed. Check the switch. If macOS asks for a restart, wait until tasks finish.",
-		LangChinese:            "尚未确认授权。请检查开关。如系统要求重启，请等任务结束后再重启服务。",
+		LangChinese:            "还没检测到授权。请核对程序和开关，再点「重新检查」。如果系统要求重启服务，请先等任务结束。",
 		LangTraditionalChinese: "尚未確認授權。請檢查開關。如系統要求重新啟動，請等工作完成。",
 		LangJapanese:           "未確認です。スイッチを確認し、再起動が必要な場合はタスクの終了を待ってください。",
 		LangSpanish:            "Permiso sin confirmar. Revisa el interruptor. Si macOS pide reiniciar, espera a que terminen las tareas.",
 	},
 	MsgMacFailed: {
-		LangEnglish:            "Open Privacy & Security in System Settings.",
-		LangChinese:            "请手动打开「系统设置」中的「隐私与安全性」。",
-		LangTraditionalChinese: "請手動打開「系統設定」中的「隱私權與安全性」。",
-		LangJapanese:           "システム設定の「プライバシーとセキュリティ」を開いてください。",
-		LangSpanish:            "Abre Privacidad y seguridad en Ajustes del Sistema.",
+		LangEnglish:            "Could not open System Settings. Go to Privacy & Security.",
+		LangChinese:            "没能打开系统设置。请手动前往「隐私与安全性」。",
+		LangTraditionalChinese: "無法開啟系統設定。請手動前往「隱私權與安全性」。",
+		LangJapanese:           "システム設定を開けません。「プライバシーとセキュリティ」を開いてください。",
+		LangSpanish:            "No se pudo abrir Ajustes del Sistema. Abre Privacidad y seguridad.",
 	},
 	MsgMacFolderHelp: {
-		LangEnglish:            "Select folders for your tasks. macOS may ask about each one.",
-		LangChinese:            "选择任务需要的文件夹，macOS 会分别询问。",
-		LangTraditionalChinese: "選擇工作需要的檔案夾，macOS 會逐一詢問。",
-		LangJapanese:           "必要なフォルダを選ぶと、macOS が個別に確認します。",
-		LangSpanish:            "Elige las carpetas. macOS puede pedir permiso para cada una.",
+		LangEnglish:            "Choose folders to check. macOS may ask for access to each one.",
+		LangChinese:            "只勾选任务需要的文件夹，macOS 可能会逐项询问。",
+		LangTraditionalChinese: "只勾選任務需要的檔案夾，macOS 可能會逐項詢問。",
+		LangJapanese:           "必要なフォルダだけ選択します。個別に許可を求められることがあります。",
+		LangSpanish:            "Elige las carpetas que necesites. macOS puede pedir permiso para cada una.",
 	},
 	MsgMacAppHelp: {
-		LangEnglish:            "Open the apps first. macOS asks for each app separately.",
-		LangChinese:            "先打开要控制的应用。macOS 会分别询问。",
-		LangTraditionalChinese: "請先打開要控制的 App。macOS 會逐一詢問。",
-		LangJapanese:           "先にアプリを開いてください。macOS が個別に確認します。",
-		LangSpanish:            "Abre primero las apps. macOS pide permiso para cada una.",
+		LangEnglish:            "Open the apps you need first. macOS may ask about each app.",
+		LangChinese:            "先打开要控制的应用，再勾选。macOS 可能会逐项询问。",
+		LangTraditionalChinese: "先開啟要控制的 App，再勾選。macOS 可能會逐項詢問。",
+		LangJapanese:           "操作するアプリを先に開きます。個別に許可を求められることがあります。",
+		LangSpanish:            "Abre primero las apps que quieras controlar. macOS puede pedir permiso para cada una.",
 	},
 	MsgMacDesktop: {
 		LangEnglish:            "Desktop",
@@ -5618,19 +5633,12 @@ var messages = map[MsgKey]map[Language]string{
 		LangJapanese:           "先に起動",
 		LangSpanish:            "Abre la app",
 	},
-	MsgMacNext: {
-		LangEnglish:            "Next permission",
-		LangChinese:            "下一项",
-		LangTraditionalChinese: "下一項",
-		LangJapanese:           "次の権限",
-		LangSpanish:            "Siguiente",
-	},
 	MsgMacAllowedDetail: {
-		LangEnglish:            "Access confirmed for this service.",
-		LangChinese:            "已确认后台服务可以使用这项权限。",
-		LangTraditionalChinese: "已確認背景服務可以使用這項權限。",
-		LangJapanese:           "サービスの許可を確認しました。",
-		LangSpanish:            "Permiso confirmado para este servicio.",
+		LangEnglish:            "macOS confirms access for this program. You can close this window.",
+		LangChinese:            "已获授权。点「完成」关闭窗口，或返回设置其他权限。",
+		LangTraditionalChinese: "macOS 已允許此程式使用這項權限。可以關閉視窗了。",
+		LangJapanese:           "macOS でこのプログラムへの許可を確認しました。ウインドウを閉じられます。",
+		LangSpanish:            "macOS ha confirmado el permiso para este programa. Puedes cerrar la ventana.",
 	},
 	MsgBuiltinCmdPermissions: {
 		LangEnglish:            "Review macOS permissions in a private admin chat",

@@ -79,6 +79,12 @@ Unsupported runtime features remain visible with a reason and fallback. For exam
 
 `interrupted_chat_recovery` declares ordinary-chat recovery as conditional on native submission identity, persistent sessions, and a durable rich answer. Session `interrupted_turn_recovery` and platform `persistent_answer_preview` expose the concrete optional interfaces. Recovery may continue the already authorized Agent turn and update its original answer; it grants no new permission and never replays scheduler jobs. See [ordinary chat recovery](usage.md#ordinary-chat-recovery-after-restart).
 
+## Lark CLI and built-in Skills
+
+`tools` reports `lark-cli` and `lark-cli-skills`. The former uses the receiving bot's verified profile with `--as bot`; it is conditional when a multi-bot project has no session target. Availability does not grant access to any particular resource. If identity checks fail, repair the binding locally rather than using another account.
+
+Use `lark-cli skills list` and `lark-cli skills read <name>[/<path>]` on demand. These built-in instructions are not copied into the manifest's `skills` list. Reading instructions is local; follow the user's authorization and check permissions before performing an operation.
+
 ## Permission and side-effect contract
 
 `direct_update` follows the administrator permissions and side effects of `/upgrade`. The shortcut requires a private card sent to an explicit administrator through a single eligible platform. The card applies only once and only to the advertised channel and version. Administrators can use `/upgrade` to review and confirm instead.

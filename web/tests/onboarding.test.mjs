@@ -377,6 +377,161 @@ test('validateNewProjectDraft catches duplicates and invalid inputs before QR sc
   assert.equal(isSafeBotOpenUrl('', 'feishu'), false);
 });
 
+test('evaluateWebOnboardingReadiness and verifyLarkCLIToolsOnce gate completion on false, repair, binding mismatch, unknown, timeout, and abort', async () => {
+  const {
+    evaluateWebOnboardingReadiness,
+    verifyLarkCLIToolsOnce,
+    applyLarkCLIToolsOutcome,
+  } = await loadOnboardingHelpers();
+
+  const target = {
+    project: 'alpha',
+    platformType: 'feishu',
+    bindingFingerprint: 'fp-bot-a',
+  };
+  const savedUnready = {
+    project: 'alpha',
+    platform_type: 'feishu',
+    binding_fingerprint: 'fp-bot-a',
+    allow_from_closed: false,
+    config_saved: true,
+    restart_required: true,
+    lark_cli_ready: false,
+    lark_cli_status: 'missing',
+    lark_cli_reason: 'official lark-cli is not installed',
+    lark_cli_remediation: 'Install @larksuite/cli',
+    message: 'saved',
+  };
+
+  // 1. lark_cli_ready=false, unknown/omitted, or allow_from_closed all fail closed.
+  assert.deepEqual(evaluateWebOnboardingReadiness(savedUnready), {
+    complete: false,
+    reason: 'lark_cli_not_ready',
+  });
+  assert.deepEqual(
+    evaluateWebOnboardingReadiness({ ...savedUnready, lark_cli_ready: undefined }),
+    { complete: false, reason: 'lark_cli_unknown' },
+  );
+  assert.deepEqual(
+    evaluateWebOnboardingReadiness({ ...savedUnready, lark_cli_ready: true, allow_from_closed: true }),
+    { complete: false, reason: 'allow_from_closed' },
+  );
+  assert.deepEqual(
+    evaluateWebOnboardingReadiness({ ...savedUnready, lark_cli_ready: true }),
+    { complete: true, reason: 'ready' },
+  );
+
+  // 2. Still not ready -> stays blocked and updates sanitized remediation.
+  const stillBad = await verifyLarkCLIToolsOnce({
+    target,
+    verifyFn: async () => ({
+      project: 'alpha',
+      platform_type: 'feishu',
+      binding_fingerprint: 'fp-bot-a',
+      binding_matched: true,
+      lark_cli_ready: false,
+      lark_cli_status: 'unbound',
+      lark_cli_reason: 'no lark-cli profile is bound for this bot',
+      lark_cli_remediation: 'Run codex-on-lark lark-cli setup --project alpha',
+    }),
+  });
+  assert.equal(stillBad.outcome, 'not_ready');
+  const mergedBad = applyLarkCLIToolsOutcome(savedUnready, stillBad);
+  assert.equal(mergedBad.lark_cli_ready, false);
+  assert.equal(evaluateWebOnboardingReadiness(mergedBad).complete, false);
+
+  // 3. Binding mismatch (explicit binding_matched=false OR mismatched fingerprint/domain even if server said ready) MUST fail closed.
+  const mismatchExplicit = await verifyLarkCLIToolsOnce({
+    target,
+    verifyFn: async () => ({
+      project: 'alpha',
+      platform_type: 'feishu',
+      binding_fingerprint: 'fp-bot-a',
+      binding_matched: false,
+      lark_cli_ready: true,
+      lark_cli_status: 'binding_mismatch',
+      lark_cli_reason: 'configured bot binding changed',
+    }),
+  });
+  assert.equal(mismatchExplicit.outcome, 'binding_mismatch');
+  assert.equal(evaluateWebOnboardingReadiness(applyLarkCLIToolsOutcome(savedUnready, mismatchExplicit)).complete, false);
+
+  const mismatchWrongBot = await verifyLarkCLIToolsOnce({
+    target,
+    verifyFn: async () => ({
+      project: 'alpha',
+      platform_type: 'feishu',
+      binding_fingerprint: 'fp-other-bot',
+      binding_matched: true,
+      lark_cli_ready: true,
+      lark_cli_status: 'ready',
+    }),
+  });
+  assert.equal(mismatchWrongBot.outcome, 'binding_mismatch');
+  assert.equal(evaluateWebOnboardingReadiness(applyLarkCLIToolsOutcome(savedUnready, mismatchWrongBot)).complete, false);
+
+  // 4. Unknown (network error, timeout, or malformed response) stays blocked and preserves remediation.
+  const networkUnknown = await verifyLarkCLIToolsOnce({
+    target,
+    verifyFn: async () => {
+      throw new Error('ECONNREFUSED');
+    },
+  });
+  assert.equal(networkUnknown.outcome, 'unknown');
+  const mergedUnknown = applyLarkCLIToolsOutcome(savedUnready, networkUnknown);
+  assert.equal(mergedUnknown.lark_cli_ready, false);
+  assert.equal(mergedUnknown.lark_cli_remediation, 'Install @larksuite/cli');
+
+  let timedOutSignal = null;
+  const timeoutRes = await verifyLarkCLIToolsOnce({
+    target,
+    timeoutMs: 25,
+    verifyFn: ({ signal } = {}) => {
+      timedOutSignal = signal;
+      return new Promise(() => {});
+    },
+  });
+  assert.equal(timeoutRes.outcome, 'unknown');
+  assert.equal(timeoutRes.status, 'timeout');
+  assert.ok(timedOutSignal && timedOutSignal.aborted);
+
+  // 5. External cancellation aborts promptly and returns cancelled without mutating saved state.
+  const ac = new AbortController();
+  let abortSignal = null;
+  const cancelPromise = verifyLarkCLIToolsOnce({
+    target,
+    timeoutMs: 5000,
+    signal: ac.signal,
+    verifyFn: ({ signal } = {}) => {
+      abortSignal = signal;
+      return new Promise(() => {});
+    },
+  });
+  ac.abort();
+  const cancelRes = await cancelPromise;
+  assert.equal(cancelRes.outcome, 'cancelled');
+  assert.ok(abortSignal && abortSignal.aborted);
+  assert.equal(applyLarkCLIToolsOutcome(savedUnready, cancelRes), savedUnready);
+
+  // 6. After local repair, read-only re-verify matching exact target unlocks ready.
+  const repaired = await verifyLarkCLIToolsOnce({
+    target,
+    verifyFn: async () => ({
+      project: 'alpha',
+      platform_type: 'feishu',
+      binding_fingerprint: 'fp-bot-a',
+      binding_matched: true,
+      lark_cli_ready: true,
+      lark_cli_status: 'ready',
+    }),
+  });
+  assert.equal(repaired.outcome, 'ready');
+  const mergedReady = applyLarkCLIToolsOutcome(savedUnready, repaired);
+  assert.equal(mergedReady.lark_cli_ready, true);
+  assert.equal(mergedReady.lark_cli_reason, '');
+  assert.deepEqual(evaluateWebOnboardingReadiness(mergedReady), { complete: true, reason: 'ready' });
+});
+
 test('Web onboarding components never blind-wait 3s, thread AbortSignal, support resume without re-scan, and distinguish fail-closed', () => {
   const setupQR = fs.readFileSync(path.join(webRoot, 'pages', 'Projects', 'PlatformSetupQR.tsx'), 'utf8');
   const projectList = fs.readFileSync(path.join(webRoot, 'pages', 'Projects', 'ProjectList.tsx'), 'utf8');
@@ -413,6 +568,20 @@ test('Web onboarding components never blind-wait 3s, thread AbortSignal, support
   assert.match(projectDetail, /onSaved=/);
   assert.match(projectDetail, /disableClose=\{savingPlatformSetup\}/);
   assert.match(projectDetail, /allow_from_closed/);
+  // Required lark-cli gate: tools_pending phase must NEVER show DM/first-task/Done or call onComplete({ ready: true }),
+  // must preserve pending resume via onComplete({ ready: false, saved: savedResult }), and must use read-only verify-tools.
+  assert.match(setupQR, /setupFeishuVerifyTools/);
+  assert.match(setupQR, /verifyLarkCLIToolsOnce/);
+  assert.match(setupQR, /evaluateWebOnboardingReadiness\(savedResult\)\.complete/);
+  const toolsPendingStart = setupQR.indexOf("{phase === 'tools_pending'");
+  const readyStart = setupQR.indexOf("{phase === 'ready'");
+  assert.ok(toolsPendingStart > 0 && readyStart > toolsPendingStart);
+  const toolsPendingBlock = setupQR.slice(toolsPendingStart, readyStart);
+  assert.doesNotMatch(toolsPendingBlock, /openBotDM|firstTaskPrompt|ready:\s*true/);
+  assert.match(toolsPendingBlock, /handleRecheckTools/);
+  assert.match(toolsPendingBlock, /onComplete\(\{\s*ready:\s*false,\s*saved:\s*savedResult\s*\}\)/);
+  assert.match(projectList, /pendingLarkCliBanner/);
+  assert.match(projectDetail, /pendingLarkCliBanner/);
 });
 
 test('all shipped Web locales include complete onboarding keys and matching placeholders', () => {
@@ -450,6 +619,12 @@ test('all shipped Web locales include complete onboarding keys and matching plac
     'checkAgainNoRescan',
     'restartAgain',
     'readyTitle',
+    'readyPendingLarkCliTitle',
+    'larkCliNotReadyTitle',
+    'larkCliBindingMismatchHint',
+    'larkCliUnknownReason',
+    'recheckLarkCli',
+    'pendingLarkCliBanner',
     'readySubtitle',
     'openBotDM',
     'firstTaskPrompt',

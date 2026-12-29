@@ -163,6 +163,7 @@ allow_from = "ou_owner_b"
 			t.Cleanup(func() { _ = server.Close() })
 
 			deps := feishuSetupDeps{
+				tools: newReadyFakeLarkCLI(larkCLIProfile{Name: "codex-on-lark-alpha-2", AppID: "cli_alphalark01"}),
 				register: func(registrationFlowOptions) (*registrationFlowResult, error) {
 					t.Fatal("read-only status check must not trigger QR registration")
 					return nil, nil
@@ -265,6 +266,7 @@ group_only = true
 	t.Cleanup(func() { _ = server.Close() })
 
 	deps := feishuSetupDeps{
+		tools: newReadyFakeLarkCLI(larkCLIProfile{Name: "codex-on-lark-grp", AppID: "cli_grouponly01"}),
 		register: func(registrationFlowOptions) (*registrationFlowResult, error) {
 			t.Fatal("must not re-register an already-running group_only bot")
 			return nil, nil

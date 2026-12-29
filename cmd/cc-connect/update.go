@@ -119,8 +119,20 @@ func parseUpdateOptions(args []string) (updateOptions, error) {
 }
 
 func runChannelUpdate(options updateOptions) error {
+	return runChannelUpdateWithPreflight(options, larkCLIUpdatePreflight(realLarkCLIProcess{}))
+}
+
+func runChannelUpdateWithPreflight(options updateOptions, preflight func(context.Context) error) error {
 	channel := options.Channel.Effective()
 	fmt.Printf("%s %s\n", identity.Command(), version)
+	if preflight != nil {
+		preflightCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		err := preflight(preflightCtx)
+		cancel()
+		if err != nil {
+			return err
+		}
+	}
 	fmt.Printf("Checking the %s update channel...\n", channel)
 
 	service, err := appfeatures.NewUpdateService(appfeatures.UpdateConfig{

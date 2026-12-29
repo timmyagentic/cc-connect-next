@@ -14,6 +14,7 @@ import (
 	"github.com/timmyagentic/codex-on-lark/config"
 	"github.com/timmyagentic/codex-on-lark/core"
 	"github.com/timmyagentic/codex-on-lark/daemon"
+	"github.com/timmyagentic/codex-on-lark/internal/larkcli"
 )
 
 func TestSaveWebFeishuSetupDetailed_MetadataAndFailClosedProtection(t *testing.T) {
@@ -200,6 +201,7 @@ func TestFeishuSetup_CLIShowsProgressProjectRiskAndNextSteps(t *testing.T) {
 	t.Run("first QR shows project name, Full Access risk, progress, and own first task cue", func(t *testing.T) {
 		_, dir := firstSetupTestDir(t)
 		deps := feishuSetupDeps{
+			tools:      newReadyFakeLarkCLI(),
 			checkCodex: func(string, bool) error { return nil },
 			register: func(registrationFlowOptions) (*registrationFlowResult, error) {
 				return &registrationFlowResult{
@@ -216,7 +218,7 @@ func TestFeishuSetup_CLIShowsProgressProjectRiskAndNextSteps(t *testing.T) {
 		}
 
 		var out bytes.Buffer
-		if err := executeFeishuSetup([]string{"--no-lark-cli"}, feishuSetupModeAuto, &out, strings.NewReader(""), deps); err != nil {
+		if err := executeFeishuSetup(nil, feishuSetupModeAuto, &out, strings.NewReader(""), deps); err != nil {
 			t.Fatalf("executeFeishuSetup failed: %v", err)
 		}
 		got := out.String()
@@ -240,6 +242,7 @@ func TestFeishuSetup_CLIShowsProgressProjectRiskAndNextSteps(t *testing.T) {
 	t.Run("service failure includes concrete next step without DM link", func(t *testing.T) {
 		_, _ = firstSetupTestDir(t)
 		deps := feishuSetupDeps{
+			tools:      newReadyFakeLarkCLI(),
 			checkCodex: func(string, bool) error { return nil },
 			register: func(registrationFlowOptions) (*registrationFlowResult, error) {
 				return &registrationFlowResult{
@@ -256,7 +259,7 @@ func TestFeishuSetup_CLIShowsProgressProjectRiskAndNextSteps(t *testing.T) {
 		}
 
 		var out bytes.Buffer
-		err := executeFeishuSetup([]string{"--no-lark-cli"}, feishuSetupModeAuto, &out, strings.NewReader(""), deps)
+		err := executeFeishuSetup(nil, feishuSetupModeAuto, &out, strings.NewReader(""), deps)
 		if err == nil {
 			t.Fatal("expected start failure")
 		}
@@ -304,7 +307,17 @@ func TestFeishuSetupRecoveryUsesInstalledCommand(t *testing.T) {
 				t.Errorf("%s recovery does not use %s or changed the config path: %s", lang, cli, hint)
 			}
 		}
+		if got := larkcli.RepairSetupCommand("codex-on-lark", 2, 2); got != cli+" lark-cli setup --project codex-on-lark --platform-index 2" {
+			t.Errorf("wrong repair command for %s: %s", cli, got)
+		}
 		var receipt bytes.Buffer
+		if err := printFeishuSetupReceiptForSlot(&receipt, path, "demo", "cli_test", "lark", setupBot{}, "ou_owner", "", 2, false, true); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(receipt.String(), cli+" feishu setup --project demo --platform-index 2") || !strings.Contains(receipt.String(), cli+" daemon restart") {
+			t.Errorf("wrong added bot recovery for %s: %s", cli, receipt.String())
+		}
+		receipt.Reset()
 		if err := printFeishuSetupReceipt(&receipt, path, "demo", "cli_test", "lark", setupBot{}, "ou_owner", "saved", false); err != nil {
 			t.Fatal(err)
 		}

@@ -322,15 +322,124 @@ func validLarkCLIProfile(profile string) bool {
 	return strings.TrimSpace(profile) != "" && !strings.ContainsAny(profile, "\r\n\x00") && !strings.Contains(profile, "${")
 }
 
+// FeishuToolProfileForApp resolves the configured lark-cli profile for one
+// exact Feishu/Lark bot app_id in this project, supporting multi-bot projects
+// and projects with custom Agent env or system prompts.
+func (p ProjectConfig) FeishuToolProfileForApp(appID string) string {
+	appID = strings.TrimSpace(appID)
+	if appID == "" {
+		return ""
+	}
+	for _, plat := range p.Platforms {
+		if plat.Type != "feishu" && plat.Type != "lark" {
+			continue
+		}
+		if strings.TrimSpace(stringOption(plat.Options["app_id"])) != appID {
+			continue
+		}
+		if profile := strings.TrimSpace(stringOption(plat.Options["lark_cli_profile"])); validLarkCLIProfile(profile) {
+			return profile
+		}
+	}
+	if strings.TrimSpace(p.LarkCLIAppID) == appID && validLarkCLIProfile(p.LarkCLIProfile) {
+		return strings.TrimSpace(p.LarkCLIProfile)
+	}
+	return ""
+}
+
 // FeishuToolProfile also checks the active binding at startup, covering
 // manual config edits and a delayed profile write from an older setup.
 func (p ProjectConfig) FeishuToolProfile() string {
-	if p.Agent.Type != StarterAgentType || p.LarkCLIAppID == "" || !validLarkCLIProfile(p.LarkCLIProfile) ||
-		len(p.Platforms) != 1 || firstFeishuPlatformIndex(p.Platforms) != 0 || p.Platforms[0].Options["app_id"] != p.LarkCLIAppID ||
+	if p.Agent.Type != StarterAgentType || len(p.Platforms) != 1 || firstFeishuPlatformIndex(p.Platforms) != 0 ||
 		p.Agent.Options["env"] != nil || p.Agent.Options["append_system_prompt"] != nil {
 		return ""
 	}
-	return p.LarkCLIProfile
+	appID := strings.TrimSpace(stringOption(p.Platforms[0].Options["app_id"]))
+	if appID == "" {
+		return ""
+	}
+	if profile := strings.TrimSpace(stringOption(p.Platforms[0].Options["lark_cli_profile"])); validLarkCLIProfile(profile) {
+		return profile
+	}
+	if p.LarkCLIAppID == appID && validLarkCLIProfile(p.LarkCLIProfile) {
+		return p.LarkCLIProfile
+	}
+	return ""
+}
+
+// SaveFeishuPlatformToolProfile scopes a verified CLI profile to the exact
+// Feishu/Lark platform slot matching (project, platformIndex, appID) in the
+// active package ConfigPath.
+func SaveFeishuPlatformToolProfile(project string, platformIndex int, appID, profile string) error {
+	return SaveFeishuPlatformToolProfileIn(ConfigPath, project, platformIndex, appID, profile)
+}
+
+// SaveFeishuPlatformToolProfileIn scopes a verified CLI profile to the exact
+// Feishu/Lark platform slot matching (project, platformIndex, appID) in the
+// explicitly specified configPath. Works for both single-bot and multi-bot
+// projects, and never alters custom Agent env or system prompt settings.
+func SaveFeishuPlatformToolProfileIn(configPath, project string, platformIndex int, appID, profile string) error {
+	configMu.Lock()
+	defer configMu.Unlock()
+	configPath = strings.TrimSpace(configPath)
+	appID = strings.TrimSpace(appID)
+	profile = strings.TrimSpace(profile)
+	if configPath == "" {
+		return fmt.Errorf("config path not set")
+	}
+	if appID == "" || !validLarkCLIProfile(profile) {
+		return fmt.Errorf("invalid lark-cli binding")
+	}
+	data, err := os.ReadFile(configPath)
+	if err != nil {
+		return err
+	}
+	var cfg Config
+	if err := toml.Unmarshal(data, &cfg); err != nil {
+		return err
+	}
+	lines, trailing := splitConfigLines(string(data))
+	spans := buildRawProjectSpans(lines)
+
+	for i, p := range cfg.Projects {
+		if p.Name != project || i >= len(spans) {
+			continue
+		}
+		targetFamilyIdx := platformIndex
+		if targetFamilyIdx <= 0 {
+			targetFamilyIdx = 1
+		}
+		familyCount := 0
+		matchedAbs := -1
+		for absIdx, plat := range p.Platforms {
+			if plat.Type != "feishu" && plat.Type != "lark" {
+				continue
+			}
+			familyCount++
+			if familyCount == targetFamilyIdx && strings.TrimSpace(stringOption(plat.Options["app_id"])) == appID {
+				matchedAbs = absIdx
+				break
+			}
+		}
+		if matchedAbs < 0 || matchedAbs >= len(spans[i].platforms) {
+			break
+		}
+		platSpan := spans[i].platforms[matchedAbs]
+		if platSpan.optionsStart < 0 {
+			insertAt := platSpan.end + 1
+			block := make([]string, 0, 3)
+			if insertAt > 0 && strings.TrimSpace(lines[insertAt-1]) != "" {
+				block = append(block, "")
+			}
+			block = append(block, "[projects.platforms.options]")
+			lines = insertLines(lines, insertAt, block)
+			spans = buildRawProjectSpans(lines)
+			platSpan = spans[i].platforms[matchedAbs]
+		}
+		lines = upsertTomlStringKey(lines, platSpan.optionsStart+1, platSpan.optionsEnd, "lark_cli_profile", profile)
+		return writeRawConfigTo(configPath, joinConfigLines(lines, trailing))
+	}
+	return fmt.Errorf("project %q binding changed during lark-cli setup", project)
 }
 
 // SaveFeishuToolProfile scopes a verified CLI profile to one newly created

@@ -2363,7 +2363,7 @@ Prepend platform sender identity to prompts delivered to the Agent.
 
 ### `projects.lark_cli_app_id`
 
-App ID verified by QR setup for the project's Lark CLI profile. A different bot cannot inherit it.
+Legacy project-level App ID verified for a single-bot Lark CLI profile. Multi-bot projects should bind per-platform options.lark_cli_profile instead; a different bot cannot inherit it.
 
 - Source: `toml`
 - Placement: `[[projects]]`
@@ -2379,7 +2379,7 @@ App ID verified by QR setup for the project's Lark CLI profile. A different bot 
 
 ### `projects.lark_cli_profile`
 
-Verified bot profile for a single matching Codex Feishu or Lark binding. Explicit agent env or appended instructions take precedence.
+Legacy project-level verified bot profile for a matching Feishu or Lark binding. Per-platform options.lark_cli_profile takes precedence and supports multiple bots per project.
 
 - Source: `toml`
 - Placement: `[[projects]]`
@@ -2731,6 +2731,20 @@ Batch consecutive images from one session after this quiet window in millisecond
 - Takes effect: `restart`
 - Unit: `milliseconds`
 - Example: `image_batch_window_ms = 500`
+
+### `projects.platforms.options.lark_cli_profile` — `feishu, lark`
+
+Verified official lark-cli profile bound to this bot's app_id. Verified via `--as bot` whoami before use; unbound or mismatched profiles fail closed without falling back to personal or other bot profiles.
+
+- Source: `toml`
+- Placement: `[projects.platforms.options] (inside one [[projects.platforms]])`
+- Scope: `platform` (`feishu, lark`)
+- Type: `string`
+- Requirement: `optional`
+- Default: `unset`
+- Default source: `unset`
+- Takes effect: `restart`
+- Example: `lark_cli_profile = "codex-on-lark-shop"`
 
 ### `projects.platforms.options.mention_map` — `feishu, lark`
 

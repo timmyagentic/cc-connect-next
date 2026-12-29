@@ -52,16 +52,17 @@ type ManagementServer struct {
 
 	setupFeishuSave            func(req FeishuSetupSaveRequest) error
 	setupFeishuSaveDetailed    func(req FeishuSetupSaveRequest) (*FeishuSetupSaveResult, error)
+	setupFeishuVerifyTools     func(ctx context.Context, req FeishuSetupVerifyToolsRequest) (*FeishuSetupVerifyToolsResult, error)
 	setupFeishuAccountsBaseURL string
 	setupLarkAccountsBaseURL   string
 	addPlatformToProject       func(projectName, platType string, opts map[string]any, workDir, agentType string) error
-	removeProject        func(projectName string) error
-	saveProjectSettings  func(projectName string, update ProjectSettingsUpdate) error
-	getProjectConfig     func(projectName string) map[string]any
-	saveProviderRefs     func(projectName string, refs []string) error
-	configFilePath       string
-	getGlobalSettings    func() map[string]any
-	saveGlobalSettings   func(map[string]any) error
+	removeProject              func(projectName string) error
+	saveProjectSettings        func(projectName string, update ProjectSettingsUpdate) error
+	getProjectConfig           func(projectName string) map[string]any
+	saveProviderRefs           func(projectName string, refs []string) error
+	configFilePath             string
+	getGlobalSettings          func() map[string]any
+	saveGlobalSettings         func(map[string]any) error
 
 	// Global provider callbacks (set by cmd/cc-connect)
 	listGlobalProviders  func() ([]GlobalProviderInfo, error)
@@ -102,6 +103,10 @@ func (m *ManagementServer) SetSetupFeishuSave(fn func(FeishuSetupSaveRequest) er
 
 func (m *ManagementServer) SetSetupFeishuSaveDetailed(fn func(FeishuSetupSaveRequest) (*FeishuSetupSaveResult, error)) {
 	m.setupFeishuSaveDetailed = fn
+}
+
+func (m *ManagementServer) SetSetupFeishuVerifyTools(fn func(context.Context, FeishuSetupVerifyToolsRequest) (*FeishuSetupVerifyToolsResult, error)) {
+	m.setupFeishuVerifyTools = fn
 }
 
 func (m *ManagementServer) SetAddPlatformToProject(fn func(string, string, map[string]any, string, string) error) {
@@ -241,6 +246,7 @@ func (m *ManagementServer) buildHandler(mux *http.ServeMux) http.Handler {
 	mux.HandleFunc(prefix+"/setup/feishu/begin", m.wrap(m.handleSetupFeishuBegin))
 	mux.HandleFunc(prefix+"/setup/feishu/poll", m.wrap(m.handleSetupFeishuPoll))
 	mux.HandleFunc(prefix+"/setup/feishu/save", m.wrap(m.handleSetupFeishuSave))
+	mux.HandleFunc(prefix+"/setup/feishu/verify-tools", m.wrap(m.handleSetupFeishuVerifyTools))
 
 	// Global Providers
 	mux.HandleFunc(prefix+"/providers", m.wrap(m.handleGlobalProviders))

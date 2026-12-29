@@ -20,6 +20,7 @@ import (
 	"github.com/timmyagentic/codex-on-lark/config"
 	"github.com/timmyagentic/codex-on-lark/core"
 	"github.com/timmyagentic/codex-on-lark/daemon"
+	"github.com/timmyagentic/codex-on-lark/internal/larkcli"
 	// Agent and platform imports are in separate plugin_*.go files
 	// controlled by build tags. See Makefile for selective compilation.
 
@@ -608,6 +609,19 @@ func main() {
 			platformTypes = append(platformTypes, platform.Type)
 		}
 		engine.SetCapabilityBrief(core.BuildAgentCapabilityBrief(configCatalog, proj.Agent.Type, platformTypes))
+		larkRT := newProjectLarkCLIRuntime(proj, larkcli.RealProcess{})
+		if larkRT.hasFeishuBindings() {
+			engine.SetPlatformToolRuntime(larkRT)
+			engine.SetUpdatePreflightFunc(larkCLIUpdatePreflight(larkcli.RealProcess{}))
+			startupCtx, startupCancel := context.WithTimeout(context.Background(), 20*time.Second)
+			for _, check := range larkRT.LocalDoctorChecks(startupCtx) {
+				if check.Status == core.DoctorFail {
+					slog.Warn("required lark-cli check needs attention; existing service and sessions remain active",
+						"project", proj.Name, "check", check.Name, "detail", check.Detail)
+				}
+			}
+			startupCancel()
+		}
 		engine.SetFilterExternalSessions(proj.FilterExternalSessions != nil && *proj.FilterExternalSessions)
 		engine.SetBaseWorkDir(workDir)
 		engine.SetProjectStateStore(projectState)
@@ -1304,20 +1318,13 @@ func main() {
 		}
 		mgmtSrv.SetSetupFeishuSaveDetailed(func(req core.FeishuSetupSaveRequest) (*core.FeishuSetupSaveResult, error) {
 			res, saved, err := saveWebFeishuSetupDetailed(req, fetchSetupBot)
-			if err == nil && saved != nil && saved.Created && res != nil && !res.AllowFromClosed &&
-				res.AgentType == config.StarterAgentType && config.IsFeishuOwner(req.OwnerOpenID) {
-				target := larkCLITarget{
-					ProjectName:   saved.ProjectName,
-					PlatformType:  saved.PlatformType,
-					PlatformIndex: 1,
-					AppID:         req.AppID,
-					AppSecret:     req.AppSecret,
-				}
-				if toolErr := prepareProjectTools(target, realLarkCLIProcess{}); toolErr != nil {
-					slog.Warn("lark-cli unavailable for new project", "project", saved.ProjectName)
-				}
+			if err == nil && saved != nil && res != nil && !res.AllowFromClosed {
+				attachWebSetupLarkCLIStatus(res, saved, req, realLarkCLIProcess{})
 			}
 			return res, err
+		})
+		mgmtSrv.SetSetupFeishuVerifyTools(func(ctx context.Context, req core.FeishuSetupVerifyToolsRequest) (*core.FeishuSetupVerifyToolsResult, error) {
+			return verifyWebSetupLarkCLI(ctx, config.ConfigPath, req, realLarkCLIProcess{})
 		})
 		mgmtSrv.SetAddPlatformToProject(func(projectName, platType string, opts map[string]any, workDir, agentType string) error {
 			if opts == nil {
@@ -1767,11 +1774,13 @@ Commands:
 
   feishu             Setup Feishu/Lark bot credentials
     setup            Smart setup (QR create or bind when --app is provided)
-    new              Force QR onboarding to create a new bot
-    bind             Bind existing app_id/app_secret
+    new              Create a new bot via QR onboarding (refuses existing bindings)
+    add              Append an additional Feishu/Lark bot to an existing project
+    bind             Explicitly bind or replace a bot with app_id/app_secret
 
-  lark-cli           Install and bind the official lark-cli companion
-    setup            Reuse a Feishu/Lark bot as the default bot profile
+  lark-cli           Manage and diagnose the required official lark-cli & bot profiles
+    setup            Install/upgrade lark-cli and bind a bot's isolated profile
+    doctor           Read-only check of lark-cli, built-in Skills, and bot profiles
 
   config             Manage configuration
     example          Print a complete annotated config.toml example
@@ -1801,7 +1810,8 @@ Examples:
   %[3]s feedback preview --description "missing capability"
   %[3]s cron list                List all scheduled tasks
   %[3]s feishu setup             Setup Feishu/Lark bot credentials
-  %[3]s lark-cli setup           Bind the bot as the default bot profile
+  %[3]s lark-cli setup           Bind a bot's isolated lark-cli profile
+  %[3]s lark-cli doctor          Check lark-cli, built-in Skills, and bot profiles
   %[3]s doctor                   Diagnose the configured setup
   %[3]s update [stable|beta]     Update on an explicit release channel
   %[3]s migrate --dry-run        Preview migration from official CC Connect
@@ -2076,10 +2086,6 @@ func buildAgentOptions(dataDir string, proj config.ProjectConfig) map[string]any
 	}
 	opts["cc_data_dir"] = dataDir
 	opts["cc_project"] = proj.Name
-	if profile := proj.FeishuToolProfile(); profile != "" {
-		opts["env"] = map[string]any{"LARKSUITE_CLI_PROFILE": profile}
-		opts["append_system_prompt"] = "For Feishu or Lark tasks, use lark-cli with --as bot and the project profile in LARKSUITE_CLI_PROFILE. Verify whoami --as bot matches the project's current app before use. Use existing permissions only. Never switch identities or start event consume."
-	}
 	return opts
 }
 

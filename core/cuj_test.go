@@ -3935,3 +3935,157 @@ func TestCUJ_MacPermissionsArePrivateAndReadOnly(t *testing.T) {
 		}
 	}
 }
+
+type cujToolPlatform struct {
+	*stubPlatformEngine
+	bindingID string
+}
+
+func (p *cujToolPlatform) RuntimeBindingID() string { return p.bindingID }
+
+func newCUJToolPlatform(name, bindingID string) *cujToolPlatform {
+	return &cujToolPlatform{stubPlatformEngine: &stubPlatformEngine{n: name}, bindingID: bindingID}
+}
+
+type cujToolRuntime struct {
+	mu          sync.Mutex
+	resolutions map[string]PlatformToolSessionSpec
+	doctor      []DoctorCheckResult
+}
+
+func (r *cujToolRuntime) ResolvePlatformTools(_ context.Context, p Platform) PlatformToolSessionSpec {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if p == nil {
+		return r.resolutions[""]
+	}
+	if b, ok := p.(PlatformBinding); ok {
+		return r.resolutions[b.RuntimeBindingID()]
+	}
+	return r.resolutions[p.Name()]
+}
+
+func (r *cujToolRuntime) DoctorChecksForPlatform(context.Context, Platform) []DoctorCheckResult {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]DoctorCheckResult(nil), r.doctor...)
+}
+
+type cujEnvRecordingAgent struct {
+	*cujAgent
+	envMu       sync.Mutex
+	currentEnv  []string
+	sessionEnvs [][]string
+}
+
+func (a *cujEnvRecordingAgent) SetSessionEnv(env []string) {
+	a.envMu.Lock()
+	a.currentEnv = append([]string(nil), env...)
+	a.envMu.Unlock()
+}
+
+func (a *cujEnvRecordingAgent) StartSession(ctx context.Context, sessionID string) (AgentSession, error) {
+	a.envMu.Lock()
+	captured := append([]string(nil), a.currentEnv...)
+	a.sessionEnvs = append(a.sessionEnvs, captured)
+	a.envMu.Unlock()
+	return a.cujAgent.StartSession(ctx, sessionID)
+}
+
+func (a *cujEnvRecordingAgent) capturedEnvs() [][]string {
+	a.envMu.Lock()
+	defer a.envMu.Unlock()
+	out := make([][]string, len(a.sessionEnvs))
+	copy(out, a.sessionEnvs)
+	return out
+}
+
+func (a *cujEnvRecordingAgent) allSessions() []*cujAgentSession {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	out := make([]*cujAgentSession, len(a.sessions))
+	copy(out, a.sessions)
+	return out
+}
+
+func TestCUJ_H7_PlatformToolRuntimeMultiBotIsolationAndUpgradePreflight(t *testing.T) {
+	platA := newCUJToolPlatform("feishu", "bot-a")
+	platB := newCUJToolPlatform("lark", "bot-b")
+	agent := &cujEnvRecordingAgent{cujAgent: &cujAgent{}}
+	sm := NewSessionManager(filepath.Join(t.TempDir(), "sessions.json"))
+	e := NewEngine("cuj-tools", agent, []Platform{platA, platB}, "", LangEnglish)
+	e.sessions = sm
+	e.SetCapabilityBrief("[codex-on-lark capability brief]\nRuntime contract.")
+	e.SetPlatformToolRuntime(&cujToolRuntime{
+		resolutions: map[string]PlatformToolSessionSpec{
+			"bot-a": {
+				Env:         []string{"TOOL_PROFILE=prof-a"},
+				PromptBrief: "[tool brief]\nBound to bot-a (prof-a).",
+			},
+			"bot-b": {
+				Env:         []string{"TOOL_PROFILE=prof-b"},
+				PromptBrief: "[tool brief]\nBound to bot-b (prof-b).",
+			},
+		},
+		doctor: []DoctorCheckResult{{Name: "External Tool", Status: DoctorPass, Detail: "verified"}},
+	})
+	preflightBlocked := errors.New("required external tool missing; existing service preserved")
+	e.SetUpdatePreflightFunc(func(context.Context) error { return preflightBlocked })
+	e.SetAdminFrom("admin-user")
+	if err := e.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = e.Stop() }()
+
+	waitReply := func(p *stubPlatformEngine, key string, count int) {
+		t.Helper()
+		deadline := time.Now().Add(3 * time.Second)
+		for time.Now().Before(deadline) {
+			if len(p.getSent()) >= count && !sm.GetOrCreateActive(key).Busy() {
+				return
+			}
+			time.Sleep(15 * time.Millisecond)
+		}
+		t.Fatalf("timed out waiting for %d messages, got %v", count, p.getSent())
+	}
+
+	// Action 1: Bot A turn 1 receives prof-a env and one-shot tool brief.
+	e.ReceiveMessage(platA, &Message{SessionKey: "shared:room1", Platform: "feishu", UserID: "u1", Content: "first on A"})
+	waitReply(platA.stubPlatformEngine, "shared:room1", 1)
+
+	// Action 2: Bot A turn 2 does NOT duplicate tool brief.
+	e.ReceiveMessage(platA, &Message{SessionKey: "shared:room1", Platform: "feishu", UserID: "u1", Content: "second on A"})
+	waitReply(platA.stubPlatformEngine, "shared:room1", 2)
+
+	// Action 3: Bot B on same shared room recycles session and receives prof-b env and brief.
+	e.ReceiveMessage(platB, &Message{SessionKey: "shared:room1", Platform: "lark", UserID: "u1", Content: "first on B"})
+	waitReply(platB.stubPlatformEngine, "shared:room1", 1)
+
+	// Action 4: /doctor surfaces the read-only external tool check.
+	platA.clearSent()
+	e.ReceiveMessage(platA, &Message{SessionKey: "shared:room1", Platform: "feishu", UserID: "u1", Content: "/doctor"})
+	waitReply(platA.stubPlatformEngine, "shared:room1", 1)
+	if !strings.Contains(strings.Join(platA.getSent(), "\n"), "External Tool") {
+		t.Fatalf("/doctor output missing external tool check: %v", platA.getSent())
+	}
+
+	envs := agent.capturedEnvs()
+	if len(envs) != 2 {
+		t.Fatalf("expected 2 sessions (bot A then recycled bot B), got %d", len(envs))
+	}
+	if !strings.Contains(strings.Join(envs[0], "\n"), "TOOL_PROFILE=prof-a") || !strings.Contains(strings.Join(envs[1], "\n"), "TOOL_PROFILE=prof-b") {
+		t.Fatalf("bot envs mixed: session0=%v session1=%v", envs[0], envs[1])
+	}
+	sessions := agent.allSessions()
+	if len(sessions) != 2 {
+		t.Fatalf("expected 2 agent sessions, got %d", len(sessions))
+	}
+	promptsA := sessions[0].getSentPrompts()
+	if len(promptsA) != 2 || !strings.Contains(promptsA[0], "Bound to bot-a") || strings.Contains(promptsA[1], "Bound to bot-a") {
+		t.Fatalf("bot A brief not one-shot: %v", promptsA)
+	}
+	promptsB := sessions[1].getSentPrompts()
+	if len(promptsB) != 1 || !strings.Contains(promptsB[0], "Bound to bot-b") || strings.Contains(promptsB[0], "bot-a") {
+		t.Fatalf("bot B prompt did not switch cleanly: %v", promptsB)
+	}
+}

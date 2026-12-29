@@ -4,6 +4,142 @@ const SAFE_BOT_APP_ID_RE = /^cli_[A-Za-z0-9]+$/;
 // fetchSetupBot (up to 3 x 10s HTTP calls) + prepareFirstLarkCLI (30s) + config write headroom.
 export const FEISHU_SAVE_TIMEOUT_MS = 75_000;
 
+// Bounded deadline for read-only POST /api/v1/setup/feishu/verify-tools re-checks.
+export const FEISHU_TOOLS_VERIFY_TIMEOUT_MS = 20_000;
+
+/**
+ * Decide whether a saved Feishu/Lark onboarding target (whose live bot transport
+ * is already online) satisfies all required completion gates.
+ * Fails closed when allow_from is closed OR when required official lark-cli
+ * readiness is false or unknown/missing.
+ */
+export function evaluateWebOnboardingReadiness(saved) {
+  if (!saved || typeof saved !== 'object') {
+    return { complete: false, reason: 'lark_cli_unknown' };
+  }
+  if (saved.allow_from_closed) {
+    return { complete: false, reason: 'allow_from_closed' };
+  }
+  if (saved.lark_cli_ready === true) {
+    return { complete: true, reason: 'ready' };
+  }
+  if (saved.lark_cli_ready === false) {
+    return { complete: false, reason: 'lark_cli_not_ready' };
+  }
+  return { complete: false, reason: 'lark_cli_unknown' };
+}
+
+/**
+ * Run read-only POST /api/v1/setup/feishu/verify-tools once with a hard bounded
+ * deadline and AbortSignal. Strictly checks that the returned project, domain,
+ * and binding fingerprint match the original target before trusting readiness.
+ */
+export async function verifyLarkCLIToolsOnce({
+  verifyFn,
+  target,
+  timeoutMs = FEISHU_TOOLS_VERIFY_TIMEOUT_MS,
+  signal,
+}) {
+  const projectName = (target?.project || '').trim();
+  const platformType = (target?.platformType || '').trim().toLowerCase();
+  const bindingFingerprint = (target?.bindingFingerprint || '').trim();
+  if (!projectName || !platformType || !bindingFingerprint) {
+    return {
+      outcome: 'binding_mismatch',
+      status: 'binding_mismatch',
+      reason: 'target bot identity is incomplete',
+      remediation: '',
+    };
+  }
+  if (signal?.aborted) {
+    return { outcome: 'cancelled' };
+  }
+  try {
+    const data = await raceWithAbortAndDeadline(verifyFn, timeoutMs, signal);
+    if (signal?.aborted) {
+      return { outcome: 'cancelled' };
+    }
+    if (!data || typeof data !== 'object') {
+      return {
+        outcome: 'unknown',
+        status: 'unknown',
+        reason: 'empty verification response',
+        remediation: '',
+      };
+    }
+    const respProject = String(data.project || '').trim();
+    const respPlatform = String(data.platform_type || '').trim().toLowerCase();
+    const respFingerprint = String(data.binding_fingerprint || '').trim();
+    const identityMatches =
+      data.binding_matched === true &&
+      respProject === projectName &&
+      respPlatform === platformType &&
+      respFingerprint === bindingFingerprint;
+
+    if (!identityMatches) {
+      return {
+        outcome: 'binding_mismatch',
+        status: String(data.lark_cli_status || 'binding_mismatch'),
+        reason: String(data.lark_cli_reason || ''),
+        remediation: String(data.lark_cli_remediation || ''),
+      };
+    }
+    if (data.lark_cli_ready === true) {
+      return { outcome: 'ready', data };
+    }
+    if (data.lark_cli_ready === false) {
+      return {
+        outcome: 'not_ready',
+        status: String(data.lark_cli_status || 'not_ready'),
+        reason: String(data.lark_cli_reason || ''),
+        remediation: String(data.lark_cli_remediation || ''),
+      };
+    }
+    return {
+      outcome: 'unknown',
+      status: String(data.lark_cli_status || 'unknown'),
+      reason: String(data.lark_cli_reason || ''),
+      remediation: String(data.lark_cli_remediation || ''),
+    };
+  } catch (err) {
+    if (signal?.aborted) {
+      return { outcome: 'cancelled' };
+    }
+    return {
+      outcome: 'unknown',
+      status: err?.name === 'TimeoutError' ? 'timeout' : 'unknown',
+      reason: err?.message || String(err || ''),
+      remediation: '',
+    };
+  }
+}
+
+/**
+ * Merge a read-only verifyLarkCLIToolsOnce outcome onto a saved onboarding
+ * snapshot without ever forging lark_cli_ready=true on non-ready outcomes.
+ */
+export function applyLarkCLIToolsOutcome(saved, outcome) {
+  if (!saved || !outcome || outcome.outcome === 'cancelled') {
+    return saved;
+  }
+  if (outcome.outcome === 'ready') {
+    return {
+      ...saved,
+      lark_cli_ready: true,
+      lark_cli_status: String(outcome.data?.lark_cli_status || 'ready'),
+      lark_cli_reason: '',
+      lark_cli_remediation: '',
+    };
+  }
+  return {
+    ...saved,
+    lark_cli_ready: false,
+    lark_cli_status: outcome.status || outcome.outcome,
+    lark_cli_reason: outcome.reason || saved.lark_cli_reason || '',
+    lark_cli_remediation: outcome.remediation || saved.lark_cli_remediation || '',
+  };
+}
+
 /**
  * @typedef {'ready' | 'starting' | 'standby' | 'unavailable' | 'not_loaded' | 'mismatched_bot' | 'mismatched_domain' | 'service_unreachable'} TargetBotStatus
  */

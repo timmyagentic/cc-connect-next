@@ -56,7 +56,7 @@ Trace the sign-in flow in this project and show me the relevant code.
 ```text
 Connect this Codex project to Lark or Feishu. Keep existing bots, services and logins.
 
-For a fresh install, run npm install -g codex-on-lark, then codex-on-lark feishu setup in this project. Keep Full Access, show me the QR code and keep secrets private. Reuse or install lark-cli with existing permissions, without changing the default profile. Continue chat setup if the tool is unavailable.
+For a fresh install, run npm install -g codex-on-lark, then codex-on-lark feishu setup --lark-cli in this project. Keep Full Access, show me the QR code and keep secrets private. Preflight and reuse or install the required official lark-cli (with built-in Skills, CLI only without global Skills installers) and bind an isolated bot profile with existing permissions while preserving personal defaults.
 
 If an older version skips automatic startup and no service conflicts, start the background service. Verify the project and connection, then give me the chat link for my first task.
 ```
@@ -71,7 +71,7 @@ If an older version skips automatic startup and no service conflicts, start the 
 
 - **Saved config is not proof of delivery**: verify readiness with `codex-on-lark daemon status` and `codex-on-lark doctor`, and confirm you receive an actual reply to your task in Feishu/Lark.
 - **Recovering an interrupted first start**: rerun `codex-on-lark feishu setup` in the same project directory; it resumes without scanning again.
-- **Adding a second bot vs rebinding**: on versions with safe Web append (`v0.5.0-beta.1`+), use Web **Project Detail → Add platform** to attach a second Feishu/Lark bot; on the v0.4 stable line, back up `config.toml` first and add a separate `[[projects.platforms]]` block manually instead of using Web QR (older Web QR can overwrite the existing binding). CLI `feishu bind` / `feishu new` replaces credentials on the targeted slot. [Multi-bot version boundary](INSTALL.md#4-configure-feishu)
+- **Adding a second bot vs rebinding**: use CLI `codex-on-lark feishu add --project <name>` or Web **Project Detail → Add platform** (safe Web append starting with `v0.5.0-beta.1`) to attach another Feishu/Lark bot safely; on the v0.4 stable line, back up `config.toml` first and add a separate `[[projects.platforms]]` block manually instead of using Web QR (older Web QR can overwrite the existing binding). `feishu new` refuses to overwrite an existing binding; use `feishu bind` to explicitly replace or rotate credentials on a targeted slot. [Multi-bot version boundary](INSTALL.md#4-configure-feishu)
 
 [First installation guide](docs/getting-started.md) · [Installation runbook](INSTALL.md) · [Feishu / Lark setup guide](docs/feishu.md)
 

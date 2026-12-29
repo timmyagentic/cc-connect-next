@@ -5,11 +5,20 @@
 @interface Fixture : LarkAssistant
 @property NSInteger mask;
 @property NSInteger destination;
+@property BOOL unavailablePane;
+@property BOOL finished;
 @end
 
 @implementation Fixture
 - (NSInteger)status { return self.mask; }
-- (BOOL)openPane:(LarkStep)target { self.destination = target; return YES; }
+- (BOOL)openPane:(LarkStep)target { self.destination = target; return !self.unavailablePane; }
+
+- (void)finish:(id)sender { self.finished = YES; }
+- (NSButton *)actionButton:(SEL)action {
+    for (NSButton *b in page.subviews)
+        if ([b isKindOfClass:NSButton.class] && b.action==action) return b;
+    return nil;
+}
 
 - (void)save:(NSString *)name {
     for (NSView *a in page.subviews) {
@@ -33,6 +42,31 @@
 - (void)exercise {
     [self overview:nil];
     [self save:@"overview"];
+    NSString *name = executable.lastPathComponent;
+    BOOL known = [name isEqual:@"cc-connect-next"] || [name isEqual:@"codex-on-lark"];
+    BOOL retryFound = NO;
+    for (NSTextField *field in page.subviews) {
+        if ([field isKindOfClass:NSTextField.class] && field.selectable) {
+            assert([field.stringValue isEqual:[name stringByAppendingString:@" permissions setup"]]);
+            retryFound = YES;
+        }
+    }
+    assert(known == retryFound);
+    assert([pageHint.stringValue isEqual:copy[[name isEqual:@"cc-connect-next"] ? @"LegacyIntro" : @"Intro"]]);
+    NSButton *later = [self actionButton:@selector(finish:)];
+    assert([later.title isEqual:copy[@"Later"]] && [later.keyEquivalent isEqual:@"\033"]);
+    [later performClick:nil];
+    assert(self.finished && self.destination==Overview);
+    self.finished = NO;
+    [self overview:nil];
+    self.unavailablePane = YES;
+    [self selectStep:(NSButton *)[page viewWithTag:Access]];
+    assert(failed);
+    [self save:@"open-failed"];
+    self.unavailablePane = NO;
+    [self openSettings:nil];
+    assert(!failed);
+    [self overview:nil];
     for (LarkStep target=Access; target<=Apps; target++) {
         NSButton *button = (NSButton *)[page viewWithTag:target];
         assert(button && button.action == @selector(selectStep:));
@@ -45,6 +79,11 @@
             LarkDragStrip *source = nil;
             for (NSView *v in page.subviews) if ([v isKindOfClass:LarkDragStrip.class]) source=(LarkDragStrip *)v;
             assert(source && [source acceptsFirstMouse:nil]);
+            BOOL visibleName = NO;
+            for (NSTextField *field in source.subviews)
+                if ([field isKindOfClass:NSTextField.class] && [field.stringValue isEqual:executable.lastPathComponent])
+                    visibleName = YES;
+            assert(visibleName && [source.accessibilityLabel containsString:executable.lastPathComponent]);
             assert([source hitTest:NSMakePoint(58,182)]==source);
             assert(!([source draggingSession:(NSDraggingSession *)source sourceOperationMaskForDraggingContext:NSDraggingContextOutsideApplication] & (NSDragOperationMove | NSDragOperationDelete)));
             NSPasteboard *test = [NSPasteboard pasteboardWithUniqueName];
@@ -67,7 +106,12 @@
             self.mask |= target;
             [self windowDidBecomeKey:[NSNotification notificationWithName:NSWindowDidBecomeKeyNotification object:panel]];
             assert(observed & target);
-            [self save:@"granted"];
+            [self save:target == Access ? @"access-granted" : @"granted"];
+            NSButton *done = [self actionButton:@selector(finish:)];
+            assert([done.title isEqual:copy[@"Done"]]);
+            [done performClick:nil];
+            assert(self.finished);
+            self.finished = NO;
         } else {
             assert(panel.level==NSNormalWindowLevel && !self.selection.count);
             [self save:target==Apps ? @"apps" : @"folders"];
@@ -77,6 +121,32 @@
                 break;
             }
             assert(self.selection.count==1 && [(NSButton *)page.subviews.lastObject isEnabled]);
+            self.unavailablePane = YES;
+            [self openSettings:nil];
+            assert([pageHint.stringValue isEqual:copy[@"Failed"]] && self.selection.count==1);
+            self.unavailablePane = NO;
+            [self openSettings:nil];
+            assert(![pageHint.stringValue isEqual:copy[@"Failed"]] && self.selection.count==1);
+            [attempted addIndex:target==Apps ? 6 : 0];
+            if (target==Apps) [closedApps addIndex:6];
+            [self choices:target];
+            assert(!self.selection.count);
+            [self save:target==Apps ? @"closed" : @"denied"];
+            assert(![(NSButton *)page.subviews.lastObject isEnabled]);
+            [attempted addIndex:target==Apps ? 3 : 1];
+            [allowed addIndex:target==Apps ? 3 : 1];
+            [self choices:target];
+            assert(!self.selection.count);
+            [self save:target==Apps ? @"partial-apps" : @"partial-folders"];
+            assert([self actionButton:@selector(finish:)].enabled);
+            for (NSButton *b in page.subviews) {
+                if ([b isKindOfClass:NSButton.class] && b.action==@selector(toggle:) && b.enabled) {
+                    b.state = NSControlStateValueOn;
+                    [self toggle:b];
+                    assert([self actionButton:@selector(submit:)].enabled && self.selection.count==1);
+                    break;
+                }
+            }
         }
         [self overview:nil];
     }

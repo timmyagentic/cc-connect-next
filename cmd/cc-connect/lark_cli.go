@@ -1,115 +1,29 @@
 package main
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	ccconfig "github.com/timmyagentic/codex-on-lark/config"
-	"github.com/timmyagentic/codex-on-lark/internal/processgroup"
+	"github.com/timmyagentic/codex-on-lark/core"
+	"github.com/timmyagentic/codex-on-lark/internal/identity"
+	"github.com/timmyagentic/codex-on-lark/internal/larkcli"
 )
 
-const larkCLIProfilePrefix = "codex-on-lark-"
-
-type larkCLITarget struct {
-	ProjectName   string
-	PlatformType  string
-	PlatformIndex int
-	AppID         string
-	AppSecret     string
-}
-
-type larkCLISetupOptions struct {
-	InstallIfMissing bool
-	PreserveDefaults bool
-	ProfileName      string
-}
-
-type larkCLISetupResult struct {
-	ProfileName     string
-	PreviousProfile string
-	Installed       bool
-	Reused          bool
-}
-
-type larkCLIProfile struct {
-	Name      string `json:"name"`
-	AppID     string `json:"appId"`
-	Brand     string `json:"brand"`
-	Active    bool   `json:"active"`
-	Effective bool   `json:"effective"`
-}
-
-type larkCLIWhoAmI struct {
-	Profile     string `json:"profile"`
-	AppID       string `json:"appId"`
-	Identity    string `json:"identity"`
-	Available   bool   `json:"available"`
-	TokenStatus string `json:"tokenStatus"`
-}
-
-type larkCLIProcess interface {
-	LookPath(string) (string, error)
-	Run(context.Context, string, []string, string, ...string) (stdout, stderr string, err error)
-}
-
-type realLarkCLIProcess struct{}
-
-func (realLarkCLIProcess) LookPath(name string) (string, error) {
-	return exec.LookPath(name)
-}
-
-func (realLarkCLIProcess) Run(ctx context.Context, name string, args []string, stdin string, secrets ...string) (string, string, error) {
-	cmd := exec.CommandContext(ctx, name, args...)
-	// npm and the lark-cli launcher both spawn subprocesses.
-	if ctx.Done() != nil {
-		processgroup.Prepare(cmd)
-		cmd.Cancel = func() error { return processgroup.Kill(cmd) }
-		cmd.WaitDelay = time.Second
-	}
-	cmd.Env = append(filterLarkCLIChildEnv(os.Environ(), secrets...),
-		"LARKSUITE_CLI_NO_UPDATE_NOTIFIER=1",
-		"LARKSUITE_CLI_NO_SKILLS_NOTIFIER=1",
-	)
-	if stdin != "" {
-		cmd.Stdin = strings.NewReader(stdin)
-	}
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	err := cmd.Run()
-	return stdout.String(), stderr.String(), err
-}
-
-func filterLarkCLIChildEnv(base []string, secrets ...string) []string {
-	filtered := make([]string, 0, len(base))
-	for _, entry := range base {
-		_, value, _ := strings.Cut(entry, "=")
-		sensitive := false
-		for _, secret := range secrets {
-			secret = strings.TrimSpace(secret)
-			if secret != "" && strings.Contains(value, secret) {
-				sensitive = true
-				break
-			}
-		}
-		if !sensitive {
-			filtered = append(filtered, entry)
-		}
-	}
-	return filtered
-}
+type larkCLITarget = larkcli.Target
+type larkCLISetupOptions = larkcli.SetupOptions
+type larkCLISetupResult = larkcli.SetupResult
+type larkCLIProfile = larkcli.Profile
+type larkCLIWhoAmI = larkcli.WhoAmI
+type larkCLIProcess = larkcli.Process
+type realLarkCLIProcess = larkcli.RealProcess
 
 func resolveLarkCLITarget(configPath, projectName string, platformIndex int) (larkCLITarget, error) {
 	if platformIndex < 0 {
@@ -168,7 +82,7 @@ func resolveLarkCLITarget(configPath, projectName string, platformIndex int) (la
 	}
 
 	if target.AppID == "" || target.AppSecret == "" {
-		return larkCLITarget{}, fmt.Errorf("project %q Feishu/Lark platform %d is missing app_id/app_secret; run codex-on-lark feishu setup first", target.ProjectName, target.PlatformIndex)
+		return larkCLITarget{}, fmt.Errorf("project %q Feishu/Lark platform %d is missing app_id/app_secret; run "+identity.Command()+" feishu setup first", target.ProjectName, target.PlatformIndex)
 	}
 	return target, nil
 }
@@ -201,352 +115,98 @@ func collectLarkCLITargetCandidates(cfg *ccconfig.Config, projectName string) ([
 	return candidates, projectFound
 }
 
-func prepareProjectTools(target larkCLITarget, proc larkCLIProcess) error {
-	result, err := prepareFirstLarkCLI(context.Background(), target, proc)
-	if err != nil {
-		return err
+// preflightRequiredLarkCLI verifies official lark-cli and its built-in Skills
+// capability BEFORE onboarding mutates config or issues a QR code. When missing
+// or outdated, it installs/upgrades via the official npm package ONLY with
+// explicit flag (--lark-cli) or interactive user confirmation — never silently
+// skipping, never ignoring refusal, and never running global skills installers.
+func preflightRequiredLarkCLI(ctx context.Context, out io.Writer, in io.Reader, allowAutoInstall, interactive bool, proc larkCLIProcess) (larkcli.ProbeResult, error) {
+	if proc == nil {
+		return larkcli.ProbeResult{}, errors.New("lark-cli process runner is unavailable")
 	}
-	return ccconfig.SaveFeishuToolProfile(target.ProjectName, target.AppID, result.ProfileName)
+	probe := larkcli.Probe(ctx, proc)
+	if probe.Status == larkcli.StatusReady {
+		return probe, nil
+	}
+	if probe.Status != larkcli.StatusMissing && probe.Status != larkcli.StatusOutdated {
+		return probe, fmt.Errorf("official lark-cli preflight failed: %s. %s", probe.Reason, probe.Remediation)
+	}
+
+	actionVerb := "安装"
+	if probe.Status == larkcli.StatusOutdated {
+		actionVerb = "升级"
+	}
+	if !allowAutoInstall {
+		if !interactive {
+			return probe, fmt.Errorf(
+				"official lark-cli with built-in Skills is required (%s). Non-interactive setup will not install/upgrade automatically without `--lark-cli`; run `npm install -g @larksuite/cli@latest` or rerun with `--lark-cli`",
+				probe.Reason,
+			)
+		}
+		_, _ = fmt.Fprintf(out, "ℹ️  Codex on Lark 依赖官方 lark-cli（含内置 Skills）：%s。\n", probe.ReasonZH)
+		_, _ = fmt.Fprintln(out, "   将仅通过 `npm install -g @larksuite/cli@latest` 安装/升级官方 CLI，不会改动个人默认 profile，也不会安装全局 Skills 副本。")
+		if !promptYesNoExplicit(in, out, fmt.Sprintf("是否现在%s官方 lark-cli？", actionVerb)) {
+			return probe, errors.New(
+				"lark-cli installation declined by user; install official lark-cli with `npm install -g @larksuite/cli@latest` and rerun `" + identity.Command() + " feishu setup`",
+			)
+		}
+	}
+
+	_, _ = fmt.Fprintf(out, "正在通过官方 npm 包%s lark-cli (`@larksuite/cli@latest`)...\n", actionVerb)
+	installedProbe, err := larkcli.InstallOrUpgrade(ctx, proc)
+	if err != nil {
+		return installedProbe, err
+	}
+	_, _ = fmt.Fprintf(out, "✅ 官方 lark-cli v%s 已就绪（内置 %d 个官方 Skills）。\n", installedProbe.Version, installedProbe.SkillCount)
+	return installedProbe, nil
 }
 
-// prepareFirstLarkCLI verifies the project's bot without switching the user's
-// active profile or changing a reusable profile's default identity.
-func prepareFirstLarkCLI(ctx context.Context, target larkCLITarget, proc larkCLIProcess) (larkCLISetupResult, error) {
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	return setupLarkCLICompanion(ctx, target, larkCLISetupOptions{
-		InstallIfMissing: true,
-		PreserveDefaults: true,
+// prepareProjectToolsInConfig binds and verifies a project bot's isolated lark-cli
+// profile without changing the user's global default profile, then persists
+// the per-platform binding into config.toml.
+func prepareProjectToolsInConfig(configPath string, target larkCLITarget, proc larkCLIProcess) error {
+	_, err := prepareProjectToolsWithResultInConfig(context.Background(), configPath, target, larkCLISetupOptions{
+		InstallIfMissing:  false,
+		UpgradeIfOutdated: false,
+		PreserveDefaults:  true,
 	}, proc)
+	return err
+}
+
+func prepareProjectToolsWithResultInConfig(ctx context.Context, configPath string, target larkCLITarget, opts larkCLISetupOptions, proc larkCLIProcess) (larkCLISetupResult, error) {
+	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	defer cancel()
+	result, err := setupLarkCLICompanion(ctx, target, opts, proc)
+	if err != nil {
+		return result, err
+	}
+	if strings.TrimSpace(configPath) == "" {
+		configPath = ccconfig.ConfigPath
+	}
+	if err := ccconfig.SaveFeishuPlatformToolProfileIn(configPath, target.ProjectName, target.PlatformIndex, target.AppID, result.ProfileName); err != nil {
+		return result, err
+	}
+	return result, nil
 }
 
 func setupLarkCLICompanion(ctx context.Context, target larkCLITarget, opts larkCLISetupOptions, process larkCLIProcess) (larkCLISetupResult, error) {
-	if process == nil {
-		return larkCLISetupResult{}, errors.New("lark-cli process runner is unavailable")
+	if opts.InstallIfMissing && !opts.UpgradeIfOutdated {
+		opts.UpgradeIfOutdated = true
 	}
-	if strings.TrimSpace(target.AppID) == "" || strings.TrimSpace(target.AppSecret) == "" {
-		return larkCLISetupResult{}, errors.New("app_id/app_secret are required")
-	}
-
-	binary, err := process.LookPath("lark-cli")
-	installed := false
-	if err != nil {
-		if !opts.InstallIfMissing {
-			return larkCLISetupResult{}, errors.New("lark-cli is not installed; rerun with installation enabled")
-		}
-		installer, args := "npx", []string{"@larksuite/cli@latest", "install"}
-		if opts.PreserveDefaults {
-			// Install only the CLI. Its setup wizard also installs global skills.
-			installer, args = "npm", []string{"install", "-g", "--no-audit", "--no-fund", "@larksuite/cli"}
-		}
-		_, stderr, installErr := process.Run(ctx, installer, args, "", target.AppSecret)
-		if installErr != nil {
-			return larkCLISetupResult{}, larkCLICommandError("install", stderr, installErr, target.AppSecret)
-		}
-		binary, err = process.LookPath("lark-cli")
-		if err != nil {
-			return larkCLISetupResult{}, errors.New("official lark-cli installer completed, but lark-cli is still not on PATH; open a new terminal and rerun codex-on-lark lark-cli setup")
-		}
-		installed = true
-	}
-
-	listArgs := []string{"profile", "list"}
-	stdout, stderr, err := process.Run(ctx, binary, listArgs, "", target.AppSecret)
-	// If npm skipped postinstall, the first launch can prefix JSON with an
-	// install banner. Retry only this read and keep profile decoding strict.
-	if err == nil && !json.Valid([]byte(stdout)) {
-		stdout, stderr, err = process.Run(ctx, binary, listArgs, "", target.AppSecret)
-	}
-	if err != nil {
-		return larkCLISetupResult{}, larkCLICommandError("profile list", stderr, err, target.AppSecret)
-	}
-	profiles, err := decodeLarkCLIProfiles(stdout)
-	if err != nil {
-		return larkCLISetupResult{}, fmt.Errorf("decode lark-cli profiles: %w", err)
-	}
-
-	profileName, reused := chooseLarkCLIProfileName(profiles, target, opts.ProfileName)
-	previousProfile := activeLarkCLIProfileName(profiles)
-	if previousProfile == profileName {
-		previousProfile = ""
-	}
-
-	if !reused {
-		args := []string{
-			"profile", "add",
-			"--name", profileName,
-			"--app-id", target.AppID,
-			"--app-secret-stdin",
-			"--brand", target.PlatformType,
-		}
-		if !opts.PreserveDefaults {
-			args = append(args, "--use")
-		}
-		_, stderr, err = process.Run(ctx, binary, args, target.AppSecret+"\n", target.AppSecret)
-		if err != nil {
-			return larkCLISetupResult{}, larkCLICommandError("profile add", stderr, err, target.AppSecret)
-		}
-	} else if !opts.PreserveDefaults && !larkCLIProfileIsActive(profiles, profileName) {
-		_, stderr, err = process.Run(ctx, binary, []string{"profile", "use", profileName}, "", target.AppSecret)
-		if err != nil {
-			return larkCLISetupResult{}, larkCLICommandError("profile use", stderr, err, target.AppSecret)
-		}
-	}
-
-	if !opts.PreserveDefaults {
-		_, stderr, err = process.Run(ctx, binary, []string{"--profile", profileName, "config", "default-as", "bot"}, "", target.AppSecret)
-		if err != nil {
-			return larkCLISetupResult{}, larkCLICommandError("set default identity", stderr, err, target.AppSecret)
-		}
-	}
-
-	stdout, stderr, err = process.Run(ctx, binary, []string{"--profile", profileName, "whoami", "--as", "bot"}, "", target.AppSecret)
-	if err != nil {
-		return larkCLISetupResult{}, larkCLICommandError("verify bot identity", stderr, err, target.AppSecret)
-	}
-	if err := verifyLarkCLIBotIdentity(stdout, profileName, target.AppID); err != nil {
-		return larkCLISetupResult{}, err
-	}
-
-	return larkCLISetupResult{
-		ProfileName:     profileName,
-		PreviousProfile: previousProfile,
-		Installed:       installed,
-		Reused:          reused,
-	}, nil
-}
-
-func decodeLarkCLIProfiles(raw string) ([]larkCLIProfile, error) {
-	raw = strings.TrimSpace(raw)
-	var profiles []larkCLIProfile
-	if err := json.Unmarshal([]byte(raw), &profiles); err == nil && profiles != nil {
-		return profiles, nil
-	}
-
-	var envelope struct {
-		OK   bool            `json:"ok"`
-		Data json.RawMessage `json:"data"`
-	}
-	if err := json.Unmarshal([]byte(raw), &envelope); err != nil || !envelope.OK {
-		return nil, errors.New("unexpected JSON output")
-	}
-	if err := json.Unmarshal(envelope.Data, &profiles); err == nil && profiles != nil {
-		return profiles, nil
-	}
-	var data struct {
-		Profiles []larkCLIProfile `json:"profiles"`
-	}
-	if err := json.Unmarshal(envelope.Data, &data); err != nil || data.Profiles == nil {
-		return nil, errors.New("success output did not contain profiles")
-	}
-	return data.Profiles, nil
-}
-
-func chooseLarkCLIProfileName(profiles []larkCLIProfile, target larkCLITarget, requested string) (string, bool) {
-	for _, profile := range profiles {
-		if profile.AppID == target.AppID && (profile.Active || profile.Effective) {
-			return profile.Name, true
-		}
-	}
-	for _, profile := range profiles {
-		if profile.AppID == target.AppID {
-			return profile.Name, true
-		}
-	}
-
-	name := strings.TrimSpace(requested)
-	if name == "" {
-		projectSlug := larkCLIProfileSlug(target.ProjectName)
-		if projectSlug == "" {
-			projectSlug = "bot"
-		}
-		name = larkCLIProfilePrefix + projectSlug
-		if target.PlatformIndex > 1 {
-			name += "-" + strconv.Itoa(target.PlatformIndex)
-		}
-	}
-	if !larkCLIProfileNameExists(profiles, name) {
-		return name, false
-	}
-
-	suffix := larkCLIProfileSlug(target.AppID)
-	if suffix == "" {
-		suffix = "bot"
-	}
-	candidate := name + "-" + suffix
-	for i := 2; larkCLIProfileNameExists(profiles, candidate); i++ {
-		candidate = name + "-" + suffix + "-" + strconv.Itoa(i)
-	}
-	return candidate, false
-}
-
-func larkCLIProfileSlug(raw string) string {
-	var b strings.Builder
-	lastDash := false
-	for _, r := range strings.TrimSpace(raw) {
-		switch {
-		case unicode.IsLetter(r) || unicode.IsDigit(r):
-			b.WriteRune(unicode.ToLower(r))
-			lastDash = false
-		case !lastDash && b.Len() > 0:
-			b.WriteByte('-')
-			lastDash = true
-		}
-	}
-	return strings.Trim(b.String(), "-")
-}
-
-func larkCLIProfileNameExists(profiles []larkCLIProfile, name string) bool {
-	for _, profile := range profiles {
-		if profile.Name == name {
-			return true
-		}
-	}
-	return false
-}
-
-func activeLarkCLIProfileName(profiles []larkCLIProfile) string {
-	for _, profile := range profiles {
-		if profile.Effective {
-			return profile.Name
-		}
-	}
-	for _, profile := range profiles {
-		if profile.Active {
-			return profile.Name
-		}
-	}
-	return ""
-}
-
-func larkCLIProfileIsActive(profiles []larkCLIProfile, name string) bool {
-	for _, profile := range profiles {
-		if profile.Name == name {
-			return profile.Active || profile.Effective
-		}
-	}
-	return false
-}
-
-func verifyLarkCLIBotIdentity(raw, profileName, appID string) error {
-	var identity larkCLIWhoAmI
-	trimmed := []byte(strings.TrimSpace(raw))
-	if err := json.Unmarshal(trimmed, &identity); err != nil {
-		return errors.New("lark-cli whoami returned unexpected JSON")
-	}
-	if identity.Profile == "" && identity.AppID == "" {
-		var envelope struct {
-			OK   bool            `json:"ok"`
-			Data json.RawMessage `json:"data"`
-		}
-		if err := json.Unmarshal(trimmed, &envelope); err != nil || !envelope.OK {
-			return errors.New("lark-cli whoami returned unexpected JSON")
-		}
-		if err := json.Unmarshal(envelope.Data, &identity); err != nil {
-			return errors.New("lark-cli whoami success output did not contain identity")
-		}
-	}
-	if identity.Profile != profileName || identity.AppID != appID || identity.Identity != "bot" || !identity.Available {
-		return fmt.Errorf("lark-cli bot verification mismatch: profile=%q app_id=%q identity=%q available=%t", identity.Profile, identity.AppID, identity.Identity, identity.Available)
-	}
-	return nil
-}
-
-func larkCLICommandError(operation, stderr string, err error, secrets ...string) error {
-	detail := strings.TrimSpace(stderr)
-	if detail == "" && err != nil {
-		detail = err.Error()
-	}
-	for _, secret := range secrets {
-		if secret != "" {
-			detail = strings.ReplaceAll(detail, secret, "<redacted>")
-		}
-	}
-	if detail == "" {
-		detail = "command failed"
-	}
-	return fmt.Errorf("lark-cli %s: %s", operation, detail)
+	return larkcli.EnsureProfile(ctx, target, opts, process)
 }
 
 func resolveLarkCLICompanionFlags(yes, no bool) (decided, apply bool, err error) {
 	if yes && no {
 		return false, false, errors.New("--lark-cli and --no-lark-cli cannot be combined")
 	}
+	if no {
+		return false, false, errors.New("--no-lark-cli is no longer supported: official lark-cli is a required dependency of Codex on Lark; verify or repair with `" + identity.Command() + " lark-cli doctor` or `" + identity.Command() + " lark-cli setup`")
+	}
 	if yes {
 		return true, true, nil
 	}
-	if no {
-		return true, false, nil
-	}
 	return false, false, nil
-}
-
-func maybeSetupLarkCLICompanion(out io.Writer, in io.Reader, yes, no, interactive bool, target larkCLITarget, setup func(larkCLITarget) error) error {
-	decided, apply, err := resolveLarkCLICompanionFlags(yes, no)
-	if err != nil {
-		return err
-	}
-	if decided && !apply {
-		return nil
-	}
-	if !decided {
-		if !interactive {
-			_, _ = fmt.Fprintln(out, "ℹ️  未安装或绑定 lark-cli（stdin 非交互）。加 --lark-cli 启用，或稍后运行 `codex-on-lark lark-cli setup`。")
-			return nil
-		}
-		_, _ = fmt.Fprintln(out, "可安装官方 lark-cli，并复用这个机器人创建独立 profile；它会成为默认 profile 与默认 bot 身份，原 profile 始终保留。")
-		if !promptYesNo(in, out, "是否现在安装并默认绑定 lark-cli？", true) {
-			_, _ = fmt.Fprintln(out, "已跳过。稍后可运行 `codex-on-lark lark-cli setup`。")
-			return nil
-		}
-	}
-	if setup == nil {
-		return errors.New("lark-cli setup function is unavailable")
-	}
-	return setup(target)
-}
-
-func maybeSetupMigratedLarkCLI(
-	out io.Writer,
-	in io.Reader,
-	yes, no, interactive, dryRun bool,
-	configPath, projectName string,
-	platformIndex int,
-	setup func(larkCLITarget) error,
-) error {
-	decided, apply, err := resolveLarkCLICompanionFlags(yes, no)
-	if err != nil {
-		return err
-	}
-	if dryRun {
-		if decided && apply {
-			_, _ = fmt.Fprintln(out, "Would configure the official lark-cli companion after a real migration; dry-run made no lark-cli changes.")
-		}
-		return nil
-	}
-	if decided && !apply {
-		return nil
-	}
-	if !decided {
-		if !interactive {
-			_, _ = fmt.Fprintln(out, "ℹ️  未安装或绑定 lark-cli（stdin 非交互）。加 --lark-cli 启用，或迁移后运行 `codex-on-lark lark-cli setup`。")
-			return nil
-		}
-		_, _ = fmt.Fprintln(out, "迁移后的飞书机器人可以同时作为官方 lark-cli 的默认 bot profile；原 profile 始终保留。")
-		if !promptYesNo(in, out, "是否现在安装并默认绑定 lark-cli？", true) {
-			_, _ = fmt.Fprintln(out, "已跳过。稍后可运行 `codex-on-lark lark-cli setup`。")
-			return nil
-		}
-	}
-
-	target, err := resolveLarkCLITarget(configPath, projectName, platformIndex)
-	if err != nil {
-		return err
-	}
-	if setup == nil {
-		return errors.New("lark-cli setup function is unavailable")
-	}
-	return setup(target)
 }
 
 func runLarkCLI(args []string) int {
@@ -558,74 +218,172 @@ func runLarkCLICommand(args []string, stdout, stderr io.Writer, process larkCLIP
 		printLarkCLIUsage(stdout)
 		return 0
 	}
-	if args[0] != "setup" {
+	switch args[0] {
+	case "setup":
+		return runLarkCLISetupCommand(args[1:], stdout, stderr, process)
+	case "doctor", "status", "check":
+		return runLarkCLIDoctorCommand(args[1:], stdout, stderr, process)
+	default:
 		_, _ = fmt.Fprintf(stderr, "unknown lark-cli subcommand %q\n\n", args[0])
 		printLarkCLIUsage(stderr)
 		return 2
 	}
+}
 
+func runLarkCLISetupCommand(args []string, stdout, stderr io.Writer, process larkCLIProcess) int {
 	fs := flag.NewFlagSet("lark-cli setup", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	configFile := fs.String("config", "", "path to codex-on-lark config file")
 	project := fs.String("project", "", "project whose Feishu/Lark bot should be bound")
 	platformIndex := fs.Int("platform-index", 0, "1-based index among Feishu/Lark platforms in the project")
 	profileName := fs.String("profile", "", "lark-cli profile name (default: codex-on-lark-<project>)")
+	setDefault := fs.Bool("set-default", false, "also switch the global default lark-cli profile to this bot (default: preserve existing global default)")
 	fs.Usage = func() { printLarkCLIUsage(stderr) }
-	if err := fs.Parse(args[1:]); err != nil {
+	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
 		}
 		return 2
 	}
 
-	target, err := resolveLarkCLITarget(resolveConfigPath(*configFile), *project, *platformIndex)
+	configPath := resolveConfigPath(*configFile)
+	ccconfig.ConfigPath = configPath
+	target, err := resolveLarkCLITarget(configPath, *project, *platformIndex)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "lark-cli setup: %v\n", err)
 		return 1
 	}
-	result, err := setupLarkCLICompanion(context.Background(), target, larkCLISetupOptions{
-		InstallIfMissing: true,
-		ProfileName:      *profileName,
+	result, err := prepareProjectToolsWithResultInConfig(context.Background(), configPath, target, larkCLISetupOptions{
+		InstallIfMissing:  true,
+		UpgradeIfOutdated: true,
+		PreserveDefaults:  !*setDefault,
+		ProfileName:       *profileName,
 	}, process)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "lark-cli setup: %v\n", err)
 		return 1
 	}
-	reportLarkCLISetupResult(stdout, result)
+	reportLarkCLISetupResult(stdout, result, *setDefault)
 	return 0
 }
 
-func reportLarkCLISetupResult(stdout io.Writer, result larkCLISetupResult) {
+func runLarkCLIDoctorCommand(args []string, stdout, stderr io.Writer, process larkCLIProcess) int {
+	fs := flag.NewFlagSet("lark-cli doctor", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	configFile := fs.String("config", "", "path to codex-on-lark config file")
+	projectFilter := fs.String("project", "", "limit checks to one project")
+	fs.Usage = func() { printLarkCLIUsage(stderr) }
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if process == nil {
+		process = realLarkCLIProcess{}
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	probe := larkcli.Probe(ctx, process)
+	failed := false
+	if probe.Status != larkcli.StatusReady {
+		_, _ = fmt.Fprintf(stdout, "❌ Lark CLI: %s\n   %s\n", probe.Reason, probe.Remediation)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "✅ Lark CLI: %s (v%s, %d built-in skills)\n", probe.BinaryPath, probe.Version, probe.SkillCount)
+
+	configPath := resolveConfigPath(*configFile)
+	cfg, err := ccconfig.Load(configPath)
+	if err != nil {
+		if *configFile != "" {
+			_, _ = fmt.Fprintf(stderr, "lark-cli doctor: cannot read config %s: %v\n", configPath, err)
+			return 1
+		}
+		_, _ = fmt.Fprintf(stdout, "ℹ️  Config not loaded (%s); skipped per-bot profile checks.\n", configPath)
+		return 0
+	}
+
+	checked := 0
+	for _, proj := range cfg.Projects {
+		if *projectFilter != "" && proj.Name != *projectFilter {
+			continue
+		}
+		rt := newProjectLarkCLIRuntime(proj, process)
+		if !rt.hasFeishuBindings() {
+			continue
+		}
+		checked++
+		_, _ = fmt.Fprintf(stdout, "\n=== %s ===\n", proj.Name)
+		for _, r := range rt.LocalDoctorChecks(ctx) {
+			if r.Name == "Lark CLI" {
+				continue
+			}
+			_, _ = fmt.Fprintf(stdout, "%s %s\n   %s\n", r.Status.Icon(), r.Name, r.Detail)
+			if r.Status == core.DoctorFail {
+				failed = true
+			}
+		}
+	}
+	if *projectFilter != "" && checked == 0 {
+		_, _ = fmt.Fprintf(stderr, "lark-cli doctor: no Feishu/Lark project named %q in %s\n", *projectFilter, configPath)
+		return 1
+	}
+	if failed {
+		return 1
+	}
+	return 0
+}
+
+func reportLarkCLISetupResult(stdout io.Writer, result larkCLISetupResult, switchedDefault bool) {
 	if result.Installed {
-		_, _ = fmt.Fprintln(stdout, "✅ 官方 lark-cli 已安装。")
+		_, _ = fmt.Fprintf(stdout, "✅ 官方 lark-cli v%s 已安装（内置 %d 个官方 Skills）。\n", result.Probe.Version, result.Probe.SkillCount)
+	} else if result.Upgraded {
+		_, _ = fmt.Fprintf(stdout, "✅ 官方 lark-cli 已升级至 v%s（内置 %d 个官方 Skills）。\n", result.Probe.Version, result.Probe.SkillCount)
 	}
 	if result.Reused {
-		_, _ = fmt.Fprintf(stdout, "✅ 已复用同一飞书 App 的 lark-cli profile %q，并设为默认。\n", result.ProfileName)
+		if switchedDefault {
+			_, _ = fmt.Fprintf(stdout, "✅ 已复用同一飞书 App 的 lark-cli profile %q，并设为全局默认。\n", result.ProfileName)
+		} else {
+			_, _ = fmt.Fprintf(stdout, "✅ 已复用同一飞书 App 的 lark-cli profile %q，并绑定到当前机器人配置（未改动个人默认 profile）。\n", result.ProfileName)
+		}
 	} else {
-		_, _ = fmt.Fprintf(stdout, "✅ 已创建 lark-cli profile %q，并设为默认。\n", result.ProfileName)
+		if switchedDefault {
+			_, _ = fmt.Fprintf(stdout, "✅ 已创建 lark-cli profile %q，并设为全局默认。\n", result.ProfileName)
+		} else {
+			_, _ = fmt.Fprintf(stdout, "✅ 已创建独立 lark-cli profile %q，并绑定到当前机器人配置（未改动个人默认 profile）。\n", result.ProfileName)
+		}
 	}
-	_, _ = fmt.Fprintln(stdout, "   默认身份：bot；旧 profile 未删除。")
-	if result.PreviousProfile != "" {
+	_, _ = fmt.Fprintln(stdout, "   生效身份：bot（`--as bot`）；旧 profile 与个人登录态均完整保留。")
+	if switchedDefault && result.PreviousProfile != "" {
 		_, _ = fmt.Fprintf(stdout, "   上一个默认 profile：%q（可用 `lark-cli profile use -` 切回）。\n", result.PreviousProfile)
 	}
 	_, _ = fmt.Fprintln(stdout, "⚠️  codex-on-lark 运行时，不要用这个 profile 执行 `lark-cli event consume`；第二条事件长连接会与机器人争抢事件。")
 }
 
 func printLarkCLIUsage(out io.Writer) {
-	_, _ = fmt.Fprintln(out, `Usage: codex-on-lark lark-cli setup [options]
+	_, _ = fmt.Fprintln(out, strings.ReplaceAll(`Usage: codex-on-lark lark-cli <setup|doctor> [options]
 
-Install the official lark-cli when missing, reuse one configured Feishu/Lark
-bot, create or reuse an isolated profile, make it the default profile, set its
-default identity to bot, and verify that identity. Existing profiles and user
-OAuth logins are preserved.
+Manage and diagnose the required official lark-cli dependency and per-bot
+profile bindings for Codex on Lark.
+
+Subcommands:
+  setup    Install or upgrade official lark-cli via npm (CLI only, no global
+           skills installer), create or reuse an isolated bot profile, verify
+           it with `+"`whoami --as bot`"+`, and save the binding to config.toml.
+           Preserves your existing global default profile and personal logins.
+  doctor   Read-only check of lark-cli binary discovery, built-in Skills
+           support (`+"`skills list` / `skills read`"+`), and every configured bot's
+           verified profile binding. (Aliases: status, check)
 
 Options:
   --config <path>          Path to codex-on-lark config
-  --project <name>         Required when different Feishu/Lark bots exist
-  --platform-index <n>     Select one of multiple Feishu/Lark platforms
-  --profile <name>         Override the generated profile name
+  --project <name>         Target project (required when multiple bots exist)
+  --platform-index <n>     1-based index among Feishu/Lark platforms in project
+  --profile <name>         Override the generated profile name (setup only)
+  --set-default            Also set this bot as the global default profile (setup only)
 
-This command never runs auth login, sends a real message, or starts event
-consumption. Do not run lark-cli event consume with the same App while
-codex-on-lark is running.`)
+This command never runs auth login, sends a real message, installs global
+skills copies, or starts event consumption. Do not run `+"`lark-cli event consume`"+`
+with the same App while codex-on-lark is running.`, identity.Name, identity.Command()))
 }

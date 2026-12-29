@@ -264,6 +264,7 @@ static NSString *pane(LarkStep step) {
     NSURL *executable;
     NSPanel *panel;
     LarkPage *page;
+    NSTextField *pageHint;
     LarkStep step;
     NSInteger observed;
     NSMutableIndexSet *allowed, *attempted, *closedApps;
@@ -324,6 +325,7 @@ static NSString *pane(LarkStep step) {
     step = next;
     panel.level = compact ? NSFloatingWindowLevel : NSNormalWindowLevel;
     [panel setFrame:frame display:NO];
+    pageHint = nil;
     page = [[[LarkPage alloc] initWithFrame:NSMakeRect(0,0,width,height)] autorelease];
     panel.contentView = page;
 }
@@ -339,6 +341,8 @@ static NSString *pane(LarkStep step) {
     b.bordered = NO;
     b.target = self;
     b.action = action;
+    if ([key isEqual:@"Back"] || [key isEqual:@"Later"] || ([key isEqual:@"Done"] && step==Overview))
+        b.keyEquivalent = @"\033";
     b.font = [NSFont systemFontOfSize:13 weight:style == Plain ? NSFontWeightRegular : NSFontWeightMedium];
     CGFloat width = ceil([b.title sizeWithAttributes:@{NSFontAttributeName:b.font}].width);
     width += style == Plain ? 8 : style == Primary ? 32 : 25;
@@ -355,16 +359,19 @@ static NSString *pane(LarkStep step) {
 
 - (void)overview:(id)sender {
     observed = [self status];
-    [self beginPage:Overview width:504 height:490];
+    [self beginPage:Overview width:504 height:508];
+    NSString *name = executable.lastPathComponent;
+    BOOL legacy = [name isEqual:@"cc-connect-next"];
+    [self button:@"More" style:Plain x:-28 y:31 action:@selector(openSettings:)];
     icon(page,brand(),NSMakeRect(32,37,23,23));
     label(page,@"Codex on Lark",NSMakeRect(62,39,280,22),14,NSFontWeightMedium,ink(0.84));
     label(page,copy[@"Title"],NSMakeRect(30,75,448,34),24,NSFontWeightSemibold,NSColor.labelColor);
-    label(page,copy[@"Intro"],NSMakeRect(31,112,448,36),13,NSFontWeightRegular,ink(0.62));
+    pageHint = label(page,copy[legacy ? @"LegacyIntro" : @"Intro"],NSMakeRect(31,112,446,40),13,NSFontWeightRegular,ink(0.66));
 
     NSArray *names = @[@"Access",@"Screen",@"Folders",@"Apps"];
     NSArray *symbols = @[@"cursorarrow.click.2",@"rectangle.dashed.badge.record",@"folder",@"macwindow.on.rectangle"];
     for (NSInteger i=0; i<4; i++) {
-        CGFloat y = 148 + i*66;
+        CGFloat y = 155 + i*66;
         if (i) [self divider:y inset:70];
         NSImage *image = symbol(symbols[i],18) ?: symbol(i==1 ? @"display" : @"gearshape",18);
         NSImageView *glyph = icon(page,image,NSMakeRect(33,y+21,23,23));
@@ -381,9 +388,16 @@ static NSString *pane(LarkStep step) {
             b.accessibilityLabel = [NSString stringWithFormat:@"%@ %@",b.title,copy[key]];
         }
     }
-    [self divider:422 inset:32];
-    [self button:@"More" style:Plain x:28 y:439 action:@selector(openSettings:)];
-    [self button:observed || attempted.count ? @"Done" : @"Later" style:Primary x:-32 y:439 action:@selector(finish:)];
+    [self divider:429 inset:32];
+    // Never present an arbitrary filename as a command to paste into a shell.
+    if (legacy || [name isEqual:@"codex-on-lark"]) {
+        label(page,copy[@"Reopen"],NSMakeRect(31,446,295,18),12,NSFontWeightRegular,ink(0.64));
+        NSTextField *command = label(page,[name stringByAppendingString:@" permissions setup"],
+            NSMakeRect(31,467,302,21),12,NSFontWeightRegular,ink(0.88));
+        command.font = [NSFont monospacedSystemFontOfSize:12 weight:NSFontWeightRegular];
+        command.selectable = YES;
+    }
+    [self button:observed || allowed.count ? @"Done" : @"Later" style:Primary x:-32 y:452 action:@selector(finish:)];
 }
 
 - (void)selectStep:(NSButton *)sender {
@@ -403,15 +417,23 @@ static NSString *pane(LarkStep step) {
 }
 
 - (void)openSettings:(id)sender {
+    BOOL wasFailed = failed;
     failed = ![self openPane:step];
-    if (failed && (step==Access || step==Screen)) [self guide:step];
+    if (step==Access || step==Screen) {
+        if (failed != wasFailed) [self guide:step];
+    } else {
+        // Preserve checked items while explaining a failed Settings handoff.
+        NSString *key = step==Folders ? @"FolderHelp" : @"AppHelp";
+        if (step==Overview) key = [executable.lastPathComponent isEqual:@"cc-connect-next"] ? @"LegacyIntro" : @"Intro";
+        pageHint.stringValue = copy[failed ? @"Failed" : key];
+    }
 }
 
 - (void)guide:(LarkStep)target {
     observed = [self status];
     BOOL granted = (observed & target) != 0;
     NSString *hint = granted ? @"AllowedDetail" : failed ? @"Failed" : help ? @"Fallback" : target == Access ? @"DragAccess" : @"DragScreen";
-    BOOL pending = checked && !granted && !help;
+    BOOL pending = checked && !granted && !help && !failed;
     CGFloat height = granted ? 206 : pending ? 345 : 286;
     [self beginPage:target width:384 height:height];
     [self button:@"Back" style:Plain x:19 y:28 action:@selector(overview:)];
@@ -421,12 +443,8 @@ static NSString *pane(LarkStep step) {
     if (granted) {
         NSImageView *check = icon(page,symbol(@"checkmark.circle.fill",20),NSMakeRect(333,68,23,23));
         check.contentTintColor = NSColor.systemGreenColor;
-        if ((observed & 3) == 3) {
-            [self button:@"Done" style:Primary x:-24 y:148 action:@selector(overview:)];
-        } else {
-            LarkButton *next = [self button:@"Next" style:Primary x:-24 y:148 action:@selector(selectStep:)];
-            next.tag = target == Access ? Screen : Access;
-        }
+        // One grant can be all the user needs. Back always returns to the list.
+        [self button:@"Done" style:Primary x:-24 y:148 action:@selector(finish:)];
         return;
     }
     if (help) {
@@ -438,11 +456,13 @@ static NSString *pane(LarkStep step) {
         strip.target = self;
         strip.accessibilityElement = YES;
         strip.accessibilityRole = NSAccessibilityButtonRole;
-        strip.accessibilityLabel = [@"Codex on Lark, " stringByAppendingString:copy[@"Drag"]];
-        strip.toolTip = executable.lastPathComponent;
+        strip.accessibilityLabel = [NSString stringWithFormat:@"Codex on Lark, %@, %@", executable.lastPathComponent, copy[@"Drag"]];
+        strip.toolTip = executable.path;
         icon(strip,brand(),NSMakeRect(16,15,36,36));
-        label(strip,@"Codex on Lark",NSMakeRect(66,13,220,21),14,NSFontWeightSemibold,NSColor.labelColor);
-        label(strip,copy[@"Drag"],NSMakeRect(66,35,230,20),12,NSFontWeightRegular,ink(0.60));
+        NSTextField *filename = label(strip,executable.lastPathComponent,NSMakeRect(66,13,222,21),14,NSFontWeightSemibold,NSColor.labelColor);
+        filename.maximumNumberOfLines = 1;
+        filename.lineBreakMode = NSLineBreakByTruncatingMiddle;
+        label(strip,copy[@"Drag"],NSMakeRect(66,35,230,20),12,NSFontWeightRegular,ink(0.66));
         [page addSubview:strip];
     }
     if (pending) label(page,copy[@"Pending"],NSMakeRect(23,235,338,55),12,NSFontWeightRegular,ink(0.66));
@@ -485,7 +505,7 @@ static NSString *pane(LarkStep step) {
     [self beginPage:target width:460 height:apps ? 426 : 370];
     [self button:@"Back" style:Plain x:24 y:28 action:@selector(overview:)];
     label(page,copy[apps ? @"Apps":@"Folders"],NSMakeRect(27,72,408,32),21,NSFontWeightSemibold,NSColor.labelColor);
-    label(page,copy[apps ? @"AppHelp":@"FolderHelp"],NSMakeRect(27,106,402,44),13,NSFontWeightRegular,ink(0.65));
+    pageHint = label(page,copy[apps ? @"AppHelp":@"FolderHelp"],NSMakeRect(27,106,402,44),13,NSFontWeightRegular,ink(0.65));
     NSArray *titles = apps ? @[@"Finder",@"System Events",@"Safari",@"Chrome"] : @[copy[@"Desktop"],copy[@"Documents"],copy[@"Downloads"]];
     for (NSInteger i=0; i<titles.count; i++) {
         NSInteger index = apps ? i+3 : i;
@@ -507,8 +527,8 @@ static NSString *pane(LarkStep step) {
     }
     CGFloat y = NSHeight(page.bounds)-54;
     [self button:@"Open" style:Plain x:24 y:y action:@selector(openSettings:)];
-    LarkButton *submit = [self button:@"Allow" style:Primary x:-28 y:y action:@selector(submit:)];
-    submit.enabled = NO;
+    [self button:@"Allow" style:Primary x:-28 y:y action:@selector(submit:)];
+    [self toggle:nil];
 }
 - (NSIndexSet *)selection {
     NSMutableIndexSet *selected = [NSMutableIndexSet indexSet];
@@ -520,7 +540,15 @@ static NSString *pane(LarkStep step) {
 }
 - (void)toggle:(id)sender {
     LarkButton *submit = page.subviews.lastObject;
-    submit.enabled = self.selection.count != 0;
+    BOOL selected = self.selection.count != 0;
+    NSRange range = step==Apps ? NSMakeRange(3,4) : NSMakeRange(0,3);
+    BOOL done = !selected && [allowed intersectsIndexesInRange:range];
+    submit.title = copy[done ? @"Done" : @"Allow"];
+    submit.accessibilityLabel = submit.title;
+    CGFloat width = ceil([submit.title sizeWithAttributes:@{NSFontAttributeName:submit.font}].width) + 32;
+    submit.frame = NSMakeRect(NSWidth(page.bounds)-28-width, NSMinY(submit.frame), width, 34);
+    submit.action = done ? @selector(finish:) : @selector(submit:);
+    submit.enabled = selected || done;
 }
 - (void)submit:(NSButton *)sender {
     NSIndexSet *selected = self.selection;

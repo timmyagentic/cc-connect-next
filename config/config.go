@@ -2553,12 +2553,14 @@ type EnsureProjectWithFeishuResult struct {
 
 // FeishuCredentialUpdateResult describes where credentials were written.
 type FeishuCredentialUpdateResult struct {
-	Created          bool // this call created a project
-	ProjectName      string
-	ProjectIndex     int
-	PlatformAbsIndex int // absolute index in projects[i].platforms
-	PlatformType     string
-	AllowFrom        string
+	Created             bool // this call created a project
+	AddedPlatform       bool // this call appended a new feishu/lark platform
+	ProjectName         string
+	ProjectIndex        int
+	PlatformAbsIndex    int // absolute index in projects[i].platforms
+	FeishuPlatformIndex int // 1-based index among feishu/lark platforms
+	PlatformType        string
+	AllowFrom           string
 }
 
 // EnsureProjectWithFeishuPlatform ensures target project exists. If project does
@@ -2600,6 +2602,7 @@ func ConfigureFeishuProject(project EnsureProjectWithFeishuOptions, credentials 
 	saved, err := saveFeishuCredentials(credentials, draft, project.QRSoleUserID)
 	if err == nil {
 		saved.Created = result.Created
+		saved.AddedPlatform = result.AddedPlatform
 	}
 	return saved, err
 }
@@ -2607,6 +2610,9 @@ func ConfigureFeishuProject(project EnsureProjectWithFeishuOptions, credentials 
 func prepareFeishuProject(opts EnsureProjectWithFeishuOptions, write func(string) error) (*EnsureProjectWithFeishuResult, error) {
 	if ConfigPath == "" {
 		return nil, fmt.Errorf("config path not set")
+	}
+	if opts.CreateOnly && opts.AddPlatform {
+		return nil, fmt.Errorf("CreateOnly and AddPlatform cannot be combined")
 	}
 	projectName := strings.TrimSpace(opts.ProjectName)
 	if projectName == "" {
@@ -2934,10 +2940,21 @@ func saveFeishuCredentials(opts FeishuCredentialUpdateOptions, data []byte, qrSo
 
 	// Detach only the managed pair, in the same atomic write as the rebind.
 	// Never remove user-authored Agent settings or change the CLI's profiles.
-	if rebound && proj.LarkCLIAppID != "" && proj.LarkCLIAppID == oldID {
-		for i := spans[projectIdx].start + 1; i < len(lines) && !isAnyTableHeader(lines[i]); i++ {
-			if matchTomlStringKey(lines[i], "lark_cli_app_id") || matchTomlStringKey(lines[i], "lark_cli_profile") {
-				lines[i] = ""
+	if rebound {
+		span = reloadSpan()
+		if span.optionsStart >= 0 {
+			for i := span.optionsStart + 1; i <= span.optionsEnd && i < len(lines); i++ {
+				if matchTomlStringKey(lines[i], "lark_cli_profile") {
+					lines[i] = ""
+				}
+			}
+		}
+		if proj.LarkCLIAppID != "" && proj.LarkCLIAppID == oldID {
+			spans = buildRawProjectSpans(lines)
+			for i := spans[projectIdx].start + 1; i < len(lines) && !isAnyTableHeader(lines[i]); i++ {
+				if matchTomlStringKey(lines[i], "lark_cli_app_id") || matchTomlStringKey(lines[i], "lark_cli_profile") {
+					lines[i] = ""
+				}
 			}
 		}
 	}
@@ -2946,11 +2963,12 @@ func saveFeishuCredentials(opts FeishuCredentialUpdateOptions, data []byte, qrSo
 	}
 
 	return &FeishuCredentialUpdateResult{
-		ProjectName:      opts.ProjectName,
-		ProjectIndex:     projectIdx,
-		PlatformAbsIndex: absIdx,
-		PlatformType:     platform.Type,
-		AllowFrom:        allowFrom,
+		ProjectName:         opts.ProjectName,
+		ProjectIndex:        projectIdx,
+		PlatformAbsIndex:    absIdx,
+		FeishuPlatformIndex: targetPos + 1,
+		PlatformType:        platform.Type,
+		AllowFrom:           allowFrom,
 	}, nil
 }
 
@@ -3856,8 +3874,15 @@ func AddPlatformToProject(projectName string, platform PlatformConfig, workDir, 
 }
 
 func writeRawConfig(content string) error {
+	return writeRawConfigTo(ConfigPath, content)
+}
+
+func writeRawConfigTo(path, content string) error {
+	if strings.TrimSpace(path) == "" {
+		return fmt.Errorf("config path not set")
+	}
 	content = formatTOML(content)
-	dir := filepath.Dir(ConfigPath)
+	dir := filepath.Dir(path)
 	tmp, err := os.CreateTemp(dir, ".config-*.tmp")
 	if err != nil {
 		return fmt.Errorf("create temp config: %w", err)
@@ -3877,7 +3902,7 @@ func writeRawConfig(content string) error {
 		_ = os.Remove(tmpPath)
 		return err
 	}
-	return os.Rename(tmpPath, ConfigPath)
+	return os.Rename(tmpPath, path)
 }
 
 // FormatConfigFile reads the config file at the given path, formats it, and

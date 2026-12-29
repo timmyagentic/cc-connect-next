@@ -28,7 +28,7 @@ codex-on-lark feishu setup
 ```text
 请把当前项目的 Codex 接入飞书或 Lark。保留已有机器人、服务和登录。
 
-首次安装用 npm install -g codex-on-lark，在项目目录运行 codex-on-lark feishu setup。保留 Full Access 默认值，展示二维码等我扫码，别输出密钥。复用或安装 lark-cli，仅用已有权限，保留默认身份。工具不可用时继续接通聊天。
+首次安装用 npm install -g codex-on-lark，在项目目录运行 codex-on-lark feishu setup --lark-cli。保留 Full Access 默认值，展示二维码等我扫码，别输出密钥。预检并复用或安装官方 lark-cli（含内置 Skills，仅装 CLI 不装全局 Skills 副本），为当前机器人绑定独立 bot profile，仅用已有权限，保留个人默认身份。
 
 若旧版未自动启动且无冲突，请启动后台服务。核对项目和飞书连接，就绪后给我私聊链接，第一条消息我直接发任务。
 ```
@@ -45,7 +45,7 @@ codex-on-lark feishu setup
 
 - **首次启动中断恢复**：扫码保存后若安装中断，在原项目目录重跑 `codex-on-lark feishu setup` 即可继续核验与补启动，无需重新扫码。已有服务（含已主动停止的服务）不会被强制替换或重启。
 - **较早版本（如 `v0.3.8`）**：旧版只打印启动指引。确认绑定扫码人且无服务冲突后，可执行 `cc-connect-next daemon install --config <配置路径> --no-capture-secrets` 并用 `cc-connect-next daemon status` 检查。连接未就绪时保留配置并查日志，避免重复扫码或强制重装。
-- **新增机器人 vs 换绑**：在支持安全追加的版本（`v0.5.0-beta.1` 起）可通过 Web 管理台「**项目详情 → 添加平台**」给已有项目追加第二个飞书 / Lark 机器人；v0.4 稳定版用户请先备份 `config.toml` 再手工新增一块独立的 `[[projects.platforms]]`（不要在 v0.4 用扫码追加，以免覆写已有绑定）。CLI 的 `feishu bind` / `feishu new` 会替换目标平台槽位的凭证。详见[安装手册](../INSTALL.md#4-configure-feishu)。
+- **新增机器人 vs 换绑**：可通过 CLI `codex-on-lark feishu add --project <项目名>` 或 Web 管理台「**项目详情 → 添加平台**」（Web 安全追加自 `v0.5.0-beta.1` 起）给已有项目安全追加第二个飞书 / Lark 机器人；v0.4 稳定版用户请先备份 `config.toml` 再手工新增一块独立的 `[[projects.platforms]]`（不要在 v0.4 用扫码追加，以免覆写已有绑定）。`feishu new` 遇到已绑定目标会拒绝覆盖；显式换绑或轮换密钥请使用 `feishu bind`。详见[安装手册](../INSTALL.md#4-configure-feishu)。
 
 ## 4. 权限与群聊范围
 
@@ -55,10 +55,10 @@ codex-on-lark feishu setup
 
 **全新安装**　首次绑定机器人或启动正式签名版后台时，Mac 会打开权限窗口。只聊天可以选「稍后再说」。
 
-- **辅助功能和屏幕录制**　点对应的「设置」，把悬浮窗里的 **Codex on Lark** 拖入系统设置的权限列表，再打开旁边的开关。若列表中已有该程序，直接打开开关即可。回到向导查看结果，也可以点「重新检查」。如果系统不接受拖放，点「无法拖入？」可请求系统授权或在访达中定位实际程序。
-- **文件与文件夹、自动化**　点「选择」，勾选任务需要的目录或应用，再点「申请所选权限」。先打开要控制的应用。macOS 会分别询问。
+- **辅助功能和屏幕录制**　点对应的「设置」，把悬浮窗里的程序条拖入系统设置的权限列表。程序条会显示实际文件名，新安装是 `codex-on-lark`，旧安装通常是 `cc-connect-next`。如果列表中已有对应程序，直接打开它旁边的开关即可。否则，拖入后还要打开开关。回到向导查看结果，也可以点「重新检查」。确认授权后，点「完成」关闭窗口，或点「返回」设置其他项目。如果系统不接受拖放，点「无法拖入？」可请求系统授权或在访达中定位实际程序。
+- **文件与文件夹、自动化**　点「选择」，勾选任务需要的目录或应用，再点「申请所选权限」。先打开要控制的应用。macOS 可能会逐项询问。
 - 局域网、App 管理和媒体库等权限由实际任务触发。点「隐私与安全性」可以打开系统设置。无需默认开启完全磁盘访问。
 
 **从 CC Connect Next 升级**　稳定通道运行 `cc-connect-next update`，Beta 通道运行 `cc-connect-next update beta`。等任务结束再运行 `cc-connect-next daemon restart`。旧安装继续使用 `cc-connect-next` 命令。无需重新扫码或运行 `migrate --switch`。新签名可能需要重新授权。首次启动会为同一路径展示一次向导，不阻塞后台收消息。新旧路径指向同一份存储，保留两个目录入口。旧数据的常规文件会备份到 `~/.cc-connect-next-backup-*`。外部数据目录继续沿用，需另行备份。若发现两份独立目录，程序会停止，避免覆盖。
 
-**稍后补授权**　在 Mac 上运行 `codex-on-lark permissions setup`，旧安装用 `cc-connect-next permissions setup`。运行 `permissions check` 或由管理员私聊发送 `/permissions` 可以只读查看辅助功能和录屏状态。未知不代表拒绝。系统要求重启时，先等现有任务结束。系统授权和 [Codex 文件访问规则](macos-privacy.md) 分别生效。仍受限时先检查工作目录和允许的范围。
+**稍后补授权**　可以从窗口底部复制命令。在 Mac 上运行 `codex-on-lark permissions setup`，旧安装用 `cc-connect-next permissions setup`。运行 `permissions check` 或由管理员私聊发送 `/permissions` 可以只读查看辅助功能和录屏状态。未知不代表拒绝。系统要求重启时，先等现有任务结束。系统授权和 [Codex 文件访问规则](macos-privacy.md) 分别生效。仍受限时先检查工作目录和允许的范围。

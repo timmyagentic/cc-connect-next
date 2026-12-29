@@ -56,7 +56,7 @@ codex-on-lark feishu setup
 ```text
 请把当前项目的 Codex 接入飞书或 Lark。保留已有机器人、服务和登录。
 
-首次安装用 npm install -g codex-on-lark，在项目目录运行 codex-on-lark feishu setup。保留 Full Access 默认值，展示二维码等我扫码，别输出密钥。复用或安装 lark-cli，仅用已有权限，保留默认身份。工具不可用时继续接通聊天。
+首次安装用 npm install -g codex-on-lark，在项目目录运行 codex-on-lark feishu setup --lark-cli。保留 Full Access 默认值，展示二维码等我扫码，别输出密钥。预检并复用或安装官方 lark-cli（含内置 Skills，仅装 CLI 不装全局 Skills 副本），为当前机器人绑定独立 bot profile，仅用已有权限，保留个人默认身份。
 
 若旧版未自动启动且无冲突，请启动后台服务。核对项目和飞书连接，就绪后给我私聊链接，第一条消息我直接发任务。
 ```
@@ -71,7 +71,7 @@ codex-on-lark feishu setup
 
 - **配置完成不等于已接通**：保存配置后请用 `codex-on-lark daemon status` 与 `codex-on-lark doctor` 核对状态，并以飞书里收到真实任务答复作为最终验证。
 - **中断恢复**：扫码保存后若首次启动中断，回到原项目目录重跑 `codex-on-lark feishu setup` 即可继续，无需重新扫码。
-- **新增机器人 vs 换绑**：在具有安全追加能力的版本（`v0.5.0-beta.1` 起）可通过 Web 管理台「**项目详情 → 添加平台**」为已有项目追加第二个飞书 / Lark 机器人；使用 v0.4 稳定版时请先备份 `config.toml` 并手工新增一块独立的 `[[projects.platforms]]`（避免旧版扫码覆盖已有绑定）；CLI `feishu bind` / `feishu new` 会替换目标槽位凭证。[多机器人版本边界](INSTALL.md#4-configure-feishu)
+- **新增机器人 vs 换绑**：可通过 CLI `codex-on-lark feishu add --project <项目名>` 或 Web 管理台「**项目详情 → 添加平台**」（Web 安全追加自 `v0.5.0-beta.1` 起）为已有项目安全追加第二个飞书 / Lark 机器人；使用 v0.4 稳定版时请先备份 `config.toml` 并手工新增一块独立的 `[[projects.platforms]]`（避免旧版扫码覆盖已有绑定）。`feishu new` 遇到已绑定目标会拒绝覆盖；显式换绑或轮换凭证请使用 `feishu bind`。[多机器人版本边界](INSTALL.md#4-configure-feishu)
 
 [首次安装说明](docs/getting-started.zh-CN.md) · [完整安装与运维手册](INSTALL.md) · [飞书 / Lark 接入指南](docs/feishu.md)
 
