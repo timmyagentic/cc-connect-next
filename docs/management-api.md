@@ -169,7 +169,7 @@ Returns system status and summary.
   "data": {
     "version": "v1.2.0",
     "uptime_seconds": 3600,
-    "connected_platforms": ["feishu", "telegram"],
+    "connected_platforms": ["feishu", "lark"],
     "projects_count": 2,
     "bridge_adapters": [
       {
@@ -200,8 +200,8 @@ Triggers a graceful restart. The process will shut down cleanly and exec itself.
 
 ```json
 {
-  "session_key": "telegram:123:456",
-  "platform": "telegram"
+  "session_key": "feishu:oc_xxx:ou_yyy",
+  "platform": "feishu"
 }
 ```
 
@@ -258,7 +258,7 @@ Returns the current configuration with secrets redacted. Useful for debugging an
       {
         "name": "my-backend",
         "agent": {
-          "type": "claudecode",
+          "type": "codex",
           "providers": [
             {
               "name": "anthropic",
@@ -333,8 +333,8 @@ Lists all projects with a summary.
     "projects": [
       {
         "name": "my-backend",
-        "agent_type": "claudecode",
-        "platforms": ["feishu", "telegram"],
+        "agent_type": "codex",
+        "platforms": ["feishu", "lark"],
         "sessions_count": 3,
         "heartbeat_enabled": true
       }
@@ -362,24 +362,24 @@ Returns detailed information for a single project.
   "ok": true,
   "data": {
     "name": "my-backend",
-    "agent_type": "claudecode",
+    "agent_type": "codex",
     "platforms": [
       {
         "type": "feishu",
         "connected": true
       },
       {
-        "type": "telegram",
+        "type": "lark",
         "connected": true
       }
     ],
     "sessions_count": 3,
-    "active_session_keys": ["telegram:123:456", "feishu:ou_xxx:chat_xxx"],
+    "active_session_keys": ["feishu:oc_xxx:ou_yyy", "lark:oc_aaa:ou_bbb"],
     "heartbeat": {
       "enabled": true,
       "paused": false,
       "interval_mins": 30,
-      "session_key": "telegram:123:456"
+      "session_key": "feishu:oc_xxx:ou_yyy"
     },
     "settings": {
       "quiet": false,
@@ -477,10 +477,10 @@ Lists sessions for a project with summary info including the last message previe
     "sessions": [
       {
         "id": "sess_abc123",
-        "session_key": "telegram:123:456",
+        "session_key": "feishu:oc_xxx:ou_yyy",
         "name": "work",
-        "platform": "telegram",
-        "agent_type": "claudecode",
+        "platform": "feishu",
+        "agent_type": "codex",
         "active": true,
         "live": true,
         "history_count": 12,
@@ -496,7 +496,7 @@ Lists sessions for a project with summary info including the last message previe
       }
     ],
     "active_keys": {
-      "telegram:123:456": "telegram"
+      "feishu:oc_xxx:ou_yyy": "feishu"
     }
   }
 }
@@ -521,14 +521,14 @@ Creates a new session.
 
 ```json
 {
-  "session_key": "telegram:123:456",
+  "session_key": "feishu:oc_xxx:ou_yyy",
   "name": "work"
 }
 ```
 
 | Field        | Type   | Required | Description                          |
 |--------------|--------|----------|--------------------------------------|
-| `session_key`| string | yes      | Platform routing key (e.g. `telegram:123:456`) |
+| `session_key`| string | yes      | Platform routing key (e.g. `feishu:oc_xxx:ou_yyy`) |
 | `name`       | string | no       | Human-readable session name           |
 
 **Response:**
@@ -538,7 +538,7 @@ Creates a new session.
   "ok": true,
   "data": {
     "id": "sess_xyz789",
-    "session_key": "telegram:123:456",
+    "session_key": "feishu:oc_xxx:ou_yyy",
     "name": "work",
     "created_at": "2026-03-10T10:35:00Z"
   }
@@ -571,10 +571,10 @@ Returns session detail including message history.
   "ok": true,
   "data": {
     "id": "sess_abc123",
-    "session_key": "telegram:123:456",
+    "session_key": "feishu:oc_xxx:ou_yyy",
     "name": "work",
-    "platform": "telegram",
-    "agent_type": "claudecode",
+    "platform": "feishu",
+    "agent_type": "codex",
     "agent_session_id": "as_xxx",
     "active": true,
     "live": true,
@@ -628,7 +628,7 @@ Switches the active session for a given session_key (e.g. when a user has multip
 
 ```json
 {
-  "session_key": "telegram:123:456",
+  "session_key": "feishu:oc_xxx:ou_yyy",
   "session_id": "sess_xyz789"
 }
 ```
@@ -660,7 +660,7 @@ Sends a message to a session. The message is delivered to the agent as if the us
 
 ```json
 {
-  "session_key": "telegram:123:456",
+  "session_key": "feishu:oc_xxx:ou_yyy",
   "message": "Review the latest commit"
 }
 ```
@@ -875,7 +875,7 @@ Lists all cron jobs, optionally filtered by project.
       {
         "id": "cron_abc123",
         "project": "my-backend",
-        "session_key": "telegram:123:456",
+        "session_key": "feishu:oc_xxx:ou_yyy",
         "cron_expr": "0 6 * * *",
         "prompt": "Summarize GitHub trending",
         "exec": "",
@@ -903,7 +903,7 @@ Adds a cron job. Either `prompt` or `exec` must be provided, not both.
 ```json
 {
   "project": "my-backend",
-  "session_key": "telegram:123:456",
+  "session_key": "feishu:oc_xxx:ou_yyy",
   "cron_expr": "0 6 * * *",
   "prompt": "Summarize GitHub trending",
   "description": "Daily GitHub Trending",
@@ -916,7 +916,7 @@ Adds a cron job. Either `prompt` or `exec` must be provided, not both.
 ```json
 {
   "project": "my-backend",
-  "session_key": "telegram:123:456",
+  "session_key": "feishu:oc_xxx:ou_yyy",
   "cron_expr": "0 9 * * 1",
   "exec": "npm run weekly-report",
   "work_dir": "/path/to/project",
@@ -946,7 +946,7 @@ Adds a cron job. Either `prompt` or `exec` must be provided, not both.
   "data": {
     "id": "cron_xyz789",
     "project": "my-backend",
-    "session_key": "telegram:123:456",
+    "session_key": "feishu:oc_xxx:ou_yyy",
     "cron_expr": "0 6 * * *",
     "prompt": "Summarize GitHub trending",
     "description": "Daily GitHub Trending",
@@ -1010,7 +1010,7 @@ Returns heartbeat status.
     "paused": false,
     "interval_mins": 30,
     "only_when_idle": true,
-    "session_key": "telegram:123:456",
+    "session_key": "feishu:oc_xxx:ou_yyy",
     "silent": true,
     "run_count": 42,
     "error_count": 0,
@@ -1174,10 +1174,8 @@ The `session_key` is a composite identifier used to route messages to the correc
 
 Examples:
 
-- `telegram:123456789:123456789` — Telegram user 123456789 in chat 123456789
-- `feishu:ou_xxx:chat_yyy` — Feishu user in chat
-- `slack:C01234:U05678` — Slack channel and user
-- `discord:123456789:987654321` — Discord guild and user
+- `feishu:oc_xxx:ou_yyy` — Feishu user in chat
+- `lark:oc_xxx:ou_yyy` — International Lark user in chat
 
 For multi-workspace mode, the format may include a workspace prefix:
 

@@ -5,7 +5,7 @@
   Use live progress cards, per-thread sessions, mid-task instructions and in-chat approvals.
 </p>
 
-<p align="center">Formerly CC Connect Next. Existing package, CLI, service and configuration remain compatible. An independent community project, not affiliated with or endorsed by OpenAI or Lark / Feishu.</p>
+<p align="center">Formerly CC Connect Next. The npm package, CLI command (<code>cc-connect-next</code>), background service and <code>~/.cc-connect-next</code> directory remain unchanged. An independent community project, not affiliated with or endorsed by OpenAI or Lark / Feishu.</p>
 
 <p align="center">
   <a href="https://github.com/timmyagentic/codex-on-lark/releases/latest"><img alt="Stable release" src="https://img.shields.io/github/v/release/timmyagentic/codex-on-lark?logo=github&amp;label=release&amp;color=1649df"></a>
@@ -16,22 +16,36 @@
 <p align="center">
   <strong><a href="#quick-start">Start</a></strong> ·
   <a href="#demos">Demos</a> ·
-  <a href="docs/usage.md">Guide</a> ·
+  <a href="docs/usage.md">Daily use</a> ·
+  <a href="#advanced-reference-and-docs">Reference</a> ·
   <a href="#migrate-from-cc-connect">Migrate</a> ·
   <a href="README.md">中文</a>
 </p>
 
 ## Features
 
-- **Mid-task steering** uses the Codex app-server `turn/steer` method to add instructions to an active task. The original card stays visible while progress and the result move to the latest reply. [Steering and queue behavior](docs/usage.md#busy-messages-queue-vs-steer)
-- **Native Feishu and Lark cards** show execution status, tool counts and the streaming answer in a single message. Intermediate reasoning and tool arguments stay hidden. [Card behavior](docs/feishu-card-contract.md)
-- **Each thread has its own Codex session.** Follow-ups retain context, and threads can bind to different local project directories in [multi-workspace mode](docs/usage.md#multi-workspace-mode).
-- **Quote a group message** and mention the bot to have Codex respond to the original text. Optional [history retrieval](docs/feishu.md#回复前补读近期讨论可选) includes recent messages from the same group or thread.
-- **Approve or decline Codex requests** directly in chat. Optional [completion messages](docs/completion-notifications.md) send the requester a private summary and a link to the original conversation.
+- **Focused on Codex + Feishu / Lark**: supports both domestic Feishu (`feishu`) and international Lark (`lark`), both Codex `app_server` and `exec` backends, multiple projects and bots, providers/models, voice, and scheduled jobs.
+- **Mid-task steering**: Codex `app_server` merges follow-up instructions into the active turn via native `turn/steer`. The previous card freezes with its content intact while progress and the final reply move under your latest message. Backends without native steering (such as `exec`) and explicit profile switches queue in order. [Steering and queue behavior](docs/usage.md#busy-messages-queue-vs-steer)
+- **Native Feishu and Lark cards**: execution status, anonymous reasoning/tool counts, and streaming answers update in one quoted card while intermediate reasoning text and tool arguments stay hidden. [Card behavior](docs/feishu-card-contract.md)
+- **Thread isolation and group context**: every real Feishu/Lark topic gets an independent Codex session (and can bind its own directory in [multi-workspace mode](docs/usage.md#multi-workspace-mode)). Quote a group message and mention the bot, or enable [group context](docs/feishu.md#回复前补读近期讨论可选) to include recent discussion from the same group or topic.
+- **In-chat approvals and completion notices**: approve or decline Codex requests directly in chat. Optional [completion notifications](docs/completion-notifications.md) send the requester a private summary and a link back to the original conversation from the same bot.
 
 ## Quick start
 
-Feishu and Lark use an outbound connection with no public IP or reverse proxy required. Install Node.js and npm, then install and sign in to Codex CLI on the host machine. Supported systems include macOS, Linux and Windows. [Installation options](INSTALL.md) · [Migrate from CC Connect](#migrate-from-cc-connect)
+Feishu and Lark connect outbound over WebSocket with no public IP or reverse proxy required. Install Node.js/npm and install and sign in to Codex CLI on the host machine. Supported on macOS, Linux, and Windows.
+
+Run these two commands in your project directory and scan the QR code with Feishu or Lark:
+
+```bash
+npm install -g cc-connect-next
+cc-connect-next feishu setup
+```
+
+Once setup reports the background connection is ready, open the printed chat link and send your first real task:
+
+```text
+Trace the sign-in flow in this project and show me the relevant code.
+```
 
 <a id="first-installation-let-your-agent-do-it"></a>
 <details>
@@ -40,32 +54,33 @@ Feishu and Lark use an outbound connection with no public IP or reverse proxy re
 ```text
 Connect this Codex project to Lark or Feishu. Keep existing bots, services and logins.
 
-For a fresh install, run npm install -g cc-connect-next@latest, then cc-connect-next feishu setup in this project. Keep Full Access, show me the QR code and keep secrets private. Reuse or install lark-cli with existing permissions, without changing the default profile. Continue chat setup if the tool is unavailable.
+For a fresh install, run npm install -g cc-connect-next, then cc-connect-next feishu setup in this project. Keep Full Access, show me the QR code and keep secrets private. Reuse or install lark-cli with existing permissions, without changing the default profile. Continue chat setup if the tool is unavailable.
 
 If an older version skips automatic startup and no service conflicts, start the background service. Verify the project and connection, then give me the chat link for my first task.
 ```
 </details>
 
-### Install from a terminal
+<details>
+<summary><strong>Release channels (stable / beta) and rollback</strong></summary>
 
-Run these commands in the project directory and scan the code with Lark or Feishu.
+- `npm install -g cc-connect-next` installs the stable channel. To opt into the public beta channel (specialized exclusively to Codex + Feishu / Lark starting with v0.5), run `npm install -g cc-connect-next@beta`.
+- Stay on the v0.4 stable line if you still need legacy adapters outside Codex + Feishu/Lark. Rolling back from a beta build requires installing the pinned stable version explicitly and restarting the daemon (`/upgrade stable` does not downgrade). See [installation and rollback details](INSTALL.md#2-install).
+</details>
 
-```bash
-npm install -g cc-connect-next@latest
-cc-connect-next feishu setup
-```
+- **Saved config is not proof of delivery**: verify readiness with `cc-connect-next daemon status` and `cc-connect-next doctor`, and confirm you receive an actual reply to your task in Feishu/Lark.
+- **Recovering an interrupted first start**: rerun `cc-connect-next feishu setup` in the same project directory; it resumes without scanning again.
+- **Adding a second bot vs rebinding**: on versions with safe Web append (`v0.5.0-beta.1`+), use Web **Project Detail → Add platform** to attach a second Feishu/Lark bot; on the v0.4 stable line, back up `config.toml` first and add a separate `[[projects.platforms]]` block manually instead of using Web QR (older Web QR can overwrite the existing binding). CLI `feishu bind` / `feishu new` replaces credentials on the targeted slot. [Multi-bot version boundary](INSTALL.md#4-configure-feishu)
 
-First-time setup checks Codex sign-in and starts the background service. When the connection is ready, open the chat link and send your first task, such as “Trace the sign-in flow in this project and show me the relevant code.”
-
-New projects use **Full Access**. If the app is visible only to the scanner and is exclusive to this project, any group member can mention the bot to run a task with recent context. Only add it to trusted groups. [First install and older releases](docs/getting-started.md) · [Feishu setup](docs/feishu.md)
+[First installation guide](docs/getting-started.md) · [Installation runbook](INSTALL.md) · [Feishu / Lark setup guide](docs/feishu.md)
 
 ### Common chat commands
 
 | Command | Action |
 | --- | --- |
-| `/new` | Start a session |
+| `/new` | Start a new session |
 | `/list`, `/switch <id>` | List or resume sessions |
-| `/model`, `/mode` | Inspect or change the model and permission mode |
+| `/model`, `/reasoning`, `/mode` | Inspect or change the model, reasoning effort, and permission mode |
+| `/fast <task>`, `/quality <task>` | Run one turn with a fast or high-quality answer profile |
 | `/stop` | Stop the current task |
 
 ## Demos
@@ -108,39 +123,41 @@ The bot forwards a message to Codex on the host machine and returns the result i
   <a href="https://codex-on-lark.timmyagentic.si/assets/feishu-annual-steer.mp4">Mid-task instructions</a> · <a href="https://codex-on-lark.timmyagentic.si/assets/feishu-annual-group.mp4">Quoted messages</a>
 </p>
 
-<a id="-supported-agents--platforms"></a>
-
-## Other agents and chat platforms
-
-- **Coding agents** include Claude Code, Gemini CLI, Cursor and OpenCode. [Adapter configuration](docs/configuration.md)
-- **Chat platforms** include [Telegram](docs/telegram.md), [Slack](docs/slack.md), [Discord](docs/discord.md) and [WeCom](docs/wecom.md). [Platform guides](docs/)
-
-Card support, approvals and mid-task steering depend on the combination. Backends without native steering, including Codex `exec`, [queue new messages](docs/usage.md#busy-messages-queue-vs-steer) during a turn.
-
 ## Migrate from CC Connect
 
-Codex on Lark has its own command, service and `~/.cc-connect-next` directory. You can reuse an existing bot. Preview the plan first.
+Codex on Lark uses its own command (`cc-connect-next`), background service, and `~/.cc-connect-next` data directory. You can reuse an existing Feishu/Lark bot—preview read-only before switching:
 
 ```bash
 cc-connect-next migrate --dry-run
+cc-connect-next migrate --switch
 ```
 
-[Compare the projects](docs/coming-from-cc-connect.md) · [Check compatibility](docs/migration-compatibility.md) · [Migration and rollback](docs/migration.md). Run `migrate --switch` only when ready to stop and disable the original service and start Codex on Lark.
+`migrate --switch` stops and disables the official service before starting Codex on Lark, keeping the official binary and data intact for rollback. Starting with v0.5, builds compile only Codex and Feishu/Lark; if an official config contains other adapters, migration preflight rejects it before writing—stay on the v0.4 stable line or remove unsupported projects first.
+
+[Compare the projects](docs/coming-from-cc-connect.md) · [Migration compatibility](docs/migration-compatibility.md) · [Migration and rollback guide](docs/migration.md)
 
 ## Access and privacy
 
-Before adding the bot to a group, check who can send tasks (`allow_from`), whether a mention is required (`group_reply_all`) and whether recent messages go to the model (`group_context`). New Codex projects require group mentions and include recent context by default. With `allow_from = "*"`, keep the bot in trusted groups only. [Feishu setup and group access](docs/feishu.md)
+- **Full Access scope**: new Codex projects created by `feishu setup` write `mode = "yolo"` (Full Access), which allows Codex to run commands, reach the network, and read or modify files outside the project directory (subject to OS permissions and macOS personal-directory protection). Hand-written configs that omit `mode` fall back to `suggest`; switch anytime in chat with `/mode`.
+- **Group access**: before adding the bot to a group, check `allow_from`, `allow_chat`, `group_reply_all`, and `group_context`. New Codex projects require group mentions and enable recent group context by default. With `allow_from = "*"`, add the bot to trusted groups only. [Feishu setup and group access](docs/feishu.md)
+- **Data flow and privacy**: Codex runs in your local workspace and sends model requests to your configured provider. Feishu/Lark receives messages and final replies, including quoted code. Native cards display progress counts while hiding intermediate reasoning and tool arguments, and macOS enforces native personal-directory deny rules for supported local Codex sessions. [Permission modes](docs/usage.md#permission-modes) · [Card privacy](docs/feishu-card-contract.md#privacy-boundary) · [macOS privacy](docs/macos-privacy.md)
 
-Codex runs in your local workspace. Model requests go to your configured provider. Lark or Feishu receives messages and final replies, including quoted code. Native answer cards show progress counts and hide intermediate reasoning and tool arguments. [Permission modes](docs/usage.md#permission-modes) · [Card privacy](docs/feishu-card-contract.md#privacy-boundary)
+## Advanced reference and docs
 
-## Documentation and community
-
-| Goal | Resources |
+| Stage | Resources |
 | --- | --- |
-| Daily use | [Sessions and models](docs/usage.md) · [Scheduled tasks and speed tiers](docs/usage.md#scheduled-tasks-cron) · [Completion notifications](docs/completion-notifications.md) |
-| Setup | [Configuration](docs/configuration.md) · [Web dashboard (beta)](docs/usage.md#web-admin-dashboard-beta) · [Releases](https://github.com/timmyagentic/codex-on-lark/releases) |
-| Extend | [Capabilities](docs/agent-capability-manifest.md) · [Management API](docs/management-api.md) · [Bridge protocol](docs/bridge-protocol.md) · [Feedback and updates](docs/agent-app-features.md) |
+| Getting started | [First installation](docs/getting-started.md) · [Installation runbook](INSTALL.md) · [Feishu / Lark setup](docs/feishu.md) · [Migrate from CC Connect](docs/migration.md) |
+| Daily use | [Usage guide (sessions, models, profiles, voice, cron, FAQ)](docs/usage.md) · [Completion notifications](docs/completion-notifications.md) · [Chat update experience](docs/update-experience.md) |
+| Advanced reference | [Minimal config example](config.example.toml) · [Generated configuration reference](docs/configuration.md) · [Web dashboard](docs/usage.md#web-admin-dashboard-beta) · [Capability Manifest](docs/agent-capability-manifest.md) · [Management API](docs/management-api.md) · [Bridge protocol](docs/bridge-protocol.md) |
 
-[Discussions](https://github.com/timmyagentic/codex-on-lark/discussions) · [Report an issue](https://github.com/timmyagentic/codex-on-lark/issues/new/choose) · [Contribute](CONTRIBUTING.md) · [Development and testing](AGENTS.md)
+Query every supported option in your installed binary directly from the CLI without reading the full catalog:
+
+```bash
+cc-connect-next config capabilities --search "group context"
+```
+
+## Community and attribution
+
+[Releases](https://github.com/timmyagentic/codex-on-lark/releases) · [Discussions](https://github.com/timmyagentic/codex-on-lark/discussions) · [Report an issue](https://github.com/timmyagentic/codex-on-lark/issues/new/choose) · [Contribute](CONTRIBUTING.md) · [Development and testing](AGENTS.md)
 
 Codex on Lark (formerly CC Connect Next) is an independently maintained fork of [CC Connect](https://github.com/chenhg5/cc-connect) v1.4.1 with full Git history. Thanks to [@chenhg5](https://github.com/chenhg5) and all upstream contributors. [Upstream audit](docs/upstream-v1.5.0-beta.3-audit.md) · [Attribution](NOTICE) · [MIT license](LICENSE)

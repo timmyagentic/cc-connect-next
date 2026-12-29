@@ -14,8 +14,8 @@ The Bridge Protocol allows **external platform adapters** written in any program
 │                    cc-connect-next                        │
 │                                                      │
 │   ┌────────────┐ ┌────────────┐ ┌────────────────┐  │
-│   │  Telegram   │ │   Feishu   │ │ BridgePlatform │  │
-│   │  (native)   │ │  (native)  │ │  (WebSocket)   │  │
+│   │   Feishu   │ │    Lark    │ │ BridgePlatform │  │
+│   │  (native)  │ │  (native)  │ │  (WebSocket)   │  │
 │   └─────┬──────┘ └─────┬──────┘ └───────┬────────┘  │
 │         │              │                │            │
 │         └──────────────┴────────────────┘            │

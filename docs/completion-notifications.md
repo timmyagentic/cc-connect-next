@@ -2,7 +2,7 @@
 
 ## 中文
 
-启用后，任务成功且最终答复已送达时，由**处理该任务的同一个飞书/Lark 机器人**立即私聊发起人一次，附简短摘要和原对话链接。Codex、Claude Code 共用 Engine 完成链路。
+启用后，任务成功且最终答复已送达时，由**处理该任务的同一个飞书/Lark 机器人**立即私聊发起人一次，附简短摘要和原对话链接。
 
 - 原会话/话题只保留正常答复，不再追加短完成通知。
 - 不等待一小时，不查询已读，也不在之后重复提醒；私聊通知本身不会启动模型或新的 Agent 回合。
@@ -46,7 +46,7 @@ https://applink.feishu.cn/client/chat/open?openChatId=oc_example
 
 ## English
 
-Opt in to one immediate private completion notification from the same Feishu/Lark bot after a successful final answer is delivered. The notification contains a short summary and a link to the original conversation. Codex and Claude Code share the same Engine completion path.
+Opt in to one immediate private completion notification from the same Feishu/Lark bot after a successful final answer is delivered. The notification contains a short summary and a link to the original conversation.
 
 Configure `completion_notify = true` and explicit app-scoped `completion_notify_users` in each existing platform options table, then restart. Disabled by default; only the completed turn's owner is notified, subject to sender/chat access rules. No wildcard, implicit recipients, topic notification, read-status lookup, waiting period or later reminder. Failed, canceled, silent, nonterminal and unsuccessfully delivered turns do not notify. Private conversations are eligible too.
 

@@ -8,7 +8,7 @@ cc-connect-next is an independent successor derived from [CC Connect](https://gi
 
 - Search [issues](https://github.com/timmyagentic/codex-on-lark/issues) and [pull requests](https://github.com/timmyagentic/codex-on-lark/pulls).
 - Reproduce on the latest available cc-connect-next build.
-- Include `cc-connect-next --version`, OS and architecture, installation method, agent type, platform, minimal reproduction steps, and expected versus actual behavior.
+- Include `cc-connect-next --version`, OS and architecture, installation method, Codex backend (`app_server` or `exec`), Feishu/Lark domain, minimal reproduction steps, and expected versus actual behavior.
 - Redact app secrets, tokens, cookies, local usernames, private paths, and message contents that are not needed for the report.
 - For Feishu card bugs, say whether `card_mode = "rich"` and `reply_to_trigger = true` are enabled. A redacted screenshot is useful.
 
@@ -53,7 +53,7 @@ cc-connect-next 是从 [CC Connect](https://github.com/chenhg5/cc-connect) 派�
 
 - 先搜索本仓库的 [Issues](https://github.com/timmyagentic/codex-on-lark/issues) 和 [Pull Requests](https://github.com/timmyagentic/codex-on-lark/pulls)。
 - 在最新可用的 cc-connect-next 构建上复现。
-- 提供 `cc-connect-next --version`、系统与架构、安装方式、Agent、平台、最小复现步骤，以及预期和实际结果。
+- 提供 `cc-connect-next --version`、系统与架构、安装方式、Codex 后端（`app_server` 或 `exec`）、飞书/Lark 域名、最小复现步骤，以及预期和实际结果。
 - 隐去应用密钥、Token、Cookie、本地用户名、私有路径和无关聊天内容。
 - 飞书卡片问题请注明是否启用了 `card_mode = "rich"` 与 `reply_to_trigger = true`，并尽量附上打码截图。
 

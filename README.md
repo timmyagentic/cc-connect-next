@@ -1,11 +1,11 @@
 <h1 align="center"><a href="https://codex-on-lark.timmyagentic.si/">Codex on Lark</a></h1>
 
 <p align="center">
-  通过飞书远程使用你电脑上的 Codex。<br>
+  通过飞书或 Lark 远程使用你电脑上的 Codex。<br>
   支持实时进度卡片、独立话题会话、执行中追加指令和交互式审批。
 </p>
 
-<p align="center">原名 CC Connect Next；安装包、命令、服务和已有配置保持不变。独立社区项目，非 OpenAI 或飞书 / Lark 官方产品。</p>
+<p align="center">原名 CC Connect Next；当前 npm 包、CLI 命令（<code>cc-connect-next</code>）、后台服务与 <code>~/.cc-connect-next</code> 路径保持不变。独立社区项目，非 OpenAI 或飞书 / Lark 官方产品。</p>
 
 <p align="center">
   <a href="https://github.com/timmyagentic/codex-on-lark/releases/latest"><img alt="GitHub 稳定版" src="https://img.shields.io/github/v/release/timmyagentic/codex-on-lark?logo=github&amp;label=release&amp;color=1649df"></a>
@@ -14,50 +14,64 @@
 </p>
 
 <p align="center">
-  <strong><a href="#快速开始">快速开始</a></strong> ·
+  <strong><a href="#快速开始">开始使用</a></strong> ·
   <a href="#功能演示">演示</a> ·
-  <a href="docs/usage.zh-CN.md">文档</a> ·
+  <a href="docs/usage.zh-CN.md">日常使用</a> ·
+  <a href="#高级参考与文档">高级参考</a> ·
   <a href="#从-cc-connect-迁移">迁移</a> ·
   <a href="README.en.md">English</a>
 </p>
 
 ## 核心功能
 
-- **执行中追加指令**时，Codex app-server 通过 `turn/steer` 将补充要求并入当前任务。原卡片保留已有内容，后续进度和结果显示在最新消息下方。[并入与排队规则](docs/usage.zh-CN.md#忙时消息排队-vs-并入steer)
-- **飞书原生卡片**实时更新 Codex 的执行状态、工具调用次数和流式回答，隐藏中间推理和工具参数。[卡片显示规则](docs/feishu-card-contract.md)
-- **每个飞书话题对应独立的 Codex 会话**，在原话题追问即可延续上下文。启用[多工作区模式](docs/usage.zh-CN.md#多工作区模式)后还可分别绑定本地项目目录。
-- **引用群消息**并 @ 机器人，Codex 就能针对原文回答。开启[群聊补读](docs/feishu.md#回复前补读近期讨论可选)后，还会带上当前群或话题的近期讨论。
-- **在飞书中审批操作**，直接允许或拒绝 Codex 发起的授权请求。启用[私聊完成通知](docs/completion-notifications.md)后，机器人会向任务发起人发送摘要和原会话链接。
+- **专注 Codex + 飞书 / Lark**：支持国内飞书（`feishu`）与国际 Lark（`lark`）双域、Codex `app_server` 与 `exec` 双后端、多项目与多机器人、多模型与 Provider、语音与定时任务。
+- **执行中追加指令**：Codex `app_server` 通过原生 `turn/steer` 将补充要求并入当前回合；原卡片冻结保留已有内容，后续进度和结果转到最新消息下方。切换到 `exec` 后端或显式换档时按队列顺序处理。[并入与排队规则](docs/usage.zh-CN.md#忙时消息排队-vs-并入steer)
+- **飞书原生卡片**：在同一张引用卡片中原位更新执行状态、匿名推理/工具次数与流式回答，隐藏中间推理文本与工具参数。[卡片显示规则](docs/feishu-card-contract.md)
+- **话题隔离与群聊补读**：每个飞书真实话题对应独立的 Codex 会话，启用[多工作区模式](docs/usage.zh-CN.md#多工作区模式)后还可分别绑定本地目录；引用群消息并 @ 机器人时，开启[群聊补读](docs/feishu.md#回复前补读近期讨论可选)会自动带上当前群或话题的近期讨论。
+- **聊天内审批与完成通知**：在飞书中直接批准或拒绝 Codex 授权请求；启用[私聊完成通知](docs/completion-notifications.md)后，由处理该任务的同一机器人向发起人私聊发送摘要与原会话链接。
 
 ## 快速开始
 
-飞书 / Lark 通过长连接接入，无需公网 IP 或反向代理。先在本机安装并登录 Codex CLI，准备 Node.js 和 npm。支持 macOS、Linux 和 Windows。[其他安装方式](INSTALL.md) · [从 CC Connect 迁移](#从-cc-connect-迁移)
+飞书 / Lark 通过长连接接入，无需公网 IP 或反向代理。先在本机安装 Node.js/npm，并安装、登录 Codex CLI。支持 macOS、Linux 和 Windows。
+
+在项目目录执行以下两条命令，用飞书或 Lark 扫码完成接入：
+
+```bash
+npm install -g cc-connect-next
+cc-connect-next feishu setup
+```
+
+看到后台连接就绪后，打开终端输出的机器人私聊链接，直接发一条真实任务即可开始：
+
+```text
+看看这个项目的登录流程，找出相关代码
+```
 
 <a id="首次安装交给-agent-执行"></a>
 <details>
-<summary><strong>通过编程 Agent 安装</strong></summary>
+<summary><strong>交给编程 Agent 执行</strong> · 展开复制提示词</summary>
 
 ```text
 请把当前项目的 Codex 接入飞书或 Lark。保留已有机器人、服务和登录。
 
-首次安装用 npm install -g cc-connect-next@latest，在项目目录运行 cc-connect-next feishu setup。保留 Full Access 默认值，展示二维码等我扫码，别输出密钥。复用或安装 lark-cli，仅用已有权限，保留默认身份。工具不可用时继续接通聊天。
+首次安装用 npm install -g cc-connect-next，在项目目录运行 cc-connect-next feishu setup。保留 Full Access 默认值，展示二维码等我扫码，别输出密钥。复用或安装 lark-cli，仅用已有权限，保留默认身份。工具不可用时继续接通聊天。
 
 若旧版未自动启动且无冲突，请启动后台服务。核对项目和飞书连接，就绪后给我私聊链接，第一条消息我直接发任务。
 ```
 </details>
 
-### 自己安装
+<details>
+<summary><strong>发布通道（稳定版 / Beta）与版本回退</strong></summary>
 
-在当前项目目录执行以下命令，用飞书或 Lark 扫码。
+- 默认 `npm install -g cc-connect-next` 安装稳定通道；要体验最新公开测试版（v0.5 起专注 Codex + 飞书 / Lark），显式安装 `npm install -g cc-connect-next@beta`。
+- 需要其他旧适配器的用户请停留在 v0.4 稳定系列；从 Beta 回退到指定稳定版本需显式安装目标版本号并重启服务（`/upgrade stable` 不会自动降级）。具体命令见[安装与运维手册](INSTALL.md#2-install)。
+</details>
 
-```bash
-npm install -g cc-connect-next@latest
-cc-connect-next feishu setup
-```
+- **配置完成不等于已接通**：保存配置后请用 `cc-connect-next daemon status` 与 `cc-connect-next doctor` 核对状态，并以飞书里收到真实任务答复作为最终验证。
+- **中断恢复**：扫码保存后若首次启动中断，回到原项目目录重跑 `cc-connect-next feishu setup` 即可继续，无需重新扫码。
+- **新增机器人 vs 换绑**：在具有安全追加能力的版本（`v0.5.0-beta.1` 起）可通过 Web 管理台「**项目详情 → 添加平台**」为已有项目追加第二个飞书 / Lark 机器人；使用 v0.4 稳定版时请先备份 `config.toml` 并手工新增一块独立的 `[[projects.platforms]]`（避免旧版扫码覆盖已有绑定）；CLI `feishu bind` / `feishu new` 会替换目标槽位凭证。[多机器人版本边界](INSTALL.md#4-configure-feishu)
 
-首次接入会检查 Codex 登录状态并启动后台服务。连接就绪后打开私聊链接，直接发第一条任务，例如「看看这个项目的登录流程，找出相关代码」。
-
-新项目默认使用 **Full Access**。当飞书确认应用仅扫码人可见且机器人未被其他项目复用时，群成员 @ 它也能发起任务，近期讨论会随问题发给模型。只加入可信的群。[首次安装和旧版兼容](docs/getting-started.zh-CN.md) · [飞书接入说明](docs/feishu.md)
+[首次安装说明](docs/getting-started.zh-CN.md) · [完整安装与运维手册](INSTALL.md) · [飞书 / Lark 接入指南](docs/feishu.md)
 
 ### 常用聊天命令
 
@@ -65,7 +79,8 @@ cc-connect-next feishu setup
 | --- | --- |
 | `/new` | 新建会话 |
 | `/list`、`/switch <id>` | 列出会话或恢复指定会话 |
-| `/model`、`/mode` | 查看或切换模型、权限模式 |
+| `/model`、`/reasoning`、`/mode` | 查看或切换模型、推理强度、权限模式 |
+| `/fast <任务>`、`/quality <任务>` | 单回合切换快速或高质量档位 |
 | `/stop` | 停止当前任务 |
 
 ## 功能演示
@@ -108,39 +123,41 @@ cc-connect-next feishu setup
   <a href="https://codex-on-lark.timmyagentic.si/assets/feishu-annual-steer.mp4">执行中追加指令</a> · <a href="https://codex-on-lark.timmyagentic.si/assets/feishu-annual-group.mp4">引用群消息</a>
 </p>
 
-<a id="-支持的-agent-与平台"></a>
-
-## 兼容性
-
-- **编程工具**包括 Claude Code、Gemini CLI、Cursor 和 OpenCode 等。[适配器配置](docs/configuration.zh-CN.md)
-- **聊天平台**包括 [Telegram](docs/telegram.md)、[Slack](docs/slack.md)、[Discord](docs/discord.md) 和[企业微信](docs/wecom.md)等。[各平台接入指南](docs/)
-
-卡片、审批和中途补充取决于平台与后端。Codex `exec` 等不支持原生并入的后端会把忙时消息放进[队列](docs/usage.zh-CN.md#忙时消息排队-vs-并入steer)。
-
 ## 从 CC Connect 迁移
 
-Codex on Lark 有独立的命令、服务和 `~/.cc-connect-next` 数据目录。可以复用原有机器人，先预览迁移计划。
+Codex on Lark 拥有独立的命令（`cc-connect-next`）、服务和 `~/.cc-connect-next` 数据目录。可以直接复用原有飞书机器人，先只读预览再决定切换：
 
 ```bash
 cc-connect-next migrate --dry-run
+cc-connect-next migrate --switch
 ```
 
-[对比两个项目](docs/coming-from-cc-connect.zh-CN.md) · [检查版本兼容性](docs/migration-compatibility.md) · [迁移与回滚](docs/migration.zh-CN.md)。只有决定切换时才执行 `migrate --switch`，它会停止并禁用原服务，再启动 Codex on Lark。
+`migrate --switch` 停止并禁用原服务后再启动 Codex on Lark，不删除官方二进制和数据，支持随时回退。v0.5 起仅编译 Codex 与飞书 / Lark 适配器，若原配置包含其他适配器，迁移预检会在写入前拒绝；这类配置请留在 v0.4 稳定系列或先清理无关项目。
+
+[与官方 CC Connect 的差异](docs/coming-from-cc-connect.zh-CN.md) · [版本兼容矩阵](docs/migration-compatibility.md) · [完整迁移与回滚指南](docs/migration.zh-CN.md)
 
 ## 访问权限与数据流
 
-加入群聊前，核对 `allow_from`（谁能发起任务）、`group_reply_all`（是否需要 @）和 `group_context`（是否补读近期讨论）。新建 Codex 项目默认要求群聊 @ 机器人，并开启近期讨论补读。若 `allow_from = "*"`，不要把机器人加入不受信任的群。[飞书接入与群聊范围](docs/feishu.md)
+- **Full Access 权限边界**：通过 `feishu setup` 新建的 Codex 项目默认写入 `mode = "yolo"`（Full Access），允许 Codex 执行命令、访问网络以及读取或修改项目目录之外的文件（受操作系统权限及 macOS 个人目录保护约束）。手写配置省略 `mode` 时回落到 `suggest`；需要更严格限制时可在聊天中使用 `/mode` 切换。
+- **群聊范围**：入群前核对 `allow_from`（谁能发起任务）、`allow_chat`（允许哪些群）、`group_reply_all`（是否需要 @）和 `group_context`（是否补读近期讨论）。新建 Codex 项目默认要求群内 @ 机器人并开启近期讨论补读；若 `allow_from = "*"`，只把机器人加入可信的群。[飞书接入与群聊范围](docs/feishu.md)
+- **数据流与隐私**：Codex 在本机工作区执行，模型请求发往你配置的服务商；飞书会收到消息和最终回复（含回复中引用的代码）。原生卡片仅展示进度计数，隐藏中间推理和工具参数；macOS 上受支持的本地 Codex 会话默认启用个人目录保护。[权限模式](docs/usage.zh-CN.md#权限模式) · [卡片隐私边界](docs/feishu-card-contract.md#privacy-boundary) · [macOS 隐私说明](docs/macos-privacy.md)
 
-Codex 在本机工作区执行，模型请求发往你配置的服务商。飞书会收到消息和最终回复，包括回复中引用的代码。原生回答卡片显示进度计数，隐藏中间推理和工具参数。[权限模式](docs/usage.zh-CN.md#权限模式) · [卡片隐私边界](docs/feishu-card-contract.md#privacy-boundary)
+## 高级参考与文档
 
-## 文档与社区
-
-| 用途 | 从这里开始 |
+| 阶段 | 文档入口 |
 | --- | --- |
-| 日常 | [会话和模型](docs/usage.zh-CN.md) · [定时任务与速度档位](docs/usage.zh-CN.md#定时任务-cron) · [私聊完成通知](docs/completion-notifications.md) |
-| 管理 | [配置参考](docs/configuration.zh-CN.md) · [Web 管理后台（Beta）](docs/usage.zh-CN.md#web-管理后台beta) · [版本记录](https://github.com/timmyagentic/codex-on-lark/releases) |
-| 集成 | [能力查询](docs/agent-capability-manifest.zh-CN.md) · [管理 API](docs/management-api.zh-CN.md) · [Bridge 协议](docs/bridge-protocol.zh-CN.md) · [反馈与更新](docs/agent-app-features.zh-CN.md) |
+| 开始使用 | [首次安装说明](docs/getting-started.zh-CN.md) · [安装与运维手册](INSTALL.md) · [飞书 / Lark 接入指南](docs/feishu.md) · [从 CC Connect 迁移](docs/migration.zh-CN.md) |
+| 日常使用 | [使用指南（会话、模型、档位、语音、Cron、FAQ）](docs/usage.zh-CN.md) · [私聊完成通知](docs/completion-notifications.md) · [聊天内更新体验](docs/update-experience.md) |
+| 高级参考 | [精简配置示例](config.example.toml) · [完整配置参考（自动生成）](docs/configuration.zh-CN.md) · [Web 管理后台](docs/usage.zh-CN.md#web-管理后台beta) · [能力查询 Manifest](docs/agent-capability-manifest.zh-CN.md) · [管理 API](docs/management-api.zh-CN.md) · [Bridge 协议](docs/bridge-protocol.zh-CN.md) |
 
-[提问与交流](https://github.com/timmyagentic/codex-on-lark/discussions) · [报告问题](https://github.com/timmyagentic/codex-on-lark/issues/new/choose) · [贡献指南](CONTRIBUTING.md#为-cc-connect-next-做贡献) · [开发与测试](AGENTS.md)
+直接通过 CLI 查询当前版本支持的所有配置项，无需翻阅完整文档：
+
+```bash
+cc-connect-next config capabilities --search "群聊补读"
+```
+
+## 社区与归属
+
+[版本记录](https://github.com/timmyagentic/codex-on-lark/releases) · [提问与交流](https://github.com/timmyagentic/codex-on-lark/discussions) · [报告问题](https://github.com/timmyagentic/codex-on-lark/issues/new/choose) · [贡献指南](CONTRIBUTING.md#为-cc-connect-next-做贡献) · [开发与测试](AGENTS.md)
 
 Codex on Lark（原 CC Connect Next）从 [CC Connect](https://github.com/chenhg5/cc-connect) v1.4.1 派生，独立维护，保留完整 Git 历史。感谢 [@chenhg5](https://github.com/chenhg5) 和所有上游贡献者。[上游改动审计](docs/upstream-v1.5.0-beta.3-audit.md) · [归属声明](NOTICE) · [MIT 许可证](LICENSE)
