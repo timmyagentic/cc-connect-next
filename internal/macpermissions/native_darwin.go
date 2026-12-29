@@ -6,13 +6,14 @@ package macpermissions
 #cgo LDFLAGS: -framework AppKit -framework ApplicationServices -framework CoreGraphics -framework Security
 #include <stdlib.h>
 const char *panelLanguage(void);
-int panel(const char *path, const char *labels);
+int panel(const char *path, const char *labels, const void *icon, size_t length);
 int preflight(void);
 int signedProduct(void);
 */
 import "C"
 
 import (
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -31,6 +32,9 @@ import (
 	"github.com/timmyagentic/codex-on-lark/daemon"
 	"github.com/timmyagentic/codex-on-lark/internal/identity"
 )
+
+//go:embed a7.png
+var iconPNG []byte
 
 func init() {
 	// AppKit must start on the original process thread, long before a goroutine
@@ -179,7 +183,7 @@ func Serve(args []string, localize func(string) map[string]string) error {
 		path, labels := C.CString(exe), C.CString(string(messages))
 		defer C.free(unsafe.Pointer(path))
 		defer C.free(unsafe.Pointer(labels))
-		if C.panel(path, labels) == 0 {
+		if C.panel(path, labels, unsafe.Pointer(&iconPNG[0]), C.size_t(len(iconPNG))) == 0 {
 			return errors.New("no active graphical session")
 		}
 		return nil

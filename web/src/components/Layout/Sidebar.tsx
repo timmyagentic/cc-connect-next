@@ -42,16 +42,13 @@ export default function Sidebar() {
         className={cn(
           'flex items-center px-4 h-14 border-b transition-colors shrink-0',
           'border-gray-200/80 dark:border-white/[0.08]',
-          collapsed ? 'justify-center' : 'gap-0',
+          collapsed ? 'justify-center' : 'gap-2',
         )}
       >
-        {collapsed ? (
-          <span className="text-base font-bold tracking-tighter text-gray-900 dark:text-white">
-            CC
-          </span>
-        ) : (
+        <img src="/a7.png" alt={collapsed ? 'Codex on Lark' : ''} className="w-8 h-8 shrink-0 rounded-lg" />
+        {!collapsed && (
           <span className="text-base font-bold tracking-tight text-gray-900 dark:text-white">
-            CC<span className="text-accent">-</span>Connect
+            Codex on Lark
           </span>
         )}
       </div>

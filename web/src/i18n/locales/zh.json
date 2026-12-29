@@ -174,8 +174,8 @@
     "rawConfig": "原始配置"
   },
   "login": {
-    "title": "CC-Connect 管理后台",
-    "subtitle": "连接到您的 CC-Connect 实例",
+    "title": "Codex on Lark 管理后台",
+    "subtitle": "连接到您的 Codex on Lark 实例",
     "token": "API 令牌",
     "serverUrl": "服务器地址",
     "connect": "连接",

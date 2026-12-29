@@ -66,31 +66,6 @@ static BOOL automation(NSString *bundle) {
 // All screens are AppKit views in one accessory process. Keep title, file
 // name and drag payload separate: a legacy installation can have a different
 // file name while the same signed product owns the permissions.
-static NSImage *brand(void) {
-    // Codex on Lark's terminal bubble, drawn at the backing scale of the display.
-    return [NSImage imageWithSize:NSMakeSize(40, 40) flipped:YES drawingHandler:^BOOL(NSRect rect) {
-        NSBezierPath *bubble = [NSBezierPath bezierPathWithRoundedRect:NSMakeRect(0, 3, 40, 28) xRadius:7 yRadius:7];
-        [[NSColor colorWithSRGBRed:0.07 green:0.25 blue:0.94 alpha:1] setFill];
-        [bubble fill];
-        [bubble removeAllPoints];
-        [bubble moveToPoint:NSMakePoint(5, 28)];
-        [bubble lineToPoint:NSMakePoint(3, 36)];
-        [bubble lineToPoint:NSMakePoint(14, 28)];
-        [bubble closePath];
-        [bubble fill];
-        NSBezierPath *glyph = [NSBezierPath bezierPath];
-        [glyph moveToPoint:NSMakePoint(10, 12)];
-        [glyph lineToPoint:NSMakePoint(17, 17)];
-        [glyph lineToPoint:NSMakePoint(10, 22)];
-        [glyph moveToPoint:NSMakePoint(20, 22)];
-        [glyph lineToPoint:NSMakePoint(30, 22)];
-        glyph.lineWidth = 2.6;
-        [NSColor.whiteColor setStroke];
-        [glyph stroke];
-        return YES;
-    }];
-}
-
 static NSColor *ink(CGFloat alpha) { return [NSColor.labelColor colorWithAlphaComponent:alpha]; }
 static NSColor *surface(void) {
     return [NSColor colorWithName:nil dynamicProvider:^NSColor *(NSAppearance *appearance) {
@@ -363,7 +338,7 @@ static NSString *pane(LarkStep step) {
     NSString *name = executable.lastPathComponent;
     BOOL legacy = [name isEqual:@"cc-connect-next"];
     [self button:@"More" style:Plain x:-28 y:31 action:@selector(openSettings:)];
-    icon(page,brand(),NSMakeRect(32,37,23,23));
+    icon(page,NSApp.applicationIconImage,NSMakeRect(32,37,23,23));
     label(page,@"Codex on Lark",NSMakeRect(62,39,280,22),14,NSFontWeightMedium,ink(0.84));
     label(page,copy[@"Title"],NSMakeRect(30,75,448,34),24,NSFontWeightSemibold,NSColor.labelColor);
     pageHint = label(page,copy[legacy ? @"LegacyIntro" : @"Intro"],NSMakeRect(31,112,446,40),13,NSFontWeightRegular,ink(0.66));
@@ -458,7 +433,7 @@ static NSString *pane(LarkStep step) {
         strip.accessibilityRole = NSAccessibilityButtonRole;
         strip.accessibilityLabel = [NSString stringWithFormat:@"Codex on Lark, %@, %@", executable.lastPathComponent, copy[@"Drag"]];
         strip.toolTip = executable.path;
-        icon(strip,brand(),NSMakeRect(16,15,36,36));
+        icon(strip,NSApp.applicationIconImage,NSMakeRect(16,15,36,36));
         NSTextField *filename = label(strip,executable.lastPathComponent,NSMakeRect(66,13,222,21),14,NSFontWeightSemibold,NSColor.labelColor);
         filename.maximumNumberOfLines = 1;
         filename.lineBreakMode = NSLineBreakByTruncatingMiddle;
@@ -576,7 +551,7 @@ static NSString *pane(LarkStep step) {
 }
 @end
 
-int panel(const char *path, const char *labels) {
+int panel(const char *path, const char *labels, const void *iconBytes, size_t length) {
     @autoreleasepool {
         if (![NSThread isMainThread]) return 0;
         CFDictionaryRef session = CGSessionCopyCurrentDictionary();
@@ -586,6 +561,8 @@ int panel(const char *path, const char *labels) {
         if (!active) return 0;
         [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
+        NSData *png = [NSData dataWithBytes:iconBytes length:length];
+        NSApp.applicationIconImage = [[[NSImage alloc] initWithData:png] autorelease];
         [NSApp finishLaunching];
         NSData *data = [NSData dataWithBytes:labels length:strlen(labels)];
         NSDictionary *strings = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];

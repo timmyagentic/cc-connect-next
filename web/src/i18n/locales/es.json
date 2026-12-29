@@ -174,8 +174,8 @@
     "rawConfig": "Config. sin procesar"
   },
   "login": {
-    "title": "CC-Connect Admin",
-    "subtitle": "Conéctese a su instancia de CC-Connect",
+    "title": "Codex on Lark Admin",
+    "subtitle": "Conéctese a su instancia de Codex on Lark",
     "token": "Token de API",
     "serverUrl": "URL del servidor",
     "connect": "Conectar",
