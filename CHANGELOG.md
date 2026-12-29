@@ -7,6 +7,11 @@
 - Restore the original website and preserve language switching and keyboard navigation in the conversation demo.
 
 
+## v0.5.0-beta.6 (2026-12-29)
+
+- Preselect the A7 avatar when creating a Feishu or Lark bot by QR code in the CLI or dashboard. Existing bots keep their avatars (#320).
+- Use a compact terminal QR code to fit 80 columns. See [release notes](changelogs/v0.5.0-beta.6.md).
+
 ## v0.5.0-beta.5 (2026-12-29)
 
 - Prefer the signed Codex desktop runtime on macOS before checking PATH (#316).
