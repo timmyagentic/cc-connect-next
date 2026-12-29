@@ -6,7 +6,11 @@
 
 ## 1. 最短安装路径
 
-新安装的 npm 包名与 CLI 命令为 `codex-on-lark`。在目标项目目录直接执行：
+在 Mac 上，先打开 **Codex 客户端或 ChatGPT 中的 Codex** 并登录。兼容的客户端自带 Codex，**无需另装 Codex CLI**。Linux 和 Windows 用户请安装并登录 Codex CLI。
+
+本源码版在 Mac 上默认优先使用客户端。v0.4.0 和 v0.5.0-beta.1 至 beta.4 仍会先查找 `PATH` 中的 `codex`，找不到时再检查 `/Applications` 下的客户端。
+
+准备好 Node.js 和 npm 后，在目标项目目录运行以下命令。首次接入会单独检查飞书工具 `lark-cli`，如需安装或升级会先提示你。
 
 ```bash
 npm install -g codex-on-lark
@@ -26,7 +30,7 @@ codex-on-lark feishu setup
 把下面整段复制给能执行本机命令的编码 Agent。扫码后，等它核对服务并给出机器人私聊链接：
 
 ```text
-请把当前项目的 Codex 接入飞书或 Lark。保留已有机器人、服务和登录。
+请把当前项目的 Codex 接入飞书或 Lark。保留已有机器人、服务和登录。macOS 优先复用桌面客户端，不要另装 Codex CLI。
 
 首次安装用 npm install -g codex-on-lark，在项目目录运行 codex-on-lark feishu setup --lark-cli。保留 Full Access 默认值，展示二维码等我扫码，别输出密钥。预检并复用或安装官方 lark-cli（含内置 Skills，仅装 CLI 不装全局 Skills 副本），为当前机器人绑定独立 bot profile，仅用已有权限，保留个人默认身份。
 
@@ -35,7 +39,7 @@ codex-on-lark feishu setup
 
 ## 2. 安装时会发生什么
 
-1. 在目标项目目录运行 `codex-on-lark feishu setup`。全新安装或未改过的初始模板会先检查本机 Codex 和登录状态；若登录失效，先完成 `codex login` 再扫码。
+1. 在目标项目目录运行 `codex-on-lark feishu setup`。扫码前会检查本机 Codex 和登录状态。在 Mac 上，如果未检测到登录，请用同一系统用户打开客户端，确认已登录 Codex，再回到项目目录重试。使用独立 CLI 时可运行 `codex login`。
 2. 扫码后先保存机器人配置，再启动用户级后台服务，并保留已有的 `lark-cli` 配置与用户登录。
 3. 安装程序核对已保存的配置与后台实际连接的机器人一致后，才输出私聊链接。**配置写完不等于机器人已在线或能真实回复**：请用 `codex-on-lark daemon status` 与 `codex-on-lark doctor` 核对连接，并在飞书私聊里发送第一条真实任务，收到答复才算完成验证。不要让安装 Agent 代发测试消息。
 

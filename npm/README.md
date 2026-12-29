@@ -6,6 +6,10 @@ Use local Codex from Feishu or Lark with live progress cards, per-thread session
 
 ## Quick start
 
+On macOS, sign in to **the Codex app or Codex in ChatGPT**. With a compatible desktop app, **no separate Codex CLI installation is needed**. On Linux and Windows, install and sign in to Codex CLI.
+
+This source version prefers the Mac app. v0.4.0 and v0.5.0-beta.1 through beta.4 check `PATH` first, then look in `/Applications`.
+
 ```bash
 npm install -g codex-on-lark
 codex-on-lark feishu setup

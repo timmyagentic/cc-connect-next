@@ -1242,10 +1242,10 @@ their new position.
 ### Codex asks you to sign in again
 
 If Codex reports that an access token cannot be refreshed after logging out,
-switching accounts, or an expired/reused refresh token, restore the CLI login
-before retrying. Run `codex login` as the same operating-system user that runs
-codex-on-lark, using the same `CODEX_HOME` / configured `codex_home` as that
-project. Signing in under another user or configuration directory does not
+switching accounts, or an expired/reused refresh token, sign in to Codex again
+in the Mac desktop app before retrying. For standalone CLI installations, run
+`codex login`. Use the same operating-system user as codex-on-lark and the
+same `CODEX_HOME` / configured `codex_home` as that project. Signing in under another user or configuration directory does not
 repair the service's login. See [Codex authentication](https://developers.openai.com/codex/auth/).
 
 codex-on-lark shows a localized sign-in notice and preserves the saved

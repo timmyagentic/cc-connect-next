@@ -287,7 +287,10 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 			_, _ = fmt.Fprintln(out, setupStepResuming(target.lang, target.project, target.platform))
 		}
 		if err := deps.checkCodex(target.workDir, target.privacy); err != nil {
-			return fmt.Errorf("%s %s (%w)", i18n.T(core.MsgSetupCheckCodex), setupCodexNextStep(target.lang), err)
+			if errors.Is(err, core.ErrAuthenticationRequired) {
+				return errors.New(i18n.Tf(core.MsgSetupDesktopCodex, identity.Command()))
+			}
+			return fmt.Errorf("%s (%w)", setupCodexNextStep(target.lang), err)
 		}
 		if _, err := preflightRequiredLarkCLI(context.Background(), out, in, *withLarkCLI, interactive, deps.tools); err != nil {
 			return err

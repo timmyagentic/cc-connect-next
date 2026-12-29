@@ -96,11 +96,21 @@ scheduled jobs routed through those sessions. It does not claim to guard:
   relocated protected directories, or newly protected macOS locations.
 - Apple Events, Accessibility, screen capture, and non-filesystem permissions.
 
-Use stable Codex CLI 0.163.0 or later. On macOS, first setup and local sessions
-also support the tested `0.180.0-alpha.5.1` embedded in ChatGPT.app or Codex.app
-under `/Applications`. Its native executable must pass OpenAI signature verification.
-Other prereleases and unrecognized versions remain unsupported. The same
-filesystem rules apply to both supported builds.
+On macOS, sign in to the Codex desktop app or Codex in ChatGPT. First setup
+and local sessions prefer a compatible desktop runtime in `/Applications` or
+`~/Applications` before looking for `codex` on `PATH`. A desktop installation
+does not require a separate CLI. Explicit `cmd` or `CODEX_CLI_PATH` overrides
+remain authoritative. A sign-in failure stops setup before registration.
+
+The native desktop executable must pass OpenAI signature verification before
+it runs. With privacy protection enabled, stable runtimes require version
+0.163.0 or later. Only signed desktop builds can use numbered alpha, beta or
+rc previews above that floor. The first check of each preview in a process
+uses a temporary Codex home and synthetic files to confirm protected reads and writes
+are denied and project writes match each mode. A changed executable requires
+fresh verification. An incompatible app can fall back to an existing stable
+CLI under the same privacy rules. Update the desktop app if no compatible
+runtime is available.
 
 Runtime version checks do not authenticate or request a model response.
 Conflicting custom permission, sandbox, approval, or profile flags are rejected.

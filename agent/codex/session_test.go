@@ -376,6 +376,8 @@ func TestSend_WithImages_PassesImageArgsAndDefaultPrompt(t *testing.T) {
 		t.Fatalf("Send: %v", err)
 	}
 
+	// The shell fixture can still be writing argv when the file first appears.
+	waitForDoneResult(t, cs.Events())
 	args := waitForArgsFile(t, argsFile)
 	if !containsSequence(args, []string{"exec", "--skip-git-repo-check"}) {
 		t.Fatalf("args missing exec prelude: %v", args)

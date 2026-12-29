@@ -623,6 +623,7 @@ const (
 
 	MsgSetupOtherDirectory MsgKey = "setup_other_directory"
 
+	MsgSetupDesktopCodex  MsgKey = "setup_desktop_codex"
 	MsgSetupCheckCodex    MsgKey = "setup_check_codex"
 	MsgSetupScanProject   MsgKey = "setup_scan_project"
 	MsgSetupRetryOwner    MsgKey = "setup_retry_owner"
@@ -3793,11 +3794,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangJapanese: "再ログインが必要です", LangSpanish: "Es necesario iniciar sesión",
 	},
 	MsgRichCardAuthRequiredBody: {
-		LangEnglish:            "The Agent login is no longer valid, so this request could not continue.\n\nSign in again with the Agent CLI using the same system user and configuration directory as this service, then retry your message. You do not need to start a new conversation.",
-		LangChinese:            "Agent 的登录状态已失效，本次请求无法继续。\n\n请使用运行当前服务的同一系统用户和配置目录，重新登录对应的 Agent CLI，然后重试这条消息。无需新建会话。",
-		LangTraditionalChinese: "Agent 的登入狀態已失效，本次請求無法繼續。\n\n請使用執行目前服務的同一系統使用者與設定目錄，重新登入對應的 Agent CLI，然後重試這則訊息。無須建立新對話。",
-		LangJapanese:           "Agent のログイン状態が無効になったため、このリクエストを続行できません。\n\nこのサービスと同じシステムユーザーと設定ディレクトリを使用して Agent CLI に再ログインし、メッセージを再送してください。新しい会話を作成する必要はありません。",
-		LangSpanish:            "La sesión del Agent ya no es válida y no se pudo continuar con esta solicitud.\n\nVuelve a iniciar sesión con la CLI del Agent usando el mismo usuario del sistema y directorio de configuración que este servicio. Después, vuelve a enviar el mensaje. No necesitas crear una conversación nueva.",
+		LangEnglish:            "The Agent login is no longer valid, so this request could not continue.\n\nSign in again in the desktop app or CLI using the same system user and configuration directory as this service, then retry your message. You do not need to start a new conversation.",
+		LangChinese:            "Agent 的登录状态已失效，本次请求无法继续。\n\n请使用运行当前服务的同一系统用户和配置目录，在桌面客户端或 CLI 中重新登录，然后重试这条消息。无需新建会话。",
+		LangTraditionalChinese: "Agent 的登入狀態已失效，本次請求無法繼續。\n\n請使用執行目前服務的同一系統使用者與設定目錄，在桌面版或 CLI 中重新登入，然後重試這則訊息。無須建立新對話。",
+		LangJapanese:           "Agent のログイン状態が無効になったため、このリクエストを続行できません。\n\nこのサービスと同じシステムユーザーと設定ディレクトリを使用してデスクトップアプリまたは CLI に再ログインし、メッセージを再送してください。新しい会話を作成する必要はありません。",
+		LangSpanish:            "La sesión del Agent ya no es válida y no se pudo continuar con esta solicitud.\n\nVuelve a iniciar sesión en la aplicación de escritorio o la CLI usando el mismo usuario del sistema y directorio de configuración que este servicio. Después, vuelve a enviar el mensaje. No necesitas crear una conversación nueva.",
 	},
 	MsgRichCardAuthRequiredSummary: {
 		LangEnglish: "Agent sign-in required", LangChinese: "Agent 需要重新登录", LangTraditionalChinese: "Agent 需要重新登入",
@@ -4483,6 +4484,13 @@ var messages = map[MsgKey]map[Language]string{
 		LangTraditionalChinese: "專案 %q 的目錄是 %q，目前目錄是 %q。請回到專案目錄重試，或用 --project 明確指定專案。",
 		LangJapanese:           "プロジェクト %q のディレクトリは %q です。現在のディレクトリは %q です。プロジェクトのディレクトリで再試行するか、--project で指定してください。",
 		LangSpanish:            "El proyecto %q usa el directorio %q. Estás en %q. Vuelve al directorio del proyecto o elige uno con --project.",
+	},
+	MsgSetupDesktopCodex: {
+		LangEnglish:            "On this Mac, open the Codex app or Codex in ChatGPT and sign in. No separate Codex CLI is required. Then retry `%s feishu setup` in this project.",
+		LangChinese:            "请在这台 Mac 上打开 Codex 客户端或 ChatGPT 中的 Codex 并登录，无需另装 Codex CLI。然后回到项目目录重试 `%s feishu setup`。",
+		LangTraditionalChinese: "請在這台 Mac 上開啟 Codex 桌面版或 ChatGPT 中的 Codex 並登入，無須另裝 Codex CLI。然後回到專案目錄重試 `%s feishu setup`。",
+		LangJapanese:           "この Mac の Codex アプリまたは ChatGPT 内の Codex でログインしてください。Codex CLI を別途インストールする必要はありません。プロジェクトで `%s feishu setup` を再実行してください。",
+		LangSpanish:            "En este Mac, abre la app de Codex o Codex en ChatGPT e inicia sesión. No necesitas instalar Codex CLI por separado. Vuelve a ejecutar `%s feishu setup` en el proyecto.",
 	},
 	MsgSetupCheckCodex: {
 		LangEnglish:            "Check that Codex is installed and signed in, then retry setup.",
