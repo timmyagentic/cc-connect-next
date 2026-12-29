@@ -324,26 +324,38 @@ func TestSessionManifestMarksUnreadableContextUsageUnavailable(t *testing.T) {
 	}
 }
 
-func TestPlatformCommandMenusProjectManifestAvailability(t *testing.T) {
+func TestBridgeCommandsProjectManifestAvailability(t *testing.T) {
 	e := NewEngine("demo", &stubAgent{}, nil, "", LangEnglish)
 	e.SetAdminFrom("")
 	e.SetDisabledCommands([]string{"help", "hidden-custom"})
 	e.AddCommand("visible-custom", "Visible custom command", "prompt", "", "", "config")
 	e.AddCommand("hidden-custom", "Hidden custom command", "prompt", "", "", "config")
 
-	commands := e.GetAllCommands()
+	manifest := e.QueryAgentCapabilityManifest("", "", false)
+	manifestState := make(map[string]CapabilityAvailabilityState, len(manifest.Commands))
+	for _, cmd := range manifest.Commands {
+		manifestState[cmd.ID] = cmd.Availability.State
+	}
+
+	commands := e.GetBridgePublishedCommands()
 	present := make(map[string]bool, len(commands))
 	for _, command := range commands {
-		present[command.Command] = true
+		present[command.Name] = true
 	}
 	for _, expected := range []string{"current", "visible-custom"} {
 		if !present[expected] {
-			t.Errorf("Manifest-available command %q missing from platform menu: %#v", expected, commands)
+			t.Errorf("Manifest-available command %q missing from Bridge projection: %#v", expected, commands)
+		}
+		if manifestState[expected] == CapabilityUnavailable {
+			t.Errorf("expected command %q to be available in Manifest, got unavailable", expected)
 		}
 	}
 	for _, forbidden := range []string{"help", "hidden-custom", "shell", "model"} {
 		if present[forbidden] {
-			t.Errorf("Manifest-unavailable command %q leaked into platform menu: %#v", forbidden, commands)
+			t.Errorf("Manifest-unavailable command %q leaked into Bridge projection: %#v", forbidden, commands)
+		}
+		if manifestState[forbidden] != CapabilityUnavailable {
+			t.Errorf("expected command %q to be unavailable in Manifest, got %q", forbidden, manifestState[forbidden])
 		}
 	}
 }

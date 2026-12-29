@@ -672,11 +672,15 @@ type ProviderModelConfig struct {
 }
 
 type ProviderConfig struct {
-	Name            string                           `toml:"name"`
-	APIKey          string                           `toml:"api_key"`
-	BaseURL         string                           `toml:"base_url,omitempty"`
-	Model           string                           `toml:"model,omitempty"`
-	Models          []ProviderModelConfig            `toml:"models,omitempty"`
+	Name    string                `toml:"name"`
+	APIKey  string                `toml:"api_key"`
+	BaseURL string                `toml:"base_url,omitempty"`
+	Model   string                `toml:"model,omitempty"`
+	Models  []ProviderModelConfig `toml:"models,omitempty"`
+	// LegacyThinking preserves retired Claude-proxy thinking values across TOML
+	// round-trips and migration without exposing or activating the setting in
+	// runtime code, APIs, Web UI, or the configuration contract.
+	LegacyThinking  string                           `toml:"thinking,omitempty" json:"-"`
 	Env             map[string]string                `toml:"env,omitempty"`
 	AgentTypes      []string                         `toml:"agent_types,omitempty"`       // optional: restrict to specific agent types (e.g. ["codex"])
 	Endpoints       map[string]string                `toml:"endpoints,omitempty"`         // per-agent-type base URL overrides (e.g. codex = "https://x/v1")
@@ -741,6 +745,12 @@ func load(path string) (*Config, error) {
 		}
 		cfg.UnknownConfigKeys = append(cfg.UnknownConfigKeys, key.String())
 	}
+	// Check raw decoded run_as_user/run_as_env BEFORE env expansion so unset or
+	// empty ${VAR} placeholders cannot collapse to empty strings and bypass
+	// fail-closed rejection.
+	if err := cfg.ValidateRetiredRunAs(); err != nil {
+		return nil, err
+	}
 	resolveEnvInConfig(cfg)
 	if cfg.DataDir == "" {
 		if home, err := os.UserHomeDir(); err == nil {
@@ -797,6 +807,21 @@ func Load(path string) (*Config, error) {
 }
 
 var envPlaceholderPattern = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)\}`)
+
+// ValidateRetiredRunAs checks raw (pre-env-expansion) project configs for
+// explicit non-empty run_as_user/run_as_env requests at [[projects]] or
+// [projects.agent.options] and fails closed without echoing raw values.
+func (c *Config) ValidateRetiredRunAs() error {
+	if c == nil {
+		return nil
+	}
+	for i, proj := range c.Projects {
+		if err := validateRetiredRunAsConfig(fmt.Sprintf("projects[%d]", i), proj); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 func resolveEnvInConfig(cfg *Config) {
 	resolveEnvValue(reflect.ValueOf(cfg))
@@ -1929,6 +1954,9 @@ func UpdateGlobalProvider(name string, provider ProviderConfig) error {
 	for i := range cfg.Providers {
 		if cfg.Providers[i].Name == name {
 			provider.Name = name // name is immutable in update
+			if provider.LegacyThinking == "" {
+				provider.LegacyThinking = cfg.Providers[i].LegacyThinking
+			}
 			cfg.Providers[i] = provider
 			return saveConfig(cfg)
 		}

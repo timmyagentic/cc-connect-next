@@ -149,6 +149,6 @@ Options:
   -h, --help                 Show this help
 
 Examples:
-  codex-on-lark relay send --to claude-bot "What's the weather today?"
-  codex-on-lark relay send claude-bot What is the weather today`)
+  codex-on-lark relay send --to backend "What's the weather today?"
+  codex-on-lark relay send backend What is the weather today`)
 }

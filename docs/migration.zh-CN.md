@@ -40,7 +40,7 @@ codex-on-lark migrate \
   --dry-run
 ```
 
-当前兼容矩阵覆盖官方 v1.4.1 与 v1.5.0-beta.1 至稳定版 v1.5.0 的已知持久化布局。默认 `--source-version auto` 不执行 daemon 元数据中记录的二进制，而是直接校验实际 TOML schema、正常启动所需的语义、当前构建已注册的 Agent/平台和持久化目录；已知版本也可以显式记录。v0.5 起当前构建仅注册 `codex` 与 `feishu` / `lark`；若官方配置包含其他 Agent/平台、无效展示模式或无法保留行为的新字段，都会在写入前失败（这类旧配置请停留在 v0.4 稳定系列或先清理非目标项目），详见[迁移兼容矩阵](migration-compatibility.md)。
+当前兼容矩阵覆盖官方 v1.4.1 与 v1.5.0-beta.1 至稳定版 v1.5.0 的已知持久化布局。默认 `--source-version auto` 不执行 daemon 元数据中记录的二进制，而是直接校验实际 TOML schema、正常启动所需的语义、当前构建已注册的 Agent/平台和持久化目录；已知版本也可以显式记录。v0.5 起当前构建仅注册 `codex` 与 `feishu` / `lark`；若官方配置包含其他 Agent/平台、无效展示模式、已退役的非空 `run_as_user` / `run_as_env`（含 `[[projects]]` 与 `[projects.agent.options]` 及 `${VAR}` 占位形式），或无法保留行为的新字段，都会在写入前失败（非目标项目请停留在 v0.4 稳定系列或先清理，用户隔离请改用独立 OS 账户运行服务）。旧 Provider 配置中的 `thinking` 字段会作为惰性 TOML 数据原样保留，不阻断迁移，也不会在运行时、API 或 Web 界面重新启用该开关。详见[迁移兼容矩阵](migration-compatibility.md)。
 
 相对形式的 `data_dir`、`work_dir` 和 `base_dir` 会优先按官方 daemon 记录的工作目录解析。即使 `--source` 指向单独的配置目录，迁移仍会从官方 `$HOME/.cc-connect/daemon.json` 读取这份元数据，不会信任任意配置目录旁边的同名文件。元数据格式损坏，或其中记录的工作目录已经不存在、无法访问时，预检会直接失败，不会改用另一个目录解析相对路径。如果没有配置 `data_dir`，迁移也会严格沿用 `$HOME/.cc-connect` 默认值，即使 `--source` 指向 `/etc/cc-connect` 等自定义配置根也不会漏掉真实状态；自定义配置根中只复制 `config.toml`。若 daemon 元数据已过期，或官方版本一直由手工命令启动，请显式传入 `--runtime-work-dir /原运行目录的绝对路径`；该参数优先级最高。
 

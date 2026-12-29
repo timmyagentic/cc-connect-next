@@ -1834,7 +1834,7 @@ var messages = map[MsgKey]map[Language]string{
 			"Custom commands: define via `/commands add` or `[[commands]]` in config.toml.\n\n" +
 			"Command aliases: use `/alias add <trigger> <command>` or `[[aliases]]` in config.toml.\n\n" +
 			"Agent skills: auto-discovered from .codex/skills/<name>/SKILL.md and .agents/skills/<name>/SKILL.md.\n\n" +
-			"Permission modes: default / edit / plan / yolo",
+			"Permission modes: suggest / auto-edit / full-auto / yolo (use /mode to view or switch)",
 		LangChinese: "📖 可用命令\n\n" +
 			"/new [问题]\n  创建新会话，并可立即处理首个问题\n\n" +
 			"/list\n  列出 Agent 会话列表\n\n" +
@@ -1880,7 +1880,7 @@ var messages = map[MsgKey]map[Language]string{
 			"自定义命令：通过 `/commands add` 添加，或在 config.toml 中配置 `[[commands]]`。\n\n" +
 			"命令别名：使用 `/alias add <触发词> <命令>` 或在 config.toml 中配置 `[[aliases]]`。\n\n" +
 			"Agent Skills：自动发现自 .codex/skills/<name>/SKILL.md 和 .agents/skills/<name>/SKILL.md 等目录。\n\n" +
-			"权限模式：default / edit / plan / yolo",
+			"权限模式：suggest / auto-edit / full-auto / yolo（用 /mode 查看或切换）",
 		LangTraditionalChinese: "📖 可用命令\n\n" +
 			"/new [問題]\n  建立新會話，並可立即處理第一個問題\n\n" +
 			"/list\n  列出 Agent 會話列表\n\n" +
@@ -1925,7 +1925,7 @@ var messages = map[MsgKey]map[Language]string{
 			"自訂命令：透過 `/commands add` 新增，或在 config.toml 中配置 `[[commands]]`。\n\n" +
 			"命令別名：使用 `/alias add <觸發詞> <命令>` 或在 config.toml 中配置 `[[aliases]]`。\n\n" +
 			"Agent Skills：自動發現自 .codex/skills/<name>/SKILL.md 和 .agents/skills/<name>/SKILL.md 等目錄。\n\n" +
-			"權限模式：default / edit / plan / yolo",
+			"權限模式：suggest / auto-edit / full-auto / yolo（用 /mode 查看或切換）",
 		LangJapanese: "📖 利用可能なコマンド\n\n" +
 			"/new [プロンプト]\n  新しいセッションを開始し、最初のプロンプトを任意で処理\n\n" +
 			"/list\n  エージェントセッション一覧\n\n" +
@@ -1969,7 +1969,7 @@ var messages = map[MsgKey]map[Language]string{
 			"カスタムコマンド: `/commands add` または config.toml の `[[commands]]` で定義。\n\n" +
 			"コマンドエイリアス: `/alias add <トリガー> <コマンド>` または config.toml の `[[aliases]]` で定義。\n\n" +
 			"エージェントスキル: .codex/skills/<name>/SKILL.md や .agents/skills/<name>/SKILL.md から自動検出。\n\n" +
-			"権限モード: default / edit / plan / yolo",
+			"権限モード: suggest / auto-edit / full-auto / yolo（/mode で確認・切替）",
 		LangSpanish: "📖 Comandos disponibles\n\n" +
 			"/new [mensaje]\n  Iniciar una sesión y procesar opcionalmente su primer mensaje\n\n" +
 			"/list\n  Listar sesiones del agente\n\n" +
@@ -2013,7 +2013,7 @@ var messages = map[MsgKey]map[Language]string{
 			"Comandos personalizados: use `/commands add` o defina `[[commands]]` en config.toml.\n\n" +
 			"Alias de comandos: use `/alias add <trigger> <comando>` o `[[aliases]]` en config.toml.\n\n" +
 			"Skills del agente: descubiertos de .codex/skills/<name>/SKILL.md y .agents/skills/<name>/SKILL.md.\n\n" +
-			"Modos de permisos: default / edit / plan / yolo",
+			"Modos de permisos: suggest / auto-edit / full-auto / yolo (usa /mode para ver o cambiar)",
 	},
 	MsgHelpTitle: {
 		LangEnglish:            "codex-on-lark Help",

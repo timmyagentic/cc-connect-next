@@ -12502,35 +12502,6 @@ func (e *Engine) renderHelpGroupCard(groupKey string) *Card {
 	return cb.Build()
 }
 
-// GetAllCommands returns all available commands for bot menu registration.
-// It projects the unified Manifest's built-in/custom command and Skill entries
-// into the compact platform menu shape.
-func (e *Engine) GetAllCommands() []BotCommandInfo {
-	var commands []BotCommandInfo
-	for _, capability := range e.agentCommandCapabilities(capabilitySnapshot{}) {
-		if capability.Availability.State == CapabilityUnavailable {
-			continue
-		}
-		description := capability.Description
-		if e.i18n.IsZhLike() && capability.DescriptionZH != "" {
-			description = capability.DescriptionZH
-		}
-		name := strings.TrimPrefix(strings.Fields(capability.Invocation)[0], "/")
-		commands = append(commands, BotCommandInfo{Command: name, Description: description})
-	}
-	for _, skill := range e.agentSkillCapabilities("") {
-		if skill.Availability.State == CapabilityUnavailable {
-			continue
-		}
-		description := skill.Description
-		if description == "" {
-			description = "Skill"
-		}
-		commands = append(commands, BotCommandInfo{Command: skill.Name, Description: description, IsSkill: true})
-	}
-	return commands
-}
-
 // resolveModelAlias resolves a user-supplied string to a model name.
 // It first checks for an exact alias match, then falls back to the original value
 // (which may be a direct model name).

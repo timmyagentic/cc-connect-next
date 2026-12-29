@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -19,18 +20,39 @@ import (
 // when the instance cannot connect, which is exactly when the in-chat
 // `/doctor` command cannot be reached.
 func runDoctor(args []string) {
+	code := dispatchDoctor(args, os.Stdout, os.Stderr, runDoctorHealthCheckWithOptions)
+	if code != 0 {
+		os.Exit(code)
+	}
+}
+
+func dispatchDoctor(args []string, stdout, stderr io.Writer, runHealthCheck func(configFlag, projectFilter string) int) int {
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
-		fmt.Fprintf(os.Stderr, "unknown doctor subcommand %q\n\n", args[0])
-		printDoctorUsage(os.Stderr)
-		os.Exit(2)
+		fmt.Fprintf(stderr, "unknown doctor subcommand %q\n\n", args[0])
+		printDoctorUsage(stderr)
+		return 2
 	}
-	for _, arg := range args {
-		if arg == "-h" || arg == "--help" {
-			printDoctorUsage(os.Stdout)
-			return
+
+	fs := flag.NewFlagSet("doctor", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	fs.Usage = func() {}
+	configFlag := fs.String("config", "", "path to config file (default: auto-discover)")
+	projectFilter := fs.String("project", "", "limit checks to a single project name")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			printDoctorUsage(stdout)
+			return 0
 		}
+		fmt.Fprintln(stderr)
+		printDoctorUsage(stderr)
+		return 2
 	}
-	os.Exit(runDoctorHealthCheck(args))
+	if fs.NArg() > 0 {
+		fmt.Fprintf(stderr, "unknown doctor subcommand %q\n\n", fs.Arg(0))
+		printDoctorUsage(stderr)
+		return 2
+	}
+	return runHealthCheck(*configFlag, *projectFilter)
 }
 
 const doctorUsage = `usage: codex-on-lark doctor [flags]
@@ -49,12 +71,11 @@ func printDoctorUsage(w io.Writer) {
 
 // runDoctorHealthCheck runs the health check and returns the process exit code.
 func runDoctorHealthCheck(args []string) int {
-	fs := flag.NewFlagSet("doctor", flag.ExitOnError)
-	configFlag := fs.String("config", "", "path to config file (default: auto-discover)")
-	projectFilter := fs.String("project", "", "limit checks to a single project name")
-	_ = fs.Parse(args)
+	return dispatchDoctor(args, os.Stdout, os.Stderr, runDoctorHealthCheckWithOptions)
+}
 
-	configPath := resolveConfigPath(*configFlag)
+func runDoctorHealthCheckWithOptions(configFlag, projectFilter string) int {
+	configPath := resolveConfigPath(configFlag)
 	cfg, err := config.Load(configPath)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "doctor: cannot read config %s: %v\n", configPath, err)
@@ -81,7 +102,7 @@ func runDoctorHealthCheck(args []string) int {
 	failed := false
 	checked := 0
 	for _, proj := range cfg.Projects {
-		if *projectFilter != "" && proj.Name != *projectFilter {
+		if projectFilter != "" && proj.Name != projectFilter {
 			continue
 		}
 		checked++
@@ -98,7 +119,7 @@ func runDoctorHealthCheck(args []string) int {
 	}
 
 	if checked == 0 {
-		fmt.Fprintf(os.Stderr, "doctor: no project named %q in %s\n", *projectFilter, configPath)
+		fmt.Fprintf(os.Stderr, "doctor: no project named %q in %s\n", projectFilter, configPath)
 		return 1
 	}
 	if failed {

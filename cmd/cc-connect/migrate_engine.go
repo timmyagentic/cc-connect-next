@@ -367,6 +367,12 @@ func decodeAndValidateMigrationConfig(configBytes []byte) (*ccconfig.Config, err
 			return nil, fmt.Errorf("source config uses unsupported settings (%s); migration would preserve bytes but not behavior, so no target was written", strings.Join(keys, ", "))
 		}
 	}
+	// Check raw decoded run_as_user/run_as_env BEFORE env expansion so unset or
+	// empty ${VAR} placeholders cannot collapse to empty strings and bypass
+	// fail-closed rejection.
+	if err := cfg.ValidateRetiredRunAs(); err != nil {
+		return nil, fmt.Errorf("source config is semantically incompatible with this codex-on-lark build: %w; no target was written", err)
+	}
 	// Load resolves environment placeholders and provider references before
 	// semantic validation. Migration preserves the original TOML bytes, but its
 	// preflight must evaluate them with the same process environment and runtime

@@ -930,13 +930,6 @@ type PermissionModeInfo struct {
 	DescZh string
 }
 
-// BotCommandInfo represents a projected command or skill entry from the engine manifest.
-type BotCommandInfo struct {
-	Command     string // command name without leading "/"
-	Description string // short description for the command
-	IsSkill     bool   // whether this entry comes from a skill
-}
-
 // ChannelNameResolver is an optional interface for platforms that can resolve
 // channel IDs to human-readable names.
 type ChannelNameResolver interface {

@@ -151,7 +151,8 @@ func walkConfigType(t reflect.Type, prefix string, options *[]core.ConfigOption)
 
 func isRetiredConfigPath(path string) bool {
 	switch path {
-	case "projects.run_as_user", "projects.run_as_env":
+	case "projects.run_as_user", "projects.run_as_env",
+		"providers.thinking", "projects.agent.providers.thinking":
 		return true
 	default:
 		return false

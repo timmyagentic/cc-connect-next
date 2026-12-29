@@ -557,20 +557,32 @@ func TestWelcome_AllSupportedLanguagesAndHelpManifestSync(t *testing.T) {
 		})
 	}
 
-	// Verify /start is registered in manifest, GetAllCommands, and helpCardGroups.
+	// Verify /start is registered in Manifest, Bridge command projection, and helpCardGroups.
 	ag := newWelcomeCodexAgent("suggest")
 	p := &welcomeCardPlatform{stubCardPlatform: stubCardPlatform{stubPlatformEngine: stubPlatformEngine{n: "chat"}}}
 	e := NewEngine("proj", ag, []Platform{p}, "", LangEnglish)
 
-	foundMenu := false
-	for _, cmd := range e.GetAllCommands() {
-		if cmd.Command == "start" && cmd.Description != "" && cmd.Description != "start" {
-			foundMenu = true
+	manifest := e.QueryAgentCapabilityManifest("", "", false)
+	foundManifest := false
+	for _, cmd := range manifest.Commands {
+		if cmd.ID == "start" && cmd.Availability.State == CapabilityAvailable && cmd.Description != "" && cmd.DescriptionZH != "" {
+			foundManifest = true
 			break
 		}
 	}
-	if !foundMenu {
-		t.Fatal("GetAllCommands missing /start with localized description")
+	if !foundManifest {
+		t.Fatal("Manifest missing available /start with bilingual description")
+	}
+
+	foundBridge := false
+	for _, cmd := range e.GetBridgePublishedCommands() {
+		if cmd.Name == "start" && cmd.Description != "" && cmd.Description != "start" {
+			foundBridge = true
+			break
+		}
+	}
+	if !foundBridge {
+		t.Fatal("GetBridgePublishedCommands missing /start with localized description")
 	}
 
 	foundHelpCard := false

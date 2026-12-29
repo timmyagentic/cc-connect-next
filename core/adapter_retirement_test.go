@@ -18,6 +18,13 @@ func TestI18n_HelpAndSkillsUseCodexDirectories(t *testing.T) {
 				t.Errorf("lang=%s key=%s should reference .codex/skills and .agents/skills: %s", lang, key, text)
 			}
 		}
+		helpText := i18n.T(MsgHelp)
+		if strings.Contains(helpText, "default / edit / plan / yolo") {
+			t.Errorf("lang=%s MsgHelp still advertises removed Claude permission modes", lang)
+		}
+		if !strings.Contains(helpText, "suggest / auto-edit / full-auto / yolo") {
+			t.Errorf("lang=%s MsgHelp missing Codex permission modes", lang)
+		}
 	}
 }
 
