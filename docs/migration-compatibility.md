@@ -62,6 +62,6 @@ codex-on-lark migrate --source-version v1.5.0 --dry-run
 codex-on-lark migrate --source-version v1.5.0 --switch
 ```
 
-`--switch` handles service order, final synchronization, Next activation, and rollback. It requires no installed Next service and must run outside a connected CC Agent session. Repeat every custom path/version option from the dry run.
+`--switch` handles service order, final synchronization, Codex on Lark activation, and rollback. It requires no installed Codex on Lark service and must run outside a connected CC Agent session. Repeat every custom path/version option from the dry run.
 
-Official and Next may remain installed together, but must not establish concurrent Feishu connections with the same app credentials. If the report listed configuration values that still point at the source, update them before removing the official directory — the migrated installation keeps using it until you do.
+Official and Codex on Lark may remain installed together, but must not establish concurrent Feishu connections with the same app credentials. If the report listed configuration values that still point at the source, update them before removing the official directory — the migrated installation keeps using it until you do.

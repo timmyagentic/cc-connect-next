@@ -42,6 +42,8 @@
 
 以下安装方式需要 Node.js 和 npm。飞书 / Lark 通过长连接接入，无需公网 IP 或反向代理。
 
+新包目前默认安装 **v0.5 测试版**。需要 v0.4.0 稳定版时，请用[原包及对应安装说明](https://github.com/timmyagentic/codex-on-lark/blob/v0.4.0/INSTALL.md)。
+
 在项目目录执行以下两条命令，用飞书或 Lark 扫码完成接入：
 
 ```bash
@@ -71,7 +73,7 @@ codex-on-lark feishu setup
 <details>
 <summary><strong>发布通道（稳定版 / Beta）与版本回退</strong></summary>
 
-- 默认 `npm install -g codex-on-lark` 安装稳定通道；要体验最新公开测试版（v0.5 起专注 Codex + 飞书 / Lark），显式安装 `npm install -g codex-on-lark@beta`。
+- 默认 `npm install -g codex-on-lark` 跟随 npm 的 latest 标签。要指定 Beta 通道，可用 `npm install -g codex-on-lark@beta`。
 - 需要其他旧适配器的用户请停留在 v0.4 稳定系列；从 Beta 回退到指定稳定版本需显式安装目标版本号并重启服务（`/upgrade stable` 不会自动降级）。具体命令见[安装与运维手册](INSTALL.md#2-install)。
 </details>
 

@@ -69,8 +69,8 @@ codex-on-lark lark-cli setup --project my-project
 
 安装/绑定过程只通过 `--app-secret-stdin` 传递 App Secret，不放进子进程 argv、继承环境变量、CLI 输出或临时文件；同 App profile 直接复用，同名但属于其他 App 的 profile 不会被覆盖。
 如果有多个不同飞书机器人，必须用 `--project` 选一个；同一项目有多个 Feishu/Lark
-平台时再加 `--platform-index`。仅在明确传入 `--set-default` 时才会切换全局默认 profile。普通 `lark-cli` API 命令可以共用机器人，但 Next 运行时不要用该 profile
-执行 `lark-cli event consume`，否则第二条事件连接会与 Next 争抢事件。
+平台时再加 `--platform-index`。仅在明确传入 `--set-default` 时才会切换全局默认 profile。普通 `lark-cli` API 命令可以共用机器人，但 Codex on Lark 运行时不要用该 profile
+执行 `lark-cli event consume`，否则第二条事件连接会与 Codex on Lark 争抢事件。
 
 ---
 

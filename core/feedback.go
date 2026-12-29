@@ -19,7 +19,7 @@ import (
 )
 
 // Feedback remains a host-owned product flow over the reusable Foundation:
-// CC Connect Next chooses and redacts the structured context, owns cards,
+// Codex on Lark chooses and redacts the structured context, owns cards,
 // localization and fallback, and treats an explicit chat command or card action
 // as approval to submit immediately. Proactive offers remain zero-network until
 // the user acts. The local-Agent CLI keeps its separate preview/token contract.

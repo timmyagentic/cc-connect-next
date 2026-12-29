@@ -449,7 +449,7 @@ func (s *appServerSession) initialize() error {
 	params := map[string]any{
 		"clientInfo": map[string]any{
 			"name":    "codex-on-lark-codex-agent",
-			"title":   "CC Connect Codex Agent",
+			"title":   "Codex on Lark",
 			"version": "0.1.0",
 		},
 		"capabilities": map[string]any{

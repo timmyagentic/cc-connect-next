@@ -2,7 +2,7 @@
 
 [中文](agent-app-features.zh-CN.md)
 
-CC Connect Next consumes `github.com/timmyagentic/awesome-agent-app-features`
+Codex on Lark consumes `github.com/timmyagentic/awesome-agent-app-features`
 at immutable version `v0.1.3` and source commit
 `c8650a6886031ac722b4e7dd6bf25279ff8c93bf`. There is no local `replace`,
 submodule, or floating `main` dependency. The published v0.1.3 tag and its CI-verified source commit are immutable.
@@ -10,7 +10,7 @@ Feedback and Updater use the same module.
 
 ## Feedback
 
-CC Connect Next owns the command, cards, text fallback, localization, recent
+Codex on Lark owns the command, cards, text fallback, localization, recent
 selection, capability-gap prompts, and public fallback URL. The Foundation
 owns the versioned diagnostic report, allowlisted fields, redaction and bounds,
 opaque approval value, and no-redirect HTTP client. The additive
@@ -84,7 +84,7 @@ Plan is pending.
 - npm pins the reviewed exact package version for the selected Stable/Beta
   channel, then verifies package metadata and binary version.
 - Restart, post-restart acknowledgement, cards, natural-language intent,
-  authorization, and localization remain CC Connect Next responsibilities.
+  authorization, and localization remain Codex on Lark responsibilities.
 
 See [Chat update experience](update-experience.md) for progress, task draining,
 restart recovery, failure handling, and real-client QA boundaries.
@@ -130,8 +130,8 @@ GOWORK=off go run \
   validate \
   --source "$EXACT_SOURCE_ROOT" \
   --source-commit c8650a6886031ac722b4e7dd6bf25279ff8c93bf \
-  --host "$CC_CONNECT_NEXT_ROOT" \
-  --lock "$CC_CONNECT_NEXT_ROOT/agent-app-features.lock.json"
+  --host "$CODEX_ON_LARK_ROOT" \
+  --lock "$CODEX_ON_LARK_ROOT/agent-app-features.lock.json"
 ```
 
 The lock is maintenance metadata, not runtime configuration or proof that the

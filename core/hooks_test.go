@@ -198,6 +198,9 @@ func TestEmit_HTTPHook(t *testing.T) {
 		if ct := r.Header.Get("Content-Type"); ct != "application/json" {
 			t.Errorf("expected Content-Type application/json, got %s", ct)
 		}
+		if got := r.UserAgent(); got != "codex-on-lark-hooks/1.0" {
+			t.Errorf("unexpected webhook User-Agent: %q", got)
+		}
 		if ev := r.Header.Get("X-Hook-Event"); ev != "error" {
 			t.Errorf("expected X-Hook-Event=error, got %s", ev)
 		}

@@ -30,7 +30,7 @@ func TestBuildFeedbackDraftUsesFoundationStructuredRedactedReport(t *testing.T) 
 	}
 
 	report := draft.Report()
-	if report.Environment.Product != feedbackProduct || report.Environment.Version != "v0.2.1" || report.Environment.Agent != "codex" {
+	if report.Environment.Product != "codex-on-lark" || report.Environment.Version != "v0.2.1" || report.Environment.Agent != "codex" {
 		t.Fatalf("unexpected environment mapping: %#v", report.Environment)
 	}
 	if !reflect.DeepEqual(report.CapabilityGaps, []string{"display.sparkles"}) {
@@ -56,11 +56,30 @@ func TestBuildFeedbackDraftUsesFoundationStructuredRedactedReport(t *testing.T) 
 	}
 }
 
+func TestRestoreFeedbackDraftPreservesLegacyProduct(t *testing.T) {
+	draft, err := BuildFeedbackDraft(FeedbackContext{Description: "existing report"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := SnapshotFeedbackDraft(draft)
+	saved.Input.Environment.Product = "cc-connect-next"
+	restored, err := RestoreFeedbackDraft(saved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := restored.Report().Environment.Product; got != saved.Input.Environment.Product {
+		t.Fatalf("restored product = %q, want original identity", got)
+	}
+}
+
 func TestFeedbackRelayRequiresApprovalBeforeNetwork(t *testing.T) {
 	var requests atomic.Int32
 	var received map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		requests.Add(1)
+		if got := request.UserAgent(); got != "codex-on-lark-feedback/2" {
+			t.Errorf("unexpected feedback User-Agent: %q", got)
+		}
 		if request.URL.Path != "/v2/feedback" {
 			t.Errorf("path = %q", request.URL.Path)
 		}

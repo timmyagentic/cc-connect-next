@@ -334,6 +334,8 @@ test("the long-turn CUJ approved payload reaches the GitHub issue intact and ret
   const issueRequests = calls.filter(call => call.url.endsWith("/repos/timmyagentic/cc-connect-next/issues"));
   assert.equal(issueRequests.length, 1);
   const issue = JSON.parse(issueRequests[0].init.body);
+  assert.ok(issue.title.startsWith("[feedback] codex-on-lark: "));
+  assert.ok(issue.body.includes("- Product: codex-on-lark\n"));
   for (const text of ["Original request", payload.diagnostic.request, "max_turn_time", '"phase": "agent_error"', payload.environment.version, payload.report_id]) {
     assert.ok(issue.body.includes(text), `missing diagnostic content: ${text}`);
   }

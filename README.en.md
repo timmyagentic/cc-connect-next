@@ -42,6 +42,8 @@ This source version prefers the Mac app. v0.4.0 and v0.5.0-beta.1 through beta.4
 
 The commands below require Node.js and npm. Feishu and Lark connect over an outbound WebSocket without a public IP or reverse proxy.
 
+The new npm package currently installs the **v0.5 beta** by default. For v0.4.0 stable, use the [original package and matching instructions](https://github.com/timmyagentic/codex-on-lark/blob/v0.4.0/INSTALL.md).
+
 Run these two commands in your project directory and scan the QR code with Feishu or Lark:
 
 ```bash
@@ -71,7 +73,7 @@ If an older version skips automatic startup and no service conflicts, start the 
 <details>
 <summary><strong>Release channels (stable / beta) and rollback</strong></summary>
 
-- `npm install -g codex-on-lark` installs the stable channel. To opt into the public beta channel (specialized exclusively to Codex + Feishu / Lark starting with v0.5), run `npm install -g codex-on-lark@beta`.
+- `npm install -g codex-on-lark` follows the npm latest tag. To select the beta tag explicitly, run `npm install -g codex-on-lark@beta`.
 - Stay on the v0.4 stable line if you still need legacy adapters outside Codex + Feishu/Lark. Rolling back from a beta build requires installing the pinned stable version explicitly and restarting the daemon (`/upgrade stable` does not downgrade). See [installation and rollback details](INSTALL.md#2-install).
 </details>
 

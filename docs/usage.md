@@ -142,8 +142,8 @@ backend = "app_server"   # default; native turn/steer
 app_server_url = "stdio" # default; local subprocess transport
 ```
 
-To override Codex's context window for this CC Connect project, set a positive
-integer in the same table. CC Connect emits it as a structured `-c` override on
+To override Codex's context window for this Codex on Lark project, set a positive
+integer in the same table. Codex on Lark emits it as a structured `-c` override on
 both Codex backends; when omitted, Codex keeps its own model/config default:
 
 ```toml
@@ -162,7 +162,7 @@ session_title_model = ""        # default: deterministic local title
 ```
 
 Set `session_title_model = "gpt-5.3-codex-spark"` to opt into title generation
-through the locally installed Codex CLI. CC Connect sends only the already
+through the locally installed Codex CLI. Codex on Lark sends only the already
 sanitized 48-character title candidate over stdin to an isolated
 `codex exec --ephemeral` process. The call is read-only, ignores project/user
 rules and plugins, has a 10-second timeout, and never enters the user thread

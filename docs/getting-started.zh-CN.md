@@ -10,6 +10,8 @@
 
 本源码版在 Mac 上默认优先使用客户端。v0.4.0 和 v0.5.0-beta.1 至 beta.4 仍会先查找 `PATH` 中的 `codex`，找不到时再检查 `/Applications` 下的客户端。
 
+新包目前默认安装 **v0.5 测试版**。需要 v0.4.0 稳定版时，请用[原包及对应安装说明](https://github.com/timmyagentic/codex-on-lark/blob/v0.4.0/INSTALL.md)。
+
 准备好 Node.js 和 npm 后，在目标项目目录运行以下命令。首次接入会单独检查飞书工具 `lark-cli`，如需安装或升级会先提示你。
 
 ```bash

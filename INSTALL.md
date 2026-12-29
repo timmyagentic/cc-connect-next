@@ -51,11 +51,11 @@ requirement still applies.
 
 Choose the channel that matches your environment (see [GitHub Releases](https://github.com/timmyagentic/codex-on-lark/releases) for exact current tags):
 
-- **Stable (`@latest`)**: default install channel. The v0.4 stable line (e.g. `cc-connect-next@0.4.0`, available only under the old package name) retains legacy multi-adapter compatibility if your setup still uses agents or platforms outside Codex + Feishu/Lark.
+- **Stable v0.4.0** retains legacy adapters. Use the [original package and matching instructions](https://github.com/timmyagentic/codex-on-lark/blob/v0.4.0/INSTALL.md) for `cc-connect-next@0.4.0`.
 - **Beta (`@beta`)**: explicit prerelease channel. Starting with v0.5, builds focus exclusively on **Codex** (`app_server` / `exec`) and **Feishu / Lark** (domestic and international), with reduced dependencies and stricter config/multi-bot boundaries.
 
 ```bash
-# Stable channel (default)
+# New package (npm latest currently points to the v0.5 beta)
 npm install -g codex-on-lark
 codex-on-lark --version
 
@@ -86,7 +86,7 @@ codex-on-lark update
 codex-on-lark daemon restart
 ```
 
-Prerelease updates remain explicit through `npm install -g codex-on-lark@beta`; `codex-on-lark update --pre` and `--beta` are intentionally rejected.
+To follow the npm beta tag explicitly, use `npm install -g codex-on-lark@beta`; `codex-on-lark update --pre` and `--beta` are intentionally rejected.
 
 **How you learn about new releases.** A running daemon checks `update_channel` (`stable` by default, or explicit `beta`) shortly after startup and then daily. When exactly one configured platform supports direct-user messaging, it privately notifies all explicitly listed `admin_from` users. Recent groups, topics, and ordinary sessions are never reminder targets; empty, wildcard, or ambiguous targets stay silent because they cannot identify a fixed private recipient safely. A pass records the project/channel/version only after every administrator succeeds; after a partial failure, the next pass sends to the full explicit list again. From chat, `/upgrade [stable|beta]` shows the exact channel, release type, and artifact, and a later `/upgrade confirm` applies that immutable Plan. Set `update_notice = false` to disable reminders. Pull-based checks remain available with `/upgrade [stable|beta]` or `codex-on-lark check-update [stable|beta]`.
 
@@ -202,13 +202,13 @@ codex-on-lark migrate --switch --lark-cli --lark-cli-project my-project
 changes a profile.
 
 `--switch` must run outside a connected CC Agent session and rejects an installed
-Next service before touching official. It stops and disables official CC Connect, performs the
+Codex on Lark service before touching official. It stops and disables official CC Connect, performs the
 final migration against a quiet source, then installs and starts codex-on-lark
 with the migrated config and the detected official runtime work directory. The
 cutover waits for the local API and every configured platform to report Ready;
 only then does it privately notify one unique or explicit Feishu/Lark operator.
 If final sync or activation/readiness fails, official is restored only after
-Next is unregistered, its runtime socket no longer answers, and the migrated
+Codex on Lark is unregistered, its runtime socket no longer answers, and the migrated
 config lock is free. Otherwise official stays disabled to prevent duplicate
 consumers. Official binaries and data are never deleted.
 
@@ -387,7 +387,7 @@ level=ERROR msg="platform startup incomplete" detail="my-project/feishu (1000040
 ```
 
 No separate Feishu app is needed for the normal migration. The official daemon
-is stopped and disabled before Next starts with the migrated credentials, so
+is stopped and disabled before Codex on Lark starts with the migrated credentials, so
 there is never an intentional two-consumer window. A separate app is required
 only for an advanced parallel trial using copy-only migration.
 
@@ -412,8 +412,8 @@ codex-on-lark migrate --switch
 codex-on-lark daemon status
 ```
 
-The command requires no installed Next service, then stops/disables official,
-final-syncs, installs/starts Next, waits for the local API plus every configured
+The command requires no installed Codex on Lark service, then stops/disables official,
+final-syncs, installs/starts Codex on Lark, waits for the local API plus every configured
 platform to report Ready, and directly sends the private completion message.
 `daemon status` shows Service separately from Runtime/Platforms. Use
 `--notify-project` and `--notify-user` when the operator is not unique.
@@ -439,9 +439,9 @@ For a fresh QR setup, give the user the chat link once the connection is ready. 
 - target OS and architecture;
 - `~/.codex-on-lark` and config permission checks;
 - dry-run migration result and whether `--switch` was authorized;
-- confirmation that `--switch` ran outside a connected CC Agent session and no Next service was already installed;
+- confirmation that `--switch` ran outside a connected CC Agent session and no Codex on Lark service was already installed;
 - migration manifest path and every timestamped pre-migration backup;
-- confirmation that the official daemon was stopped and disabled before the final sync, and that Next was installed and reported running afterward;
+- confirmation that the official daemon was stopped and disabled before the final sync, and that Codex on Lark was installed and reported running afterward;
 - the reported official runtime work directory when the config contains relative paths;
 - confirmation that official binaries/data were preserved and the old service was disabled;
 - independent command, data directory, service, and API socket names;

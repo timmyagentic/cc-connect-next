@@ -4,7 +4,7 @@ This directory is copied from the published Foundation v0.1.3 source commit
 `c8650a6886031ac722b4e7dd6bf25279ff8c93bf` (Go version
 `v0.1.3`) and remains independently
 testable. Foundation files remain byte-identical; the host adds
-`CC-CONNECT-NEXT.md`, `src/worker.js`, `src/compat.js`, `src/github-app.js`,
+`CODEX-ON-LARK.md`, `src/worker.js`, `src/compat.js`, `src/github-app.js`,
 `test/host-auth.runtime.spec.js`, and `vitest.host.config.js`, and owns
 `wrangler.jsonc` plus its generated `worker-configuration.d.ts`.
 
@@ -58,7 +58,7 @@ It preserves the strict Foundation Relay for new structured requests while
 translating the exact legacy CC Connect schema-1 shape into the structured
 request before validation and server-side rendering. The legacy `install_id`
 is discarded, and legacy clients cannot select the repository or credential.
-This permits an in-place Worker rollout before a new CC Connect binary is
+This permits an in-place Worker rollout before a new Codex on Lark binary is
 released; remove the compatibility entrypoint only after the supported legacy
 client window has ended. Invalid UTF-8 is rejected before authentication;
 replacement-character decoding cannot turn malformed bytes into a valid report.

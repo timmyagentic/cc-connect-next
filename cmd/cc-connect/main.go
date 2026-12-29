@@ -1717,13 +1717,8 @@ func printUsage() {
 	updateHint := getUpdateHintIfAvailable()
 
 	fmt.Fprintf(os.Stderr, `
-                                              _
-  ___ ___        ___ ___  _ __  _ __   ___  ___| |_
- / __/ __|_____ / __/ _ \| '_ \| '_ \ / _ \/ __| __|
-| (_| (_|_____|  (_| (_) | | | | | | |  __/ (__| |_
- \___\__|      \___\___/|_| |_|_| |_|\___|\___|\__|  %s%s
-
-  Codex on Lark: connect local Codex sessions to Feishu / Lark.
+  Codex on Lark  %s%s
+  Connect local Codex sessions to Feishu / Lark.
   Agent: Codex | Platforms: Feishu, Lark
 
   GitHub:  https://github.com/timmyagentic/codex-on-lark

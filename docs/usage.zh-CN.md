@@ -129,8 +129,8 @@ backend = "app_server"   # 默认；原生 turn/steer
 app_server_url = "stdio" # 默认；本地子进程传输
 ```
 
-如果要为当前 CC Connect 项目覆盖 Codex 上下文窗口，可在同一张表中设置正整数。
-CC Connect 会在两种 Codex 后端上都把它作为结构化 `-c` 覆盖下发；省略时继续使用
+如果要为当前 Codex on Lark 项目覆盖 Codex 上下文窗口，可在同一张表中设置正整数。
+Codex on Lark 会在两种 Codex 后端上都把它作为结构化 `-c` 覆盖下发；省略时继续使用
 Codex 模型或自身配置中的默认值：
 
 ```toml
@@ -148,7 +148,7 @@ session_title_model = ""        # 默认：确定性本地标题
 ```
 
 设置 `session_title_model = "gpt-5.3-codex-spark"` 后，可选择使用本机 Codex CLI
-生成标题。CC Connect 只会通过 stdin 传入已经清洗、最长 48 字的标题候选，并在隔离的
+生成标题。Codex on Lark 只会通过 stdin 传入已经清洗、最长 48 字的标题候选，并在隔离的
 `codex exec --ephemeral` 进程中执行。该调用使用只读沙箱，忽略项目/用户规则和插件，
 超时为 10 秒，不会进入用户 thread 历史。它会继承 agent 已配置的 `env`，确保代理、
 证书和认证环境与主 Codex 会话一致，但不继承项目 CLI extra args 或项目 cwd。它会增加

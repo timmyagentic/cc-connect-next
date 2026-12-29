@@ -10,6 +10,8 @@ On macOS, sign in to **the Codex app or Codex in ChatGPT**. With a compatible de
 
 This source version prefers the Mac app. v0.4.0 and v0.5.0-beta.1 through beta.4 check `PATH` first, then look in `/Applications`.
 
+The new npm package currently installs the **v0.5 beta** by default. For v0.4.0 stable, use the [original package and matching instructions](https://github.com/timmyagentic/codex-on-lark/blob/v0.4.0/INSTALL.md).
+
 With Node.js and npm installed, run the commands below in your project directory. Setup checks the separate Feishu tool `lark-cli` and prompts before installing or updating it.
 
 ```bash

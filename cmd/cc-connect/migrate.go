@@ -82,7 +82,7 @@ func runMigrateCommandWithDeps(
 	skipProjectData := flags.Bool("skip-project-data", false, "do not copy project-local .cc-connect images and attachments")
 	runtimeWorkDir := flags.String("runtime-work-dir", "", "official runtime working directory for resolving relative config paths (auto-detected)")
 	sourceVersion := flags.String("source-version", "auto", "official CC Connect release (auto, v1.4.1, or v1.5.0-beta.1 through v1.5.0)")
-	switchOver := flags.Bool("switch", false, "require no installed Next service, stop and disable official CC Connect, final-sync, then install and start Next")
+	switchOver := flags.Bool("switch", false, "require no installed Codex on Lark service, stop and disable official CC Connect, final-sync, then install and start Codex on Lark")
 	notifyProject := flags.String("notify-project", "", "project whose Feishu/Lark bot sends the private completion message")
 	notifyPlatform := flags.String("notify-platform", "", "choose feishu or lark when both are configured")
 	notifyUser := flags.String("notify-user", "", "Feishu/Lark open_id to receive the private completion message")

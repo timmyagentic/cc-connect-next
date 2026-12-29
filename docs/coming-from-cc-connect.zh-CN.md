@@ -50,7 +50,7 @@ codex-on-lark 是一个**独立后继**，不是补丁、代理或伴生插件�
 | Linux 服务 | `cc-connect.service` | `codex-on-lark.service` |
 | API socket | `~/.cc-connect/run/api.sock` | `~/.codex-on-lark/run/api.sock` |
 
-默认迁移直接复用现有飞书应用凭证：`migrate --switch` 会先停止并禁用官方 daemon，再启动 Next，因此不会主动制造两个同凭证消费者。你不需要创建测试应用。两套身份仍保持独立，官方 binary 和数据不会删除；只有主动做高级并行试用时才需要第二个应用。
+默认迁移直接复用现有飞书应用凭证：`migrate --switch` 会先停止并禁用官方 daemon，再启动 Codex on Lark，因此不会主动制造两个同凭证消费者。你不需要创建测试应用。两套身份仍保持独立，官方 binary 和数据不会删除；只有主动做高级并行试用时才需要第二个应用。
 
 ## 一键迁移为什么敢用
 
@@ -72,7 +72,7 @@ codex-on-lark migrate --switch
 codex-on-lark daemon status
 ```
 
-`--switch` 从已连接 CC Agent 之外的终端执行，并要求没有已安装的 Next 服务。它停止并禁用官方服务、最终同步、安装启动 Next，等待本地 API 与所有配置平台真实 Ready，再私聊唯一或显式飞书/Lark 操作者。激活失败时，只有 Next 已被证明解除注册并停止才恢复官方服务。手工回滚先解除 Next 服务注册，再恢复官方自启：
+`--switch` 从已连接 CC Agent 之外的终端执行，并要求没有已安装的 Codex on Lark 服务。它停止并禁用官方服务、最终同步、安装启动 Codex on Lark，等待本地 API 与所有配置平台真实 Ready，再私聊唯一或显式飞书/Lark 操作者。激活失败时，只有 Codex on Lark 已被证明解除注册并停止才恢复官方服务。手工回滚先解除 Codex on Lark 服务注册，再恢复官方自启：
 
 ```bash
 codex-on-lark daemon uninstall
