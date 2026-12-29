@@ -19,7 +19,6 @@ func (e *Engine) lookupExistingWorkspaceState(channelKey string) (wsAgent Agent,
 	if binding == nil || strings.TrimSpace(binding.Workspace) == "" {
 		return nil, nil, false
 	}
-	bound = true
 
 	e.interactiveMu.Lock()
 	pool := e.workspacePool

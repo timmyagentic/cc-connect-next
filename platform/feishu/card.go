@@ -63,7 +63,8 @@ func (p *interactivePlatform) ReplyCard(ctx context.Context, rctx any, card *cor
 		if rc.chatID == "" {
 			return fmt.Errorf("%s: chatID is empty, cannot send card", p.tag())
 		}
-		return wrapCardSendError(p.createMessage(ctx, rc.chatID, larkim.MsgTypeInteractive, cardJSON, "send card"))
+		_, err := p.createMessageToReceiveIDWithUUID(ctx, rc.chatID, larkim.CreateMessageV1ReceiveIDTypeChatId, larkim.MsgTypeInteractive, cardJSON, "send card", rc.idempotencyUUID)
+		return wrapCardSendError(err)
 	}
 	return wrapCardSendError(p.replyMessage(ctx, rc, larkim.MsgTypeInteractive, cardJSON))
 }
@@ -83,15 +84,26 @@ func (p *interactivePlatform) SendCard(ctx context.Context, rctx any, card *core
 	}
 
 	cardJSON := p.renderBoundCard(card, rc.sessionKey, rc.directUserID)
-	return wrapCardSendError(p.createMessage(ctx, rc.chatID, larkim.MsgTypeInteractive, cardJSON, "send card"))
+	_, err := p.createMessageToReceiveIDWithUUID(ctx, rc.chatID, larkim.CreateMessageV1ReceiveIDTypeChatId, larkim.MsgTypeInteractive, cardJSON, "send card", rc.idempotencyUUID)
+	return wrapCardSendError(err)
+}
+
+func isCardContentRejectionCode(code int) bool {
+	switch code {
+	case 230099, // Failed to create card content
+		230025: // Card content length exceeds limit
+		return true
+	default:
+		return false
+	}
 }
 
 func wrapCardSendError(err error) error {
-	if err == nil {
-		return nil
+	if err == nil || errors.Is(err, core.ErrDeliveryPermanent) {
+		return err
 	}
 	var rejected *apiRejectionError
-	if errors.As(err, &rejected) {
+	if errors.As(err, &rejected) && isCardContentRejectionCode(rejected.code) {
 		return fmt.Errorf("%w: %w", core.ErrCardRejected, err)
 	}
 	return err

@@ -23,20 +23,26 @@ var _ core.DirectWelcomeSource = (*interactivePlatform)(nil)
 // firstDMStore tracks users who have already received an automatic first-DM
 // welcome or have already interacted in a private chat with this project.
 //
-// When dataDir is configured, each user gets one O(1) hashed marker file under
-// <dataDir>/feishu-first-dm/<scopeHash>/<userHash> created atomically with
-// O_CREATE|O_EXCL (mode 0600). Only salted hashes are stored on disk — never
-// raw user IDs, chat IDs, message text, or credentials.
+// When dataDir is configured, each user gets one O(1) domain-separated SHA-256
+// marker file under <dataDir>/feishu-first-dm/<scopeHash>/<userHash> created
+// atomically with O_CREATE|O_EXCL (mode 0600). Raw user IDs, chat IDs, message
+// text, and credentials are never written to disk.
+//
+// engaged and welcomed are kept distinct under mu: markFirstDMEngaged always
+// records real engagement and cancels any active welcome atomically, while
+// rollbackWelcomeClaim never erases a real engagement or its disk marker.
 type firstDMStore struct {
-	mu      sync.Mutex
-	seen    map[string]struct{}
-	cancels map[string]context.CancelFunc
+	mu       sync.Mutex
+	engaged  map[string]struct{}
+	welcomed map[string]struct{}
+	cancels  map[string]context.CancelFunc
 }
 
 func newFirstDMStore() *firstDMStore {
 	return &firstDMStore{
-		seen:    make(map[string]struct{}),
-		cancels: make(map[string]context.CancelFunc),
+		engaged:  make(map[string]struct{}),
+		welcomed: make(map[string]struct{}),
+		cancels:  make(map[string]context.CancelFunc),
 	}
 }
 
@@ -101,18 +107,26 @@ func (p *Platform) firstDMMarkerPath(userID string) string {
 	return filepath.Join(p.dataDir, "feishu-first-dm", scope, p.firstDMUserKey(userID))
 }
 
-// tryClaimFirstDMMarker atomically claims durable dedup for userID BEFORE any
-// automatic welcome is sent. Returns (true, nil) only when this call owns the
-// first claim; returns (false, nil) if already seen; returns (false, err) if
-// durable storage failed so callers fail closed without sending.
-func (p *Platform) tryClaimFirstDMMarker(userID string) (claimed bool, err error) {
+func (p *Platform) firstDMWelcomeUUID(chatID, userID string) string {
+	project, platformName, domain, appID := p.firstDMScopeParts()
+	return completionNotificationID("first-dm-welcome", project, platformName, domain, appID, strings.TrimSpace(chatID), strings.TrimSpace(userID))
+}
+
+// claimForWelcome atomically checks prior engagement/welcome state, persists
+// the O(1) dedup marker file (when dataDir is set), marks welcomed, and
+// installs cancel in a single critical section so markFirstDMEngaged can never
+// slip between claim and cancel registration.
+func (p *Platform) claimForWelcome(userID string, cancel context.CancelFunc) (claimed bool, err error) {
 	store := p.firstDMStoreInstance()
 	key := p.firstDMUserKey(userID)
 	path := p.firstDMMarkerPath(userID)
 
 	store.mu.Lock()
 	defer store.mu.Unlock()
-	if _, exists := store.seen[key]; exists {
+	if _, ok := store.engaged[key]; ok {
+		return false, nil
+	}
+	if _, ok := store.welcomed[key]; ok {
 		return false, nil
 	}
 	if path != "" {
@@ -120,11 +134,52 @@ func (p *Platform) tryClaimFirstDMMarker(userID string) (claimed bool, err error
 		if err != nil {
 			return false, err
 		}
-		store.seen[key] = struct{}{}
-		return created, nil
+		if !created {
+			store.engaged[key] = struct{}{}
+			return false, nil
+		}
 	}
-	store.seen[key] = struct{}{}
+	store.welcomed[key] = struct{}{}
+	if cancel != nil {
+		store.cancels[key] = cancel
+	}
 	return true, nil
+}
+
+// rollbackWelcomeClaim undoes an uncommitted welcome claim if another sibling
+// in a shared-app group failed to claim. It never clears a real engagement or
+// removes a marker after markFirstDMEngaged has fired.
+func (p *Platform) rollbackWelcomeClaim(userID string) {
+	store := p.firstDMStoreInstance()
+	key := p.firstDMUserKey(userID)
+	path := p.firstDMMarkerPath(userID)
+
+	store.mu.Lock()
+	delete(store.welcomed, key)
+	delete(store.cancels, key)
+	_, realEngaged := store.engaged[key]
+	store.mu.Unlock()
+
+	if !realEngaged && path != "" {
+		_ = os.Remove(path)
+	}
+}
+
+// registerCancelIfEngagedOrAttach atomically attaches cancel to a non-welcome
+// sibling (e.g. a sibling with /start disabled) unless that sibling already
+// recorded real engagement for userID. Returns false if already engaged.
+func (p *Platform) attachCancelIfNotEngaged(userID string, cancel context.CancelFunc) bool {
+	store := p.firstDMStoreInstance()
+	key := p.firstDMUserKey(userID)
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	if _, ok := store.engaged[key]; ok {
+		return false
+	}
+	if cancel != nil {
+		store.cancels[key] = cancel
+	}
+	return true
 }
 
 func (p *Platform) isFirstDMClaimed(userID string) (claimed bool, err error) {
@@ -134,7 +189,10 @@ func (p *Platform) isFirstDMClaimed(userID string) (claimed bool, err error) {
 
 	store.mu.Lock()
 	defer store.mu.Unlock()
-	if _, exists := store.seen[key]; exists {
+	if _, ok := store.engaged[key]; ok {
+		return true, nil
+	}
+	if _, ok := store.welcomed[key]; ok {
 		return true, nil
 	}
 	if path == "" {
@@ -142,7 +200,7 @@ func (p *Platform) isFirstDMClaimed(userID string) (claimed bool, err error) {
 	}
 	_, statErr := os.Stat(path)
 	if statErr == nil {
-		store.seen[key] = struct{}{}
+		store.engaged[key] = struct{}{}
 		return true, nil
 	}
 	if os.IsNotExist(statErr) {
@@ -167,14 +225,6 @@ func createFirstDMMarkerFile(path string) (created bool, err error) {
 		return false, closeErr
 	}
 	return true, nil
-}
-
-func (p *Platform) registerFirstDMCancel(userID string, cancel context.CancelFunc) {
-	store := p.firstDMStoreInstance()
-	key := p.firstDMUserKey(userID)
-	store.mu.Lock()
-	store.cancels[key] = cancel
-	store.mu.Unlock()
 }
 
 func (p *Platform) clearFirstDMCancel(userID string) {
@@ -211,8 +261,8 @@ func (p *Platform) markFirstDMEngaged(userID string) {
 	store := p.firstDMStoreInstance()
 	key := p.firstDMUserKey(userID)
 	store.mu.Lock()
-	_, already := store.seen[key]
-	store.seen[key] = struct{}{}
+	_, alreadyEngaged := store.engaged[key]
+	store.engaged[key] = struct{}{}
 	cancel := store.cancels[key]
 	delete(store.cancels, key)
 	store.mu.Unlock()
@@ -220,7 +270,7 @@ func (p *Platform) markFirstDMEngaged(userID string) {
 	if cancel != nil {
 		cancel()
 	}
-	if already {
+	if alreadyEngaged {
 		return
 	}
 	path := p.firstDMMarkerPath(userID)
@@ -292,27 +342,26 @@ func (p *Platform) authorizedP2PSiblings(userID string) []*Platform {
 }
 
 func (p *Platform) onSharedP2PChatEntered(ctx context.Context, event *larkim.P2ChatAccessEventBotP2pChatEnteredV1) error {
-	if event == nil || event.Event == nil {
+	if event == nil || event.Event == nil || event.EventV2Base == nil || event.EventV2Base.Header == nil {
 		return nil
 	}
-	if event.EventV2Base != nil && event.EventV2Base.Header != nil {
-		if appID := strings.TrimSpace(event.EventV2Base.Header.AppID); appID != "" && p.appID != "" && appID != p.appID {
-			slog.Debug(p.tag() + ": ignoring bot_p2p_chat_entered for mismatched app_id")
-			return nil
-		}
-		if createTime := strings.TrimSpace(event.EventV2Base.Header.CreateTime); createTime != "" {
-			if ms, err := strconv.ParseInt(createTime, 10, 64); err == nil && ms > 0 {
-				if core.IsOldMessage(time.Unix(ms/1000, (ms%1000)*int64(time.Millisecond))) {
-					slog.Debug(p.tag()+": ignoring stale bot_p2p_chat_entered event", "create_time", createTime)
-					return nil
-				}
-			}
-		}
-		if eventID := strings.TrimSpace(event.EventV2Base.Header.EventID); eventID != "" {
-			if p.firstDMEventDedupInstance().IsDuplicate("p2p_entered:" + eventID) {
-				slog.Debug(p.tag()+": duplicate bot_p2p_chat_entered ignored", "event_id", eventID)
+	header := event.EventV2Base.Header
+	if p.appID == "" || strings.TrimSpace(header.AppID) != p.appID {
+		slog.Debug(p.tag() + ": ignoring bot_p2p_chat_entered with missing or mismatched app_id")
+		return nil
+	}
+	if createTime := strings.TrimSpace(header.CreateTime); createTime != "" {
+		if ms, err := strconv.ParseInt(createTime, 10, 64); err == nil && ms > 0 {
+			if core.IsOldMessage(time.Unix(ms/1000, (ms%1000)*int64(time.Millisecond))) {
+				slog.Debug(p.tag()+": ignoring stale bot_p2p_chat_entered event", "create_time", createTime)
 				return nil
 			}
+		}
+	}
+	if eventID := strings.TrimSpace(header.EventID); eventID != "" {
+		if p.firstDMEventDedupInstance().IsDuplicate("p2p_entered:" + eventID) {
+			slog.Debug(p.tag()+": duplicate bot_p2p_chat_entered ignored", "event_id", eventID)
+			return nil
 		}
 	}
 
@@ -346,7 +395,7 @@ func (p *Platform) onSharedP1P2PChatCreated(ctx context.Context, event *larkim.P
 		return nil
 	}
 	if event.EventBase != nil {
-		if ts := strings.TrimSpace(event.EventBase.Ts); ts != "" {
+		if ts := strings.TrimSpace(event.Ts); ts != "" {
 			if sec, err := strconv.ParseFloat(ts, 64); err == nil && !math.IsNaN(sec) && !math.IsInf(sec, 0) && sec > 0 {
 				secInt := int64(sec)
 				nsec := int64((sec - float64(secInt)) * float64(time.Second))
@@ -356,7 +405,7 @@ func (p *Platform) onSharedP1P2PChatCreated(ctx context.Context, event *larkim.P
 				}
 			}
 		}
-		if uuid := strings.TrimSpace(event.EventBase.UUID); uuid != "" {
+		if uuid := strings.TrimSpace(event.UUID); uuid != "" {
 			if p.firstDMEventDedupInstance().IsDuplicate("p2p_created:" + uuid) {
 				slog.Debug(p.tag()+": duplicate p2p_chat_create ignored", "uuid", uuid)
 				return nil
@@ -364,7 +413,8 @@ func (p *Platform) onSharedP1P2PChatCreated(ctx context.Context, event *larkim.P
 		}
 	}
 
-	if appID := strings.TrimSpace(event.Event.AppID); appID != "" && p.appID != "" && appID != p.appID {
+	if p.appID == "" || strings.TrimSpace(event.Event.AppID) != p.appID {
+		slog.Debug(p.tag() + ": ignoring p2p_chat_create with missing or mismatched app_id")
 		return nil
 	}
 	chatID := strings.TrimSpace(event.Event.ChatID)
@@ -412,6 +462,7 @@ func (p *Platform) triggerFirstDMWelcome(p2pSiblings []*Platform, chatID, userID
 	ambiguous := len(p2pSiblings) > 1
 
 	welcomeEligible := make([]*Platform, 0, len(p2pSiblings))
+	eligibleSet := make(map[*Platform]struct{}, len(p2pSiblings))
 	for _, sibling := range p2pSiblings {
 		cb := sibling.getDirectWelcomeCallbacks()
 		if cb.SendWelcome == nil {
@@ -421,6 +472,7 @@ func (p *Platform) triggerFirstDMWelcome(p2pSiblings []*Platform, chatID, userID
 			continue
 		}
 		welcomeEligible = append(welcomeEligible, sibling)
+		eligibleSet[sibling] = struct{}{}
 	}
 	if len(welcomeEligible) == 0 {
 		return
@@ -452,47 +504,44 @@ func (p *Platform) triggerFirstDMWelcome(p2pSiblings []*Platform, chatID, userID
 		}
 	}
 
-	// Atomically persist durable dedup markers BEFORE sending so restarts,
-	// concurrent events, and uncertain timeouts never produce duplicate welcomes.
-	type claimedMarker struct {
-		sibling *Platform
-		path    string
-	}
-	claimedMarkers := make([]claimedMarker, 0, len(welcomeEligible))
-	rollbackClaimed := func() {
-		for _, m := range claimedMarkers {
-			if m.path != "" {
-				_ = os.Remove(m.path)
-			}
-			store := m.sibling.firstDMStoreInstance()
-			key := m.sibling.firstDMUserKey(userID)
-			store.mu.Lock()
-			delete(store.seen, key)
-			store.mu.Unlock()
+	// Create cancel BEFORE claiming so claim + cancel registration are atomic
+	// under each sibling's store.mu with zero race window for markFirstDMEngaged.
+	welcomeCtx, cancel := context.WithCancel(context.Background())
+	claimedSiblings := make([]*Platform, 0, len(welcomeEligible))
+	rollbackAll := func() {
+		cancel()
+		for _, s := range claimedSiblings {
+			s.rollbackWelcomeClaim(userID)
+		}
+		for _, s := range p2pSiblings {
+			s.clearFirstDMCancel(userID)
 		}
 	}
+
 	for _, sibling := range welcomeEligible {
-		created, err := sibling.tryClaimFirstDMMarker(userID)
+		created, err := sibling.claimForWelcome(userID, cancel)
 		if err != nil {
 			slog.Warn(sibling.tag()+": failed to persist first-dm dedup marker; skipping automatic welcome", "error", err)
-			rollbackClaimed()
+			rollbackAll()
 			coordMu.Unlock()
 			return
 		}
 		if !created {
-			rollbackClaimed()
+			rollbackAll()
 			coordMu.Unlock()
 			return
 		}
-		claimedMarkers = append(claimedMarkers, claimedMarker{
-			sibling: sibling,
-			path:    sibling.firstDMMarkerPath(userID),
-		})
+		claimedSiblings = append(claimedSiblings, sibling)
 	}
-
-	welcomeCtx, cancel := context.WithCancel(context.Background())
 	for _, sibling := range p2pSiblings {
-		sibling.registerFirstDMCancel(userID, cancel)
+		if _, ok := eligibleSet[sibling]; ok {
+			continue
+		}
+		if !sibling.attachCancelIfNotEngaged(userID, cancel) {
+			rollbackAll()
+			coordMu.Unlock()
+			return
+		}
 	}
 	coordMu.Unlock()
 
@@ -529,7 +578,7 @@ func (p *Platform) triggerFirstDMWelcome(p2pSiblings []*Platform, chatID, userID
 			SessionKey:        sessionKey,
 			ChannelKey:        chatID,
 			UserID:            userID,
-			ReplyCtx:          replyContext{chatID: chatID, sessionKey: sessionKey, directUserID: userID},
+			ReplyCtx:          replyContext{chatID: chatID, sessionKey: sessionKey, directUserID: userID, idempotencyUUID: leader.firstDMWelcomeUUID(chatID, userID)},
 			AmbiguousProjects: ambiguous,
 		}
 		if err := cb.SendWelcome(leader.dispatchPlatform(), ev); err != nil && !errors.Is(err, context.Canceled) {

@@ -81,6 +81,7 @@ type capturedFeishuCreate struct {
 	ReceiveID     string
 	MsgType       string
 	Content       string
+	UUID          string
 }
 
 func newCapturedFeishuAPI(t *testing.T, failFirstInteractive bool) (*Platform, func() []capturedFeishuCreate) {
@@ -99,6 +100,7 @@ func newCapturedFeishuAPI(t *testing.T, failFirstInteractive bool) (*Platform, f
 				ReceiveID string `json:"receive_id"`
 				MsgType   string `json:"msg_type"`
 				Content   string `json:"content"`
+				UUID      string `json:"uuid"`
 			}
 			_ = json.NewDecoder(r.Body).Decode(&body)
 			if failFirstInteractive && body.MsgType == "interactive" && failedOnce.CompareAndSwap(false, true) {
@@ -111,6 +113,7 @@ func newCapturedFeishuAPI(t *testing.T, failFirstInteractive bool) (*Platform, f
 				ReceiveID:     body.ReceiveID,
 				MsgType:       body.MsgType,
 				Content:       body.Content,
+				UUID:          body.UUID,
 			})
 			mu.Unlock()
 			writeJSON(t, w, map[string]any{"code": 0, "data": map[string]any{"message_id": "om_welcome"}})
@@ -322,8 +325,13 @@ func TestFirstDM_P2PChatCreateAndRejections(t *testing.T) {
 	_ = p.onSharedP2PChatEntered(context.Background(), makeP2PEnteredEvent("cli_reject_test", "ev_noid", "oc_dm", "", "", ""))
 	_ = p.onSharedP2PChatEntered(context.Background(), makeP2PEnteredEvent("cli_reject_test", "ev_nochat", "", "ou_alice", "", ""))
 
-	// 3. Mismatched app_id -> silent drop.
+	// 3. Missing or mismatched app_id -> silent drop.
+	_ = p.onSharedP2PChatEntered(context.Background(), makeP2PEnteredEvent("", "ev_noapp", "oc_dm", "ou_alice", "", ""))
+	noHeader := makeP2PEnteredEvent("cli_reject_test", "ev_nohdr", "oc_dm", "ou_alice", "", "")
+	noHeader.EventV2Base = nil
+	_ = p.onSharedP2PChatEntered(context.Background(), noHeader)
 	_ = p.onSharedP2PChatEntered(context.Background(), makeP2PEnteredEvent("cli_other_app", "ev_wrongapp", "oc_dm", "ou_alice", "", ""))
+	_ = p.onSharedP1P2PChatCreated(context.Background(), makeP2PCreatedEvent("", "u_noapp", "oc_dm", "ou_alice", "ou_alice"))
 	_ = p.onSharedP1P2PChatCreated(context.Background(), makeP2PCreatedEvent("cli_other_app", "u_wrongapp", "oc_dm", "ou_alice", "ou_alice"))
 
 	// 4. Bot-initiated or nil-operator p2p_chat_create -> silent drop.
@@ -818,4 +826,231 @@ func TestFirstDM_CardButtonsReuseExistingPermissionChecks(t *testing.T) {
 			t.Fatalf("unexpected dispatched message for %s: %+v", action, msg)
 		}
 	}
+}
+
+func TestFirstDM_DroppedResponseRetryUsesStableUUIDWithoutTextFallback(t *testing.T) {
+	for _, enableCard := range []bool{true, false} {
+		name := "interactive_card"
+		if !enableCard {
+			name = "plain_text"
+		}
+		t.Run(name, func(t *testing.T) {
+			var mu sync.Mutex
+			var attempts []capturedFeishuCreate
+
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/open-apis/auth/v3/tenant_access_token/internal" {
+					w.Header().Set("Content-Type", "application/json")
+					writeJSON(t, w, map[string]any{"code": 0, "tenant_access_token": "t-fixture", "expire": 7200})
+					return
+				}
+				if r.Method == http.MethodPost && r.URL.Path == "/open-apis/im/v1/messages" {
+					var body struct {
+						ReceiveID string `json:"receive_id"`
+						MsgType   string `json:"msg_type"`
+						Content   string `json:"content"`
+						UUID      string `json:"uuid"`
+					}
+					_ = json.NewDecoder(r.Body).Decode(&body)
+					mu.Lock()
+					attempts = append(attempts, capturedFeishuCreate{
+						ReceiveIDType: r.URL.Query().Get("receive_id_type"),
+						ReceiveID:     body.ReceiveID,
+						MsgType:       body.MsgType,
+						Content:       body.Content,
+						UUID:          body.UUID,
+					})
+					attemptNum := len(attempts)
+					mu.Unlock()
+
+					// Simulate server accepting the first request but dropping the TCP
+					// connection before the client receives the HTTP response (EOF).
+					if attemptNum == 1 {
+						if hj, ok := w.(http.Hijacker); ok {
+							if conn, _, err := hj.Hijack(); err == nil {
+								_ = conn.Close()
+								return
+							}
+						}
+					}
+					w.Header().Set("Content-Type", "application/json")
+					writeJSON(t, w, map[string]any{"code": 0, "data": map[string]any{"message_id": "om_idempotent"}})
+					return
+				}
+				w.Header().Set("Content-Type", "application/json")
+				writeJSON(t, w, map[string]any{"code": 0, "data": map[string]any{}})
+			}))
+			defer srv.Close()
+
+			client := lark.NewClient("cli_eof_retry", "secret", lark.WithOpenBaseUrl(srv.URL))
+			_, p, _, _ := newWiredFeishuFirstDM(t, map[string]any{
+				"app_id":             "cli_eof_retry",
+				"app_secret":         "fixture",
+				"allow_from":         "ou_alice",
+				"enable_feishu_card": enableCard,
+				"cc_project":         "eof-proj",
+				"cc_data_dir":        t.TempDir(),
+			}, core.LangChinese, "suggest", client)
+
+			_ = p.onSharedP2PChatEntered(context.Background(), makeP2PEnteredEvent("cli_eof_retry", "ev_eof", "oc_dm_alice", "ou_alice", "", ""))
+			waitForCondition(t, "idempotent retry completes", 5*time.Second, func() bool {
+				mu.Lock()
+				defer mu.Unlock()
+				return len(attempts) == 2
+			})
+			p.firstDMWG.Wait()
+
+			mu.Lock()
+			got := append([]capturedFeishuCreate(nil), attempts...)
+			mu.Unlock()
+
+			if len(got) != 2 {
+				t.Fatalf("expected exactly 2 transport attempts (1 dropped + 1 retry), got %d: %+v", len(got), got)
+			}
+			wantType := larkim.MsgTypeInteractive
+			if !enableCard {
+				wantType = larkim.MsgTypeText
+			}
+			for i, req := range got {
+				if req.MsgType != wantType {
+					t.Fatalf("attempt %d msg_type = %q, want %q (must not blindly switch to text)", i+1, req.MsgType, wantType)
+				}
+				if req.UUID == "" {
+					t.Fatalf("attempt %d sent empty uuid on automatic welcome", i+1)
+				}
+			}
+			if got[0].UUID != got[1].UUID {
+				t.Fatalf("retry changed idempotency uuid: attempt1=%q attempt2=%q", got[0].UUID, got[1].UUID)
+			}
+		})
+	}
+}
+
+func TestFirstDM_NonCardAPIErrorsDoNotDegradeToPlainText(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		code int
+		msg  string
+	}{
+		{name: "permanent destination rejection 230002", code: 230002, msg: "Bot is NOT in the chat"},
+		{name: "rate limit 230020", code: 230020, msg: "rate limited"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var mu sync.Mutex
+			var msgTypes []string
+
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				if r.URL.Path == "/open-apis/auth/v3/tenant_access_token/internal" {
+					writeJSON(t, w, map[string]any{"code": 0, "tenant_access_token": "t-fixture", "expire": 7200})
+					return
+				}
+				if r.Method == http.MethodPost && r.URL.Path == "/open-apis/im/v1/messages" {
+					var body struct {
+						MsgType string `json:"msg_type"`
+					}
+					_ = json.NewDecoder(r.Body).Decode(&body)
+					mu.Lock()
+					msgTypes = append(msgTypes, body.MsgType)
+					mu.Unlock()
+					writeJSON(t, w, map[string]any{"code": tc.code, "msg": tc.msg})
+					return
+				}
+				writeJSON(t, w, map[string]any{"code": 0, "data": map[string]any{}})
+			}))
+			defer srv.Close()
+
+			client := lark.NewClient("cli_noncard_err", "secret", lark.WithOpenBaseUrl(srv.URL))
+			_, p, _, _ := newWiredFeishuFirstDM(t, map[string]any{
+				"app_id":      "cli_noncard_err",
+				"app_secret":  "fixture",
+				"allow_from":  "ou_alice",
+				"cc_project":  "err-proj",
+				"cc_data_dir": t.TempDir(),
+			}, core.LangChinese, "suggest", client)
+
+			_ = p.onSharedP2PChatEntered(context.Background(), makeP2PEnteredEvent("cli_noncard_err", "ev_err", "oc_dm_alice", "ou_alice", "", ""))
+			p.firstDMWG.Wait()
+
+			mu.Lock()
+			got := append([]string(nil), msgTypes...)
+			mu.Unlock()
+
+			if len(got) != 1 || got[0] != larkim.MsgTypeInteractive {
+				t.Fatalf("non-card error %d must not fall back to plain text, got attempts: %v", tc.code, got)
+			}
+		})
+	}
+}
+
+func TestFirstDM_AtomicClaimCancelAndRollbackPreserveRealEngagement(t *testing.T) {
+	t.Run("markFirstDMEngaged immediately after claimForWelcome cancels before send", func(t *testing.T) {
+		dataDir := t.TempDir()
+		raw, err := New(map[string]any{
+			"app_id":      "cli_atomic_claim",
+			"app_secret":  "fixture",
+			"allow_from":  "ou_alice",
+			"cc_project":  "atomic-proj",
+			"cc_data_dir": dataDir,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := unwrapFeishuPlatform(t, raw)
+		p.BindProject("atomic-proj")
+
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+
+		// Claim installs cancel atomically with the marker.
+		claimed, err := p.claimForWelcome("ou_alice", cancel)
+		if err != nil || !claimed {
+			t.Fatalf("claimForWelcome = (%v, %v), want (true, nil)", claimed, err)
+		}
+
+		// Real P2P message arrives immediately (e.g. /whoami without creating session history).
+		p.markFirstDMEngaged("ou_alice")
+		if ctx.Err() == nil {
+			t.Fatal("markFirstDMEngaged failed to cancel welcome context installed by claimForWelcome")
+		}
+
+		// Even if a multi-project rollback runs after real engagement, it must NOT
+		// remove the real engagement state or marker file!
+		p.rollbackWelcomeClaim("ou_alice")
+		p.firstDMWG.Wait()
+		if _, err := os.Stat(p.firstDMMarkerPath("ou_alice")); err != nil {
+			t.Fatalf("rollbackWelcomeClaim removed marker after real engagement: %v", err)
+		}
+		again, err := p.claimForWelcome("ou_alice", nil)
+		if err != nil || again {
+			t.Fatalf("subsequent welcome claim after real engagement = (%v, %v), want (false, nil)", again, err)
+		}
+	})
+
+	t.Run("real P2P command before welcome suppresses late welcome without session history", func(t *testing.T) {
+		api, captured := newCapturedFeishuAPI(t, false)
+		_, p, _, _ := newWiredFeishuFirstDM(t, map[string]any{
+			"app_id":      "cli_cmd_first",
+			"app_secret":  "fixture",
+			"allow_from":  "ou_alice",
+			"cc_project":  "cmd-proj",
+			"cc_data_dir": t.TempDir(),
+		}, core.LangChinese, "suggest", api.client)
+
+		// User sends /whoami first (does not create session history).
+		cmdEv := makeSharedTestEvent("om_whoami_first", "oc_dm_alice", "p2p", "ou_alice", false)
+		body := `{"text":"/whoami"}`
+		cmdEv.Event.Message.Content = &body
+		if err := p.onMessage(context.Background(), cmdEv); err != nil {
+			t.Fatalf("onMessage(/whoami) error = %v", err)
+		}
+		waitForCondition(t, "whoami reply", 2*time.Second, func() bool { return len(captured()) == 1 })
+
+		// Late P2P enter event must still be suppressed by markFirstDMEngaged!
+		_ = p.onSharedP2PChatEntered(context.Background(), makeP2PEnteredEvent("cli_cmd_first", "ev_after_whoami", "oc_dm_alice", "ou_alice", "", ""))
+		p.firstDMWG.Wait()
+		if len(captured()) != 1 {
+			t.Fatalf("late P2P event sent welcome after user already ran /whoami: %+v", captured())
+		}
+	})
 }

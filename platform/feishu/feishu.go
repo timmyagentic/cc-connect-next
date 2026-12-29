@@ -267,6 +267,7 @@ type replyContext struct {
 	sessionKey      string
 	threadID        string
 	directUserID    string
+	idempotencyUUID string // optional Feishu create-message uuid for automatic first-DM welcome retries
 	bootstrapThread bool
 	bootstrapQueued bool
 	bootstrapWait   <-chan struct{}
@@ -4875,7 +4876,8 @@ func (p *Platform) sendNewMessageToChat(ctx context.Context, rc replyContext, ms
 	if rc.chatID == "" {
 		return fmt.Errorf("%s: chatID is empty, cannot send new message", p.tag())
 	}
-	return p.createMessage(ctx, rc.chatID, msgType, content, "send")
+	_, err := p.createMessageToReceiveIDWithUUID(ctx, rc.chatID, larkim.CreateMessageV1ReceiveIDTypeChatId, msgType, content, "send", rc.idempotencyUUID)
+	return err
 }
 
 func (p *Platform) buildReplyMessageReqBody(rc replyContext, msgType, content string) *larkim.ReplyMessageReqBody {
@@ -4977,7 +4979,8 @@ func (p *Platform) createMessageToReceiveIDWithUUID(ctx context.Context, receive
 }
 
 type apiRejectionError struct {
-	err error
+	code int
+	err  error
 }
 
 func (e *apiRejectionError) Error() string { return e.err.Error() }
@@ -4990,7 +4993,7 @@ func (p *Platform) messageDeliveryError(operation string, code int, message stri
 	if code == 230002 { // Bot is not in the destination chat.
 		err = fmt.Errorf("%w: %w", core.ErrDeliveryPermanent, err)
 	}
-	return &apiRejectionError{err: err}
+	return &apiRejectionError{code: code, err: err}
 }
 
 func (p *Platform) withFreshTenantAccessTokenRetry(ctx context.Context, operation string, fn feishuRequestFunc) error {
