@@ -7,6 +7,13 @@
 - Restore the original website and preserve language switching and keyboard navigation in the conversation demo.
 
 
+## v0.5.0-beta.2 (2026-12-29)
+
+- Redesign CLI and Web Feishu/Lark first-connection onboarding to clearly distinguish "config saved", "target bot online & ready", and "first real Feishu reply", with target `(project, app_id)` readiness polling, restart error surfacing, and bounded save timeout handling (#309).
+- Add an authorized first-DM welcome experience with non-blocking starter guidance, deduplication, and `/start` fallback; automatic welcome requires the bot's existing event subscription and permissions (#310).
+- Simplify `config.example.toml`, README, getting-started/usage/API docs, and issue templates around Codex + Feishu/Lark and remove obsolete multi-platform documentation (#308).
+- See [release notes](changelogs/v0.5.0-beta.2.md).
+
 ## v0.5.0-beta.1 (2026-12-28)
 
 - **Breaking:** Specialize Codex on Lark to support only **Codex** (`app_server` and `exec`) and **Feishu / Lark** (domestic and international domains). Remove all other agent and messaging platform adapters, selective adapter build tags, and unused SDK dependencies.
