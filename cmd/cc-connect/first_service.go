@@ -1,10 +1,12 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/timmyagentic/cc-connect-next/config"
 	"github.com/timmyagentic/cc-connect-next/core"
@@ -138,6 +140,60 @@ func (s firstFeishuService) ensure(configPath string, target feishuSetupTarget) 
 	return err
 }
 
+// verifyConfiguredBinding confirms the target project, domain, app_id, and
+// allow_from still match config.toml without assuming a single-project setup.
+func (t feishuSetupTarget) verifyConfiguredBinding(path string) error {
+	settings, err := config.Load(path)
+	if err != nil {
+		return fmt.Errorf("check service config: %w", err)
+	}
+	for _, project := range settings.Projects {
+		if project.Name != t.project {
+			continue
+		}
+		if t.agent != "" && project.Agent.Type != t.agent {
+			return fmt.Errorf("bot binding changed during setup")
+		}
+		if t.workDir != "" {
+			dir, _ := project.Agent.Options["work_dir"].(string)
+			if dir == "" || config.ExpandUserPath(dir) != t.workDir {
+				return fmt.Errorf("bot binding changed during setup")
+			}
+		}
+		for _, platform := range project.Platforms {
+			access, _ := platform.Options["allow_from"].(string)
+			if platform.Type == t.platform && t.appID != "" && platform.Options["app_id"] == t.appID && access == t.allowFrom {
+				return nil
+			}
+		}
+		return fmt.Errorf("bot binding changed during setup")
+	}
+	return fmt.Errorf("bot binding changed during setup")
+}
+
+// probeTargetRuntimeSnapshot performs a single bounded, read-only status and
+// Unix-socket health read without requiring global health.Ready == true, so an
+// unrelated broken project/bot does not mask a verified ready target bot.
+func probeTargetRuntimeSnapshot(mgr daemon.Manager, dataDir string, timeout time.Duration) (*daemon.Status, core.RuntimeHealth, error) {
+	if timeout <= 0 {
+		timeout = migrationHealthProbeTimeout
+	}
+	st, err := mgr.Status()
+	if err != nil {
+		return nil, core.RuntimeHealth{}, err
+	}
+	if st == nil || !st.Installed || !st.Running {
+		return st, core.RuntimeHealth{}, fmt.Errorf("background service is not running")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	health, err := readRuntimeHealth(ctx, resolveSocketPath(dataDir))
+	if err != nil {
+		return st, core.RuntimeHealth{}, err
+	}
+	return st, health, nil
+}
+
 // A previous attempt may have started the bot but exited before readiness.
 func (t feishuSetupTarget) serviceReady(path string) bool {
 	if t.allowFrom == config.PlaceholderFeishuAllowFrom || t.workDir == "" {
@@ -146,6 +202,7 @@ func (t feishuSetupTarget) serviceReady(path string) bool {
 	lockPath := filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".lock")
 	meta, err := daemon.LoadMeta()
 	var dir string
+	singleProjectOnly := false
 	switch {
 	case os.IsNotExist(err):
 		// Install starts the daemon before daemon.json is saved. Recover
@@ -158,6 +215,7 @@ func (t feishuSetupTarget) serviceReady(path string) bool {
 			return false
 		}
 		dir = resolveDaemonDataDir(settings.DataDir, filepath.Dir(path))
+		singleProjectOnly = true
 	case err != nil || meta.ConfigPath != path:
 		return false
 	default:
@@ -167,8 +225,12 @@ func (t feishuSetupTarget) serviceReady(path string) bool {
 	if err != nil {
 		return false
 	}
-	st, health, err := waitForMigrationRuntimeReadyWithin(mgr, dir, 0, 0)
-	return err == nil && verifyFeishuRuntime(st, health, lockPath, t.project, t.platform, t.appID) == nil
+	if singleProjectOnly {
+		st, health, err := waitForMigrationRuntimeReadyWithin(mgr, dir, 0, 0)
+		return err == nil && verifyFeishuRuntime(st, health, lockPath, t.project, t.platform, t.appID) == nil
+	}
+	st, health, err := probeTargetRuntimeSnapshot(mgr, dir, migrationHealthProbeTimeout)
+	return err == nil && verifyTargetFeishuRuntime(st, health, lockPath, t.project, t.platform, t.appID) == nil
 }
 
 func verifyFeishuRuntime(st *daemon.Status, health core.RuntimeHealth, lockPath, project, platform, appID string) error {
@@ -187,4 +249,37 @@ func verifyFeishuRuntime(st *daemon.Status, health core.RuntimeHealth, lockPath,
 		return fmt.Errorf("cannot verify that the running service loaded the scanned bot")
 	}
 	return nil
+}
+
+// verifyTargetFeishuRuntime verifies that a running service owning config lockPath
+// has loaded and connected the exact target (project, platform domain, app_id)
+// even when other projects or platforms coexist in the same daemon.
+func verifyTargetFeishuRuntime(st *daemon.Status, health core.RuntimeHealth, lockPath, project, platform, appID string) error {
+	if st == nil || !st.Installed || !st.Running ||
+		(st.PID > 0 && st.PID != readPIDFromLockFile(lockPath)) {
+		return fmt.Errorf("cannot verify the running service owns this config")
+	}
+	wantFP := core.BindingFingerprint(appID)
+	if wantFP == "" {
+		return fmt.Errorf("cannot verify an empty bot binding")
+	}
+	for _, proj := range health.Projects {
+		if proj.Name != project {
+			continue
+		}
+		for _, pl := range proj.Platforms {
+			if pl.Name != platform || pl.BindingFingerprint != wantFP {
+				continue
+			}
+			if pl.State == core.RuntimePlatformReady {
+				return nil
+			}
+			if pl.Reason != "" {
+				return fmt.Errorf("%s bot for project %q is %s: %s", platform, project, pl.State, pl.Reason)
+			}
+			return fmt.Errorf("%s bot for project %q is %s", platform, project, pl.State)
+		}
+		return fmt.Errorf("the running service has not loaded the target %s bot for project %q", platform, project)
+	}
+	return fmt.Errorf("the running service has not loaded project %q", project)
 }

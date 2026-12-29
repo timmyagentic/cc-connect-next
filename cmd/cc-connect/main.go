@@ -1255,19 +1255,22 @@ func main() {
 		if bridgeSrv != nil {
 			mgmtSrv.SetBridgeServer(bridgeSrv)
 		}
-		mgmtSrv.SetSetupFeishuSave(func(req core.FeishuSetupSaveRequest) error {
-			platType := req.PlatformType
-			if platType == "" {
-				platType = "feishu"
-			}
-			saved, err := saveWebFeishuSetup(req, webQRSoleUser(req, platType))
-			if err == nil && saved.Created && req.AgentType == config.StarterAgentType && config.IsFeishuOwner(req.OwnerOpenID) {
-				target := larkCLITarget{ProjectName: saved.ProjectName, PlatformType: platType, PlatformIndex: 1, AppID: req.AppID, AppSecret: req.AppSecret}
+		mgmtSrv.SetSetupFeishuSaveDetailed(func(req core.FeishuSetupSaveRequest) (*core.FeishuSetupSaveResult, error) {
+			res, saved, err := saveWebFeishuSetupDetailed(req, fetchSetupBot)
+			if err == nil && saved != nil && saved.Created && res != nil && !res.AllowFromClosed &&
+				res.AgentType == config.StarterAgentType && config.IsFeishuOwner(req.OwnerOpenID) {
+				target := larkCLITarget{
+					ProjectName:   saved.ProjectName,
+					PlatformType:  saved.PlatformType,
+					PlatformIndex: 1,
+					AppID:         req.AppID,
+					AppSecret:     req.AppSecret,
+				}
 				if toolErr := prepareProjectTools(target, realLarkCLIProcess{}); toolErr != nil {
 					slog.Warn("lark-cli unavailable for new project", "project", saved.ProjectName)
 				}
 			}
-			return err
+			return res, err
 		})
 		mgmtSrv.SetAddPlatformToProject(func(projectName, platType string, opts map[string]any, workDir, agentType string) error {
 			if opts == nil {

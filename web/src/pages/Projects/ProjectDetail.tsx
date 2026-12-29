@@ -3,15 +3,16 @@ import { useTranslation } from 'react-i18next';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, Plug, Heart, Settings, Layers, Zap, Pause, Play,
-  Trash2, Plus, Clock, ExternalLink, Link2,
+  Trash2, Plus, Clock, ExternalLink, Link2, SearchCheck, ShieldAlert,
 } from 'lucide-react';
 import { Card, Badge, Button, Input, Modal, EmptyState } from '@/components/ui';
 import { getProject, updateProject, deleteProject, type ProjectDetail as ProjectDetailType } from '@/api/projects';
+import type { FeishuSetupSaveResponse } from '@/api/setup';
 import { listProviders, addProvider, removeProvider, activateProvider, type Provider, listGlobalProviders, type GlobalProvider, saveProviderRefs } from '@/api/providers';
 import { getHeartbeat, pauseHeartbeat, resumeHeartbeat, triggerHeartbeat, setHeartbeatInterval, type HeartbeatStatus } from '@/api/heartbeat';
 import { restartSystem } from '@/api/status';
 import { formatTime, cn } from '@/lib/utils';
-import PlatformSetupQR from './PlatformSetupQR';
+import PlatformSetupQR, { type PlatformSetupCompletion } from './PlatformSetupQR';
 import {
   buildDirtyPlatformAllowFromPatch,
   buildPlatformAllowFromGroups,
@@ -58,6 +59,8 @@ export default function ProjectDetail() {
   // Add platform
   const [showAddPlatform, setShowAddPlatform] = useState(false);
   const [showRestartModal, setShowRestartModal] = useState(false);
+  const [pendingPlatformSaved, setPendingPlatformSaved] = useState<FeishuSetupSaveResponse | null>(null);
+  const [resumePlatformSaved, setResumePlatformSaved] = useState<FeishuSetupSaveResponse | null>(null);
 
   // Delete project
   const navigate = useNavigate();
@@ -238,17 +241,62 @@ export default function ProjectDetail() {
           <Card>
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('projects.platforms')}</h3>
-              <Button size="sm" onClick={() => setShowAddPlatform(true)}>
+              <Button size="sm" onClick={() => { setResumePlatformSaved(null); setShowAddPlatform(true); }}>
                 <Plus size={14} /> {t('setup.addPlatform', 'Add platform')}
               </Button>
             </div>
             <div className="flex flex-wrap gap-2">
-              {project.platforms?.map((p) => (
-                <Badge key={p.type} variant={p.connected ? 'success' : 'danger'}>
+              {project.platforms?.map((p, idx) => (
+                <Badge key={`${p.type}-${idx}`} variant={p.connected ? 'success' : 'danger'}>
                   <Plug size={12} className="mr-1" /> {p.type} {p.connected ? '✓' : '✗'}
                 </Badge>
               ))}
             </div>
+            {pendingPlatformSaved && (
+              <div
+                role={pendingPlatformSaved.allow_from_closed ? 'alert' : 'status'}
+                className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300/80 dark:border-amber-500/30 bg-amber-50/90 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-900 dark:text-amber-200"
+              >
+                <div className="flex items-center gap-2">
+                  {pendingPlatformSaved.allow_from_closed ? (
+                    <ShieldAlert size={14} className="shrink-0" aria-hidden />
+                  ) : (
+                    <Clock size={14} className="shrink-0" aria-hidden />
+                  )}
+                  <span>
+                    {pendingPlatformSaved.allow_from_closed
+                      ? t(
+                          'setup.pendingFailClosedBanner',
+                          'Project "{{project}}" was saved with access closed (unverified scanner identity). Bind allow_from in config.toml before using this bot.',
+                          { project: name },
+                        )
+                      : t(
+                          'setup.pendingRestartBanner',
+                          'Project "{{project}}" is saved in config.toml and waiting for a service restart to go online (no need to scan again).',
+                          { project: name },
+                        )}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {!pendingPlatformSaved.allow_from_closed && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setResumePlatformSaved(pendingPlatformSaved);
+                        setShowAddPlatform(true);
+                      }}
+                    >
+                      <SearchCheck size={13} aria-hidden />
+                      {t('setup.resumeVerification', 'Check status / Resume')}
+                    </Button>
+                  )}
+                  <Button size="sm" variant="ghost" onClick={() => setPendingPlatformSaved(null)}>
+                    {t('common.close')}
+                  </Button>
+                </div>
+              </div>
+            )}
           </Card>
           <Card>
             <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">{t('sessions.title')}</h3>
@@ -591,15 +639,30 @@ export default function ProjectDetail() {
       </Modal>
 
       {/* Add Platform Modal */}
-      <Modal open={showAddPlatform} onClose={() => setShowAddPlatform(false)} title={t('setup.addPlatform', 'Add platform')}>
+      <Modal
+        open={showAddPlatform}
+        onClose={() => { setShowAddPlatform(false); setResumePlatformSaved(null); }}
+        title={t('setup.addPlatform', 'Add platform')}
+      >
         <PlatformSetupQR
+          key={resumePlatformSaved ? `resume-add-${resumePlatformSaved.binding_fingerprint}` : `add-${name}`}
           projectName={name!}
           mode="add"
-          onComplete={() => {
+          workDir={project?.work_dir}
+          agentType={project?.agent_type}
+          agentMode={project?.agent_mode}
+          initialSaved={resumePlatformSaved}
+          onComplete={(res?: PlatformSetupCompletion) => {
             setShowAddPlatform(false);
-            setShowRestartModal(true);
+            setResumePlatformSaved(null);
+            if (res && !res.ready && res.saved) {
+              setPendingPlatformSaved(res.saved);
+            } else if (res?.ready) {
+              setPendingPlatformSaved(null);
+            }
+            fetchAll();
           }}
-          onCancel={() => setShowAddPlatform(false)}
+          onCancel={() => { setShowAddPlatform(false); setResumePlatformSaved(null); }}
         />
       </Modal>
 

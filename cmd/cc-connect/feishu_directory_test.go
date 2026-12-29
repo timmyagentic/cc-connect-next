@@ -26,7 +26,7 @@ func TestFeishuSetup_DoesNotReuseSoleProjectInAnotherDirectory(t *testing.T) {
 	}
 	for _, args := range [][]string{{"--project", "shop-web"}, {"--app", "cli_demo:fixture"}} {
 		out.Reset()
-		if err := executeFeishuSetup(args, feishuSetupModeAuto, &out, strings.NewReader(""), deps); err != nil || !strings.Contains(out.String(), "appId=cli_demo") {
+		if err := executeFeishuSetup(args, feishuSetupModeAuto, &out, strings.NewReader(""), deps); err != nil || !strings.Contains(out.String(), "cli_demo") || strings.Contains(out.String(), "/client/bot/open") {
 			t.Fatalf("explicit project selection failed: %v, %q", err, &out)
 		}
 	}

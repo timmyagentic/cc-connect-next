@@ -263,6 +263,116 @@ func webQRSoleUser(req core.FeishuSetupSaveRequest, platform string) string {
 	return fetchSetupBot(req.AppID, req.AppSecret, platform, true).soleVisibleUser
 }
 
+func classifyFeishuAllowFromScope(allowFrom string) (scope string, closed bool) {
+	trimmed := strings.TrimSpace(allowFrom)
+	switch {
+	case trimmed == config.PlaceholderFeishuAllowFrom:
+		return "closed", true
+	case trimmed == "*":
+		return "group_and_app_availability", false
+	case config.IsFeishuOwner(trimmed):
+		return "owner_only", false
+	default:
+		return "configured", false
+	}
+}
+
+// saveWebFeishuSetupDetailed persists a Web QR registration and returns truthful
+// target metadata (without echoing secrets) so the Web UI can verify that the
+// exact project, domain, and bot binding come online after restart.
+func saveWebFeishuSetupDetailed(req core.FeishuSetupSaveRequest, lookup setupBotLookup) (*core.FeishuSetupSaveResult, *config.FeishuCredentialUpdateResult, error) {
+	mode, err := core.NormalizeFeishuSetupMode(req.Mode)
+	if err != nil {
+		return nil, nil, err
+	}
+	req.Mode = mode
+	platType := strings.ToLower(strings.TrimSpace(req.PlatformType))
+	if platType == "" {
+		platType = "feishu"
+	}
+	req.PlatformType = platType
+
+	agentType := strings.TrimSpace(req.AgentType)
+	if mode == core.FeishuSetupModeCreate && agentType == "" {
+		agentType = config.StarterAgentType
+		req.AgentType = agentType
+	}
+
+	var bot setupBot
+	if lookup != nil {
+		checkVisibility := mode == core.FeishuSetupModeCreate &&
+			agentType == config.StarterAgentType &&
+			config.IsFeishuOwner(req.OwnerOpenID)
+		bot = lookup(req.AppID, req.AppSecret, platType, checkVisibility)
+	}
+
+	qrSoleUser := ""
+	if mode == core.FeishuSetupModeCreate {
+		qrSoleUser = bot.soleVisibleUser
+	}
+	// Reject bot-as-owner spoofing so ConfigureFeishuProject fails closed.
+	if config.IsFeishuOwner(req.OwnerOpenID) && config.IsFeishuOwner(bot.openID) && strings.EqualFold(bot.openID, req.OwnerOpenID) {
+		req.OwnerOpenID = ""
+		qrSoleUser = ""
+	}
+
+	saved, err := saveWebFeishuSetup(req, qrSoleUser)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	scope, closed := classifyFeishuAllowFromScope(saved.AllowFrom)
+	ownerVerified := !closed && config.IsFeishuOwner(req.OwnerOpenID)
+
+	workDir := strings.TrimSpace(req.WorkDir)
+	effectiveAgentType := agentType
+	effectiveAgentMode := ""
+	if saved.Created && effectiveAgentType == config.StarterAgentType {
+		effectiveAgentMode = "yolo"
+	}
+	if cfg, loadErr := config.Load(config.ConfigPath); loadErr == nil {
+		for _, proj := range cfg.Projects {
+			if proj.Name != saved.ProjectName {
+				continue
+			}
+			if effectiveAgentType == "" {
+				effectiveAgentType = proj.Agent.Type
+			}
+			if wd, ok := proj.Agent.Options["work_dir"].(string); ok && strings.TrimSpace(wd) != "" {
+				workDir = config.ExpandUserPath(wd)
+			}
+			if m, ok := proj.Agent.Options["mode"].(string); ok && strings.TrimSpace(m) != "" {
+				effectiveAgentMode = m
+			}
+			break
+		}
+	}
+
+	dmURL := ""
+	if !closed {
+		dmURL = botAppLink(req.AppID, saved.PlatformType)
+	}
+
+	result := &core.FeishuSetupSaveResult{
+		ProjectName:        saved.ProjectName,
+		PlatformType:       saved.PlatformType,
+		BindingFingerprint: core.BindingFingerprint(req.AppID),
+		BotName:            sanitizeBotName(bot.name),
+		BotOpenURL:         dmURL,
+		WorkDir:            workDir,
+		AgentType:          effectiveAgentType,
+		AgentMode:          effectiveAgentMode,
+		AllowFromScope:     scope,
+		AllowFromClosed:    closed,
+		OwnerVerified:      ownerVerified,
+		Created:            saved.Created,
+		ConfigSaved:        true,
+		RestartRequired:    true,
+		Message:            fmt.Sprintf("feishu platform configuration saved for project %q; restart required to connect", saved.ProjectName),
+	}
+	return result, saved, nil
+}
+
 // Use the same registered adapter and executable discovery as doctor and startup.
 func checkFirstCodex(dir string, privacy bool) error {
 	agent, err := core.CreateAgent(config.StarterAgentType, map[string]any{"work_dir": dir})
@@ -338,11 +448,12 @@ func (t feishuSetupTarget) startAndReport(deps feishuSetupDeps, out io.Writer, p
 	// A retry may have been revoked while waiting for Codex sign-in.
 	if !t.first {
 		if err := t.checkStart(path); err != nil {
-			return fmt.Errorf("%s (%w)", core.NewI18n(t.lang).Tf(core.MsgSetupServiceFailed, path), err)
+			return fmt.Errorf("%s %s (%w)", core.NewI18n(t.lang).Tf(core.MsgSetupServiceFailed, path), setupServiceFailureNextStep(t.lang, path), err)
 		}
 	}
+	_, _ = fmt.Fprintln(out, setupStepStartingService(t.lang, t.project, t.platform))
 	if err := deps.start(path, t); err != nil {
-		return fmt.Errorf("%s (%w)", core.NewI18n(t.lang).Tf(core.MsgSetupServiceFailed, path), err)
+		return fmt.Errorf("%s %s (%w)", core.NewI18n(t.lang).Tf(core.MsgSetupServiceFailed, path), setupServiceFailureNextStep(t.lang, path), err)
 	}
 	return t.chatReady(out, path, name)
 }
@@ -360,6 +471,7 @@ func (t feishuSetupTarget) chatReady(out io.Writer, path, name string) error {
 			receipt += "\n" + i18n.T(core.MsgSetupGroupAccess)
 		}
 	}
+	receipt += "\n" + setupReadyFirstTaskCue(t.lang, t.project, t.platform, t.allowFrom)
 	if _, err := fmt.Fprintln(out, receipt); err != nil {
 		return fmt.Errorf("write Feishu setup receipt: %w", err)
 	}
@@ -371,15 +483,14 @@ func printFeishuSetupReceipt(dest io.Writer, configPath, project, appID, platfor
 	if savedNotice != "" {
 		fmt.Fprintln(out, savedNotice)
 	} else {
-		fmt.Fprintf(out, "✅ Feishu/Lark bot saved for project %q (%s)\n", project, appID)
+		fmt.Fprintf(out, "✅ Feishu/Lark bot configuration saved for project %q (%s) — not confirmed online yet.\n", project, appID)
 		fmt.Fprintf(out, "   Config:   %s\n", configPath)
 	}
+	fmt.Fprintf(out, "   Project:  %s\n", project)
+	fmt.Fprintf(out, "   App ID:   %s\n", appID)
 	fmt.Fprintf(out, "   Platform: %s\n", platform)
 	if name := sanitizeBotName(bot.name); name != "" {
 		fmt.Fprintf(out, "   Bot:      %s\n", name)
-	}
-	if link := botAppLink(appID, platform); link != "" {
-		fmt.Fprintf(out, "   Open DM:  %s\n", link)
 	}
 	if allowFrom != "" {
 		fmt.Fprintf(out, "   allow_from: %s\n", allowFrom)
@@ -398,15 +509,24 @@ func printFeishuSetupReceipt(dest io.Writer, configPath, project, appID, platfor
 	}
 	fmt.Fprintln(out)
 	if rebound {
-		fmt.Fprintln(out, "Next steps:")
+		fmt.Fprintln(out, "Next steps (private chat link will be provided once the target bot is verified online):")
 		fmt.Fprintf(out, "   1. Restart your service after active tasks finish: cc-connect-next daemon restart\n")
 		fmt.Fprintf(out, "      Or run in the foreground: cc-connect-next --config %q\n", configPath)
-		fmt.Fprintln(out, "   2. Open the bot private chat above and send your first message.")
+		fmt.Fprintf(out, "   2. Verify online and get the DM link: cc-connect-next feishu setup --project %s\n", project)
 	} else if savedNotice == "" {
-		fmt.Fprintln(out, "Next steps:")
+		fmt.Fprintln(out, "Next steps (private chat link will be provided once the target bot is verified online):")
 		fmt.Fprintf(out, "   1. Start foreground test: cc-connect-next --config %q\n", configPath)
 		fmt.Fprintf(out, "      Or install background service: cc-connect-next daemon install --config %q\n", configPath)
-		fmt.Fprintln(out, "   2. Open the bot private chat above and send your first private message.")
+		if allowFrom != config.PlaceholderFeishuAllowFrom {
+			fmt.Fprintf(out, "   2. Verify online and get the DM link: cc-connect-next feishu setup --project %s\n", project)
+		}
+	} else {
+		fmt.Fprintln(out, "Next steps (keep this saved bot; no need to scan again):")
+		fmt.Fprintln(out, "   1. Check background service status: cc-connect-next daemon status")
+		fmt.Fprintf(out, "   2. Start or restart the service: cc-connect-next daemon restart (or foreground: cc-connect-next --config %q)\n", configPath)
+		if allowFrom != config.PlaceholderFeishuAllowFrom {
+			fmt.Fprintf(out, "   3. Re-run to verify online and unlock the DM link: cc-connect-next feishu setup --project %s\n", project)
+		}
 	}
 	_, err := io.WriteString(dest, out.String())
 	return err

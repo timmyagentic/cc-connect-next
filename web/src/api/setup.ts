@@ -12,7 +12,7 @@ export interface FeishuPollResponse {
   base_url?: string;
   app_id?: string;
   app_secret?: string;
-  platform?: string;
+  platform?: 'feishu' | 'lark' | string;
   owner_open_id?: string;
   slow_down?: boolean;
   error?: string;
@@ -26,7 +26,31 @@ export const setupFeishuPoll = (deviceCode: string, baseUrl?: string) =>
 
 export type FeishuSetupSaveMode = 'create' | 'add';
 
+export type FeishuAllowFromScope =
+  | 'owner_only'
+  | 'group_and_app_availability'
+  | 'closed'
+  | 'configured';
+
+export interface FeishuSetupSaveResponse {
+  project: string;
+  platform_type: 'feishu' | 'lark' | string;
+  binding_fingerprint: string;
+  bot_name?: string;
+  bot_open_url?: string;
+  work_dir?: string;
+  agent_type?: string;
+  agent_mode?: string;
+  allow_from_scope?: FeishuAllowFromScope;
+  allow_from_closed?: boolean;
+  owner_verified?: boolean;
+  created?: boolean;
+  config_saved: boolean;
+  restart_required: boolean;
+  message: string;
+}
+
 export const setupFeishuSave = (body: {
   project: string; app_id: string; app_secret: string; platform_type: string;
   owner_open_id?: string; work_dir?: string; agent_type?: string; mode?: FeishuSetupSaveMode;
-}) => api.post<{ message: string; restart_required: boolean }>('/setup/feishu/save', body);
+}) => api.post<FeishuSetupSaveResponse>('/setup/feishu/save', body);
