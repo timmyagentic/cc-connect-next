@@ -7858,6 +7858,13 @@ func buildRichCardJSONBytes(status core.CardStatus, phase string, steps []core.T
 				body = copy.ErrorBody
 			}
 		}
+	case core.CardStatusStopped:
+		headerTemplate = "grey"
+		headerTitle = "⏹ " + copy.Stopped
+		summary = copy.StoppedBody
+		if body == "" {
+			body = copy.StoppedBody
+		}
 	case core.CardStatusRedirected:
 		// Neutral terminal state: the turn was steered to a newer trigger
 		// message. Retain the already-visible partial (markdown) and append a

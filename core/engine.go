@@ -691,6 +691,7 @@ type interactiveState struct {
 	mu                       sync.Mutex
 	stopCh                   chan struct{}
 	stopped                  bool
+	stoppedByUser            bool
 	turnCancelCh             chan struct{}
 	turnCancelMessageID      string
 	turnCancelClosed         bool
@@ -929,12 +930,17 @@ func (s *interactiveState) isStopped() bool {
 }
 
 func (s *interactiveState) markStopped() {
+	s.markStoppedBy(false)
+}
+
+func (s *interactiveState) markStoppedBy(userStop bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.stopped {
 		return
 	}
 	s.stopped = true
+	s.stoppedByUser = userStop
 	if !s.restartSuspended {
 		s.chatRecovery.finish()
 	}
@@ -6334,11 +6340,21 @@ func (t *turnProcessor) run() {
 		if len(safeBody) > 0 {
 			body = safeBody[0]
 		}
-		body = richCardFailureBody(turnRichCardCopy, phase, body)
+		// An explicit stop can wake the event loop, a permission wait or
+		// terminal delivery. Preserve only the already visible answer.
+		state.mu.Lock()
+		userStopped := state.stoppedByUser
+		state.mu.Unlock()
+		status := CardStatusError
+		if userStopped && phase == richCardGenericErrorPhase {
+			status, phase = CardStatusStopped, "stopped"
+		} else {
+			body = richCardFailureBody(turnRichCardCopy, phase, body)
+		}
 		body = prepareRichCardMarkdown(p, replyCtx, body, true)
-		card := buildRichCard(p, supporter, CardStatusError, phase, nil, body, false, "")
+		card := buildRichCard(p, supporter, status, phase, nil, body, false, "")
 		if err := updater.UpdateMessage(e.ctx, handle, card); err != nil {
-			slog.Debug("rich card: failed to update error state", "platform", p.Name(), "error", err)
+			slog.Debug("rich card: failed to update terminal state", "status", status, "platform", p.Name(), "error", err)
 			return false
 		}
 		return true
@@ -12736,7 +12752,7 @@ func (e *Engine) stopInteractiveSessionSilently(sessionKey string) bool {
 	return e.stopInteractiveSessionWithOptions(sessionKey, false)
 }
 
-func (e *Engine) stopInteractiveSessionWithOptions(sessionKey string, notifyQueued bool) bool {
+func (e *Engine) stopInteractiveSessionWithOptions(sessionKey string, userStop bool) bool {
 	e.interactiveMu.Lock()
 	state, ok := e.interactiveStates[sessionKey]
 	if !ok || state == nil {
@@ -12766,7 +12782,7 @@ func (e *Engine) stopInteractiveSessionWithOptions(sessionKey string, notifyQueu
 	if cancelSteerPreparation != nil {
 		cancelSteerPreparation()
 	}
-	if !notifyQueued {
+	if !userStop {
 		state.cancelTurnSilently(currentMessageID)
 	}
 
@@ -12782,7 +12798,7 @@ func (e *Engine) stopInteractiveSessionWithOptions(sessionKey string, notifyQueu
 		if pending != nil {
 			pending.resolve()
 		}
-		if notifyQueued {
+		if userStop {
 			e.notifyDroppedQueuedMessages(state, fmt.Errorf("session cancelled"))
 		} else {
 			state.mu.Lock()
@@ -12822,7 +12838,7 @@ func (e *Engine) stopInteractiveSessionWithOptions(sessionKey string, notifyQueu
 	}
 
 normalCleanup:
-	state.markStopped()
+	state.markStoppedBy(userStop)
 	// Register before removing the state so a following message sees the fence.
 	e.closeAgentSessionAsync(sessionKey, agentSession, closeTarget)
 	delete(e.interactiveStates, sessionKey)
@@ -12831,7 +12847,7 @@ normalCleanup:
 	if pending != nil {
 		pending.resolve()
 	}
-	if notifyQueued {
+	if userStop {
 		e.notifyDroppedQueuedMessages(state, fmt.Errorf("session reset"))
 	} else {
 		state.mu.Lock()

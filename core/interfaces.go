@@ -956,6 +956,7 @@ const (
 	CardStatusWorking  CardStatus = "working"  // blue
 	CardStatusDone     CardStatus = "done"     // green
 	CardStatusError    CardStatus = "error"    // red
+	CardStatusStopped  CardStatus = "stopped"  // explicit user stop
 	// CardStatusRedirected is the neutral terminal state of a lifecycle card
 	// whose in-flight turn was steered to a newer trigger message (issue #27).
 	// The turn is neither done nor failed here — its presentation simply

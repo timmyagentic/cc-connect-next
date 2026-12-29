@@ -462,6 +462,8 @@ const (
 	MsgRichCardAuthRequiredSummary   MsgKey = "rich_card_authentication_required_summary"
 	// Steer / presentation handoff (issue #27)
 	MsgRichCardSteering          MsgKey = "rich_card_steering"
+	MsgRichCardStopped           MsgKey = "rich_card_stopped"
+	MsgRichCardStoppedBody       MsgKey = "rich_card_stopped_body"
 	MsgRichCardRedirected        MsgKey = "rich_card_redirected"
 	MsgRichCardRedirectedBody    MsgKey = "rich_card_redirected_body"
 	MsgRichCardRedirectedSummary MsgKey = "rich_card_redirected_summary"
@@ -3559,6 +3561,14 @@ var messages = map[MsgKey]map[Language]string{
 		LangEnglish: "Adding this message to the current task...", LangChinese: "正在将此消息并入当前任务…", LangTraditionalChinese: "正在將此訊息併入目前任務…",
 		LangJapanese: "このメッセージを現在のタスクに追加しています…", LangSpanish: "Añadiendo este mensaje a la tarea en curso...",
 	},
+	MsgRichCardStopped: {
+		LangEnglish: "Stopped", LangChinese: "已停止", LangTraditionalChinese: "已停止",
+		LangJapanese: "停止済み", LangSpanish: "Detenido",
+	},
+	MsgRichCardStoppedBody: {
+		LangEnglish: "Stopped by the user.", LangChinese: "用户已停止本次执行。", LangTraditionalChinese: "使用者已停止本次執行。",
+		LangJapanese: "ユーザーが実行を停止しました。", LangSpanish: "El usuario detuvo la ejecución.",
+	},
 	MsgRichCardRedirected: {
 		LangEnglish: "Continued in a newer message", LangChinese: "已转到更新的消息", LangTraditionalChinese: "已轉到較新的訊息",
 		LangJapanese: "新しいメッセージに引き継がれました", LangSpanish: "Continúa en un mensaje más reciente",
@@ -5691,6 +5701,8 @@ func richCardCopyForLanguage(lang Language) RichCardCopy {
 		AuthRequiredBody:     t(MsgRichCardAuthRequiredBody),
 		AuthRequiredSummary:  t(MsgRichCardAuthRequiredSummary),
 		Steering:             t(MsgRichCardSteering),
+		Stopped:              t(MsgRichCardStopped),
+		StoppedBody:          t(MsgRichCardStoppedBody),
 		Redirected:           t(MsgRichCardRedirected),
 		RedirectedBody:       t(MsgRichCardRedirectedBody),
 		RedirectedSummary:    t(MsgRichCardRedirectedSummary),
