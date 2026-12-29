@@ -9,12 +9,40 @@ AGENTS.md files or granting Full Disk Access.
 
 ## Reviewing macOS permissions
 
-The signed CLI launches the same executable as a one-time per-user GUI LaunchAgent for local permission review. This avoids requesting access for npm or the terminal host. Launching the bridge in a terminal or using a separate external tool can give it a different responsible process. The review applies to the installed background executable. Restart a running service after its tasks complete if macOS asks for a restart.
+The signed CLI launches the same executable as a one-time per-user GUI LaunchAgent for local permission review. This avoids requesting access for npm or the terminal host. Launching the bridge in a terminal or using a separate external tool can give it a different responsible process. The review applies to the installed background executable.
 
-- `codex-on-lark permissions setup` opens the optional panel. It opens only the directories explicitly selected, without reading entries or content. Accessibility and screen recording each open their own Settings pane. Drag the marked item from the floating window into the list and turn on the switch. The drag exports the installed executable’s file URL, including for a legacy install. A drop alone never means access was granted. The guide checks again on return or when you click **Check again**. The fallback offers the native access prompt or **Show in Finder**. Apple Events authorization is per target application.
+- Chat needs none of these permissions. Choose **Maybe later** or press Esc to skip. Copy the command on the overview to reopen it in Terminal, usually `codex-on-lark permissions setup` or `cc-connect-next permissions setup` for a legacy install.
 - `codex-on-lark permissions check` preflights accessibility and screen capture. It leaves folders and other task-specific permissions unknown. It cannot predict whether an individual agent sandbox will permit a task.
 - `/permissions` in a verified private administrator chat returns a short status only. It cannot open the panel or request access. The service continues running while the panel is open or when no GUI session exists.
 - Local network, App Management, media and other task-specific prompts may appear during real use. Full Disk Access is never requested. The assistant never reads or resets TCC. The receipt means the review was offered, regardless of the user's decisions.
+
+### Accessibility and screen recording
+
+Open the relevant row (⌘1 or ⌘2). Look for the displayed executable in
+[Accessibility](https://support.apple.com/guide/mac-help/mh43185/mac) or
+[Screen & System Audio Recording](https://support.apple.com/guide/mac-help/mchld6aa7d23/mac).
+Use the list that includes the screen. **System Audio Recording Only** does
+not enable capture of the screen. On macOS 13 and earlier, look for
+[Screen Recording](https://support.apple.com/guide/mac-help/mchld6aa7d23/13.0/mac/13.0).
+
+1. If the program is listed, enable it in Settings. The assistant illustrates the row because it cannot detect whether a disabled entry exists.
+2. If missing, choose **Show drag card** (⌘D). Drag the card into the named list in Settings, then enable the matching row. The card exports the actual installed file URL. For keyboard setup, choose **Other options** (⌘/) and request a macOS prompt or use **Copy path**. In the list’s **+** dialog, press ⇧⌘G, then paste the path. **Show in Finder** locates the same file.
+3. Respond to macOS if prompted. Return to the assistant or press Return to check again. After cancelling or refusing a request, you can retry in Settings. **Not confirmed** means the current process could not verify access. If macOS asks for a restart, finish running tasks first, restart the service and reopen the assistant.
+
+### Per-folder and per-app access
+
+Use ⌘3 or ⌘4 on the overview. Open any target apps first. Select only the
+folders or apps you need (⌘1 through ⌘4 within the list), then choose
+**Request selected** (⌘Return). macOS may prompt separately for each item.
+The assistant opens selected directories without enumerating contents and
+requests Apple Events permission per running target. **Accessible** records a
+successful directory open. Individual tasks can still have tighter sandbox limits.
+
+Checks run one at a time. **Stop after this item** leaves the current prompt
+to you. Successful items leave the selection. Others stay selected for retry.
+If no prompt appears, review the corresponding switches in Settings (⌘,),
+then retry the selected items. Returning to the assistant never resubmits them.
+Esc goes back to the overview. **Done** closes the assistant.
 
 ## Why native enforcement
 

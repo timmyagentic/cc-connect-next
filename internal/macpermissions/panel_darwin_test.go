@@ -23,12 +23,13 @@ func TestNativePermissionAssistant(t *testing.T) {
 	}
 	for _, tc := range []struct{ locale, name string }{
 		{"zh", "cc-connect-next"}, {"zh", "codex-on-lark"},
-		{"zh", ""}, {"zh-TW", ""}, {"en", ""}, {"ja", ""}, {"es", ""},
+		{"zh", ""}, {"zh-TW", "codex-on-lark"}, {"en", "codex-on-lark"},
+		{"ja", "codex-on-lark"}, {"es", "codex-on-lark"},
 	} {
 		t.Run(tc.locale+"/"+tc.name, func(t *testing.T) {
 			path := exe
 			if tc.name != "" {
-				path = filepath.Join(filepath.Dir(exe), tc.name)
+				path = filepath.Join(t.TempDir(), tc.name)
 				if err := os.Link(exe, path); err != nil {
 					t.Fatal(err)
 				}

@@ -786,15 +786,11 @@ const (
 	MsgMacFoldersHint      MsgKey = "mac_setup_FoldersHint"
 	MsgMacApps             MsgKey = "mac_setup_Apps"
 	MsgMacAppsHint         MsgKey = "mac_setup_AppsHint"
-	MsgMacSetup            MsgKey = "mac_setup_Setup"
-	MsgMacChoose           MsgKey = "mac_setup_Choose"
 	MsgMacGranted          MsgKey = "mac_setup_Granted"
 	MsgMacLater            MsgKey = "mac_setup_Later"
 	MsgMacDone             MsgKey = "mac_setup_Done"
 	MsgMacMore             MsgKey = "mac_setup_More"
 	MsgMacBack             MsgKey = "mac_setup_Back"
-	MsgMacDragAccess       MsgKey = "mac_setup_DragAccess"
-	MsgMacDragScreen       MsgKey = "mac_setup_DragScreen"
 	MsgMacDrag             MsgKey = "mac_setup_Drag"
 	MsgMacOpen             MsgKey = "mac_setup_Open"
 	MsgMacCheck            MsgKey = "mac_setup_Check"
@@ -813,6 +809,34 @@ const (
 	MsgMacUnconfirmed      MsgKey = "mac_setup_Unconfirmed"
 	MsgMacNotRunning       MsgKey = "mac_setup_NotRunning"
 	MsgMacAllowedDetail    MsgKey = "mac_setup_AllowedDetail"
+	MsgMacAccess27         MsgKey = "mac_setup_Access27"
+	MsgMacPrivacy27        MsgKey = "mac_setup_Privacy27"
+	MsgMacPrivacy12        MsgKey = "mac_setup_Privacy12"
+	MsgMacScreenAudio      MsgKey = "mac_setup_ScreenAudio"
+	MsgMacAudioOnly        MsgKey = "mac_setup_AudioOnly"
+	MsgMacExample          MsgKey = "mac_setup_Example"
+	MsgMacSwitch           MsgKey = "mac_setup_Switch"
+	MsgMacTick             MsgKey = "mac_setup_Tick"
+	MsgMacMissing          MsgKey = "mac_setup_Missing"
+	MsgMacListed           MsgKey = "mac_setup_Listed"
+	MsgMacThen             MsgKey = "mac_setup_Then"
+	MsgMacCopyPath         MsgKey = "mac_setup_CopyPath"
+	MsgMacCopied           MsgKey = "mac_setup_Copied"
+	MsgMacConfirm          MsgKey = "mac_setup_Confirm"
+	MsgMacCancelled        MsgKey = "mac_setup_Cancelled"
+	MsgMacMissingFile      MsgKey = "mac_setup_MissingFile"
+	MsgMacRetryHint        MsgKey = "mac_setup_RetryHint"
+	MsgMacRetryFolders     MsgKey = "mac_setup_RetryFolders"
+	MsgMacRetry            MsgKey = "mac_setup_Retry"
+	MsgMacUnchecked        MsgKey = "mac_setup_Unchecked"
+	MsgMacChecking         MsgKey = "mac_setup_Checking"
+	MsgMacStop             MsgKey = "mac_setup_Stop"
+	MsgMacDenied           MsgKey = "mac_setup_Denied"
+	MsgMacAvailable        MsgKey = "mac_setup_Available"
+	MsgMacSelected         MsgKey = "mac_setup_Selected"
+	MsgMacCopyCommand      MsgKey = "mac_setup_CopyCommand"
+	MsgMacSettings12       MsgKey = "mac_setup_Settings12"
+	MsgMacRecheck          MsgKey = "mac_setup_Recheck"
 
 	MsgBuiltinCmdPermissions MsgKey = "permissions"
 	MsgPermissionPrivate     MsgKey = "permission_private"
@@ -5383,11 +5407,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Permisos del Mac",
 	},
 	MsgMacLegacyIntro: {
-		LangEnglish:            "You can keep using cc-connect-next. macOS may ask again after an update. Chat needs no extra access.",
-		LangChinese:            "升级后，macOS 可能要求重新授权。只用飞书聊天可以跳过。",
-		LangTraditionalChinese: "升級後，macOS 可能要求重新授權。只用飛書聊天可以略過。",
-		LangJapanese:           "引き続き cc-connect-next を使えます。更新後に再許可が必要な場合があります。チャットのみなら不要です。",
-		LangSpanish:            "Puedes seguir usando cc-connect-next. macOS puede volver a pedir permisos tras actualizar. Para chatear no hacen falta.",
+		LangEnglish:            "Chat needs no extra access. After updating, recheck only what you use.",
+		LangChinese:            "聊天无需授权。升级后，只需重新确认用到的权限。",
+		LangTraditionalChinese: "聊天無需授權。更新後，只需重新確認用到的權限。",
+		LangJapanese:           "チャットには不要です。更新後は必要な項目だけ再確認してください。",
+		LangSpanish:            "Chatear no requiere permisos. Tras actualizar, revisa solo los que uses.",
 	},
 	MsgMacReopen: {
 		LangEnglish:            "Reopen in Terminal",
@@ -5398,10 +5422,10 @@ var messages = map[MsgKey]map[Language]string{
 	},
 	MsgMacIntro: {
 		LangEnglish:            "Chat works without these permissions. Choose only what you need.",
-		LangChinese:            "只用飞书聊天可以跳过。需要 Codex 操作这台 Mac 时，再按需开启。",
-		LangTraditionalChinese: "只用飛書聊天可以略過。需要 Codex 操作這台 Mac 時，再選擇要開啟的項目。",
-		LangJapanese:           "チャットのみなら不要です。Mac での作業に必要な項目だけ許可してください。",
-		LangSpanish:            "Puedes chatear sin dar permisos. Activa solo lo que necesites.",
+		LangChinese:            "聊天无需这些权限，按任务需要开启即可。",
+		LangTraditionalChinese: "聊天無需這些權限，依工作需要開啟即可。",
+		LangJapanese:           "チャットには不要です。必要な項目だけ選んでください。",
+		LangSpanish:            "Para chatear no hacen falta. Elige solo lo que necesites.",
 	},
 	MsgMacAccess: {
 		LangEnglish:            "Accessibility",
@@ -5411,11 +5435,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Accesibilidad",
 	},
 	MsgMacAccessHint: {
-		LangEnglish:            "Click buttons, type and navigate apps.",
-		LangChinese:            "点击、输入和操作 Mac 上的应用。",
-		LangTraditionalChinese: "點按、輸入和操作 Mac 上的 App。",
-		LangJapanese:           "アプリの操作や文字入力を行います。",
-		LangSpanish:            "Pulsar botones, escribir y usar apps.",
+		LangEnglish:            "Click and type in Mac apps",
+		LangChinese:            "在 Mac 应用中点击和输入",
+		LangTraditionalChinese: "在 Mac App 中點按和輸入",
+		LangJapanese:           "アプリのクリックと文字入力",
+		LangSpanish:            "Hacer clic y escribir en apps",
 	},
 	MsgMacScreen: {
 		LangEnglish:            "Screen recording",
@@ -5425,11 +5449,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Grabación de pantalla",
 	},
 	MsgMacScreenHint: {
-		LangEnglish:            "See what's on screen during a task.",
-		LangChinese:            "执行任务时查看屏幕内容。",
-		LangTraditionalChinese: "執行任務時查看螢幕內容。",
-		LangJapanese:           "タスク中に画面の内容を確認します。",
-		LangSpanish:            "Ver la pantalla durante una tarea.",
+		LangEnglish:            "View your screen during tasks",
+		LangChinese:            "执行任务时查看屏幕内容",
+		LangTraditionalChinese: "執行工作時查看螢幕內容",
+		LangJapanese:           "作業中に画面を確認",
+		LangSpanish:            "Ver tu pantalla durante las tareas",
 	},
 	MsgMacFolders: {
 		LangEnglish:            "Files and folders",
@@ -5439,11 +5463,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Archivos y carpetas",
 	},
 	MsgMacFoldersHint: {
-		LangEnglish:            "Desktop, Documents and Downloads.",
-		LangChinese:            "访问桌面、文稿或下载文件夹。",
-		LangTraditionalChinese: "取用桌面、文件或下載項目。",
-		LangJapanese:           "デスクトップ、書類、ダウンロードを開きます。",
-		LangSpanish:            "Acceder al escritorio, documentos o descargas.",
+		LangEnglish:            "Access Desktop, Documents or Downloads",
+		LangChinese:            "访问桌面、文稿或下载文件夹",
+		LangTraditionalChinese: "取用桌面、文件或下載項目",
+		LangJapanese:           "デスクトップ、書類、ダウンロードを開く",
+		LangSpanish:            "Acceder a Escritorio, Documentos o Descargas",
 	},
 	MsgMacApps: {
 		LangEnglish:            "Automation",
@@ -5453,25 +5477,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Automatización",
 	},
 	MsgMacAppsHint: {
-		LangEnglish:            "Control specific apps, like Finder or Safari.",
-		LangChinese:            "控制指定应用，如访达或 Safari。",
-		LangTraditionalChinese: "控制指定的 App，例如 Finder 或 Safari。",
-		LangJapanese:           "Finder や Safari などを操作します。",
-		LangSpanish:            "Controlar apps como Finder o Safari.",
-	},
-	MsgMacSetup: {
-		LangEnglish:            "Set up",
-		LangChinese:            "设置",
-		LangTraditionalChinese: "設定",
-		LangJapanese:           "設定",
-		LangSpanish:            "Configurar",
-	},
-	MsgMacChoose: {
-		LangEnglish:            "Choose",
-		LangChinese:            "选择",
-		LangTraditionalChinese: "選擇",
-		LangJapanese:           "選択",
-		LangSpanish:            "Elegir",
+		LangEnglish:            "Control apps you choose",
+		LangChinese:            "控制你选择的应用",
+		LangTraditionalChinese: "控制你選擇的 App",
+		LangJapanese:           "選択したアプリを操作",
+		LangSpanish:            "Controlar las apps que elijas",
 	},
 	MsgMacGranted: {
 		LangEnglish:            "Allowed",
@@ -5508,25 +5518,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangJapanese:           "戻る",
 		LangSpanish:            "Volver",
 	},
-	MsgMacDragAccess: {
-		LangEnglish:            "Drag the file below to Accessibility and turn on its switch. If listed, just switch it on.",
-		LangChinese:            "把下方程序拖到「辅助功能」列表，再打开开关。\n如果已在列表中，直接打开开关即可。",
-		LangTraditionalChinese: "將下方程式拖到「輔助使用」列表，再開啟開關。已在列表中可直接開啟。",
-		LangJapanese:           "下のファイルを「アクセシビリティ」にドラッグし、スイッチをオンにします。リストにあればオンにするだけです。",
-		LangSpanish:            "Arrastra el archivo a Accesibilidad y activa el interruptor. Si ya está en la lista, solo actívalo.",
-	},
-	MsgMacDragScreen: {
-		LangEnglish:            "Drag the file below to Screen Recording and turn on its switch. If listed, just switch it on.",
-		LangChinese:            "把下方程序拖到「屏幕录制」列表，再打开开关。\n如果已在列表中，直接打开开关即可。",
-		LangTraditionalChinese: "將下方程式拖到「螢幕錄製」列表，再開啟開關。已在列表中可直接開啟。",
-		LangJapanese:           "下のファイルを「画面収録」にドラッグし、スイッチをオンにします。リストにあればオンにするだけです。",
-		LangSpanish:            "Arrastra el archivo a Grabación de pantalla y actívalo. Si ya está en la lista, activa el interruptor.",
-	},
 	MsgMacDrag: {
 		LangEnglish:            "Drag to System Settings",
-		LangChinese:            "拖到系统设置",
+		LangChinese:            "拖入系统设置",
 		LangTraditionalChinese: "拖到系統設定",
-		LangJapanese:           "システム設定にドラッグ",
+		LangJapanese:           "システム設定へドラッグ",
 		LangSpanish:            "Arrastra a Ajustes",
 	},
 	MsgMacOpen: {
@@ -5544,11 +5540,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Comprobar",
 	},
 	MsgMacAlternative: {
-		LangEnglish:            "Can't drag?",
-		LangChinese:            "无法拖入？",
-		LangTraditionalChinese: "無法拖入？",
-		LangJapanese:           "ドラッグできない場合",
-		LangSpanish:            "¿No puedes arrastrar?",
+		LangEnglish:            "Other options",
+		LangChinese:            "其他方式",
+		LangTraditionalChinese: "其他方式",
+		LangJapanese:           "ほかの方法",
+		LangSpanish:            "Otras opciones",
 	},
 	MsgMacPrompt: {
 		LangEnglish:            "Request access",
@@ -5565,39 +5561,39 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Mostrar en Finder",
 	},
 	MsgMacFallback: {
-		LangEnglish:            "Use the macOS prompt, or click + in the list and select the file shown in Finder.",
-		LangChinese:            "可改用系统授权提示，或点列表里的「+」，选择访达中显示的程序。",
-		LangTraditionalChinese: "可改用系統授權提示，或點列表中的「+」，選取 Finder 顯示的程式。",
-		LangJapanese:           "システムの許可を求めるか、リストの「+」で Finder に表示した項目を選択してください。",
-		LangSpanish:            "Usa la solicitud de macOS o pulsa + en la lista y elige el archivo que aparece en Finder.",
+		LangEnglish:            "Use the prompt or click + in this list, press ⇧⌘G and paste the file path.",
+		LangChinese:            "可用系统提示申请，或点列表下的「+」，按 ⇧⌘G 粘贴程序路径。",
+		LangTraditionalChinese: "可用系統提示申請，或按列表下的「+」，按 ⇧⌘G 貼上程式路徑。",
+		LangJapanese:           "許可を求めるか、一覧の「+」で ⇧⌘G を押してパスを貼り付けます。",
+		LangSpanish:            "Usa la solicitud o pulsa + en la lista, después ⇧⌘G y pega la ruta del archivo.",
 	},
 	MsgMacPending: {
-		LangEnglish:            "Access is still unconfirmed. Check the switch. If macOS asks for a restart, wait until tasks finish.",
-		LangChinese:            "还没检测到授权。请核对程序和开关，再点「重新检查」。如果系统要求重启服务，请先等任务结束。",
-		LangTraditionalChinese: "尚未確認授權。請檢查開關。如系統要求重新啟動，請等工作完成。",
-		LangJapanese:           "未確認です。スイッチを確認し、再起動が必要な場合はタスクの終了を待ってください。",
-		LangSpanish:            "Permiso sin confirmar. Revisa el interruptor. Si macOS pide reiniciar, espera a que terminen las tareas.",
+		LangEnglish:            "Check this item and any macOS prompt. If asked to restart, wait for tasks to finish.",
+		LangChinese:            "请核对开关和系统提示。若需重启服务，请先等任务结束。",
+		LangTraditionalChinese: "請核對開關和系統提示。若需重新啟動服務，請先等工作完成。",
+		LangJapanese:           "設定と認証を確認してください。再起動が必要な場合はタスクの終了を待ちます。",
+		LangSpanish:            "Revisa el ajuste y los avisos de macOS. Si pide reiniciar, espera a que terminen las tareas.",
 	},
 	MsgMacFailed: {
-		LangEnglish:            "Could not open System Settings. Go to Privacy & Security.",
-		LangChinese:            "没能打开系统设置。请手动前往「隐私与安全性」。",
-		LangTraditionalChinese: "無法開啟系統設定。請手動前往「隱私權與安全性」。",
-		LangJapanese:           "システム設定を開けません。「プライバシーとセキュリティ」を開いてください。",
-		LangSpanish:            "No se pudo abrir Ajustes del Sistema. Abre Privacidad y seguridad.",
+		LangEnglish:            "Couldn’t open Settings. Open manually",
+		LangChinese:            "无法打开设置，请手动前往",
+		LangTraditionalChinese: "無法開啟設定，請手動前往",
+		LangJapanese:           "設定を手動で開いてください",
+		LangSpanish:            "No se pudo abrir. Ve a",
 	},
 	MsgMacFolderHelp: {
-		LangEnglish:            "Choose folders to check. macOS may ask for access to each one.",
-		LangChinese:            "只勾选任务需要的文件夹，macOS 可能会逐项询问。",
-		LangTraditionalChinese: "只勾選任務需要的檔案夾，macOS 可能會逐項詢問。",
-		LangJapanese:           "必要なフォルダだけ選択します。個別に許可を求められることがあります。",
-		LangSpanish:            "Elige las carpetas que necesites. macOS puede pedir permiso para cada una.",
+		LangEnglish:            "Select folders to access. macOS may ask about each one.",
+		LangChinese:            "仅申请勾选的文件夹，macOS 可能逐项询问。",
+		LangTraditionalChinese: "僅申請勾選的檔案夾，macOS 可能逐項詢問。",
+		LangJapanese:           "選んだフォルダごとに許可を求められることがあります。",
+		LangSpanish:            "Elige las carpetas. macOS puede pedir permiso para cada una.",
 	},
 	MsgMacAppHelp: {
-		LangEnglish:            "Open the apps you need first. macOS may ask about each app.",
-		LangChinese:            "先打开要控制的应用，再勾选。macOS 可能会逐项询问。",
-		LangTraditionalChinese: "先開啟要控制的 App，再勾選。macOS 可能會逐項詢問。",
-		LangJapanese:           "操作するアプリを先に開きます。個別に許可を求められることがあります。",
-		LangSpanish:            "Abre primero las apps que quieras controlar. macOS puede pedir permiso para cada una.",
+		LangEnglish:            "Open the apps first. macOS may ask about each one.",
+		LangChinese:            "请先打开要控制的应用，macOS 可能逐项询问。",
+		LangTraditionalChinese: "請先打開要控制的 App，macOS 可能逐項詢問。",
+		LangJapanese:           "先に対象アプリを開きます。アプリごとに許可を求められることがあります。",
+		LangSpanish:            "Abre antes las apps. macOS puede pedir permiso para cada una.",
 	},
 	MsgMacDesktop: {
 		LangEnglish:            "Desktop",
@@ -5642,11 +5638,207 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Abre la app",
 	},
 	MsgMacAllowedDetail: {
-		LangEnglish:            "macOS confirms access for this program. You can close this window.",
-		LangChinese:            "已获授权。点「完成」关闭窗口，或返回设置其他权限。",
-		LangTraditionalChinese: "macOS 已允許此程式使用這項權限。可以關閉視窗了。",
-		LangJapanese:           "macOS でこのプログラムへの許可を確認しました。ウインドウを閉じられます。",
-		LangSpanish:            "macOS ha confirmado el permiso para este programa. Puedes cerrar la ventana.",
+		LangEnglish:            "If macOS asks for a restart, wait for tasks to finish.",
+		LangChinese:            "若 macOS 要求重启服务，请先等任务结束。",
+		LangTraditionalChinese: "若 macOS 要求重新啟動服務，請先等工作完成。",
+		LangJapanese:           "再起動を求められた場合はタスクの終了を待ってください。",
+		LangSpanish:            "Si macOS pide reiniciar, espera a que terminen las tareas.",
+	},
+	MsgMacAccess27: {
+		LangEnglish:            "Accessibility",
+		LangChinese:            "无障碍",
+		LangTraditionalChinese: "輔助使用",
+		LangJapanese:           "アクセシビリティ",
+		LangSpanish:            "Accesibilidad",
+	},
+	MsgMacPrivacy27: {
+		LangEnglish:            "Privacy & Security",
+		LangChinese:            "隐私与安全",
+		LangTraditionalChinese: "隱私權與安全性",
+		LangJapanese:           "プライバシーとセキュリティ",
+		LangSpanish:            "Privacidad y seguridad",
+	},
+	MsgMacPrivacy12: {
+		LangEnglish:            "Security & Privacy",
+		LangChinese:            "安全性与隐私",
+		LangTraditionalChinese: "安全性與隱私權",
+		LangJapanese:           "セキュリティとプライバシー",
+		LangSpanish:            "Seguridad y privacidad",
+	},
+	MsgMacScreenAudio: {
+		LangEnglish:            "Screen & System Audio Recording",
+		LangChinese:            "录屏与系统录音",
+		LangTraditionalChinese: "螢幕與系統錄音",
+		LangJapanese:           "画面収録とシステムオーディオ録音",
+		LangSpanish:            "Grabación de pantalla y del audio del sistema",
+	},
+	MsgMacAudioOnly: {
+		LangEnglish:            "System Audio Recording Only",
+		LangChinese:            "仅系统录音",
+		LangTraditionalChinese: "僅限系統錄音",
+		LangJapanese:           "システムオーディオ録音のみ",
+		LangSpanish:            "Solo grabación del audio del sistema",
+	},
+	MsgMacExample: {
+		LangEnglish:            "Example",
+		LangChinese:            "示意",
+		LangTraditionalChinese: "示意",
+		LangJapanese:           "例",
+		LangSpanish:            "Ejemplo",
+	},
+	MsgMacSwitch: {
+		LangEnglish:            "Turn on this switch in System Settings.",
+		LangChinese:            "在系统设置中，打开这一行的开关。",
+		LangTraditionalChinese: "在系統設定中，打開這一列的開關。",
+		LangJapanese:           "システム設定でこの行のスイッチをオンにします。",
+		LangSpanish:            "Activa este interruptor en Ajustes del Sistema.",
+	},
+	MsgMacTick: {
+		LangEnglish:            "Select this checkbox in System Preferences.",
+		LangChinese:            "在系统偏好设置中勾选这一项。",
+		LangTraditionalChinese: "在系統偏好設定中勾選此項。",
+		LangJapanese:           "システム環境設定でこの項目にチェックを入れます。",
+		LangSpanish:            "Marca esta casilla en Preferencias del Sistema.",
+	},
+	MsgMacMissing: {
+		LangEnglish:            "Not listed? Show drag card",
+		LangChinese:            "列表里没有？显示拖拽卡片",
+		LangTraditionalChinese: "列表裡沒有？顯示拖移卡片",
+		LangJapanese:           "一覧にない場合はドラッグ用カードを表示",
+		LangSpanish:            "¿No aparece? Ver ficha para arrastrar",
+	},
+	MsgMacListed: {
+		LangEnglish:            "Hide drag card",
+		LangChinese:            "收起拖拽卡片",
+		LangTraditionalChinese: "收起拖移卡片",
+		LangJapanese:           "ドラッグ用カードを隠す",
+		LangSpanish:            "Ocultar ficha",
+	},
+	MsgMacThen: {
+		LangEnglish:            "Then enable this item",
+		LangChinese:            "再开启同名项",
+		LangTraditionalChinese: "再開啟同名項目",
+		LangJapanese:           "追加した項目をオンにする",
+		LangSpanish:            "Activa esta opción",
+	},
+	MsgMacCopyPath: {
+		LangEnglish:            "Copy path",
+		LangChinese:            "复制路径",
+		LangTraditionalChinese: "拷貝路徑",
+		LangJapanese:           "パスをコピー",
+		LangSpanish:            "Copiar ruta",
+	},
+	MsgMacCopied: {
+		LangEnglish:            "Copied",
+		LangChinese:            "已复制",
+		LangTraditionalChinese: "已拷貝",
+		LangJapanese:           "コピー済み",
+		LangSpanish:            "Copiado",
+	},
+	MsgMacConfirm: {
+		LangEnglish:            "If prompted, authenticate in macOS and enable this item.",
+		LangChinese:            "如有系统提示，请在 macOS 中验证身份并开启此项。",
+		LangTraditionalChinese: "如有系統提示，請在 macOS 中驗證身分並開啟此項。",
+		LangJapanese:           "求められたら macOS で認証し、この項目をオンにします。",
+		LangSpanish:            "Si macOS lo solicita, autentícate y activa esta opción.",
+	},
+	MsgMacCancelled: {
+		LangEnglish:            "Drag cancelled. Try again or use Other options.",
+		LangChinese:            "拖放未完成。可重试或选择其他方式。",
+		LangTraditionalChinese: "拖放未完成。可重試或選擇其他方式。",
+		LangJapanese:           "追加できませんでした。再試行するか、ほかの方法を選びます。",
+		LangSpanish:            "Se canceló el arrastre. Reinténtalo o usa Otras opciones.",
+	},
+	MsgMacMissingFile: {
+		LangEnglish:            "File unavailable. Reopen setup from your installation.",
+		LangChinese:            "程序文件不可用，请从当前安装重新打开设置。",
+		LangTraditionalChinese: "程式檔案無法使用，請從目前的安裝重新開啟設定。",
+		LangJapanese:           "ファイルがありません。現在のインストールから設定を開き直してください。",
+		LangSpanish:            "Archivo no disponible. Vuelve a abrir la configuración desde tu instalación.",
+	},
+	MsgMacRetryHint: {
+		LangEnglish:            "Open any closed apps. If no prompt appears, review Settings and retry.",
+		LangChinese:            "请先打开目标应用。没有弹窗时，去设置核对权限后重试。",
+		LangTraditionalChinese: "請先打開目標 App。沒有提示時，前往設定核對權限後重試。",
+		LangJapanese:           "対象アプリを開き、確認が出ない場合は設定を確認して再試行します。",
+		LangSpanish:            "Abre las apps. Si no hay aviso, revisa los permisos en Ajustes y reintenta.",
+	},
+	MsgMacRetryFolders: {
+		LangEnglish:            "If no prompt appears, review Files & Folders in Settings and retry.",
+		LangChinese:            "没有弹窗时，去设置核对「文件与文件夹」后重试。",
+		LangTraditionalChinese: "沒有提示時，前往設定核對「檔案和檔案夾」後重試。",
+		LangJapanese:           "確認が出ない場合は設定の「ファイルとフォルダ」を確認して再試行します。",
+		LangSpanish:            "Si no hay aviso, revisa Archivos y carpetas en Ajustes y reintenta.",
+	},
+	MsgMacRetry: {
+		LangEnglish:            "Retry selected",
+		LangChinese:            "重试所选项",
+		LangTraditionalChinese: "重試所選項目",
+		LangJapanese:           "選択項目を再試行",
+		LangSpanish:            "Reintentar selección",
+	},
+	MsgMacUnchecked: {
+		LangEnglish:            "Not checked",
+		LangChinese:            "未检查",
+		LangTraditionalChinese: "未檢查",
+		LangJapanese:           "未チェック",
+		LangSpanish:            "Sin revisar",
+	},
+	MsgMacChecking: {
+		LangEnglish:            "Checking…",
+		LangChinese:            "正在检查…",
+		LangTraditionalChinese: "正在檢查…",
+		LangJapanese:           "確認中…",
+		LangSpanish:            "Comprobando…",
+	},
+	MsgMacStop: {
+		LangEnglish:            "Stop after this item",
+		LangChinese:            "此项后停止",
+		LangTraditionalChinese: "此項後停止",
+		LangJapanese:           "この項目で停止",
+		LangSpanish:            "Parar tras este",
+	},
+	MsgMacDenied: {
+		LangEnglish:            "No access",
+		LangChinese:            "无访问权限",
+		LangTraditionalChinese: "無存取權限",
+		LangJapanese:           "許可なし",
+		LangSpanish:            "Sin acceso",
+	},
+	MsgMacAvailable: {
+		LangEnglish:            "Accessible",
+		LangChinese:            "可访问",
+		LangTraditionalChinese: "可取用",
+		LangJapanese:           "アクセス可",
+		LangSpanish:            "Accesible",
+	},
+	MsgMacSelected: {
+		LangEnglish:            "Selected",
+		LangChinese:            "已勾选",
+		LangTraditionalChinese: "已勾選",
+		LangJapanese:           "選択中",
+		LangSpanish:            "Elegido",
+	},
+	MsgMacCopyCommand: {
+		LangEnglish:            "Copy command",
+		LangChinese:            "复制命令",
+		LangTraditionalChinese: "拷貝指令",
+		LangJapanese:           "コマンドをコピー",
+		LangSpanish:            "Copiar comando",
+	},
+	MsgMacSettings12: {
+		LangEnglish:            "Drag to System Preferences",
+		LangChinese:            "拖入系统偏好设置",
+		LangTraditionalChinese: "拖到系統偏好設定",
+		LangJapanese:           "システム環境設定へドラッグ",
+		LangSpanish:            "Arrastra a Preferencias",
+	},
+	MsgMacRecheck: {
+		LangEnglish:            "Select items to check again after changing Settings.",
+		LangChinese:            "设置如有变动，请勾选相应项重新检查。",
+		LangTraditionalChinese: "更改設定後，請勾選對應項目重新檢查。",
+		LangJapanese:           "設定の変更後は対象を選び、再確認してください。",
+		LangSpanish:            "Tras cambiar los ajustes, selecciona las opciones que quieras revisar.",
 	},
 	MsgBuiltinCmdPermissions: {
 		LangEnglish:            "Review macOS permissions in a private admin chat",
