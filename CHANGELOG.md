@@ -7,7 +7,7 @@
 - Restore the original website and preserve language switching and keyboard navigation in the conversation demo.
 
 
-## v0.4.1 (unreleased)
+## v0.4.1 (2026-12-29)
 
 - Improve update safety with compatibility checks and local recovery copies. Existing adapters and service identity are unchanged.
 - See [release notes](changelogs/v0.4.1.md).

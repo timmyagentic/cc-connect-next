@@ -22,11 +22,13 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Require a tagged main commit
+      - name: Require the reviewed 0.4.1 maintenance tip
         run: |
           set -euo pipefail
-          git fetch --no-tags origin main
-          git merge-base --is-ancestor HEAD origin/main
+          test "$GITHUB_REF" = refs/tags/v0.4.1
+          git fetch --no-tags origin refs/heads/release/0.4
+          test "$(git rev-parse HEAD)" = "$(git rev-parse FETCH_HEAD)"
+          git merge-base --is-ancestor 51cff0a40ee1e3ff1c959d21058f5ab7df006a83 HEAD
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
