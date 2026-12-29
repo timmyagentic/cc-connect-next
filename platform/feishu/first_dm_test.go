@@ -1053,4 +1053,112 @@ func TestFirstDM_AtomicClaimCancelAndRollbackPreserveRealEngagement(t *testing.T
 			t.Fatalf("late P2P event sent welcome after user already ran /whoami: %+v", captured())
 		}
 	})
+
+	t.Run("rollback before real engagement still persists engagement across restart", func(t *testing.T) {
+		dataDir := t.TempDir()
+		api, captured := newCapturedFeishuAPI(t, false)
+		opts := map[string]any{
+			"app_id":      "cli_rb_before_engage",
+			"app_secret":  "fixture",
+			"allow_from":  "ou_alice",
+			"cc_project":  "rb-proj",
+			"cc_data_dir": dataDir,
+		}
+		_, p1, _, _ := newWiredFeishuFirstDM(t, opts, core.LangChinese, "suggest", api.client)
+
+		claimed, err := p1.claimForWelcome("ou_alice", nil)
+		if err != nil || !claimed {
+			t.Fatalf("claimForWelcome = (%v, %v), want (true, nil)", claimed, err)
+		}
+		// Rollback completes before real engagement arrives.
+		p1.rollbackWelcomeClaim("ou_alice")
+		if _, err := os.Stat(p1.firstDMMarkerPath("ou_alice")); !os.IsNotExist(err) {
+			t.Fatalf("expected rolled-back marker to be removed before real engagement, stat err=%v", err)
+		}
+
+		// User then runs a history-less command (/whoami), triggering markFirstDMEngaged.
+		cmdEv := makeSharedTestEvent("om_whoami_after_rb", "oc_dm_alice", "p2p", "ou_alice", false)
+		body := `{"text":"/whoami"}`
+		cmdEv.Event.Message.Content = &body
+		if err := p1.onMessage(context.Background(), cmdEv); err != nil {
+			t.Fatalf("onMessage(/whoami) error = %v", err)
+		}
+		waitForCondition(t, "whoami reply", 2*time.Second, func() bool { return len(captured()) == 1 })
+		p1.firstDMWG.Wait()
+		if _, err := os.Stat(p1.firstDMMarkerPath("ou_alice")); err != nil {
+			t.Fatalf("expected engagement marker on disk after /whoami: %v", err)
+		}
+
+		// A fresh Platform after restart must NOT mis-fire an automatic welcome.
+		_, p2, _, _ := newWiredFeishuFirstDM(t, opts, core.LangChinese, "suggest", api.client)
+		// Calling rollback on a platform that does NOT hold a welcome claim must not delete the existing marker.
+		p2.rollbackWelcomeClaim("ou_alice")
+		if _, err := os.Stat(p2.firstDMMarkerPath("ou_alice")); err != nil {
+			t.Fatalf("rollback without held claim deleted existing marker: %v", err)
+		}
+		_ = p2.onSharedP2PChatEntered(context.Background(), makeP2PEnteredEvent("cli_rb_before_engage", "ev_after_restart", "oc_dm_alice", "ou_alice", "", ""))
+		p2.firstDMWG.Wait()
+		if len(captured()) != 1 {
+			t.Fatalf("restarted bot sent welcome to /whoami user: %+v", captured())
+		}
+	})
+
+	t.Run("concurrent rollbackWelcomeClaim and markFirstDMEngaged never lose disk marker across restart", func(t *testing.T) {
+		for iter := 0; iter < 30; iter++ {
+			dataDir := t.TempDir()
+			opts := map[string]any{
+				"app_id":      "cli_rb_race",
+				"app_secret":  "fixture",
+				"allow_from":  "ou_alice",
+				"cc_project":  "rb-race-proj",
+				"cc_data_dir": dataDir,
+			}
+			raw1, err := New(opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			p1 := unwrapFeishuPlatform(t, raw1)
+			p1.BindProject("rb-race-proj")
+
+			_, cancel := context.WithCancel(context.Background())
+			claimed, err := p1.claimForWelcome("ou_alice", cancel)
+			if err != nil || !claimed {
+				t.Fatalf("iter %d: claimForWelcome = (%v, %v)", iter, claimed, err)
+			}
+
+			start := make(chan struct{})
+			var wg sync.WaitGroup
+			wg.Add(2)
+			go func() {
+				defer wg.Done()
+				<-start
+				p1.rollbackWelcomeClaim("ou_alice")
+			}()
+			go func() {
+				defer wg.Done()
+				<-start
+				p1.markFirstDMEngaged("ou_alice")
+			}()
+			close(start)
+			wg.Wait()
+			cancel()
+			p1.firstDMWG.Wait()
+
+			if _, err := os.Stat(p1.firstDMMarkerPath("ou_alice")); err != nil {
+				t.Fatalf("iter %d: engagement marker lost after concurrent rollback + engage: %v", iter, err)
+			}
+
+			// Restarted platform must see the marker and suppress welcome.
+			raw2, err := New(opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			p2 := unwrapFeishuPlatform(t, raw2)
+			p2.BindProject("rb-race-proj")
+			reclaimed, err := p2.claimForWelcome("ou_alice", nil)
+			if err != nil || reclaimed {
+				t.Fatalf("iter %d: restarted claimForWelcome = (%v, %v), want (false, nil)", iter, reclaimed, err)
+			}
+		}
+	})
 }

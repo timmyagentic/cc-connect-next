@@ -147,21 +147,28 @@ func (p *Platform) claimForWelcome(userID string, cancel context.CancelFunc) (cl
 }
 
 // rollbackWelcomeClaim undoes an uncommitted welcome claim if another sibling
-// in a shared-app group failed to claim. It never clears a real engagement or
-// removes a marker after markFirstDMEngaged has fired.
+// in a shared-app group failed to claim. Keeping the engagement check and
+// marker removal under store.mu ensures markFirstDMEngaged cannot race in and
+// have its engagement marker deleted afterward. Only a marker created by this
+// welcome claim is removed.
 func (p *Platform) rollbackWelcomeClaim(userID string) {
 	store := p.firstDMStoreInstance()
 	key := p.firstDMUserKey(userID)
 	path := p.firstDMMarkerPath(userID)
 
 	store.mu.Lock()
+	defer store.mu.Unlock()
+	_, hadWelcome := store.welcomed[key]
 	delete(store.welcomed, key)
 	delete(store.cancels, key)
-	_, realEngaged := store.engaged[key]
-	store.mu.Unlock()
-
-	if !realEngaged && path != "" {
-		_ = os.Remove(path)
+	if !hadWelcome {
+		return
+	}
+	if _, realEngaged := store.engaged[key]; realEngaged || path == "" {
+		return
+	}
+	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+		slog.Warn(p.tag()+": remove rolled-back first-dm marker failed", "error", err)
 	}
 }
 
