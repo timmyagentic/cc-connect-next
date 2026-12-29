@@ -13,7 +13,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/timmyagentic/cc-connect-next/internal/appfeatures"
+	"github.com/timmyagentic/codex-on-lark/internal/appfeatures"
 )
 
 type updateExperiencePlatform struct {
@@ -35,7 +35,7 @@ func TestUpdateExperience_ReviewEditsClickedCardAndKeepsDecisionCompact(t *testi
 	e.SetAdminFrom("admin")
 	e.SetUpdateService(&stubCoreUpdateService{plan: PreparedUpdate{
 		Release:      ReleaseInfo{TagName: "v1.1.0", Body: "## 中文\n\n### 更新亮点\n- 更可靠的更新进度\n\n### 安装\n" + strings.Repeat("npm install technical details ", 150), HTMLURL: "https://github.com/example/product/releases/tag/v1.1.0"},
-		ArchiveAsset: "cc-connect-next@1.1.0", Available: true, token: "exact-plan",
+		ArchiveAsset: "codex-on-lark@1.1.0", Available: true, token: "exact-plan",
 	}})
 	e.cmdUpgrade(p, &Message{SessionKey: "test:admin", UserID: "admin", Platform: "test", ReplyCtx: "card-1", IsCardAction: true}, nil)
 	p.mu.Lock()

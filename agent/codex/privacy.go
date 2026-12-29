@@ -17,9 +17,9 @@ import (
 	"time"
 
 	"github.com/BurntSushi/toml"
-	"github.com/timmyagentic/cc-connect-next/core"
-	"github.com/timmyagentic/cc-connect-next/internal/privacyguard"
-	"github.com/timmyagentic/cc-connect-next/internal/processgroup"
+	"github.com/timmyagentic/codex-on-lark/core"
+	"github.com/timmyagentic/codex-on-lark/internal/privacyguard"
+	"github.com/timmyagentic/codex-on-lark/internal/processgroup"
 )
 
 const privacyProfilePrefix = "cc-connect-privacy-"
@@ -321,7 +321,7 @@ func checkExecPrivacyWorkspaceConfig(ctx context.Context, bin string, extraArgs 
 	}()
 	reader := bufio.NewReader(stdout)
 	if err := rpcRequestOverIO(stdin, reader, 1, "initialize", map[string]any{
-		"clientInfo": map[string]any{"name": "cc-connect-next-privacy-config", "version": "0.1.0"},
+		"clientInfo": map[string]any{"name": "codex-on-lark-privacy-config", "version": "0.1.0"},
 	}, nil); err != nil {
 		return fmt.Errorf("codex macOS privacy config initialize: %w", err)
 	}

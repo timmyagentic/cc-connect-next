@@ -12,8 +12,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/core"
+
+	"github.com/timmyagentic/codex-on-lark/internal/identity"
 )
 
 func runSend(args []string) {
@@ -30,7 +32,7 @@ func runSend(args []string) {
 
 	sockPath := resolveSocketPath(dataDir)
 	if _, err := os.Stat(sockPath); os.IsNotExist(err) {
-		fmt.Fprintf(os.Stderr, "Error: cc-connect-next is not running (socket not found: %s)\n", sockPath)
+		fmt.Fprintf(os.Stderr, "Error: codex-on-lark is not running (socket not found: %s)\n", sockPath)
 		os.Exit(1)
 	}
 
@@ -273,7 +275,7 @@ func attachmentMatchesMediaType(mimeType, fileName, mediaType string) bool {
 }
 
 // loadSendConfigBestEffort loads config.toml — resolved the same way the
-// daemon resolves it — so the standalone `cc-connect-next send` subcommand (a
+// daemon resolves it — so the standalone `codex-on-lark send` subcommand (a
 // separate process that otherwise has no config) can honour
 // max_attachment_size_mb. Errors are ignored and nil is returned, so a missing
 // or invalid config never breaks sending; the caller then falls back to the
@@ -344,23 +346,23 @@ func resolveSocketPath(dataDir string) string {
 		return filepath.Join(envDataDir, "run", "api.sock")
 	}
 	if home, err := os.UserHomeDir(); err == nil {
-		return filepath.Join(home, ".cc-connect-next", "run", "api.sock")
+		return filepath.Join(identity.Home(home), "run", "api.sock")
 	}
-	return filepath.Join(".cc-connect-next", "run", "api.sock")
+	return filepath.Join(".codex-on-lark", "run", "api.sock")
 }
 
 func printSendUsage() {
-	fmt.Println(`Usage: cc-connect-next send [options] <message>
-       cc-connect-next send [options] -m <message>
-       cc-connect-next send [options] --stdin < file
-       cc-connect-next send [options] --image <path>
-       cc-connect-next send [options] --file <path>
-       cc-connect-next send [options] --audio <path>
-       cc-connect-next send [options] --video <path>
-       cc-connect-next send [options] --tts <text>
-       echo "msg" | cc-connect-next send [options] --stdin
+	fmt.Println(`Usage: codex-on-lark send [options] <message>
+       codex-on-lark send [options] -m <message>
+       codex-on-lark send [options] --stdin < file
+       codex-on-lark send [options] --image <path>
+       codex-on-lark send [options] --file <path>
+       codex-on-lark send [options] --audio <path>
+       codex-on-lark send [options] --video <path>
+       codex-on-lark send [options] --tts <text>
+       echo "msg" | codex-on-lark send [options] --stdin
 
-Send a message, attachment, or synthesized voice message to an active cc-connect-next session.
+Send a message, attachment, or synthesized voice message to an active codex-on-lark session.
 
 Options:
   -m, --message <text>     Message to send (preferred over positional args)
@@ -376,18 +378,18 @@ Options:
       --at-all             @ everyone (when supported by platform)
   -p, --project <name>     Target project (optional if only one project)
   -s, --session <key>      Target session key (optional, picks first active)
-      --data-dir <path>    Data directory (default: ~/.cc-connect-next)
+      --data-dir <path>    Data directory (default: ~/.codex-on-lark)
   -h, --help               Show this help
 
 Examples:
-  cc-connect-next send "Daily summary: ..."
-  cc-connect-next send -m "Build completed successfully"
-  cc-connect-next send --message "Chart generated" --image /tmp/chart.png
-  cc-connect-next send --file /tmp/report.pdf
-  cc-connect-next send --video /tmp/demo.mp4
-  cc-connect-next send --audio /tmp/voice.opus
-  cc-connect-next send --tts "Hello from cc-connect-next"
-  cc-connect-next send --stdin <<'EOF'
+  codex-on-lark send "Daily summary: ..."
+  codex-on-lark send -m "Build completed successfully"
+  codex-on-lark send --message "Chart generated" --image /tmp/chart.png
+  codex-on-lark send --file /tmp/report.pdf
+  codex-on-lark send --video /tmp/demo.mp4
+  codex-on-lark send --audio /tmp/voice.opus
+  codex-on-lark send --tts "Hello from codex-on-lark"
+  codex-on-lark send --stdin <<'EOF'
     Long message with "special" chars, $variables, and newlines
   EOF`)
 }

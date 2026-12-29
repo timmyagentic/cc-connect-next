@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/internal/updatechannel"
+	"github.com/timmyagentic/codex-on-lark/internal/updatechannel"
 )
 
 // This opt-in test installs current public Stable and Beta releases over disposable

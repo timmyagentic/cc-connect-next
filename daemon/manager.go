@@ -12,13 +12,15 @@ import (
 	"time"
 
 	"github.com/BurntSushi/toml"
-	"github.com/timmyagentic/cc-connect-next/internal/larkcli"
+
+	"github.com/timmyagentic/codex-on-lark/internal/identity"
+	"github.com/timmyagentic/codex-on-lark/internal/larkcli"
 )
 
 const (
 	DefaultLogMaxSize    = 10 * 1024 * 1024 // 10 MB
 	DefaultLogMaxBackups = 3                // active + .1 + .2 + .3
-	ServiceName          = "cc-connect-next"
+	ServiceName          = "codex-on-lark"
 )
 
 type Config struct {
@@ -63,16 +65,16 @@ func NewManager() (Manager, error) {
 
 func DefaultLogFile() string {
 	home, _ := os.UserHomeDir()
-	return filepath.Join(home, ".cc-connect-next", "logs", "cc-connect-next.log")
+	return filepath.Join(identity.Home(home), "logs", "codex-on-lark.log")
 }
 
 func DefaultDataDir() string {
 	home, _ := os.UserHomeDir()
-	return filepath.Join(home, ".cc-connect-next")
+	return identity.Home(home)
 }
 
 // ── Metadata ────────────────────────────────────────────────
-// Stored at ~/.cc-connect-next/daemon.json so that `logs`, `status`,
+// Stored at ~/.codex-on-lark/daemon.json so that `logs`, `status`,
 // etc. can locate the log file without parsing service definitions.
 
 type Meta struct {
@@ -237,7 +239,7 @@ var configEnvPlaceholderPattern = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]
 
 // captureConfigEnvPlaceholders scans configPath for ${ENV_NAME} placeholders
 // and, for each one set in the current process environment, copies it into
-// env. cc-connect-next resolves these placeholders at startup using os.ExpandEnv;
+// env. codex-on-lark resolves these placeholders at startup using os.ExpandEnv;
 // if the daemon's service file doesn't carry the values, the started daemon
 // process will see empty strings and fail to authenticate to any platform.
 //

@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 // clientUserMessageId is persisted as userMessage.clientId by app-server.
@@ -230,7 +230,7 @@ func (s *appServerSession) ResumeInterruptedTurn(raw json.RawMessage, input core
 	return s.startRecoveredTurn(cp, input)
 }
 
-const interruptedTurnContinuation = "The cc-connect-next process restarted while the previous user task was unfinished. Continue that same task from this conversation's existing history and the current workspace. First reconcile any tool operation whose result was interrupted: inspect its state or receipt before repeating an external action. Preserve the user's scope, decisions, and permission requirements. Do not repeat completed work, resend a delivered message, or treat the restart as approval. If the task already finished, return its verified result; otherwise complete the remaining authorized work."
+const interruptedTurnContinuation = "The codex-on-lark process restarted while the previous user task was unfinished. Continue that same task from this conversation's existing history and the current workspace. First reconcile any tool operation whose result was interrupted: inspect its state or receipt before repeating an external action. Preserve the user's scope, decisions, and permission requirements. Do not repeat completed work, resend a delivered message, or treat the restart as approval. If the task already finished, return its verified result; otherwise complete the remaining authorized work."
 
 func (s *appServerSession) startRecoveredTurn(cp codexTurnCheckpoint, input core.TurnRecoveryInput) error {
 	s.recoveryMu.Lock()

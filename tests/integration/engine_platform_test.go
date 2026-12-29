@@ -1,6 +1,6 @@
 //go:build integration
 
-// Package integration contains integration tests for cc-connect-next.
+// Package integration contains integration tests for codex-on-lark.
 // These tests verify component interactions and require specific setup.
 // Run with: go test -tags=integration ./tests/integration/...
 package integration
@@ -14,9 +14,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
-	"github.com/timmyagentic/cc-connect-next/core"
-	"github.com/timmyagentic/cc-connect-next/tests/mocks"
-	"github.com/timmyagentic/cc-connect-next/tests/mocks/fake"
+	"github.com/timmyagentic/codex-on-lark/core"
+	"github.com/timmyagentic/codex-on-lark/tests/mocks"
+	"github.com/timmyagentic/codex-on-lark/tests/mocks/fake"
 )
 
 // ---------------------------------------------------------------------------

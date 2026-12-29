@@ -6,7 +6,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 const reportedAuthFailure = "Your access token could not be refreshed because you have since logged out or signed in to another account. Please sign in again."

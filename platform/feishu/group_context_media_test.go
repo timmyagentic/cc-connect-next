@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 func contextTypedMessage(id, kind, raw string, at time.Time) map[string]any {

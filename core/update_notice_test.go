@@ -14,7 +14,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/internal/updatechannel"
+	"github.com/timmyagentic/codex-on-lark/internal/updatechannel"
 )
 
 type updateNoticeDirectCall struct {

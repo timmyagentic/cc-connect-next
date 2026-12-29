@@ -790,7 +790,7 @@ export default function PlatformSetupQR({
               <p className="text-gray-700 dark:text-gray-300">
                 {t(
                   'setup.restartErrorNextStep',
-                  'Your bot is already saved (no need to scan again). Wait if a restart is already running, or run "cc-connect-next daemon restart", then click Check status.',
+                  'Your bot is already saved (no need to scan again). Wait if a restart is already running, or run "codex-on-lark daemon restart", then click Check status.',
                 )}
               </p>
             </div>
@@ -886,7 +886,7 @@ export default function PlatformSetupQR({
                 : verifyFailure.lastStatus === 'service_unreachable'
                   ? t(
                       'setup.verifyTimeoutUnreachableHint',
-                      'The local service is still unreachable. Start or restart cc-connect-next, then check status again — your bot is already saved and does not need to be scanned again.',
+                      'The local service is still unreachable. Start or restart codex-on-lark, then check status again — your bot is already saved and does not need to be scanned again.',
                     )
                   : t(
                       'setup.verifyTimeoutPendingHint',

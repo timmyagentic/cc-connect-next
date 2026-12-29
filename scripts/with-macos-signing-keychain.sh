@@ -56,7 +56,7 @@ export MACOS_SIGN_IDENTITY
 # Check actual signing before spending time on the six platform builds.
 cp /usr/bin/true "$signing_dir/signing-probe"
 codesign --force --sign "$MACOS_SIGN_IDENTITY" --keychain "$MACOS_SIGN_KEYCHAIN" \
-  --identifier com.timmyagentic.cc-connect-next --timestamp --options runtime "$signing_dir/signing-probe"
+  --identifier com.timmyagentic.codex-on-lark --timestamp --options runtime "$signing_dir/signing-probe"
 codesign --verify --strict --all-architectures "$signing_dir/signing-probe"
 echo '[macos-keychain] isolated Developer ID identity and signing probe verified'
 "$@"

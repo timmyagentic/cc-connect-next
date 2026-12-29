@@ -1,6 +1,6 @@
 # Agent Capability Manifest
 
-Agent Capability Manifest 是 cc-connect-next 当前版本、项目和会话的统一只读能力契约。它解决的不是“源码里大概有什么”，而是让连接中的 Agent 能准确回答：
+Agent Capability Manifest 是 codex-on-lark 当前版本、项目和会话的统一只读能力契约。它解决的不是“源码里大概有什么”，而是让连接中的 Agent 能准确回答：
 
 - 当前项目能做什么、怎样调用；
 - 哪些配置项真正存在，应该写在哪里；
@@ -13,19 +13,19 @@ Agent Capability Manifest 是 cc-connect-next 当前版本、项目和会话的�
 
 ## Agent 查询入口
 
-运行中的 Agent 会在首个回合收到有界能力摘要，并被要求在回答具体能力问题或调用 cc-connect-next 操作前查询：
+运行中的 Agent 会在首个回合收到有界能力摘要，并被要求在回答具体能力问题或调用 codex-on-lark 操作前查询：
 
 ```bash
-cc-connect-next capabilities --search "2 到 4 个关键词"
+codex-on-lark capabilities --search "2 到 4 个关键词"
 ```
 
 示例：
 
 ```bash
-cc-connect-next capabilities --search "群聊 已有话题 隔离" --lang zh
-cc-connect-next capabilities --search "切换模型" --lang zh
-cc-connect-next capabilities --search "发送原生音频" --format json
-cc-connect-next capabilities --all --search "lark"
+codex-on-lark capabilities --search "群聊 已有话题 隔离" --lang zh
+codex-on-lark capabilities --search "切换模型" --lang zh
+codex-on-lark capabilities --search "发送原生音频" --format json
+codex-on-lark capabilities --all --search "lark"
 ```
 
 默认查询聚焦当前项目的活动适配器；询问未配置但已编译的 Agent/Platform 时使用 `--all`。这会加入全部适配器配置契约，并为未激活适配器返回 `compiled but not active` 与 `configure-and-restart` 原因/退化说明。
@@ -35,7 +35,7 @@ cc-connect-next capabilities --all --search "lark"
 daemon 未运行时，运行态 Manifest 无法成立。此时只能使用下面的静态构建期配置契约：
 
 ```bash
-cc-connect-next config capabilities --search "关键词"
+codex-on-lark config capabilities --search "关键词"
 ```
 
 ## Manifest 组成
@@ -90,7 +90,7 @@ Manifest 会保留不支持的运行态能力条目，而不是静默删除。�
 内置命令权限直接遵循 Engine dispatch：
 
 - `/shell`、`/show`、`/dir`、`/diff`、`/web`、`/upgrade`、`/restart` 需要 `projects.admin_from`；
-- Agent 调用的 `cc-connect-next daemon restart` 同样需要管理员权限，且只在持有由 Agent session 私有 secret 派生的精确 HMAC 回合凭证时条件可用；客户端不提交 project、session、user 或 platform 路由；
+- Agent 调用的 `codex-on-lark daemon restart` 同样需要管理员权限，且只在持有由 Agent session 私有 secret 派生的精确 HMAC 回合凭证时条件可用；客户端不提交 project、session、user 或 platform 路由；
 - `local-agent` Feedback 工具使用同一 HMAC 凭证解析可信身份；preview 返回完整 Draft 且零网络，只有绑定发起用户/session 的独立一次性 token 才能进入共享 Relay 提交路径；
 - `/commands addexec`、`/cron addexec` 和 `/timer addexec` 仅对应 Shell 注册子操作需要管理员权限；
 - 所有带 `Exec` 正文的已注册自定义命令在实际调用时同样需要管理员；Prompt 自定义命令保持 member 权限；
@@ -189,7 +189,7 @@ Provider 名称。可切换 Provider 的 Agent 执行聊天固定模型请求时
 
 同一工具契约还包含可选字符串参数 `reasoning_effort`：Prompt 任务使用 `cron add --reasoning-effort <value>` 或 `cron edit <job-id> reasoning_effort <value>`，可独立于模型覆盖设置。省略时继承；`cron edit <job-id> reasoning_effort ""` 恢复继承。有效强度与 Agent 支持由服务端校验，通用 CLI 元数据不枚举特定 Agent 的取值。Shell 任务、不支持的 Agent 和无效强度会拒绝显式覆盖。注册/编辑仅修改该任务持久状态，强度作用于它的 Agent 回合，不修改项目/Agent 默认值。CLI 列表和单字段 info 查询显示指定强度或继承状态，完整 info 保留可选 JSON 字段。
 
-运行态能力 `per_turn_reasoning_effort` 仅在 Agent 实现 `PerTurnReasoningEffortSupporter` 并返回 true，且通过 `ReasoningEffortSwitcher.AvailableReasoningEfforts()` 提供非空目录时可用。缺少支持或目录缺失、为空时仍显示为 `unavailable`；具体会话能力在执行时检查。运行态 `cron` 工具参数通过 `allowed_values` 提供该 Agent 的目录，通用元数据不硬编码 Provider 专属列表。按能力简报指引执行 `cc-connect-next capabilities --search "cron reasoning effort"` 可查询参数及运行态契约。Web 编辑器同时查询 `runtime` 和 `tools`，提供继承选项及已声明的强度；无可用列表时退回由服务端校验的文本输入。
+运行态能力 `per_turn_reasoning_effort` 仅在 Agent 实现 `PerTurnReasoningEffortSupporter` 并返回 true，且通过 `ReasoningEffortSwitcher.AvailableReasoningEfforts()` 提供非空目录时可用。缺少支持或目录缺失、为空时仍显示为 `unavailable`；具体会话能力在执行时检查。运行态 `cron` 工具参数通过 `allowed_values` 提供该 Agent 的目录，通用元数据不硬编码 Provider 专属列表。按能力简报指引执行 `codex-on-lark capabilities --search "cron reasoning effort"` 可查询参数及运行态契约。Web 编辑器同时查询 `runtime` 和 `tools`，提供继承选项及已声明的强度；无可用列表时退回由服务端校验的文本输入。
 
 Agent 运行态条目 `per_turn_model` 通过 `PerTurnModelSupporter` 探测，不依赖 Agent 名称；缺失接口或返回 false 时仍保留为 `unavailable` 并说明拒绝原因。声明支持后，实际执行仍检查会话的 `TurnOptionsSession`；已有 `turn_options` 会话条目展示该能力。无活动会话不等于支持或不支持：会话条目保持 `conditional`，Agent 声明供创建任务前检查。当前 Codex `exec` 与 `app_server` 支持该契约。具体模型 ID 的可用性仍由当前 Agent/Provider 执行时决定，Manifest 不承诺模型目录或凭证有效性。
 
@@ -231,7 +231,7 @@ Manifest 只返回能力元数据，明确不返回：
 
 ## 图片图集
 
-批量发送本地图片时，在**同一次** `cc-connect-next send` 调用中重复传入
+批量发送本地图片时，在**同一次** `codex-on-lark send` 调用中重复传入
 `--image`。运行态 `image_batches` 能力说明当前平台是否支持图集合并。
 飞书/Lark 将两张及以上图片按输入顺序组织为 Card 2.0 `img_combination`
 图集：双列布局，每条消息最多五张原图；十张图只发送两条消息。
@@ -250,7 +250,9 @@ Markdown 中的本地路径不会自动上传，应使用 `send --image`。
 
 ## macOS doctor 进程身份与隐私权限边界
 
-`cc-connect-next doctor` 和聊天中的 `/doctor` 同时保留 Agent CLI 的解析路径和版本。
+`/permissions` 仅限经过验证的管理员私聊。命令只返回脱敏的 macOS 权限状态，需要本人在 Mac 上授权。
+
+`codex-on-lark doctor` 和聊天中的 `/doctor` 同时保留 Agent CLI 的解析路径和版本。
 在 macOS 上还会依次列出诊断进程及最多七级祖先进程的 PID、PPID、可执行文件名称或路径。
 只读取 `ps` 可执行文件元数据，不读取进程参数或环境变量。检查最多持续两秒；进程消失、
 超时、循环或深度限制均标记为信息不完整。

@@ -1,4 +1,4 @@
-# 首次安装 Codex on Lark（`cc-connect-next`）
+# 首次安装 Codex on Lark（`codex-on-lark`）
 
 [English](getting-started.md) · [README](../README.md) · [安装与运维手册](../INSTALL.md)
 
@@ -6,11 +6,11 @@
 
 ## 1. 最短安装路径
 
-当前 npm 包名与 CLI 命令仍为 `cc-connect-next`。在目标项目目录直接执行：
+新安装的 npm 包名与 CLI 命令为 `codex-on-lark`。在目标项目目录直接执行：
 
 ```bash
-npm install -g cc-connect-next
-cc-connect-next feishu setup
+npm install -g codex-on-lark
+codex-on-lark feishu setup
 ```
 
 连接就绪后打开终端输出的机器人私聊链接，直接发一条真实任务，例如：
@@ -19,7 +19,7 @@ cc-connect-next feishu setup
 看看这个项目的登录流程，找出相关代码
 ```
 
-> 如需体验最新 Beta 通道（`cc-connect-next@beta`）或从 Beta 回退到稳定版本，见[安装与运维手册的通道与回退说明](../INSTALL.md#2-install)。
+> 如需体验最新 Beta 通道（`codex-on-lark@beta`）或从 Beta 回退到稳定版本，见[安装与运维手册的通道与回退说明](../INSTALL.md#2-install)。
 
 ### 交给 Agent 执行
 
@@ -28,25 +28,37 @@ cc-connect-next feishu setup
 ```text
 请把当前项目的 Codex 接入飞书或 Lark。保留已有机器人、服务和登录。
 
-首次安装用 npm install -g cc-connect-next，在项目目录运行 cc-connect-next feishu setup --lark-cli。保留 Full Access 默认值，展示二维码等我扫码，别输出密钥。预检并复用或安装官方 lark-cli（含内置 Skills，仅装 CLI 不装全局 Skills 副本），为当前机器人绑定独立 bot profile，仅用已有权限，保留个人默认身份。
+首次安装用 npm install -g codex-on-lark，在项目目录运行 codex-on-lark feishu setup --lark-cli。保留 Full Access 默认值，展示二维码等我扫码，别输出密钥。预检并复用或安装官方 lark-cli（含内置 Skills，仅装 CLI 不装全局 Skills 副本），为当前机器人绑定独立 bot profile，仅用已有权限，保留个人默认身份。
 
 若旧版未自动启动且无冲突，请启动后台服务。核对项目和飞书连接，就绪后给我私聊链接，第一条消息我直接发任务。
 ```
 
 ## 2. 安装时会发生什么
 
-1. 在目标项目目录运行 `cc-connect-next feishu setup`。全新安装或未改过的初始模板会先检查本机 Codex 和登录状态；若登录失效，先完成 `codex login` 再扫码。
+1. 在目标项目目录运行 `codex-on-lark feishu setup`。全新安装或未改过的初始模板会先检查本机 Codex 和登录状态；若登录失效，先完成 `codex login` 再扫码。
 2. 扫码后先保存机器人配置，再启动用户级后台服务，并保留已有的 `lark-cli` 配置与用户登录。
-3. 安装程序核对已保存的配置与后台实际连接的机器人一致后，才输出私聊链接。**配置写完不等于机器人已在线或能真实回复**：请用 `cc-connect-next daemon status` 与 `cc-connect-next doctor` 核对连接，并在飞书私聊里发送第一条真实任务，收到答复才算完成验证。不要让安装 Agent 代发测试消息。
+3. 安装程序核对已保存的配置与后台实际连接的机器人一致后，才输出私聊链接。**配置写完不等于机器人已在线或能真实回复**：请用 `codex-on-lark daemon status` 与 `codex-on-lark doctor` 核对连接，并在飞书私聊里发送第一条真实任务，收到答复才算完成验证。不要让安装 Agent 代发测试消息。
 
 如果当前目录与已保存的项目目录不同，安装会暂停。回到原项目目录重试，或用 `--project` 指定已有或新的项目名。
 
 ## 3. 中断恢复、已有安装与多机器人
 
-- **首次启动中断恢复**：扫码保存后若安装中断，在原项目目录重跑 `cc-connect-next feishu setup` 即可继续核验与补启动，无需重新扫码。已有服务（含已主动停止的服务）不会被强制替换或重启。
+- **首次启动中断恢复**：扫码保存后若安装中断，在原项目目录重跑 `codex-on-lark feishu setup` 即可继续核验与补启动，无需重新扫码。已有服务（含已主动停止的服务）不会被强制替换或重启。
 - **较早版本（如 `v0.3.8`）**：旧版只打印启动指引。确认绑定扫码人且无服务冲突后，可执行 `cc-connect-next daemon install --config <配置路径> --no-capture-secrets` 并用 `cc-connect-next daemon status` 检查。连接未就绪时保留配置并查日志，避免重复扫码或强制重装。
-- **新增机器人 vs 换绑**：可通过 CLI `cc-connect-next feishu add --project <项目名>` 或 Web 管理台「**项目详情 → 添加平台**」（Web 安全追加自 `v0.5.0-beta.1` 起）给已有项目安全追加第二个飞书 / Lark 机器人；v0.4 稳定版用户请先备份 `config.toml` 再手工新增一块独立的 `[[projects.platforms]]`（不要在 v0.4 用扫码追加，以免覆写已有绑定）。`feishu new` 遇到已绑定目标会拒绝覆盖；显式换绑或轮换密钥请使用 `feishu bind`。详见[安装手册](../INSTALL.md#4-configure-feishu)。
+- **新增机器人 vs 换绑**：可通过 CLI `codex-on-lark feishu add --project <项目名>` 或 Web 管理台「**项目详情 → 添加平台**」（Web 安全追加自 `v0.5.0-beta.1` 起）给已有项目安全追加第二个飞书 / Lark 机器人；v0.4 稳定版用户请先备份 `config.toml` 再手工新增一块独立的 `[[projects.platforms]]`（不要在 v0.4 用扫码追加，以免覆写已有绑定）。`feishu new` 遇到已绑定目标会拒绝覆盖；显式换绑或轮换密钥请使用 `feishu bind`。详见[安装手册](../INSTALL.md#4-configure-feishu)。
 
 ## 4. 权限与群聊范围
 
 新项目默认启用 **Full Access**（`mode = "yolo"`），允许 Codex 执行命令、访问网络以及访问或修改项目目录之外的文件（受操作系统权限与 macOS 个人目录保护约束）。当飞书确认应用仅扫码人可见且机器人未被其他项目复用时，会写入 `allow_from = "*"`、`group_reply_all = false` 与 `group_context = true`：群成员 @ 机器人即可发起任务，模型会收到当前群或话题的近期讨论。**请只把机器人加入可信的群。** 详见[飞书接入指南](feishu.md)、[配置示例](../config.example.toml)与[后台服务](usage.zh-CN.md#守护进程模式)。
+
+## macOS 权限与旧版升级
+
+**全新安装**　首次绑定机器人或启动正式签名版后台时，Mac 会打开权限窗口。只聊天可以选「稍后再说」。
+
+- **辅助功能和屏幕录制**　点对应的「设置」，把悬浮窗里的程序条拖入系统设置的权限列表。程序条会显示实际文件名，新安装是 `codex-on-lark`，旧安装通常是 `cc-connect-next`。如果列表中已有对应程序，直接打开它旁边的开关即可。否则，拖入后还要打开开关。回到向导查看结果，也可以点「重新检查」。确认授权后，点「完成」关闭窗口，或点「返回」设置其他项目。如果系统不接受拖放，点「无法拖入？」可请求系统授权或在访达中定位实际程序。
+- **文件与文件夹、自动化**　点「选择」，勾选任务需要的目录或应用，再点「申请所选权限」。先打开要控制的应用。macOS 可能会逐项询问。
+- 局域网、App 管理和媒体库等权限由实际任务触发。点「隐私与安全性」可以打开系统设置。无需默认开启完全磁盘访问。
+
+**从 CC Connect Next 升级**　稳定通道运行 `cc-connect-next update`，Beta 通道运行 `cc-connect-next update beta`。等任务结束再运行 `cc-connect-next daemon restart`。旧安装继续使用 `cc-connect-next` 命令。无需重新扫码或运行 `migrate --switch`。新签名可能需要重新授权。首次启动会为同一路径展示一次向导，不阻塞后台收消息。新旧路径指向同一份存储，保留两个目录入口。旧数据的常规文件会备份到 `~/.cc-connect-next-backup-*`。外部数据目录继续沿用，需另行备份。若发现两份独立目录，程序会停止，避免覆盖。
+
+**稍后补授权**　可以从窗口底部复制命令。在 Mac 上运行 `codex-on-lark permissions setup`，旧安装用 `cc-connect-next permissions setup`。运行 `permissions check` 或由管理员私聊发送 `/permissions` 可以只读查看辅助功能和录屏状态。未知不代表拒绝。系统要求重启时，先等现有任务结束。系统授权和 [Codex 文件访问规则](macos-privacy.md) 分别生效。仍受限时先检查工作目录和允许的范围。

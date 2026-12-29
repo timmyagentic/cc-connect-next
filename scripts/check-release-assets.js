@@ -13,7 +13,7 @@ const { verifyCompatibleMacOSBinaries } = require("./macos-signing.js");
 const { parseChecksumManifest } = require("../npm/install.js");
 const { tag } = require("./check-release-version.js").readReleaseVersion();
 
-const name = "cc-connect-next";
+const names = ["codex-on-lark", "cc-connect-next"];
 const platforms = [
   ["linux", "amd64", ".tar.gz", ""],
   ["linux", "arm64", ".tar.gz", ""],
@@ -43,12 +43,12 @@ function main() {
   const manifestPath = path.join(dist, "checksums.txt");
   const manifest = fs.readFileSync(manifestPath, "utf8");
   const nonEmptyLines = manifest.split(/\r?\n/).filter(Boolean);
-  if (nonEmptyLines.length !== platforms.length) {
-    fail(`checksums.txt has ${nonEmptyLines.length} entries, want ${platforms.length}`);
+  if (nonEmptyLines.length !== platforms.length * names.length) {
+    fail(`checksums.txt has ${nonEmptyLines.length} entries, want ${platforms.length * names.length}`);
   }
 
   const expectedArchives = [];
-  for (const [platform, arch, extension, binaryExtension] of platforms) {
+  for (const name of names) for (const [platform, arch, extension, binaryExtension] of platforms) {
     const archive = `${name}-${tag}-${platform}-${arch}${extension}`;
     const binary = `${name}-${tag}-${platform}-${arch}${binaryExtension}`;
     const archivePath = path.join(dist, archive);
@@ -80,10 +80,17 @@ function main() {
   if (requireMacOSSignatures) {
     const extracted = fs.mkdtempSync(path.join(os.tmpdir(), "ccn-release-signatures-"));
     try {
-      const binaries = ["amd64", "arm64"].map((arch) => {
+      const extract = (name, arch) => {
         const binary = `${name}-${tag}-darwin-${arch}`;
         execFileSync("tar", ["xzf", path.join(dist, `${binary}.tar.gz`), "-C", extracted], { stdio: "pipe" });
         return path.join(extracted, binary);
+      };
+      const binaries = ["amd64", "arm64"].map((arch) => {
+        const [primary, legacy] = names.map(name => extract(name, arch));
+        if (!fs.readFileSync(primary).equals(fs.readFileSync(legacy))) {
+          fail("legacy macOS binary differs from the signed product");
+        }
+        return primary;
       });
       verifyCompatibleMacOSBinaries(...binaries);
     } finally {
@@ -91,7 +98,7 @@ function main() {
     }
   }
 
-  process.stdout.write(`[release-assets] verified ${platforms.length} archives and checksums.txt${requireMacOSSignatures ? "; macOS Developer ID signatures verified" : "; macOS signatures not checked on this host"}\n`);
+  process.stdout.write(`[release-assets] verified ${platforms.length * names.length} archives and checksums.txt${requireMacOSSignatures ? "; macOS Developer ID signatures verified" : "; macOS signatures not checked on this host"}\n`);
 }
 
 try {

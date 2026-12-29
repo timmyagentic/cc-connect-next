@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
-	"github.com/timmyagentic/cc-connect-next/daemon"
+	"github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/core"
+	"github.com/timmyagentic/codex-on-lark/daemon"
 )
 
 func writeConfiguredProjectFixture(t *testing.T, path, content string) []byte {
@@ -480,8 +480,8 @@ allow_from = "ou_beta_1"
 		"Alpha Lark Bot",
 		"allow_from: ou_alpha_2",
 		"not confirmed online yet",
-		"cc-connect-next daemon restart",
-		"cc-connect-next feishu setup --project alpha --platform-index 2",
+		"codex-on-lark daemon restart",
+		"codex-on-lark feishu setup --project alpha --platform-index 2",
 	} {
 		if !strings.Contains(receipt, want) {
 			t.Fatalf("add receipt missing %q:\n%s", want, receipt)
@@ -551,7 +551,7 @@ allow_from = "ou_beta_1"
 	if err := executeFeishuSetup(nil, feishuSetupModeAdd, &out, strings.NewReader(""), depsBeta); err != nil {
 		t.Fatalf("feishu add in beta dir failed: %v", err)
 	}
-	if !strings.Contains(out.String(), "cc-connect-next feishu setup --project beta --platform-index 2") {
+	if !strings.Contains(out.String(), "codex-on-lark feishu setup --project beta --platform-index 2") {
 		t.Fatalf("beta add receipt missing slot #2 verify command:\n%s", out.String())
 	}
 
@@ -1122,7 +1122,7 @@ group_reply_all = true
 	if replacement == "" || replacement == previous || cfg.Projects[0].FeishuToolProfileForApp("cli_second") != "" {
 		t.Fatal("explicit rebind reused the old app's profile")
 	}
-	if !strings.Contains(out.String(), "cc-connect-next feishu setup --project alpha --platform-index 2") {
+	if !strings.Contains(out.String(), "codex-on-lark feishu setup --project alpha --platform-index 2") {
 		t.Fatalf("rebind receipt for slot #2 should include --platform-index 2:\n%s", out.String())
 	}
 }

@@ -1,17 +1,26 @@
 # macOS privacy prompts
 
-On macOS, cc-connect-next supplies native filesystem permission profiles to
+On macOS, codex-on-lark supplies native filesystem permission profiles to
 supported local Codex exec and app-server sessions by default. These deny
 unrelated personal-directory access, including in YOLO mode. They apply to new,
 resumed, and subsequent turns without relying on the model remembering a prompt.
 Ordinary development outside personal folders does not require editing local
 AGENTS.md files or granting Full Disk Access.
 
+## Reviewing macOS permissions
+
+The signed CLI launches the same executable as a one-time per-user GUI LaunchAgent for local permission review. This avoids requesting access for npm or the terminal host. Launching the bridge in a terminal or using a separate external tool can give it a different responsible process. The review applies to the installed background executable. Restart a running service after its tasks complete if macOS asks for a restart.
+
+- `codex-on-lark permissions setup` opens the optional panel. It opens only the directories explicitly selected, without reading entries or content. Accessibility and screen recording each open their own Settings pane. Drag the marked item from the floating window into the list and turn on the switch. The drag exports the installed executable’s file URL, including for a legacy install. A drop alone never means access was granted. The guide checks again on return or when you click **Check again**. The fallback offers the native access prompt or **Show in Finder**. Apple Events authorization is per target application.
+- `codex-on-lark permissions check` preflights accessibility and screen capture. It leaves folders and other task-specific permissions unknown. It cannot predict whether an individual agent sandbox will permit a task.
+- `/permissions` in a verified private administrator chat returns a short status only. It cannot open the panel or request access. The service continues running while the panel is open or when no GUI session exists.
+- Local network, App Management, media and other task-specific prompts may appear during real use. Full Disk Access is never requested. The assistant never reads or resets TCC. The receipt means the review was offered, regardless of the user's decisions.
+
 ## Why native enforcement
 
 A reminder to avoid `find ~` is not a boundary. In the reported incident the
 Agent received that reminder and still scanned the home directory to locate
-cc-connect-next. The runtime now supplies its exact executable path as well as
+codex-on-lark. The runtime now supplies its exact executable path as well as
 the effective data directory. Cron management should use the declared CLI/API.
 
 The privacy rules are enforced by Codex's own sandbox. There is no external
@@ -63,7 +72,7 @@ An exception does not grant TCC access or authorize a new task. A workspace
 located in a protected category can still require the relevant macOS consent;
 the goal is to prevent unrelated prompt bursts, not suppress legitimate consent.
 
-The setting takes effect after restarting cc-connect-next. Existing Agent
+The setting takes effect after restarting codex-on-lark. Existing Agent
 processes retain their previous configuration. `enabled = false` explicitly
 restores legacy Codex permission selection without changing OS permissions.
 Linux and Windows keep their existing behavior.
@@ -95,7 +104,7 @@ filesystem rules apply to both supported builds.
 
 Runtime version checks do not authenticate or request a model response.
 Conflicting custom permission, sandbox, approval, or profile flags are rejected.
-Use the normal cc-connect-next mode setting to select a policy.
+Use the normal codex-on-lark mode setting to select a policy.
 
 For `auto-edit` / `full-auto`, custom legacy `sandbox_workspace_write` settings
 (additional writable roots, network access, or temporary-directory exclusions)

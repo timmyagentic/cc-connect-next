@@ -16,7 +16,8 @@ import (
 )
 
 const (
-	launchdLabel = "com.cc-connect-next.service"
+	launchdLabel = "com.timmyagentic.codex-on-lark.service"
+	legacyLabel  = "com.cc-connect-next.service"
 )
 
 var runLaunchctl = func(args ...string) (string, error) {
@@ -34,6 +35,9 @@ func CheckLinger() (enabled bool, user string) {
 }
 
 func newPlatformManager() (Manager, error) {
+	if _, err := os.Lstat(plistFor(launchdLabel)); err == nil && installedLabel() == legacyLabel {
+		return nil, fmt.Errorf("both Codex on Lark and CC Connect Next LaunchAgents exist; resolve the duplicate before managing the service")
+	}
 	return &launchdManager{}, nil
 }
 
@@ -59,7 +63,7 @@ func (m *launchdManager) Install(cfg Config) error {
 	// LaunchAgents path; root can still read but that is the user's own
 	// machine boundary. os.WriteFile only applies perm on create, so
 	// Chmod afterwards is required to harden reinstalls of files that
-	// pre-existed at 0644 from earlier cc-connect-next versions.
+	// pre-existed at 0644 from earlier codex-on-lark versions.
 	if err := os.WriteFile(plistPath, []byte(plist), 0600); err != nil {
 		return fmt.Errorf("write plist: %w", err)
 	}
@@ -214,9 +218,18 @@ func (*launchdManager) Status() (*Status, error) {
 
 // ── helpers ─────────────────────────────────────────────────
 
-func launchdPlistPath() string {
+// An existing job must remain manageable across an in-place binary update.
+// Never register a second consumer for the same bot.
+func installedLabel() string {
+	if _, err := os.Lstat(plistFor(legacyLabel)); err == nil {
+		return legacyLabel
+	}
+	return launchdLabel
+}
+func launchdPlistPath() string { return plistFor(installedLabel()) }
+func plistFor(label string) string {
 	home, _ := os.UserHomeDir()
-	return filepath.Join(home, "Library", "LaunchAgents", launchdLabel+".plist")
+	return filepath.Join(home, "Library", "LaunchAgents", label+".plist")
 }
 
 func launchdUserDomain() string {
@@ -246,7 +259,7 @@ func launchdDomains() []string {
 }
 
 func launchdTarget(domain string) string {
-	return fmt.Sprintf("%s/%s", domain, launchdLabel)
+	return fmt.Sprintf("%s/%s", domain, installedLabel())
 }
 
 func launchdTargets() []string {
@@ -414,5 +427,5 @@ func buildPlist(cfg Config) string {
 	<string>/dev/null</string>
 </dict>
 </plist>
-`, launchdLabel, xmlEscape(cfg.BinaryPath), xmlEscape(configPath), xmlEscape(cfg.WorkDir), xmlEscape(cfg.LogFile), cfg.LogMaxSize, cfg.LogMaxBackups, xmlEscape(envPATH), envExtra)
+`, installedLabel(), xmlEscape(cfg.BinaryPath), xmlEscape(configPath), xmlEscape(cfg.WorkDir), xmlEscape(cfg.LogFile), cfg.LogMaxSize, cfg.LogMaxBackups, xmlEscape(envPATH), envExtra)
 }

@@ -432,7 +432,7 @@ test('evaluateWebOnboardingReadiness and verifyLarkCLIToolsOnce gate completion 
       lark_cli_ready: false,
       lark_cli_status: 'unbound',
       lark_cli_reason: 'no lark-cli profile is bound for this bot',
-      lark_cli_remediation: 'Run cc-connect-next lark-cli setup --project alpha',
+      lark_cli_remediation: 'Run codex-on-lark lark-cli setup --project alpha',
     }),
   });
   assert.equal(stillBad.outcome, 'not_ready');

@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 // backendAgent preserves the base Agent's optional capabilities while selecting

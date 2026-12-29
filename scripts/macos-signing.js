@@ -4,7 +4,7 @@ const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 
 // Product identity: keep these stable across versions and architectures.
-const identifier = "com.timmyagentic.cc-connect-next";
+const identifier = "com.timmyagentic.codex-on-lark";
 const teamID = "4356B4HF9R";
 const requirement = `anchor apple generic and identifier "${identifier}" and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = "${teamID}"`;
 
@@ -30,6 +30,11 @@ function verifyMacOSBinary(binary) {
       !/^Authority=Developer ID Application:/m.test(details) || !/flags=.*\bruntime\b/.test(details) ||
       !/^Timestamp=/m.test(details)) {
     throw new Error("macOS signature must use the product Developer ID, Hardened Runtime, and a secure timestamp");
+  }
+  const entitlements = codesign(["--display", "--entitlements", "-", "--xml", binary]);
+  if (!/<key>com\.apple\.security\.automation\.apple-events<\/key>\s*<true\s*\/>/.test(entitlements) ||
+      !/Info\.plist entries=/.test(details)) {
+    throw new Error("macOS permission descriptions or Apple Events entitlement missing");
   }
   const output = codesign(["--display", "-r-", binary]);
   const designated = output.match(/^designated => (.+)$/m)?.[1];

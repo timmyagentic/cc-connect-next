@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 func setAgentTurnCredential(t *testing.T, character string) string {

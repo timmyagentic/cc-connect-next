@@ -30,7 +30,7 @@ func TestBuildFeedbackDraftUsesFoundationStructuredRedactedReport(t *testing.T) 
 	}
 
 	report := draft.Report()
-	if report.Environment.Product != ProductName || report.Environment.Version != "v0.2.1" || report.Environment.Agent != "codex" {
+	if report.Environment.Product != feedbackProduct || report.Environment.Version != "v0.2.1" || report.Environment.Agent != "codex" {
 		t.Fatalf("unexpected environment mapping: %#v", report.Environment)
 	}
 	if !reflect.DeepEqual(report.CapabilityGaps, []string{"display.sparkles"}) {
@@ -68,7 +68,7 @@ func TestFeedbackRelayRequiresApprovalBeforeNetwork(t *testing.T) {
 			t.Errorf("decode request: %v", err)
 		}
 		writer.Header().Set("Content-Type", "application/json")
-		_, _ = writer.Write([]byte(`{"reference_url":"https://github.com/timmyagentic/cc-connect-next/issues/999"}`))
+		_, _ = writer.Write([]byte(`{"reference_url":"https://github.com/timmyagentic/codex-on-lark/issues/999"}`))
 	}))
 	defer server.Close()
 

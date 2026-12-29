@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	ccconfig "github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
+	ccconfig "github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 type migrationNotifyHints struct {

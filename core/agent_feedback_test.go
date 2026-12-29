@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/internal/appfeatures"
+	"github.com/timmyagentic/codex-on-lark/internal/appfeatures"
 )
 
 func prepareAgentFeedbackTurn(t *testing.T, userID, sessionKey string) (*Engine, *interactiveState) {
@@ -37,7 +37,7 @@ func captureAgentFeedbackRelay(engine *Engine, receipt appfeatures.FeedbackRecei
 func TestAgentFeedbackRequiresPreviewAndSubmitsExactDraftOnce(t *testing.T) {
 	engine, state := prepareAgentFeedbackTurn(t, "ou_user", "feishu:d:chat:ou_user")
 	calls, reports := captureAgentFeedbackRelay(engine, appfeatures.FeedbackReceipt{
-		ReferenceURL: "https://github.com/timmyagentic/cc-connect-next/issues/101",
+		ReferenceURL: "https://github.com/timmyagentic/codex-on-lark/issues/101",
 		Deduplicated: true,
 	}, nil)
 
@@ -73,7 +73,7 @@ func TestAgentFeedbackRequiresPreviewAndSubmitsExactDraftOnce(t *testing.T) {
 		t.Fatalf("SubmitAgentFeedback() error = %v", err)
 	}
 	if receipt.Schema != AgentFeedbackAPISchema || receipt.Status != AgentFeedbackStatusSubmitted ||
-		receipt.ReferenceURL != "https://github.com/timmyagentic/cc-connect-next/issues/101" || !receipt.Deduplicated {
+		receipt.ReferenceURL != "https://github.com/timmyagentic/codex-on-lark/issues/101" || !receipt.Deduplicated {
 		t.Fatalf("receipt = %#v", receipt)
 	}
 	if *calls != 1 || len(*reports) != 1 {
@@ -97,7 +97,7 @@ func TestAgentFeedbackApprovalTokenCannotBeConsumedAsChatCommand(t *testing.T) {
 	const sessionKey = "feishu:d:chat:ou_user"
 	engine, state := prepareAgentFeedbackTurn(t, "ou_user", sessionKey)
 	calls, _ := captureAgentFeedbackRelay(engine, appfeatures.FeedbackReceipt{
-		ReferenceURL: "https://github.com/timmyagentic/cc-connect-next/issues/101",
+		ReferenceURL: "https://github.com/timmyagentic/codex-on-lark/issues/101",
 	}, nil)
 	preview, err := engine.PreviewAgentFeedback(state.restartTurnToken, "do not synthesize a chat command")
 	if err != nil {
@@ -120,7 +120,7 @@ func TestAgentFeedbackApprovalTokenBindsSessionAndUserAcrossTurns(t *testing.T) 
 	const firstSession = "feishu:d:first:ou_user"
 	engine, firstState := prepareAgentFeedbackTurn(t, "ou_user", firstSession)
 	calls, _ := captureAgentFeedbackRelay(engine, appfeatures.FeedbackReceipt{
-		ReferenceURL: "https://github.com/timmyagentic/cc-connect-next/issues/101",
+		ReferenceURL: "https://github.com/timmyagentic/codex-on-lark/issues/101",
 	}, nil)
 	preview, err := engine.PreviewAgentFeedback(firstState.restartTurnToken, "bind this exact session")
 	if err != nil {
@@ -190,7 +190,7 @@ func TestAgentFeedbackApprovalTokenBindsSessionAndUserAcrossTurns(t *testing.T) 
 func TestAgentFeedbackAPISchemaMismatchFailsBeforeRelay(t *testing.T) {
 	engine, state := prepareAgentFeedbackTurn(t, "ou_user", "feishu:d:chat:ou_user")
 	calls, _ := captureAgentFeedbackRelay(engine, appfeatures.FeedbackReceipt{
-		ReferenceURL: "https://github.com/timmyagentic/cc-connect-next/issues/101",
+		ReferenceURL: "https://github.com/timmyagentic/codex-on-lark/issues/101",
 	}, nil)
 	api := &APIServer{engines: map[string]*Engine{"demo": engine}}
 
@@ -208,7 +208,7 @@ func TestAgentFeedbackAPISchemaMismatchFailsBeforeRelay(t *testing.T) {
 	}
 
 	wrongSchemaBody, _ := json.Marshal(AgentFeedbackSubmitRequest{
-		Schema: "cc-connect-next.agent-feedback/v2", Credential: state.restartTurnToken, ApprovalToken: preview.ApprovalToken,
+		Schema: "codex-on-lark.agent-feedback/v2", Credential: state.restartTurnToken, ApprovalToken: preview.ApprovalToken,
 	})
 	wrongSchemaRecorder := httptest.NewRecorder()
 	api.handleAgentFeedbackSubmit(wrongSchemaRecorder, httptest.NewRequest(http.MethodPost, "/feedback/submit", bytes.NewReader(wrongSchemaBody)))

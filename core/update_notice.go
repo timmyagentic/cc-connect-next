@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/internal/updatechannel"
+	"github.com/timmyagentic/codex-on-lark/internal/updatechannel"
 )
 
 // Update notice: a daemon-side reminder that a newer release exists on the

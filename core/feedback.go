@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/internal/appfeatures"
+	"github.com/timmyagentic/codex-on-lark/internal/appfeatures"
 )
 
 // Feedback remains a host-owned product flow over the reusable Foundation:

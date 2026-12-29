@@ -5,7 +5,7 @@ package main
 import (
 	"context"
 
-	"github.com/timmyagentic/cc-connect-next/config"
+	"github.com/timmyagentic/codex-on-lark/config"
 )
 
 func runRunAsUserStartupChecks(_ context.Context, _ *config.Config) error {

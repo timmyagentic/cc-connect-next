@@ -10,9 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
-	"github.com/timmyagentic/cc-connect-next/internal/larkcli"
+	"github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/core"
+	"github.com/timmyagentic/codex-on-lark/internal/identity"
+	"github.com/timmyagentic/codex-on-lark/internal/larkcli"
 )
 
 // Only the original QR response can nominate the scanner. The candidate
@@ -161,7 +162,7 @@ func prepareQRTools(out io.Writer, i18n *core.I18n, configPath string, target la
 			repairCmd += " --config " + configPath
 		}
 		return fmt.Errorf(
-			"%s (%w). Repair with `%s` and then rerun `cc-connect-next feishu setup` to continue without re-scanning",
+			"%s (%w). Repair with `%s` and then rerun `"+identity.Command()+" feishu setup` to continue without re-scanning",
 			i18n.T(core.MsgSetupToolsUnavailable), err, repairCmd,
 		)
 	}

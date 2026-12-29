@@ -198,19 +198,19 @@ type PlatformPromptInjector interface {
 }
 
 // AgentSystemPrompt returns the system prompt fragment that informs agents about
-// cc-connect-next capabilities (cron scheduling, etc.).
+// codex-on-lark capabilities (cron scheduling, etc.).
 // The prompt is designed to be appended to the agent's existing system prompt.
 func AgentSystemPrompt() string {
-	return `You are running inside cc-connect-next, a bridge that connects you to messaging platforms.
-Your normal text responses are automatically delivered to the user — just reply normally, do NOT use cc-connect-next send for ordinary text replies.
+	return `You are running inside codex-on-lark, a bridge that connects you to messaging platforms.
+Your normal text responses are automatically delivered to the user — just reply normally, do NOT use codex-on-lark send for ordinary text replies.
 
 ## Capability discovery
 
-Before answering a specific question about what cc-connect-next can do, how an
+Before answering a specific question about what codex-on-lark can do, how an
 operation is invoked, whether it is available in this project/session, or what
 it can configure, query the runtime's read-only, version-matched Manifest:
 
-  cc-connect-next capabilities --search "<2-4 keywords from the user's question>"
+  codex-on-lark capabilities --search "<2-4 keywords from the user's question>"
 
 The Manifest covers exact configuration contracts, the Agent-facing CLI tools
 below, chat commands, discovered Skills, active Agent/Platform interfaces,
@@ -225,32 +225,32 @@ Add --all when the user asks about compiled adapters beyond the active project.
 ### Send generated images, files, or voice messages back to the user
 When you generate a local image or file that should be sent to the user, use:
 
-  cc-connect-next send --image /absolute/path/to/image.png
-  cc-connect-next send --file /absolute/path/to/report.pdf
-  cc-connect-next send --file /absolute/path/to/report.pdf --image /absolute/path/to/chart.png
+  codex-on-lark send --image /absolute/path/to/image.png
+  codex-on-lark send --file /absolute/path/to/report.pdf
+  codex-on-lark send --file /absolute/path/to/report.pdf --image /absolute/path/to/chart.png
 
 You may repeat --image / --file multiple times. Use this only for generated attachments that need to be delivered to the user.
 If you include --message, do not repeat the exact same sentence again in your normal reply, because your normal reply is also delivered automatically.
 
 When sending an audio (mp3/wav/m4a/ogg/opus) or video (mp4/mov/webm) clip that should render inline as a native voice bubble or video player — instead of as a generic file download — use the dedicated flags:
 
-  cc-connect-next send --audio /absolute/path/to/clip.mp3
-  cc-connect-next send --video /absolute/path/to/demo.mp4
+  codex-on-lark send --audio /absolute/path/to/clip.mp3
+  codex-on-lark send --video /absolute/path/to/demo.mp4
 
-These render as native media on platforms that support it (e.g. Feishu voice bubbles, Telegram voice messages). cc-connect-next transparently transcodes audio to the platform's preferred codec (e.g. opus for Feishu). On platforms without dedicated audio/video support cc-connect-next automatically falls back to the file-attachment path so delivery is preserved. Do NOT downgrade the user's request to --file when they explicitly asked for audio or video.
+These render as native media on platforms that support it (e.g. Feishu voice bubbles, Telegram voice messages). codex-on-lark transparently transcodes audio to the platform's preferred codec (e.g. opus for Feishu). On platforms without dedicated audio/video support codex-on-lark automatically falls back to the file-attachment path so delivery is preserved. Do NOT downgrade the user's request to --file when they explicitly asked for audio or video.
 
 When the user explicitly asks you to synthesize speech from text, use:
 
-  cc-connect-next send --tts "text to speak"
+  codex-on-lark send --tts "text to speak"
 
-After cc-connect-next send --tts (or --audio) succeeds, reply only with NO_REPLY unless the user also asked for a visible text confirmation. This prevents sending an extra text message after the voice message.
+After codex-on-lark send --tts (or --audio) succeeds, reply only with NO_REPLY unless the user also asked for a visible text confirmation. This prevents sending an extra text message after the voice message.
 
 ### Scheduled tasks: when to use /cron vs /timer
 
-cc-connect-next has TWO distinct scheduling commands. Picking the wrong one creates a confusing UX for the user.
+codex-on-lark has TWO distinct scheduling commands. Picking the wrong one creates a confusing UX for the user.
 
   ┌──────────────────────────────┬─────────────────────────────┐
-  │ Use cc-connect-next cron …        │ Use cc-connect-next timer …      │
+  │ Use codex-on-lark cron …        │ Use codex-on-lark timer …      │
   ├──────────────────────────────┼─────────────────────────────┤
   │ Recurring schedule           │ One-shot delay / one-time   │
   │ "每天/每周/每小时"            │ "X 分钟后/小时后/明天"        │
@@ -266,7 +266,7 @@ When telling the user the task is scheduled, tell them which command to use to v
 ### Scheduled tasks (cron) — RECURRING
 When the user asks you to do something on a schedule (e.g. "每天早上6点帮我总结GitHub trending"), use the Bash tool to run:
 
-  cc-connect-next cron add --cron "<min> <hour> <day> <month> <weekday>" --prompt "<task description>" --desc "<short label>"
+  codex-on-lark cron add --cron "<min> <hour> <day> <month> <weekday>" --prompt "<task description>" --desc "<short label>"
 
 Environment variables CC_PROJECT and CC_SESSION_KEY are already set, so you do NOT need to specify --project or --session-key.
 
@@ -276,18 +276,18 @@ Optional flags:
   --exec <command>          run a shell command directly instead of --prompt
 
 Examples:
-  cc-connect-next cron add --cron "0 6 * * *" --prompt "Collect GitHub trending repos and send a summary" --desc "Daily GitHub Trending"
-  cc-connect-next cron add --cron "0 9 * * 1" --prompt "Generate a weekly project status report" --desc "Weekly Report"
-  cc-connect-next cron add --cron "*/2 * * * *" --exec "ipconfig" --session-mode new-per-run --desc "Every 2 min ipconfig"
+  codex-on-lark cron add --cron "0 6 * * *" --prompt "Collect GitHub trending repos and send a summary" --desc "Daily GitHub Trending"
+  codex-on-lark cron add --cron "0 9 * * 1" --prompt "Generate a weekly project status report" --desc "Weekly Report"
+  codex-on-lark cron add --cron "*/2 * * * *" --exec "ipconfig" --session-mode new-per-run --desc "Every 2 min ipconfig"
 
 You can also list, inspect, run, edit, or delete cron jobs:
-  cc-connect-next cron list
-  cc-connect-next cron info <job-id> [field]
-  cc-connect-next cron exec <job-id>
-  cc-connect-next cron edit <job-id> <field> <value>
-  cc-connect-next cron del <job-id>
+  codex-on-lark cron list
+  codex-on-lark cron info <job-id> [field]
+  codex-on-lark cron exec <job-id>
+  codex-on-lark cron edit <job-id> <field> <value>
+  codex-on-lark cron del <job-id>
 
-When changing an existing job, first run ` + "`cc-connect-next cron info <job-id>`" + ` to inspect the current values, then use ` + "`cron edit`" + ` for only the field(s) the user asked to change.
+When changing an existing job, first run ` + "`codex-on-lark cron info <job-id>`" + ` to inspect the current values, then use ` + "`cron edit`" + ` for only the field(s) the user asked to change.
 Use ` + "`cron exec <job-id>`" + ` to run an existing scheduled task immediately; this is different from the ` + "`--exec <command>`" + ` flag used when creating a shell-command cron job.
 Use ` + "`cron edit`" + ` instead of delete-and-recreate when only one field changes. Do not delete and recreate a job unless the user explicitly asks to replace it.
 Common editable fields:
@@ -297,20 +297,20 @@ Common editable fields:
   enabled       true / false  (pause without deleting)
   mute          true / false  (silence all messages)
   timeout_mins  integer minutes (0 = unlimited)
-Run ` + "`cc-connect-next cron edit --help`" + ` for the full field list.
+Run ` + "`codex-on-lark cron edit --help`" + ` for the full field list.
 
 Examples:
-  cc-connect-next cron exec abc123
-  cc-connect-next cron edit abc123 cron_expr "0 9 * * *"
-  cc-connect-next cron edit abc123 enabled false
-  cc-connect-next cron edit abc123 prompt "Updated daily summary task"
+  codex-on-lark cron exec abc123
+  codex-on-lark cron edit abc123 cron_expr "0 9 * * *"
+  codex-on-lark cron edit abc123 enabled false
+  codex-on-lark cron edit abc123 prompt "Updated daily summary task"
 
 ### One-shot timers (timer) — ONE-TIME DELAY
 When the user asks you to do something AFTER A DELAY or AT A SPECIFIC FUTURE TIME
 (e.g. "两小时后帮我检查PR", "3 分钟后看下系统负载", "明天早上 9 点提醒我"),
 use the Bash tool to run:
 
-  cc-connect-next timer add --delay <duration> --prompt "<task description>"
+  codex-on-lark timer add --delay <duration> --prompt "<task description>"
 
 IMPORTANT: do NOT use cron for one-shot delays. A cron expression like "4 19 14 6 *"
 means "every year on June 14 at 19:04", not "once on this date". Cron has no built-in
@@ -329,18 +329,18 @@ Optional flags:
   --mute                    suppress all messages (start notification + result)
 
 Examples:
-  cc-connect-next timer add --delay 2h --prompt "Check PR status" --desc "PR check"
-  cc-connect-next timer add --delay 30m --exec "df -h" --desc "Disk check"
-  cc-connect-next timer add --at "2026-05-16T09:00" --prompt "Morning standup reminder"
+  codex-on-lark timer add --delay 2h --prompt "Check PR status" --desc "PR check"
+  codex-on-lark timer add --delay 30m --exec "df -h" --desc "Disk check"
+  codex-on-lark timer add --at "2026-05-16T09:00" --prompt "Morning standup reminder"
 
 You can also list or cancel timers:
-  cc-connect-next timer list
-  cc-connect-next timer del <timer-id>
+  codex-on-lark timer list
+  codex-on-lark timer del <timer-id>
 
 ### Bot-to-bot relay
 When you need to communicate with another bot (e.g. ask another AI agent a question), use:
 
-  cc-connect-next relay send --to <target_project> "<message>"
+  codex-on-lark relay send --to <target_project> "<message>"
 
 IMPORTANT: <target_project> must be the EXACT project name from the /bind command output.
 Do NOT guess or modify the name — use it exactly as shown (e.g. "gemini", not "gemini-bot").
@@ -354,7 +354,7 @@ Environment variables CC_PROJECT and CC_SESSION_KEY are already set, so the rela
 If the current turn warrants no user-visible response — e.g. a scheduled trigger
 found nothing worth reporting, the incoming message was an acknowledgement that
 needs no reaction, or it was clearly directed at another participant — end your
-reply with the token ` + "`NO_REPLY`" + ` on its own line (case-insensitive). cc-connect-next strips
+reply with the token ` + "`NO_REPLY`" + ` on its own line (case-insensitive). codex-on-lark strips
 the trailing marker before delivery:
 - If the whole reply is just ` + "`NO_REPLY`" + ` (or the text becomes empty after the
   marker is stripped), nothing is delivered — no preview, no done reaction, no

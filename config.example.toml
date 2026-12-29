@@ -1,10 +1,10 @@
-# Codex on Lark (cc-connect-next) configuration example
-# Codex on Lark（cc-connect-next）配置示例
+# Codex on Lark (codex-on-lark) configuration example
+# Codex on Lark（codex-on-lark）配置示例
 #
 # Most users do not need to write this file by hand:
-#   cc-connect-next feishu setup
+#   codex-on-lark feishu setup
 # 大多数用户无需手写配置，在项目目录直接执行：
-#   cc-connect-next feishu setup
+#   codex-on-lark feishu setup
 #
 # Supported adapters in this build: Agent "codex", Platform "feishu" or "lark".
 # 当前版本仅包含：Agent "codex"，Platform "feishu"（国内）或 "lark"（国际）。
@@ -15,7 +15,7 @@
 # Full generated reference / 完整生成式配置参考：
 #   - docs/configuration.zh-CN.md  (中文)
 #   - docs/configuration.md        (English)
-#   - cc-connect-next config capabilities --search "关键词"
+#   - codex-on-lark config capabilities --search "关键词"
 #
 # Fresh-install recommended values vs omitted runtime defaults / 新装推荐值与省略默认值：
 # - Active settings below follow the fresh-install recommended Codex + Feishu profile.
@@ -32,8 +32,8 @@
 # =============================================================================
 
 # language = "zh"              # "zh" (default) | "en" | "zh-TW" | "ja" | "es" | "auto"
-# data_dir = "~/.cc-connect-next"
-# attachment_send = "on"       # "on" (default) | "off" (controls `cc-connect-next send --image/--file`)
+# data_dir = "~/.codex-on-lark"
+# attachment_send = "on"       # "on" (default) | "off" (controls `codex-on-lark send --image/--file`)
 # max_attachment_size_mb = 50  # Single attachment limit in MiB (default: 50; overridden by CC_MAX_ATTACHMENT_SIZE_MB)
 # shell = "/bin/zsh"           # Shell for /shell, cron exec, hooks, webhook exec
 # shell_profile = "source ~/.zshrc"
@@ -210,7 +210,7 @@ app_id = "your-feishu-app-id"
 app_secret = "your-feishu-app-secret"
 # Fail-closed placeholder: blocks all senders until replaced (commands such as /whoami will
 # not respond while blocked). Obtain your app-scoped open_id (`ou_...`) via:
-#   1) `cc-connect-next feishu setup` (recommended — verifies and writes your open_id), or
+#   1) `codex-on-lark feishu setup` (recommended — verifies and writes your open_id), or
 #   2) Feishu / Lark Open Platform Console / API Explorer for this exact app.
 # Keep allow_from restricted to explicit open_id values rather than "*" unless every group
 # member with access to this bot is trusted.
@@ -282,4 +282,4 @@ group_context = true                    # Fresh-install recommended for Codex: r
 
 # More options (hooks, webhook, custom commands, aliases, banned_words, outgoing_rate_limit,
 # relay, auto_compress, env overrides): see docs/configuration.zh-CN.md / docs/configuration.md
-# or run `cc-connect-next config capabilities --search "<topic>"`.
+# or run `codex-on-lark config capabilities --search "<topic>"`.

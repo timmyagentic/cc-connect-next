@@ -25,8 +25,8 @@ func BuildCapabilityBrief(agentType string, keys []string) string {
 	sorted := append([]string(nil), keys...)
 	sort.Strings(sorted)
 	return fmt.Sprintf(
-		"[cc-connect-next capability brief]\n"+
-			"This conversation is bridged through cc-connect-next %s. The active agent adapter is %q; "+
+		"[codex-on-lark capability brief]\n"+
+			"This conversation is bridged through codex-on-lark %s. The active agent adapter is %q; "+
 			"the complete set of configurable options in config.toml under [projects.agent.options] is: `%s`. "+
 			"There are no other agent options in this build. If the user asks to configure this bridge beyond these options, "+
 			"tell them plainly that this deployment cannot do it, and that they can send `/feedback <description>` in this chat "+

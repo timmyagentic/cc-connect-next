@@ -221,3 +221,10 @@ func TestFindStarterPlaceholders_IsStableAcrossRuns(t *testing.T) {
 		}
 	}
 }
+
+func TestRecognizeUneditedLegacyStarter(t *testing.T) {
+	old := strings.Replace(StarterConfigTOML(), "codex-on-lark", "cc-connect-next", 1)
+	if !IsUnusedFeishuStarter(old) || IsUnusedFeishuStarter(old+"# keep me\n") {
+		t.Fatal("only pristine legacy starters can be replaced")
+	}
+}

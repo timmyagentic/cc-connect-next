@@ -15,9 +15,9 @@ import (
 
 	"github.com/BurntSushi/toml"
 	lark "github.com/larksuite/oapi-sdk-go/v3"
-	"github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
-	"github.com/timmyagentic/cc-connect-next/daemon"
+	"github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/core"
+	"github.com/timmyagentic/codex-on-lark/daemon"
 )
 
 func TestWriteConfigCapabilities_FiltersCurrentAdaptersAndSearches(t *testing.T) {
@@ -101,7 +101,7 @@ func TestConfigurationCapabilityBrief_IsBoundedAndActiveAdapterSpecific(t *testi
 	if len(brief) > 16_000 {
 		t.Fatalf("capability brief is too large: %d bytes", len(brief))
 	}
-	for _, want := range []string{"cc-connect-next capabilities", "Skills", "side effects", "codex.service_tier", "feishu.allow_from", "do not invent"} {
+	for _, want := range []string{"codex-on-lark capabilities", "Skills", "side effects", "codex.service_tier", "feishu.allow_from", "do not invent"} {
 		if !strings.Contains(brief, want) {
 			t.Errorf("brief missing %q", want)
 		}

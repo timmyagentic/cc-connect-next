@@ -1,8 +1,8 @@
-# Codex on Lark (`cc-connect-next`) Development Guide
+# Codex on Lark (`codex-on-lark`) Development Guide
 
 ## Project Overview
 
-Codex on Lark (package and CLI `cc-connect-next`) connects local **Codex** (`app_server` and `exec` backends) with **Feishu / Lark** (domestic and international domains), with native Card 2.0 streaming, thread isolation, mid-task steering, interactive approvals, and an optional embedded Web dashboard. Starting with v0.5, only the `codex` agent adapter and `feishu`/`lark` platform adapter are compiled into the binary.
+Codex on Lark (package and CLI `codex-on-lark`) connects local **Codex** (`app_server` and `exec` backends) with **Feishu / Lark** (domestic and international domains), with native Card 2.0 streaming, thread isolation, mid-task steering, interactive approvals, and an optional embedded Web dashboard. Starting with v0.5, only the `codex` agent adapter and `feishu`/`lark` platform adapter are compiled into the binary.
 
 ## Product knowledge (Tingjun Workspace only)
 

@@ -8,7 +8,7 @@ import (
 func TestIsPrivilegedCommandInvocation_StaticListUnchanged(t *testing.T) {
 	want := map[string]bool{
 		"shell": true, "show": true, "dir": true, "restart": true,
-		"upgrade": true, "web": true, "diff": true,
+		"permissions": true, "upgrade": true, "web": true, "diff": true,
 	}
 	for _, command := range builtinCommands {
 		if !command.admin {

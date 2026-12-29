@@ -14,9 +14,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
-	"github.com/timmyagentic/cc-connect-next/daemon"
+	"github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/core"
+	"github.com/timmyagentic/codex-on-lark/daemon"
+	"github.com/timmyagentic/codex-on-lark/internal/identity"
 )
 
 func runDaemon(args []string) {
@@ -92,7 +93,7 @@ func daemonInstall(args []string) {
 		fmt.Fprintf(os.Stderr, "Warning: failed to save metadata: %v\n", err)
 	}
 
-	fmt.Println("cc-connect-next daemon installed and started.")
+	fmt.Println("codex-on-lark daemon installed and started.")
 	fmt.Println()
 	fmt.Printf("  Platform:  %s\n", mgr.Platform())
 	fmt.Printf("  Binary:    %s\n", cfg.BinaryPath)
@@ -102,11 +103,11 @@ func daemonInstall(args []string) {
 	fmt.Printf("  LogMax:    %d MB\n", cfg.LogMaxSize/1024/1024)
 	fmt.Println()
 	fmt.Println("Commands:")
-	fmt.Println("  cc-connect-next daemon status    - Check status")
-	fmt.Println("  cc-connect-next daemon logs -f   - Follow logs")
-	fmt.Println("  cc-connect-next daemon restart   - Restart")
-	fmt.Println("  cc-connect-next daemon stop      - Stop")
-	fmt.Println("  cc-connect-next daemon uninstall - Remove")
+	fmt.Printf("  %s daemon status    - Check status\n", identity.Command())
+	fmt.Printf("  %s daemon logs -f   - Follow logs\n", identity.Command())
+	fmt.Printf("  %s daemon restart   - Restart\n", identity.Command())
+	fmt.Printf("  %s daemon stop      - Stop\n", identity.Command())
+	fmt.Printf("  %s daemon uninstall - Remove\n", identity.Command())
 
 	// Check linger for user-mode systemd
 	if strings.Contains(mgr.Platform(), "user") {
@@ -114,7 +115,7 @@ func daemonInstall(args []string) {
 		if !enabled {
 			fmt.Println()
 			fmt.Println("⚠️  Warning: Linger is not enabled for this user.")
-			fmt.Println("   cc-connect-next will stop when your last login session ends (e.g., SSH disconnect).")
+			fmt.Println("   codex-on-lark will stop when your last login session ends (e.g., SSH disconnect).")
 			fmt.Println("   To keep it running persistently, run:")
 			fmt.Printf("     sudo loginctl enable-linger %s\n", user)
 		}
@@ -248,7 +249,7 @@ func daemonUninstall() {
 	}
 
 	daemon.RemoveMeta()
-	fmt.Println("cc-connect-next daemon uninstalled.")
+	fmt.Println("codex-on-lark daemon uninstalled.")
 }
 
 // ── start / stop / restart ──────────────────────────────────
@@ -260,7 +261,7 @@ func daemonStart() {
 		fmt.Fprintf(os.Stderr, "Start failed: %v\n", err)
 		os.Exit(1)
 	}
-	fmt.Println("cc-connect-next daemon started.")
+	fmt.Println("codex-on-lark daemon started.")
 }
 
 func daemonStop() {
@@ -270,7 +271,7 @@ func daemonStop() {
 		fmt.Fprintf(os.Stderr, "Stop failed: %v\n", err)
 		os.Exit(1)
 	}
-	fmt.Println("cc-connect-next daemon stopped.")
+	fmt.Println("codex-on-lark daemon stopped.")
 }
 
 func daemonRestart(args []string) {
@@ -305,7 +306,7 @@ func daemonRestart(args []string) {
 		fmt.Fprintf(os.Stderr, "Restart failed: %v\n", err)
 		os.Exit(1)
 	}
-	fmt.Println("cc-connect-next daemon restarted.")
+	fmt.Println("codex-on-lark daemon restarted.")
 }
 
 // runAgentDeferredRestart intercepts daemon restart only inside an Agent turn.
@@ -378,7 +379,7 @@ func runAgentDeferredRestart(args []string, stdout, stderr io.Writer, clientFact
 		_, _ = fmt.Fprintf(stderr, "Agent-safe restart was not scheduled: %v. Use the chat /restart command instead.\n", err)
 		return true, 1
 	}
-	_, _ = fmt.Fprintln(stdout, "cc-connect-next daemon restart scheduled after the current Agent turn and queued messages complete.")
+	_, _ = fmt.Fprintln(stdout, "codex-on-lark daemon restart scheduled after the current Agent turn and queued messages complete.")
 	return true, 0
 }
 
@@ -386,7 +387,7 @@ func requireInstalled(mgr daemon.Manager) {
 	st, _ := mgr.Status()
 	if st == nil || !st.Installed {
 		fmt.Fprintln(os.Stderr, "Service is not installed. Run first:")
-		fmt.Fprintln(os.Stderr, "  cc-connect-next daemon install --config /path/to/config.toml --work-dir /path/to/runtime-dir")
+		fmt.Fprintf(os.Stderr, "  %s daemon install --config /path/to/config.toml --work-dir /path/to/runtime-dir\n", identity.Command())
 		os.Exit(1)
 	}
 }
@@ -401,14 +402,14 @@ func daemonStatus() {
 		os.Exit(1)
 	}
 
-	fmt.Println("cc-connect-next daemon status")
+	fmt.Println("codex-on-lark daemon status")
 	fmt.Println()
 
 	if !st.Installed {
 		fmt.Println("  Status:    Not installed")
 		fmt.Printf("  Platform:  %s\n", st.Platform)
 		fmt.Println()
-		fmt.Println("  Run: cc-connect-next daemon install")
+		fmt.Printf("  Run: %s daemon install\n", identity.Command())
 		return
 	}
 
@@ -579,7 +580,7 @@ func mustManager() daemon.Manager {
 }
 
 func printDaemonUsage() {
-	fmt.Println(`Usage: cc-connect-next daemon <command> [flags]
+	fmt.Printf(`Usage: %s daemon <command> [flags]
 
 Commands:
   install     Install and start as system service
@@ -592,7 +593,7 @@ Commands:
 
 Install flags:
   --config PATH         Path to config.toml (default: WORK_DIR/config.toml)
-  --log-file PATH       Log file path (default: ~/.cc-connect-next/logs/cc-connect-next.log)
+  --log-file PATH       Log file path (default: ~/.codex-on-lark/logs/codex-on-lark.log)
   --log-max-size N      Max log file size in MB (default: 10)
   --work-dir DIR        Runtime working directory for relative paths (default:
                         config parent when --config is set, otherwise current dir)
@@ -613,5 +614,6 @@ Supported platforms:
   Linux (root)     - systemd system service (/etc/systemd/system/)
   Linux (non-root) - systemd user service (~/.config/systemd/user/)
   macOS            - launchd LaunchAgent
-  Windows          - Task Scheduler task (schtasks)`)
+  Windows          - Task Scheduler task (schtasks)
+`, identity.Command())
 }

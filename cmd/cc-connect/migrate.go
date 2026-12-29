@@ -13,8 +13,9 @@ import (
 	"time"
 
 	"github.com/BurntSushi/toml"
-	ccconfig "github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/internal/larkcli"
+	ccconfig "github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/internal/identity"
+	"github.com/timmyagentic/codex-on-lark/internal/larkcli"
 )
 
 type migrationReport struct {
@@ -75,7 +76,7 @@ func runMigrateCommandWithDeps(
 	flags := flag.NewFlagSet("migrate", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	source := flags.String("source", filepath.Join(home, ".cc-connect"), "official CC Connect configuration directory")
-	target := flags.String("target", filepath.Join(home, ".cc-connect-next"), "cc-connect-next data directory")
+	target := flags.String("target", filepath.Join(home, ".codex-on-lark"), "codex-on-lark data directory")
 	force := flags.Bool("force", false, "merge into an existing target and overwrite matching files")
 	dryRun := flags.Bool("dry-run", false, "validate and report without writing files")
 	skipProjectData := flags.Bool("skip-project-data", false, "do not copy project-local .cc-connect images and attachments")
@@ -90,7 +91,7 @@ func runMigrateCommandWithDeps(
 	larkCLIProject := flags.String("lark-cli-project", "", "project whose Feishu/Lark bot should be bound to an isolated lark-cli profile")
 	larkCLIPlatformIndex := flags.Int("lark-cli-platform-index", 0, "1-based index among Feishu/Lark platforms in the selected project")
 	flags.Usage = func() {
-		_, _ = fmt.Fprintln(flags.Output(), "Usage: cc-connect-next migrate [--source DIR] [--target DIR] [--source-version RELEASE] [--runtime-work-dir DIR] [--dry-run] [--force] [--switch] [--notify-project NAME] [--notify-platform TYPE] [--notify-user OPEN_ID] [--lark-cli] [--no-lark-cli] [--lark-cli-project NAME] [--lark-cli-platform-index N] [--skip-project-data]")
+		_, _ = fmt.Fprintln(flags.Output(), "Usage: codex-on-lark migrate [--source DIR] [--target DIR] [--source-version RELEASE] [--runtime-work-dir DIR] [--dry-run] [--force] [--switch] [--notify-project NAME] [--notify-platform TYPE] [--notify-user OPEN_ID] [--lark-cli] [--no-lark-cli] [--lark-cli-project NAME] [--lark-cli-platform-index N] [--skip-project-data]")
 		_, _ = fmt.Fprintln(flags.Output(), "Copies configuration, the effective data_dir, and project-local state while excluding daemon, logs, locks, and sockets.")
 		flags.PrintDefaults()
 	}
@@ -280,7 +281,7 @@ func runMigrateCommandWithDeps(
 	}
 
 	if needsLarkCLI {
-		larkRepairCmd = "cc-connect-next lark-cli setup --config " + larkConfigPath + " --project <name>"
+		larkRepairCmd = identity.Command() + " lark-cli setup --config " + larkConfigPath + " --project <name>"
 		targetBot, resolveErr := resolveLarkCLITarget(larkConfigPath, larkProjectHint, *larkCLIPlatformIndex)
 		if resolveErr != nil {
 			larkBindErr = resolveErr
@@ -321,16 +322,16 @@ func runMigrateCommandWithDeps(
 		}
 		if *switchOver {
 			if larkBindErr == nil {
-				if !writeOutput("Production cutover complete: official CC Connect is stopped and disabled; cc-connect-next is installed and running.\n") {
+				if !writeOutput("Production cutover complete: official CC Connect is stopped and disabled; codex-on-lark is installed and running.\n") {
 					return 1
 				}
 			}
 			if cutover.DaemonStatus != nil && cutover.DaemonStatus.PID > 0 {
-				if !writeOutput("cc-connect-next daemon: running (PID %d, platform %s).\n", cutover.DaemonStatus.PID, cutover.DaemonStatus.Platform) {
+				if !writeOutput("codex-on-lark daemon: running (PID %d, platform %s).\n", cutover.DaemonStatus.PID, cutover.DaemonStatus.Platform) {
 					return 1
 				}
 			} else if cutover.DaemonStatus != nil {
-				if !writeOutput("cc-connect-next daemon: running (platform %s).\n", cutover.DaemonStatus.Platform) {
+				if !writeOutput("codex-on-lark daemon: running (platform %s).\n", cutover.DaemonStatus.Platform) {
 					return 1
 				}
 			}
@@ -338,7 +339,7 @@ func runMigrateCommandWithDeps(
 				return 1
 			}
 			runtimeState, runtimePlatforms := summarizeRuntimeHealth(cutover.RuntimeHealth)
-			if !writeOutput("cc-connect-next runtime: %s.\n", runtimeState) {
+			if !writeOutput("codex-on-lark runtime: %s.\n", runtimeState) {
 				return 1
 			}
 			for _, platform := range runtimePlatforms {
@@ -366,7 +367,7 @@ func runMigrateCommandWithDeps(
 			if !writeOutput("%s", renderOfficialCoexistenceGuidance(coexistState, overlap)) {
 				return 1
 			}
-			if !writeOutput("Next: cc-connect-next --config %s\n", targetConfig) {
+			if !writeOutput("Next: "+identity.Command()+" --config %s\n", targetConfig) {
 				return 1
 			}
 			if !writeOutput("Daemon config: %s\n", filepath.Join(expandMigrationPath(*target, home), "config.toml")) {

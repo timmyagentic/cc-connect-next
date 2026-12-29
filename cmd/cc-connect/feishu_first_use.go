@@ -14,9 +14,10 @@ import (
 	"unicode"
 
 	"github.com/BurntSushi/toml"
-	"github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
-	"github.com/timmyagentic/cc-connect-next/daemon"
+	"github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/core"
+	"github.com/timmyagentic/codex-on-lark/daemon"
+	"github.com/timmyagentic/codex-on-lark/internal/identity"
 )
 
 type feishuSetupTarget struct {
@@ -67,7 +68,7 @@ func feishuConfigPath(explicit string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		path = filepath.Join(home, ".cc-connect-next", "config.toml")
+		path = filepath.Join(identity.Home(home), "config.toml")
 	}
 	return path, nil
 }
@@ -75,7 +76,7 @@ func feishuConfigPath(explicit string) (string, error) {
 func checkProjectDirectory(dir string) error {
 	home, _ := os.UserHomeDir()
 	if dir == "" || !filepath.IsAbs(dir) || filepath.Dir(dir) == dir || (home != "" && filepath.Clean(dir) == filepath.Clean(home)) {
-		return errors.New("open the project directory first, then run cc-connect-next feishu setup")
+		return fmt.Errorf("open the project directory first, then run %s feishu setup", identity.Command())
 	}
 	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 		return fmt.Errorf("project directory does not exist: %s", dir)
@@ -215,12 +216,12 @@ func planFeishuAdd(path, project, workDir string) (feishuSetupTarget, map[string
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return t, nil, fmt.Errorf("no existing config found at %s; run `cc-connect-next feishu setup` or `cc-connect-next feishu new` to create a project first", path)
+			return t, nil, fmt.Errorf("no existing config found at %s; run `"+identity.Command()+" feishu setup` or `"+identity.Command()+" feishu new` to create a project first", path)
 		}
 		return t, nil, err
 	}
 	if config.IsUnusedFeishuStarter(string(data)) {
-		return t, nil, errors.New("no configured project found yet (starter template only); run `cc-connect-next feishu setup` or `cc-connect-next feishu new` first")
+		return t, nil, errors.New("no configured project found yet (starter template only); run `" + identity.Command() + " feishu setup` or `" + identity.Command() + " feishu new` first")
 	}
 
 	var cfg config.Config
@@ -228,7 +229,7 @@ func planFeishuAdd(path, project, workDir string) (feishuSetupTarget, map[string
 		return t, nil, fmt.Errorf("read existing configuration: %w", err)
 	}
 	if len(cfg.Projects) == 0 {
-		return t, nil, errors.New("no existing project found; run `cc-connect-next feishu setup` or `cc-connect-next feishu new` to create a project first")
+		return t, nil, errors.New("no existing project found; run `" + identity.Command() + " feishu setup` or `" + identity.Command() + " feishu new` to create a project first")
 	}
 
 	lang := cfg.Language
@@ -248,7 +249,7 @@ func planFeishuAdd(path, project, workDir string) (feishuSetupTarget, map[string
 		}
 		if selected == nil {
 			return t, nil, fmt.Errorf(
-				"project %q not found; `feishu add` only appends to an existing project (use `cc-connect-next feishu setup --project %s` or `cc-connect-next feishu new --project %s` to create it)",
+				"project %q not found; `feishu add` only appends to an existing project (use `"+identity.Command()+" feishu setup --project %s` or `"+identity.Command()+" feishu new --project %s` to create it)",
 				t.project, t.project, t.project,
 			)
 		}
@@ -287,7 +288,7 @@ func planFeishuAdd(path, project, workDir string) (feishuSetupTarget, map[string
 	}
 	if len(config.FindStarterPlaceholders(&config.Config{Projects: []config.ProjectConfig{*selected}})) > 0 {
 		return t, nil, fmt.Errorf(
-			"project %q still has unconfigured starter placeholders; finish setup with `cc-connect-next feishu setup --project %s` or `cc-connect-next feishu new --project %s` before adding another bot",
+			"project %q still has unconfigured starter placeholders; finish setup with `"+identity.Command()+" feishu setup --project %s` or `"+identity.Command()+" feishu new --project %s` before adding another bot",
 			selected.Name, selected.Name, selected.Name,
 		)
 	}
@@ -519,10 +520,25 @@ func botAppLink(appID, platform string) string {
 	return "https://" + host + "/client/bot/open?appId=" + appID
 }
 
+// Existing daemon metadata and interrupted QR registrations use the original
+// config path. Preserve that key only when both home directories refer to the
+// same store. Do not collapse unrelated configs or change the path we open.
+func setupConfigKey(path string) string {
+	home, err := os.UserHomeDir()
+	if err != nil || filepath.Dir(path) != filepath.Join(home, "."+identity.Name) {
+		return path
+	}
+	legacy := filepath.Join(home, "."+identity.Legacy)
+	if sameSetupDirectory(legacy, filepath.Dir(path)) {
+		return filepath.Join(legacy, filepath.Base(path))
+	}
+	return path
+}
+
 // Keep the retry marker in the user's state directory, never in an
 // arbitrary checkout. Its name binds the retry to the original app and scope.
 func (t feishuSetupTarget) pendingStartPath(path string) string {
-	key := strings.Join([]string{path, t.project, t.workDir, t.platform, t.appID, t.allowFrom}, "\x00")
+	key := strings.Join([]string{setupConfigKey(path), t.project, t.workDir, t.platform, t.appID, t.allowFrom}, "\x00")
 	return filepath.Join(daemon.DefaultDataDir(), ".feishu-start-"+core.BindingFingerprint(key))
 }
 
@@ -599,7 +615,8 @@ func printFeishuSetupReceipt(dest io.Writer, configPath, project, appID, platfor
 
 func printFeishuSetupReceiptForSlot(dest io.Writer, configPath, project, appID, platform string, bot setupBot, allowFrom, savedNotice string, platformIndex int, rebound, added bool) error {
 	out := new(strings.Builder)
-	verifyCmd := fmt.Sprintf("cc-connect-next feishu setup --project %s", project)
+	cli := identity.Command()
+	verifyCmd := fmt.Sprintf("%s feishu setup --project %s", cli, project)
 	if platformIndex > 1 {
 		verifyCmd += fmt.Sprintf(" --platform-index %d", platformIndex)
 	}
@@ -646,29 +663,29 @@ func printFeishuSetupReceiptForSlot(dest io.Writer, configPath, project, appID, 
 	if added {
 		fmt.Fprintln(out, "Next steps (existing bots keep running unchanged; private chat link will be provided once this bot is verified online):")
 		if allowFrom == config.PlaceholderFeishuAllowFrom {
-			fmt.Fprintf(out, "   1. Set allow_from for this bot in %s, then restart after active tasks finish: cc-connect-next daemon restart\n", configPath)
-			fmt.Fprintf(out, "      Or run in the foreground: cc-connect-next --config %q\n", configPath)
+			fmt.Fprintf(out, "   1. Set allow_from for this bot in %s, then restart after active tasks finish: %s daemon restart\n", configPath, cli)
+			fmt.Fprintf(out, "      Or run in the foreground: %s --config %q\n", cli, configPath)
 		} else {
-			fmt.Fprintln(out, "   1. Restart your service after active tasks finish: cc-connect-next daemon restart")
-			fmt.Fprintf(out, "      Or run in the foreground: cc-connect-next --config %q\n", configPath)
+			fmt.Fprintln(out, "   1. Restart your service after active tasks finish: "+cli+" daemon restart")
+			fmt.Fprintf(out, "      Or run in the foreground: %s --config %q\n", cli, configPath)
 			fmt.Fprintf(out, "   2. Verify this newly added bot is online and get its DM link: %s\n", verifyCmd)
 		}
 	} else if rebound {
 		fmt.Fprintln(out, "Next steps (private chat link will be provided once the target bot is verified online):")
-		fmt.Fprintf(out, "   1. Restart your service after active tasks finish: cc-connect-next daemon restart\n")
-		fmt.Fprintf(out, "      Or run in the foreground: cc-connect-next --config %q\n", configPath)
+		fmt.Fprintf(out, "   1. Restart your service after active tasks finish: %s daemon restart\n", cli)
+		fmt.Fprintf(out, "      Or run in the foreground: %s --config %q\n", cli, configPath)
 		fmt.Fprintf(out, "   2. Verify online and get the DM link: %s\n", verifyCmd)
 	} else if savedNotice == "" {
 		fmt.Fprintln(out, "Next steps (private chat link will be provided once the target bot is verified online):")
-		fmt.Fprintf(out, "   1. Start foreground test: cc-connect-next --config %q\n", configPath)
-		fmt.Fprintf(out, "      Or install background service: cc-connect-next daemon install --config %q\n", configPath)
+		fmt.Fprintf(out, "   1. Start foreground test: %s --config %q\n", cli, configPath)
+		fmt.Fprintf(out, "      Or install background service: %s daemon install --config %q\n", cli, configPath)
 		if allowFrom != config.PlaceholderFeishuAllowFrom {
 			fmt.Fprintf(out, "   2. Verify online and get the DM link: %s\n", verifyCmd)
 		}
 	} else {
 		fmt.Fprintln(out, "Next steps (keep this saved bot; no need to scan again):")
-		fmt.Fprintln(out, "   1. Check background service status: cc-connect-next daemon status")
-		fmt.Fprintf(out, "   2. Start or restart the service: cc-connect-next daemon restart (or foreground: cc-connect-next --config %q)\n", configPath)
+		fmt.Fprintf(out, "   1. Check background service status: %s daemon status\n", cli)
+		fmt.Fprintf(out, "   2. Start or restart the service: %s daemon restart (or foreground: %s --config %q)\n", cli, cli, configPath)
 		if allowFrom != config.PlaceholderFeishuAllowFrom {
 			fmt.Fprintf(out, "   3. Re-run to verify online and unlock the DM link: %s\n", verifyCmd)
 		}

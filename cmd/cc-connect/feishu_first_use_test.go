@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
-	"github.com/timmyagentic/cc-connect-next/daemon"
+	"github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/core"
+	"github.com/timmyagentic/codex-on-lark/daemon"
 )
 
 func firstSetupTestDir(t *testing.T) (string, string) {
@@ -30,7 +30,7 @@ func firstSetupTestDir(t *testing.T) (string, string) {
 	dir, _ = os.Getwd()
 	prev := config.ConfigPath
 	t.Cleanup(func() { config.ConfigPath = prev })
-	config.ConfigPath = filepath.Join(home, ".cc-connect-next", "config.toml")
+	config.ConfigPath = filepath.Join(home, ".codex-on-lark", "config.toml")
 	return config.ConfigPath, dir
 }
 
@@ -251,7 +251,7 @@ allow_from = "ou_old_owner"
 	}
 	outStr := out.String()
 	if !strings.Contains(outStr, "cli_botB") ||
-		!strings.Contains(outStr, "cc-connect-next daemon restart") {
+		!strings.Contains(outStr, "codex-on-lark daemon restart") {
 		t.Fatalf("expected bot B identity and manual restart instruction:\n%s", outStr)
 	}
 	if strings.Contains(outStr, "/client/bot/open") || strings.Contains(outStr, "后台已连接") || strings.Contains(outStr, "Connected in the background") {
@@ -796,5 +796,34 @@ func TestFeishuSetup_ResumeInterruptedFirstQR(t *testing.T) {
 	}
 	if after, err := os.ReadFile(path); err != nil || !bytes.Equal(before, after) {
 		t.Fatal("config changed on retry")
+	}
+}
+
+func TestRenamePreservesPendingFeishuSetupScope(t *testing.T) {
+	current, dir := firstSetupTestDir(t)
+	old := filepath.Join(os.Getenv("HOME"), ".cc-connect-next", "config.toml")
+	if err := os.MkdirAll(filepath.Dir(old), 0700); err != nil {
+		t.Fatal(err)
+	}
+	target := feishuSetupTarget{project: "demo", workDir: dir, agent: config.StarterAgentType, platform: "feishu", appID: "cli_demo", allowFrom: "ou_owner"}
+	target.markPendingStart(old)
+	if target.hasPendingStart(current) {
+		t.Fatal("independent paths must not share pending setup")
+	}
+	if err := prepareUpgrade([]string{"feishu", "setup"}); err != nil {
+		t.Fatal(err)
+	}
+	path, err := feishuConfigPath("")
+	if err != nil || !target.hasPendingStart(path) {
+		t.Fatalf("lost pending setup after upgrade: %s, %v", path, err)
+	}
+	changed := target
+	changed.allowFrom = "*"
+	if changed.hasPendingStart(path) || target.hasPendingStart(filepath.Join(filepath.Dir(path), "other.toml")) {
+		t.Fatal("pending setup leaked to another sender scope or config")
+	}
+	target.clearPendingStart(path)
+	if target.hasPendingStart(old) {
+		t.Fatal("completed setup still pending under legacy path")
 	}
 }

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/config"
+	"github.com/timmyagentic/codex-on-lark/config"
 )
 
 func writeCCSwitchFixtureDB(t *testing.T, rows [][4]string) string {

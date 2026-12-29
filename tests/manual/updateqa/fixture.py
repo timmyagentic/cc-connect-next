@@ -29,7 +29,7 @@ root.mkdir(mode=0o700)
 repo = Path(__file__).resolve().parents[3]
 versions = ('v0.0.0-qa.1', 'v0.0.0-qa.2')
 prefix = root / 'prefix'
-package_dir = prefix / 'lib/node_modules/cc-connect-next'
+package_dir = prefix / 'lib/node_modules/codex-on-lark'
 (package_dir / 'bin').mkdir(parents=True)
 (root / 'artifacts').mkdir()
 server_dir = root / 'server'
@@ -41,7 +41,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         route = self.path.split('?', 1)[0]
-        if route == '/cc-connect-next':
+        if route == '/codex-on-lark':
             data = metadata
         elif route == '/release.json':
             data = release_json
@@ -54,7 +54,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             data = path.read_bytes()
         self.send_response(200)
         self.send_header('Content-Length', str(len(data)))
-        self.send_header('Content-Type', 'application/json' if route.endswith('json') or route == '/cc-connect-next' else 'application/octet-stream')
+        self.send_header('Content-Type', 'application/json' if route.endswith('json') or route == '/codex-on-lark' else 'application/octet-stream')
         self.end_headers()
         try:
             if route.endswith('.tar.gz') and args.delay > 0:
@@ -71,12 +71,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
 server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
 origin = f'http://127.0.0.1:{server.server_port}'
 for index, version in enumerate(versions):
-    output = package_dir / 'bin/cc-connect-next' if index == 0 else root / 'target'
+    output = package_dir / 'bin/codex-on-lark' if index == 0 else root / 'target'
     subprocess.run(['go', 'build', '-tags=updateqa', '-ldflags', f'-s -w -X main.version={version}', '-o', str(output), './tests/manual/updateqa'], cwd=repo, check=True)
 
 platform = subprocess.check_output(['go', 'env', 'GOOS'], text=True).strip()
 arch = subprocess.check_output(['go', 'env', 'GOARCH'], text=True).strip()
-archive_name = f'cc-connect-next-{versions[1]}-{platform}-{arch}.tar.gz'
+archive_name = f'codex-on-lark-{versions[1]}-{platform}-{arch}.tar.gz'
 binary_name = archive_name.removesuffix('.tar.gz')
 archive = server_dir / archive_name
 with tarfile.open(archive, 'w:gz') as tf:
@@ -88,7 +88,7 @@ base_package['version'] = versions[0].removeprefix('v')
 (package_dir / 'package.json').write_text(json.dumps(base_package))
 shutil.copy(repo / 'npm/run.js', package_dir / 'run.js')
 (prefix / 'bin').mkdir()
-(prefix / 'bin/cc-connect-next').symlink_to('../lib/node_modules/cc-connect-next/run.js')
+(prefix / 'bin/codex-on-lark').symlink_to('../lib/node_modules/codex-on-lark/run.js')
 
 stage = root / 'package'
 stage.mkdir()
@@ -99,7 +99,7 @@ install = (repo / 'npm/install.js').read_text()
 old = 'https://github.com/${GITHUB_REPO}/releases/download/${VERSION}'
 assert install.count(old) == 2
 (stage / 'install.js').write_text(install.replace(old, origin + '/assets'))
-tarball = server_dir / 'cc-connect-next-0.0.0-qa.2.tgz'
+tarball = server_dir / 'codex-on-lark-0.0.0-qa.2.tgz'
 with tarfile.open(tarball, 'w:gz') as tf:
     tf.add(stage, arcname='package')
 package_bytes = tarball.read_bytes()
@@ -108,7 +108,7 @@ metadata = json.dumps({'name': base_package['name'], 'dist-tags': {'latest': bas
 release_json = json.dumps({'Tag': versions[1], 'URL': 'https://github.com/timmyagentic/codex-on-lark', 'Prerelease': True,
  'Notes': '## 中文\n### 更新亮点\n- 一张卡看清更新进度和已用时间\n- 等待已有任务结束，避免中断工作\n- 重启后核对版本，原卡恢复完成状态\n### 升级注意\n隔离 QA 版本，仅用于真实飞书更新验收。\n## English\n### Highlights\n- One update card with live stage and elapsed time\n- Existing tasks finish before the update\n- Verify the running version after restart\n### Upgrade notes\nIsolated QA fixture, not a published release.',
  'Assets': [{'Name': name, 'DownloadURL': origin + '/assets/' + name, 'Size': (server_dir/name).stat().st_size} for name in (archive_name, 'checksums.txt')]}).encode()
-(root / 'fixture.json').write_text(json.dumps({'origin':origin,'executable':str(package_dir/'bin/cc-connect-next'),'target_sha256':hashlib.sha256((root/'target').read_bytes()).hexdigest(),'archive_sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),'version_from':versions[0],'version_to':versions[1]}, indent=2))
+(root / 'fixture.json').write_text(json.dumps({'origin':origin,'executable':str(package_dir/'bin/codex-on-lark'),'target_sha256':hashlib.sha256((root/'target').read_bytes()).hexdigest(),'archive_sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),'version_from':versions[0],'version_to':versions[1]}, indent=2))
 print(json.dumps({'ready':True,'root':str(root),'origin':origin}), flush=True)
 try:
     server.serve_forever()

@@ -6,7 +6,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 func TestChatReasoningConfig_IndependentSettingsAndReset(t *testing.T) {

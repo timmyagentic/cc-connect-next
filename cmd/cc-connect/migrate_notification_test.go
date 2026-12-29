@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	ccconfig "github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
+	ccconfig "github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 type migrationDirectStub struct {
@@ -56,7 +56,7 @@ allow_from = "ou_owner"
 	if target.ProjectName != "alpha" || target.Platform.Type != "feishu" || target.UserID != "ou_owner" {
 		t.Fatalf("target = %+v", target)
 	}
-	if target.Message != "迁移完成，cc-connect-next 已运行" {
+	if target.Message != "迁移完成，codex-on-lark 已运行" {
 		t.Fatalf("message = %q", target.Message)
 	}
 }
@@ -104,7 +104,7 @@ func TestSendMigrationCompleteUsesPlatformCapability(t *testing.T) {
 		ProjectName: "alpha",
 		Platform:    ccconfig.PlatformConfig{Type: platformName},
 		UserID:      "ou_owner",
-		Message:     "迁移完成，cc-connect-next 已运行",
+		Message:     "迁移完成，codex-on-lark 已运行",
 	}
 	if err := sendMigrationComplete(context.Background(), target, t.TempDir()); err != nil {
 		t.Fatal(err)

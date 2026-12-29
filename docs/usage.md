@@ -1,6 +1,6 @@
 # Usage Guide
 
-Daily usage and operational reference for Codex on Lark (`cc-connect-next`). Starting with v0.5, builds focus exclusively on **Codex** (`app_server` / `exec`) and **Feishu / Lark** (domestic and international); stay on the v0.4 stable line if you still need legacy adapters (see [release channels and rollback](../INSTALL.md#2-install)).
+Daily usage and operational reference for Codex on Lark (`codex-on-lark`). Starting with v0.5, builds focus exclusively on **Codex** (`app_server` / `exec`) and **Feishu / Lark** (domestic and international); stay on the v0.4 stable line if you still need legacy adapters (see [release channels and rollback](../INSTALL.md#2-install)).
 
 ## Table of Contents
 
@@ -217,8 +217,8 @@ An Agent can use the same flow without synthesizing a chat message or requiring
 Feishu `send_as_user`:
 
 ```text
-cc-connect-next feedback preview --description "describe the problem"
-cc-connect-next feedback submit --approval-token "<token from preview>"
+codex-on-lark feedback preview --description "describe the problem"
+codex-on-lark feedback submit --approval-token "<token from preview>"
 ```
 
 Both commands emit JSON. Preview returns `status=approval_required`, the
@@ -261,7 +261,7 @@ Switch at runtime:
 /mode suggest  # switch back to approval prompts
 ```
 
-High-risk cc-connect-next chat commands are separately protected by `projects.admin_from`: `/shell`, `/show`, `/dir`, `/diff`, `/web`, `/upgrade`, and `/restart` are always admin-only; `/commands addexec`, `/cron addexec`, and `/timer addexec` require admin only when registering shell execution. The unified Manifest exposes these permissions and the current availability reason.
+High-risk codex-on-lark chat commands are separately protected by `projects.admin_from`: `/shell`, `/show`, `/dir`, `/diff`, `/web`, `/upgrade`, and `/restart` are always admin-only; `/commands addexec`, `/cron addexec`, and `/timer addexec` require admin only when registering shell execution. The unified Manifest exposes these permissions and the current availability reason.
 
 ---
 
@@ -343,10 +343,10 @@ model = "MiniMax-M2.7"
 ### CLI Commands
 
 ```bash
-cc-connect-next provider add --project my-backend --name relay --api-key sk-xxx --base-url https://api.relay.com/v1
-cc-connect-next provider list --project my-backend
-cc-connect-next provider remove --project my-backend --name relay
-cc-connect-next provider import --project my-backend  # import Codex providers from cc-switch
+codex-on-lark provider add --project my-backend --name relay --api-key sk-xxx --base-url https://api.relay.com/v1
+codex-on-lark provider list --project my-backend
+codex-on-lark provider remove --project my-backend --name relay
+codex-on-lark provider import --project my-backend  # import Codex providers from cc-switch
 ```
 
 ### Chat Commands
@@ -503,7 +503,7 @@ Switch where the next agent session starts, directly from chat.
 - Do not put `admin_from` under `[projects.platforms.options]`, or it will be ignored.
 - Use `/whoami` or `/status` to get your current `User ID`, then place that ID into `admin_from`.
 - If you are the only user of this bot, `admin_from = "*"` also works, but it grants every allowed user privileged command access.
-- Restart `cc-connect-next` after updating `config.toml`.
+- Restart `codex-on-lark` after updating `config.toml`.
 - Directory changes apply to the next session in the current project.
 - Relative paths are resolved from the current agent work directory.
 - Directory history is project-scoped and can be switched by index.
@@ -530,13 +530,13 @@ Examples:
 ## Running agents as a different Unix user (`run_as_user`)
 
 > **Platform support**: Linux and macOS. Not supported on Windows.
-> **Verified Codex behavior**: on Linux/macOS, `config.toml` validation (`config/config.go`), startup preflight/audit (`runRunAsUserStartupChecks`), and `cc-connect-next doctor user-isolation` check configured `run_as_user` values, and the supervisor injects `run_as_user` / `run_as_env` into project agent options. However, `agent/codex` does not consume `run_as_user` or spawn via `sudo -n -iu`: Codex sessions run as the supervisor OS user and do **not** receive `run_as_user` OS-user isolation.
+> **Verified Codex behavior**: on Linux/macOS, `config.toml` validation (`config/config.go`), startup preflight/audit (`runRunAsUserStartupChecks`), and `codex-on-lark doctor user-isolation` check configured `run_as_user` values, and the supervisor injects `run_as_user` / `run_as_env` into project agent options. However, `agent/codex` does not consume `run_as_user` or spawn via `sudo -n -iu`: Codex sessions run as the supervisor OS user and do **not** receive `run_as_user` OS-user isolation.
 
 ### What is verified today
 
 - `config.toml` rejects `run_as_user` on Windows, rejects `root`, and validates the Unix username format.
 - When `run_as_user` is configured on a project, startup runs preflight and isolation-audit probes for that account and refuses to start on fatal probe errors.
-- `cc-connect-next doctor user-isolation` runs the same audit probe and writes JSON reports to `~/.cc-connect-next/audits/<timestamp>-<project>.json`.
+- `codex-on-lark doctor user-isolation` runs the same audit probe and writes JSON reports to `~/.codex-on-lark/audits/<timestamp>-<project>.json`.
 - Because `agent/codex` ignores `run_as_user`, setting it does not isolate Codex child processes from the supervisor user. Leave `run_as_user` unset on Codex projects unless you are explicitly exercising the preflight/doctor checks.
 
 ---
@@ -547,18 +547,18 @@ Use the CLI to create or bind Feishu/Lark bot credentials and write them back to
 
 ```bash
 # Recommended: unified entry
-cc-connect-next feishu setup --project my-project
-cc-connect-next feishu setup --project my-project --app cli_xxx:sec_xxx
+codex-on-lark feishu setup --project my-project
+codex-on-lark feishu setup --project my-project --app cli_xxx:sec_xxx
 
 # Explicitly append another bot to an existing project (QR or --app; Feishu or Lark)
-cc-connect-next feishu add --project my-project
-cc-connect-next feishu add --project my-project --platform-type lark --app cli_yyy:sec_yyy
+codex-on-lark feishu add --project my-project
+codex-on-lark feishu add --project my-project --platform-type lark --app cli_yyy:sec_yyy
 
 # QR onboarding for a new or unconfigured target (refuses already-configured bindings)
-cc-connect-next feishu new --project new-project
+codex-on-lark feishu new --project new-project
 
 # Explicit bind / replace mode (overwrites targeted platform slot)
-cc-connect-next feishu bind --project my-project --app cli_xxx:sec_xxx
+codex-on-lark feishu bind --project my-project --app cli_xxx:sec_xxx
 ```
 
 Differences:
@@ -567,19 +567,19 @@ Differences:
 - `new`: QR onboarding for a new or unconfigured target; rejects `--app` and **refuses to overwrite an already-configured binding**.
 - `bind`: explicitly binds, rotates, or **replaces** credentials on a targeted slot (`--platform-index`, default `1`); requires credentials.
 
-> **Adding a second bot vs rebinding**: use CLI `cc-connect-next feishu add --project <name>` or Web **Project Detail → Add platform** (safe Web append starting with `v0.5.0-beta.1`) to append another Feishu/Lark bot safely without touching existing bots, `work_dir`, or differing `allow_from` lists. On the v0.4 stable line, back up `config.toml` first and append a separate `[[projects.platforms]]` block manually instead of using Web QR (older Web QR can overwrite the existing binding). Use `feishu bind` when explicitly replacing credentials on an existing slot. See [INSTALL.md](../INSTALL.md#4-configure-feishu).
+> **Adding a second bot vs rebinding**: use CLI `codex-on-lark feishu add --project <name>` or Web **Project Detail → Add platform** (safe Web append starting with `v0.5.0-beta.1`) to append another Feishu/Lark bot safely without touching existing bots, `work_dir`, or differing `allow_from` lists. On the v0.4 stable line, back up `config.toml` first and append a separate `[[projects.platforms]]` block manually instead of using Web QR (older Web QR can overwrite the existing binding). Use `feishu bind` when explicitly replacing credentials on an existing slot. See [INSTALL.md](../INSTALL.md#4-configure-feishu).
 
 Behavior:
 - `setup`, `new`, and `bind` create `--project` if it does not exist; `add` only appends to an existing project and never creates one.
 - Credentials (`app_id`, `app_secret`) are written to `config.toml`; QR onboarding usually pre-configures Feishu permissions and event subscriptions.
-- **Saving configuration does not verify that the bot is online or replying**: run `cc-connect-next daemon status` and `cc-connect-next doctor`, then send a real task in chat and confirm you receive a reply.
+- **Saving configuration does not verify that the bot is online or replying**: run `codex-on-lark daemon status` and `codex-on-lark doctor`, then send a real task in chat and confirm you receive a reply.
 - Runtime platform config supports `type = "lark"` (international) and an optional `domain` override for Feishu/Lark API endpoints; this does not change setup/onboarding URLs.
 
 ---
 
 ## Voice Messages (Speech-to-Text)
 
-Send voice messages — cc-connect-next transcribes them automatically.
+Send voice messages — codex-on-lark transcribes them automatically.
 
 **Supported:** Feishu / Lark
 
@@ -659,7 +659,7 @@ Switch: `/tts always` or `/tts voice_only`
 
 ## Image, File, and Voice Send-Back
 
-When an agent generates a local image, PDF, report, bundle, or other file and needs to deliver it directly to the current chat, use attachment mode in `cc-connect-next send`. When the user explicitly asks for a voice message, the agent can also send synthesized speech through the same CLI.
+When an agent generates a local image, PDF, report, bundle, or other file and needs to deliver it directly to the current chat, use attachment mode in `codex-on-lark send`. When the user explicitly asks for a voice message, the agent can also send synthesized speech through the same CLI.
 
 **Currently supported platforms:**
 - Feishu / Lark
@@ -678,10 +678,10 @@ or:
 /cron setup
 ```
 
-These two commands write the same cc-connect-next instructions. Either one is enough. After that, the agent knows:
+These two commands write the same codex-on-lark instructions. Either one is enough. After that, the agent knows:
 - normal text replies should be returned normally
-- generated attachments should be sent back with `cc-connect-next send --image/--file`
-- requested voice messages should be sent with `cc-connect-next send --tts`
+- generated attachments should be sent back with `codex-on-lark send --image/--file`
+- requested voice messages should be sent with `codex-on-lark send --tts`
 
 If you have run setup before, run it again after upgrading so the instructions are refreshed to the latest version.
 
@@ -693,15 +693,15 @@ Add this to `config.toml` if you want to disable agent-driven attachment send-ba
 attachment_send = "off"
 ```
 
-The default is `on`. This switch is independent from the agent's `/mode` and only affects `cc-connect-next send --image/--file`. Synthesized voice send-back uses the `[tts]` provider config and is controlled by TTS availability instead.
+The default is `on`. This switch is independent from the agent's `/mode` and only affects `codex-on-lark send --image/--file`. Synthesized voice send-back uses the `[tts]` provider config and is controlled by TTS availability instead.
 
 ### CLI examples
 
 ```bash
-cc-connect-next send --image /absolute/path/to/chart.png
-cc-connect-next send --file /absolute/path/to/report.pdf
-cc-connect-next send --file /absolute/path/to/report.pdf --image /absolute/path/to/chart.png
-cc-connect-next send --tts "Hello from cc-connect-next"
+codex-on-lark send --image /absolute/path/to/chart.png
+codex-on-lark send --file /absolute/path/to/report.pdf
+codex-on-lark send --file /absolute/path/to/report.pdf --image /absolute/path/to/chart.png
+codex-on-lark send --tts "Hello from codex-on-lark"
 ```
 
 Notes:
@@ -712,7 +712,7 @@ Notes:
 - `--image` and `--file` can both be repeated.
 - Absolute paths are recommended so the command does not depend on the agent's current working directory.
 - With `attachment_send = "off"`, image/file send-back is blocked but ordinary text replies still work.
-- Each attachment is capped at **50 MiB** by default. Configure it with `max_attachment_size_mb` (MiB) in config.toml, or override that value with the `CC_MAX_ATTACHMENT_SIZE_MB` env var (same MiB unit; takes precedence when set), e.g. `CC_MAX_ATTACHMENT_SIZE_MB=100 cc-connect-next send --file big.bin`.
+- Each attachment is capped at **50 MiB** by default. Configure it with `max_attachment_size_mb` (MiB) in config.toml, or override that value with the `CC_MAX_ATTACHMENT_SIZE_MB` env var (same MiB unit; takes precedence when set), e.g. `CC_MAX_ATTACHMENT_SIZE_MB=100 codex-on-lark send --file big.bin`.
 
 ### Typical use cases
 
@@ -725,8 +725,8 @@ Notes:
 
 - This command is for generated attachment and voice delivery, not ordinary text replies.
 - The files must exist on the local machine where the agent runs.
-- There must be an active session; otherwise the command fails because cc-connect-next has no chat context to deliver to.
-- The target platform also enforces its own file-size/type limit at delivery; the effective per-attachment ceiling is the smaller of that limit and `max_attachment_size_mb` (a file that passes cc-connect-next may still be rejected by the platform).
+- There must be an active session; otherwise the command fails because codex-on-lark has no chat context to deliver to.
+- The target platform also enforces its own file-size/type limit at delivery; the effective per-attachment ceiling is the smaller of that limit and `max_attachment_size_mb` (a file that passes codex-on-lark may still be rejected by the platform).
 
 ---
 
@@ -756,11 +756,11 @@ Example:
 ### CLI Commands
 
 ```bash
-cc-connect-next cron add --cron "0 6 * * *" --prompt "Summarize GitHub trending" --desc "Daily Trending"
-cc-connect-next cron list
-cc-connect-next cron edit <job-id> <field> <value>   # e.g. cron_expr, prompt, model, enabled, mute, timeout_mins
-cc-connect-next cron exec <job-id>
-cc-connect-next cron del <job-id>
+codex-on-lark cron add --cron "0 6 * * *" --prompt "Summarize GitHub trending" --desc "Daily Trending"
+codex-on-lark cron list
+codex-on-lark cron edit <job-id> <field> <value>   # e.g. cron_expr, prompt, model, enabled, mute, timeout_mins
+codex-on-lark cron exec <job-id>
+codex-on-lark cron del <job-id>
 ```
 
 Optional: `--session-mode new-per-run` starts a fresh agent session on each run (default is `reuse`, same as before). `--timeout-mins N` sets how long the scheduler waits per run (`0` = no limit; omit = 30 minutes).
@@ -768,9 +768,9 @@ Optional: `--session-mode new-per-run` starts a fresh agent session on each run 
 Prompt jobs optionally accept `--model <model-id>` to select a model for that job:
 
 ```bash
-cc-connect-next cron add --cron "0 6 * * *" --prompt "Summarize GitHub trending" --model "model-id"
-cc-connect-next cron edit <job-id> model "model-id"
-cc-connect-next cron edit <job-id> model ""  # Restore inheritance
+codex-on-lark cron add --cron "0 6 * * *" --prompt "Summarize GitHub trending" --model "model-id"
+codex-on-lark cron edit <job-id> model "model-id"
+codex-on-lark cron edit <job-id> model ""  # Restore inheritance
 ```
 
 Both Codex `exec` and `app_server` backends support this setting. Omitting it preserves existing project/Agent model inheritance. An explicit model applies to the job's turn; ordinary chat and other jobs keep their defaults. It never switches providers or changes Project/Agent defaults. `--exec` and a non-empty `--model` are mutually exclusive. Agents without per-turn model support reject an explicit model during configuration and execution instead of silently ignoring it. The model ID must be usable through the current provider; the Agent/provider validates the actual ID at execution time. The Web cron editor exposes the same field, and job listings show the model or inheritance. Clear the field to restore inheritance.
@@ -778,10 +778,10 @@ Both Codex `exec` and `app_server` backends support this setting. Omitting it pr
 Prompt jobs also accept an optional `--reasoning-effort <value>`, independently of `--model`:
 
 ```bash
-cc-connect-next cron add --cron "0 6 * * *" --prompt "Summarize GitHub trending" --reasoning-effort "<supported-value>"
-cc-connect-next cron edit <job-id> reasoning_effort "<supported-value>"
-cc-connect-next cron edit <job-id> reasoning_effort ""  # Restore inheritance
-cc-connect-next cron info <job-id> reasoning_effort
+codex-on-lark cron add --cron "0 6 * * *" --prompt "Summarize GitHub trending" --reasoning-effort "<supported-value>"
+codex-on-lark cron edit <job-id> reasoning_effort "<supported-value>"
+codex-on-lark cron edit <job-id> reasoning_effort ""  # Restore inheritance
+codex-on-lark cron info <job-id> reasoning_effort
 ```
 
 Replace `<supported-value>` with an effort supported by the active Agent. The server validates supported values and Agent support; the generic CLI does not maintain an Agent-specific value list. A non-empty effort is prompt-only and cannot be combined with `--exec`. Omit it or clear it to inherit the project/Agent default without changing that default or other jobs. `cron list` and the single-field `cron info <job-id> reasoning_effort` display the explicit effort or `inherit project default`, including for legacy jobs. Full `cron info <job-id>` remains JSON; its optional string `reasoning_effort` is empty or absent when inherited.
@@ -791,21 +791,21 @@ The Web cron editor exposes the same prompt-only effort field. When capability m
 Prompt Cron jobs also accept `--service-tier <catalog-id>` independently of model and reasoning effort:
 
 ```bash
-cc-connect-next cron add --cron "0 6 * * *" --prompt "Summarize updates" --service-tier priority
-cc-connect-next cron edit <job-id> service_tier priority
-cc-connect-next cron edit <job-id> service_tier ""  # Restore inheritance
+codex-on-lark cron add --cron "0 6 * * *" --prompt "Summarize updates" --service-tier priority
+codex-on-lark cron edit <job-id> service_tier priority
+codex-on-lark cron edit <job-id> service_tier ""  # Restore inheritance
 ```
 
-Use the effective model's service-tier **backend ID**, not a display label: a catalog may name the `priority` ID “Fast”; `fast` is not a universal accepted ID. The example requires a model whose catalog supports `priority`. The CLI/API persists the optional string `service_tier`; a missing or empty value inherits the current chat/project/Agent defaults at execution. Non-empty values are prompt-only and incompatible with `--exec`. Execution requires a service-tier catalog and per-turn options support; an unavailable catalog or unsupported tier is rejected rather than silently replaced. The override applies only to that scheduled turn, including when queued, and does not modify conversation defaults, other jobs, model or provider. Full `cron info <job-id>` exposes the stored JSON field. Query `cc-connect-next capabilities --search "cron service tier"` for the runtime contract; allowed IDs are model-specific and are not hardcoded into generic CLI metadata.
+Use the effective model's service-tier **backend ID**, not a display label: a catalog may name the `priority` ID “Fast”; `fast` is not a universal accepted ID. The example requires a model whose catalog supports `priority`. The CLI/API persists the optional string `service_tier`; a missing or empty value inherits the current chat/project/Agent defaults at execution. Non-empty values are prompt-only and incompatible with `--exec`. Execution requires a service-tier catalog and per-turn options support; an unavailable catalog or unsupported tier is rejected rather than silently replaced. The override applies only to that scheduled turn, including when queued, and does not modify conversation defaults, other jobs, model or provider. Full `cron info <job-id>` exposes the stored JSON field. Query `codex-on-lark capabilities --search "cron service tier"` for the runtime contract; allowed IDs are model-specific and are not hardcoded into generic CLI metadata.
 
 Prompt Cron jobs can select a session backend independently of the project. For Codex, use `exec` or `app_server` with a fresh session for each run:
 
 ```bash
-cc-connect-next cron add --cron "0 6 * * *" --prompt "Investigate pending alerts" --session-mode new-per-run --backend exec
-cc-connect-next cron edit <job-id> session_mode new_per_run
-cc-connect-next cron edit <job-id> backend exec
-cc-connect-next cron info <job-id> backend
-cc-connect-next cron edit <job-id> backend ""  # Restore the project backend
+codex-on-lark cron add --cron "0 6 * * *" --prompt "Investigate pending alerts" --session-mode new-per-run --backend exec
+codex-on-lark cron edit <job-id> session_mode new_per_run
+codex-on-lark cron edit <job-id> backend exec
+codex-on-lark cron info <job-id> backend
+codex-on-lark cron edit <job-id> backend ""  # Restore the project backend
 ```
 
 The optional `backend` field defaults to project inheritance. An explicit backend requires the effective Cron session mode to be `new_per_run`, either on the job or through the global Cron default. The Agent validates the backend when the job is registered and again when it runs. Unsupported values, unsupported Agents and shell jobs reject the override. The project backend continues to serve ordinary chat, and each scheduled session closes after execution. `cron list` and the single-field `cron info` query display the selected backend or inheritance; full `cron info` preserves the stored JSON. A management PATCH converting the job to shell must also clear `backend` in the same update. The Web Cron editor offers inheritance, `exec` and `app_server`; selecting an explicit backend selects a fresh session for each run. Converting to shell clears the backend in the same update.
@@ -822,13 +822,13 @@ triggering them returns a synchronous error instead of reporting a misleading
 
 > "Every day at 6am, summarize GitHub trending"
 
-Run `/cron setup` or `/bind setup` once in chat to write the cc-connect-next instructions for Codex; both commands write the same instructions.
+Run `/cron setup` or `/bind setup` once in chat to write the codex-on-lark instructions for Codex; both commands write the same instructions.
 
 ---
 
 ## Shell Configuration
 
-By default, cc-connect-next uses `sh` on Unix and `powershell.exe` on Windows for all shell execution (`/shell` commands, cron exec jobs, hooks, and webhook exec). You can override this to use a different shell.
+By default, codex-on-lark uses `sh` on Unix and `powershell.exe` on Windows for all shell execution (`/shell` commands, cron exec jobs, hooks, and webhook exec). You can override this to use a different shell.
 
 ### Supported Shells
 
@@ -889,7 +889,7 @@ shell_profile = "source ~/.config/fish/config.fish"
 
 ### Affected Execution Paths
 
-The shell configuration applies to all command execution in cc-connect-next:
+The shell configuration applies to all command execution in codex-on-lark:
 
 - **`/shell` command** — interactive shell commands from chat
 - **Cron exec jobs** — `[[cron]]` entries with `exec` field
@@ -914,7 +914,7 @@ Coordinate multiple Codex projects / bots inside the same group chat.
 ### Bot-to-Bot Communication
 
 ```bash
-cc-connect-next relay send --to reviewer "What do you think about this architecture?"
+codex-on-lark relay send --to reviewer "What do you think about this architecture?"
 ```
 
 ---
@@ -924,18 +924,18 @@ cc-connect-next relay send --to reviewer "What do you think about this architect
 Run as background service.
 
 ```bash
-cc-connect-next daemon install --config ~/.cc-connect-next/config.toml --work-dir /absolute/runtime/cwd
-cc-connect-next daemon start
-cc-connect-next daemon stop
-cc-connect-next daemon restart
-cc-connect-next daemon status
-cc-connect-next daemon logs [-f]
-cc-connect-next daemon uninstall
+codex-on-lark daemon install --config ~/.codex-on-lark/config.toml --work-dir /absolute/runtime/cwd
+codex-on-lark daemon start
+codex-on-lark daemon stop
+codex-on-lark daemon restart
+codex-on-lark daemon status
+codex-on-lark daemon logs [-f]
+codex-on-lark daemon uninstall
 ```
 
 From a normal terminal, `daemon restart` keeps using the installed service
 manager immediately. When an Agent invokes the same command inside an active
-chat turn, cc-connect-next instead schedules its graceful restart after the
+chat turn, codex-on-lark instead schedules its graceful restart after the
 current answer, terminal card, Agent writer, and already accepted queued
 messages finish. The active message user must be authorized by `admin_from`.
 The runtime rotates a nonce for each Agent turn and signs it with a private
@@ -1027,7 +1027,7 @@ token = "your-secret-token"     # Login token; /web setup generates one automati
 cors_origins = ["*"]            # Allowed CORS origins; empty = no CORS headers
 ```
 
-Then restart cc-connect-next.
+Then restart codex-on-lark.
 
 ### Build Options
 
@@ -1052,7 +1052,7 @@ Key endpoints:
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/api/v1/status` | System status (version, uptime, platforms) |
-| `POST` | `/api/v1/restart` | Restart cc-connect-next |
+| `POST` | `/api/v1/restart` | Restart codex-on-lark |
 | `POST` | `/api/v1/reload` | Reload configuration |
 | `GET` | `/api/v1/projects` | List projects |
 | `GET` | `/api/v1/sessions?project=<name>` | List sessions for a project |
@@ -1068,7 +1068,7 @@ Full API reference: [management-api.md](./management-api.md)
 
 > **Status: Beta.** This feature is available since v1.2.2-beta.5. The protocol may change in future releases.
 
-The Bridge exposes a WebSocket + REST server so external adapters (custom UIs, bots, scripts) can interact with cc-connect-next sessions — send messages, receive events, manage sessions.
+The Bridge exposes a WebSocket + REST server so external adapters (custom UIs, bots, scripts) can interact with codex-on-lark sessions — send messages, receive events, manage sessions.
 
 ### Enable via Chat
 
@@ -1087,7 +1087,7 @@ path = "/bridge/ws"             # WebSocket endpoint path
 cors_origins = ["*"]            # Allowed CORS origins; empty = no CORS
 ```
 
-Then restart cc-connect-next.
+Then restart codex-on-lark.
 
 ### Authentication
 
@@ -1132,10 +1132,10 @@ Full protocol reference: [bridge-protocol.md](./bridge-protocol.md)
 
 ## Agent Capability Manifest
 
-A connected Agent does not need to read source or the entire manual to guess what cc-connect-next supports. Every new session receives a bounded primer and queries the current build/project/session's unified, read-only Manifest before answering a specific capability question or invoking a cc-connect-next operation:
+A connected Agent does not need to read source or the entire manual to guess what codex-on-lark supports. Every new session receives a bounded primer and queries the current build/project/session's unified, read-only Manifest before answering a specific capability question or invoking a codex-on-lark operation:
 
 ```bash
-cc-connect-next capabilities --search "keywords"
+codex-on-lark capabilities --search "keywords"
 ```
 
 The Manifest covers configuration, Agent-facing CLI tools, chat/custom commands, Skills, and active Agent/Platform runtime interfaces. Every entry describes parameters, permission, read-only status, write/external side effects, fallback behavior, and availability reason. Queries never return current config values, credentials, Skill bodies, or custom Prompt/Exec bodies.
@@ -1143,7 +1143,7 @@ The Manifest covers configuration, Agent-facing CLI tools, chat/custom commands,
 JSON output is suitable for Agents and other local clients:
 
 ```bash
-cc-connect-next capabilities --search "native audio" --format json
+codex-on-lark capabilities --search "native audio" --format json
 ```
 
 See [Agent Capability Manifest](agent-capability-manifest.md) for the schema, security boundary, and API surfaces.
@@ -1156,7 +1156,7 @@ See the generated [configuration capability reference](configuration.md) for
 the purpose, default, allowed values, scope, and apply mode of every declared
 option. The Manifest's `configuration` section reuses the same version-matched
 catalog; configuration-only lookup can still use
-`cc-connect-next config capabilities --search "keywords"`. The curated copy/paste
+`codex-on-lark config capabilities --search "keywords"`. The curated copy/paste
 deployment example remains in [config.example.toml](../config.example.toml);
 the generated contract is the exhaustive option reference.
 
@@ -1244,11 +1244,11 @@ their new position.
 If Codex reports that an access token cannot be refreshed after logging out,
 switching accounts, or an expired/reused refresh token, restore the CLI login
 before retrying. Run `codex login` as the same operating-system user that runs
-cc-connect-next, using the same `CODEX_HOME` / configured `codex_home` as that
+codex-on-lark, using the same `CODEX_HOME` / configured `codex_home` as that
 project. Signing in under another user or configuration directory does not
 repair the service's login. See [Codex authentication](https://developers.openai.com/codex/auth/).
 
-cc-connect-next shows a localized sign-in notice and preserves the saved
+codex-on-lark shows a localized sign-in notice and preserves the saved
 conversation when authentication blocks resume. Retry your message after
 restoring login; `/new` is not required. It does not log in, switch accounts,
 clear credentials, or replay the failed request automatically. Generic proxy
@@ -1264,16 +1264,16 @@ bounded diagnostic context so the resulting Issue has a meaningful title.
 
 Saving `config.toml` or completing `feishu setup` does not by itself verify that the bot is online or replying. Check in order:
 
-1. Run `cc-connect-next daemon status` and `cc-connect-next doctor` to verify both the daemon and the Feishu/Lark platform report Ready.
-2. Inspect `cc-connect-next daemon logs -f` for invalid credentials, coexistence conflicts with official `cc-connect` using the same app, or missing Feishu event permissions.
+1. Run `codex-on-lark daemon status` and `codex-on-lark doctor` to verify both the daemon and the Feishu/Lark platform report Ready.
+2. Inspect `codex-on-lark daemon logs -f` for invalid credentials, coexistence conflicts with official `cc-connect` using the same app, or missing Feishu event permissions.
 3. Verify `allow_from` / `allow_chat` and group mention settings (`group_reply_all = false` requires mentioning the bot in groups).
-4. If first-time startup was interrupted after saving the bot, rerun `cc-connect-next feishu setup` in the same project directory to resume without scanning again.
+4. If first-time startup was interrupted after saving the bot, rerun `codex-on-lark feishu setup` in the same project directory to resume without scanning again.
 
 ### Adding a second Feishu/Lark bot: Web UI vs CLI?
 
-- **Append a second bot**: use CLI `cc-connect-next feishu add --project <name>` (QR or `--app`, rejects `--platform-index`) or Web **Project Detail → Add platform** (starting with `v0.5.0-beta.1`), or append a separate `[[projects.platforms]]` block in `config.toml`. Existing bots, `work_dir`, and differing `allow_from` lists stay intact.
+- **Append a second bot**: use CLI `codex-on-lark feishu add --project <name>` (QR or `--app`, rejects `--platform-index`) or Web **Project Detail → Add platform** (starting with `v0.5.0-beta.1`), or append a separate `[[projects.platforms]]` block in `config.toml`. Existing bots, `work_dir`, and differing `allow_from` lists stay intact.
 - **Append a second bot on the v0.4 stable line**: back up `config.toml` first and manually append a separate `[[projects.platforms]]` block, then restart; do not use Web QR on v0.4, as it can overwrite the existing binding.
-- **Replace an existing bot's credentials**: use CLI `cc-connect-next feishu bind --project <name> --app cli_xxx:sec_xxx`, adding `--platform-index <N>` when a project has multiple bots (`feishu new` refuses already-configured bindings). See [INSTALL.md](../INSTALL.md#4-configure-feishu).
+- **Replace an existing bot's credentials**: use CLI `codex-on-lark feishu bind --project <name> --app cli_xxx:sec_xxx`, adding `--platform-index <N>` when a project has multiple bots (`feishu new` refuses already-configured bindings). See [INSTALL.md](../INSTALL.md#4-configure-feishu).
 
 ### Choosing between `app_server` and `exec` backends
 

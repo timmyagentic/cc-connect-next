@@ -12,9 +12,9 @@ import (
 	"testing"
 	"unicode"
 
-	ccconnect "github.com/timmyagentic/cc-connect-next"
-	"github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
+	ccconnect "github.com/timmyagentic/codex-on-lark"
+	"github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 var (
@@ -302,7 +302,7 @@ func TestUserDocsAndMetadataStayAlignedWithCodexFeishuScope(t *testing.T) {
 		}
 		for _, stale := range []string{
 			`type = "claudecode"`, `type = "weixin"`, `type = "telegram"`,
-			`cc-connect-next weixin`, `docs/weixin.md`, `docs/telegram.md`,
+			`codex-on-lark weixin`, `docs/weixin.md`, `docs/telegram.md`,
 			`docs/slack.md`, `docs/discord.md`, `docs/dingtalk.md`, `docs/wecom.md`,
 		} {
 			if strings.Contains(string(raw), stale) {

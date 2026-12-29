@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 const generatedConfigDocNotice = "<!-- Code generated from the compiled configuration catalog. DO NOT EDIT. -->\n\n"

@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/core"
-	"github.com/timmyagentic/cc-connect-next/daemon"
+	"github.com/timmyagentic/codex-on-lark/core"
+	"github.com/timmyagentic/codex-on-lark/daemon"
 )
 
 // Regression test for the real serviceReady -> probeTargetRuntimeSnapshot ->
@@ -24,12 +24,15 @@ func TestFeishuSetup_ServiceReadyRecognizesTargetDespiteUnrelatedProjectFailure(
 		name      string
 		pid       string
 		wrongMeta bool
+		legacy    bool
 		targetUp  bool
 		domain    string
 		appID     string
 		wantReady bool
 	}{
 		{name: "target ready while unrelated project down", pid: "5252", targetUp: true, domain: "lark", appID: "cli_alphalark01", wantReady: true},
+		{name: "legacy daemon after identity upgrade", legacy: true, pid: "5252", targetUp: true, domain: "lark", appID: "cli_alphalark01", wantReady: true},
+		{name: "legacy daemon with different bot", legacy: true, pid: "5252", targetUp: true, domain: "lark", appID: "cli_other01"},
 		{name: "target starting while other bot ready", pid: "5252", targetUp: false, domain: "lark", appID: "cli_alphalark01", wantReady: false},
 		{name: "wrong domain ready on same project", pid: "5252", targetUp: true, domain: "feishu", appID: "cli_alphalark01", wantReady: false},
 		{name: "wrong bot ready on same domain", pid: "5252", targetUp: true, domain: "lark", appID: "cli_other01", wantReady: false},
@@ -38,6 +41,9 @@ func TestFeishuSetup_ServiceReadyRecognizesTargetDespiteUnrelatedProjectFailure(
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path, dir := firstSetupTestDir(t)
+			if tc.legacy {
+				path = filepath.Join(os.Getenv("HOME"), ".cc-connect-next", "config.toml")
+			}
 			otherDir := filepath.Join(filepath.Dir(dir), "broken-app")
 			if err := os.MkdirAll(otherDir, 0o700); err != nil {
 				t.Fatal(err)
@@ -101,6 +107,11 @@ allow_from = "ou_owner_b"
 				t.Fatal(err)
 			}
 
+			if tc.legacy {
+				if err := prepareUpgrade([]string{"feishu", "setup"}); err != nil {
+					t.Fatal(err)
+				}
+			}
 			fakeBin := t.TempDir()
 			if err := os.WriteFile(filepath.Join(fakeBin, "launchctl"), []byte("#!/bin/sh\n[ \"$1\" = print ] || exit 2\necho 'state = running\npid = 5252'\n"), 0o700); err != nil {
 				t.Fatal(err)
@@ -152,7 +163,7 @@ allow_from = "ou_owner_b"
 			t.Cleanup(func() { _ = server.Close() })
 
 			deps := feishuSetupDeps{
-				tools: newReadyFakeLarkCLI(larkCLIProfile{Name: "cc-connect-next-alpha-2", AppID: "cli_alphalark01"}),
+				tools: newReadyFakeLarkCLI(larkCLIProfile{Name: "codex-on-lark-alpha-2", AppID: "cli_alphalark01"}),
 				register: func(registrationFlowOptions) (*registrationFlowResult, error) {
 					t.Fatal("read-only status check must not trigger QR registration")
 					return nil, nil
@@ -255,7 +266,7 @@ group_only = true
 	t.Cleanup(func() { _ = server.Close() })
 
 	deps := feishuSetupDeps{
-		tools: newReadyFakeLarkCLI(larkCLIProfile{Name: "cc-connect-next-grp", AppID: "cli_grouponly01"}),
+		tools: newReadyFakeLarkCLI(larkCLIProfile{Name: "codex-on-lark-grp", AppID: "cli_grouponly01"}),
 		register: func(registrationFlowOptions) (*registrationFlowResult, error) {
 			t.Fatal("must not re-register an already-running group_only bot")
 			return nil, nil

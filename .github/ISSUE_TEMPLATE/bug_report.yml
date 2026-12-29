@@ -13,9 +13,9 @@ body:
   - type: input
     id: version
     attributes:
-      label: cc-connect-next Version
-      description: Run `cc-connect-next --version` to get the version.
-      placeholder: "Output of cc-connect-next --version"
+      label: codex-on-lark Version
+      description: Run `codex-on-lark --version` to get the version.
+      placeholder: "Output of codex-on-lark --version"
     validations:
       required: true
 
@@ -88,7 +88,7 @@ body:
       description: Steps to reproduce the behavior.
       placeholder: |
         1. Configure config.toml with ...
-        2. Run `cc-connect-next`
+        2. Run `codex-on-lark`
         3. Send message '...' in the chat
         4. See error ...
     validations:

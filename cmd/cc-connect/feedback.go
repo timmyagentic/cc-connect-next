@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 const agentFeedbackCLIResponseLimit int64 = 256 << 10
@@ -26,8 +26,8 @@ func runFeedback(args []string) {
 
 func printAgentFeedbackUsage(w io.Writer) {
 	_, _ = fmt.Fprintln(w, `Usage:
-  cc-connect-next feedback preview --description <text>
-  cc-connect-next feedback submit --approval-token <opaque-token>
+  codex-on-lark feedback preview --description <text>
+  codex-on-lark feedback submit --approval-token <opaque-token>
 
 This local-agent tool is deliberately two-step. preview returns the complete
 redacted Foundation Draft and performs no network request. Run submit only

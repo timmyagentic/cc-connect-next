@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 func TestRunAgentFeedbackPreviewUsesOnlyTurnCredentialAndDescription(t *testing.T) {
@@ -29,7 +29,7 @@ func TestRunAgentFeedbackPreviewUsesOnlyTurnCredentialAndDescription(t *testing.
 				ApprovalToken: "opaque-preview-token", ExpiresAt: time.Now().Add(time.Minute),
 				Draft: core.AgentFeedbackDraftPreview{
 					Description: "summarize this problem",
-					Environment: core.AgentFeedbackEnvironment{Product: "cc-connect-next"},
+					Environment: core.AgentFeedbackEnvironment{Product: "codex-on-lark"},
 				},
 			})
 			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(bytes.NewReader(response)), Header: make(http.Header)}, nil
@@ -79,7 +79,7 @@ func TestRunAgentFeedbackSubmitPrintsStructuredReceipt(t *testing.T) {
 			}
 			response, _ := json.Marshal(core.AgentFeedbackSubmitResponse{
 				Schema: core.AgentFeedbackAPISchema, Status: core.AgentFeedbackStatusSubmitted,
-				ReferenceURL: "https://github.com/timmyagentic/cc-connect-next/issues/101", Deduplicated: true,
+				ReferenceURL: "https://github.com/timmyagentic/codex-on-lark/issues/101", Deduplicated: true,
 			})
 			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(bytes.NewReader(response)), Header: make(http.Header)}, nil
 		})}
@@ -125,7 +125,7 @@ func TestRunAgentFeedbackRejectsRuntimeSchemaDrift(t *testing.T) {
 		return &http.Client{Transport: capabilityRoundTripFunc(func(*http.Request) (*http.Response, error) {
 			return &http.Response{
 				StatusCode: http.StatusOK,
-				Body:       io.NopCloser(strings.NewReader(`{"schema":"cc-connect-next.agent-feedback/v2","status":"submitted","reference_url":"https://example.test/issue/1"}`)),
+				Body:       io.NopCloser(strings.NewReader(`{"schema":"codex-on-lark.agent-feedback/v2","status":"submitted","reference_url":"https://example.test/issue/1"}`)),
 				Header:     make(http.Header),
 			}, nil
 		})}

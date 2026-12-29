@@ -1,13 +1,13 @@
 # 飞书 (Feishu/Lark) 接入指南
 
-本文档介绍如何将 **Codex on Lark**（`cc-connect-next`）接入国内飞书（`type = "feishu"`）或国际 Lark（`type = "lark"`），让你可以通过机器人远程使用本机 Codex。
+本文档介绍如何将 **Codex on Lark**（`codex-on-lark`）接入国内飞书（`type = "feishu"`）或国际 Lark（`type = "lark"`），让你可以通过机器人远程使用本机 Codex。
 
 机器人即时私聊完成通知（附原对话链接）：见[完成通知配置](completion-notifications.md)。
 
 ## 前置要求
 
 - 飞书或 Lark 账号（个人或企业均可）
-- 一台可运行 `cc-connect-next` 的设备（无需公网 IP）
+- 一台可运行 `codex-on-lark` 的设备（无需公网 IP）
 - 已安装并登录本机 Codex CLI
 
 > 💡 **优势**：使用长连接模式，无需公网 IP、无需域名、无需反向代理（ngrok/frp）
@@ -19,10 +19,10 @@
 在已登录 Codex 的项目目录运行以下命令，用飞书或 Lark 扫码。
 
 ```bash
-cc-connect-next feishu setup
+codex-on-lark feishu setup
 ```
 
-首次接入显示后台已连接后，先用 `cc-connect-next daemon status` 与 `cc-connect-next doctor` 核对状态，再打开私聊链接发送第一条真实任务。**保存配置本身不等于机器人已在线或能真实回复**，收到实际答复才算接通完成。[安装提示词与旧版说明](getting-started.zh-CN.md)
+首次接入显示后台已连接后，先用 `codex-on-lark daemon status` 与 `codex-on-lark doctor` 核对状态，再打开私聊链接发送第一条真实任务。**保存配置本身不等于机器人已在线或能真实回复**，收到实际答复才算接通完成。[安装提示词与旧版说明](getting-started.zh-CN.md)
 
 ### 已有机器人、追加多机器人与 CLI 换绑
 
@@ -39,7 +39,7 @@ cc-connect-next feishu setup
 
 新建 Codex 项目默认使用 **Full Access**（`yolo`），可直接运行命令、联网，并访问或修改项目目录之外的文件（受操作系统权限与既有的 macOS 个人目录保护约束）。群里需要有使用权限的人 @ 机器人，当前群或话题的近期讨论会随问题发送给模型。已有项目保留原执行模式和显式设置。
 
-- 在目标项目目录直接运行 `cc-connect-next feishu setup` 即可完成首次配置（配置尚不存在或仍是未编辑的 starter 模板时会自动创建项目并写入当前目录为 `work_dir`，不会误写入项目目录里的无关 `config.toml`）。
+- 在目标项目目录直接运行 `codex-on-lark feishu setup` 即可完成首次配置（配置尚不存在或仍是未编辑的 starter 模板时会自动创建项目并写入当前目录为 `work_dir`，不会误写入项目目录里的无关 `config.toml`）。
 - 新建 Codex 项目扫码后，会核对一次飞书当前的应用可用范围。仅当完整名单只有扫码人、没有部门或用户组，且该机器人未绑定其他项目时，才写入 `allow_from = "*"`、`group_reply_all = false` 和 `group_context = true`。群成员 @ 机器人即可发起任务，模型会收到当前群或话题的近期讨论。请只把机器人加入可信的群。
 - 此时私聊由飞书的应用可用范围控制。**以后如果扩大可用范围，新增用户也能私聊使用。** 本地不会持续查询。管理命令仍受原有 `admin_from` 限制。
 - 查询失败、结果不完整或范围更大时，保留扫码人的限制。无法确认人类身份时，CLI 写入拒绝所有真实用户的占位值 `your-feishu-open-id`。`group_only = true` 且没有有效使用者时拒绝保存。手动绑定、换绑和已有项目不会自动放宽范围。
@@ -62,8 +62,8 @@ cc-connect-next feishu setup
 随时可运行只读诊断或修复绑定（不会重扫机器人、不改个人默认 profile、不执行 `auth login`、不安装全局 Skills 副本）：
 
 ```bash
-cc-connect-next lark-cli doctor
-cc-connect-next lark-cli setup --project my-project
+codex-on-lark lark-cli doctor
+codex-on-lark lark-cli setup --project my-project
 ```
 
 安装/绑定过程只通过 `--app-secret-stdin` 传递 App Secret，不放进子进程 argv、继承环境变量、CLI 输出或临时文件；同 App profile 直接复用，同名但属于其他 App 的 profile 不会被覆盖。
@@ -92,7 +92,7 @@ cc-connect-next lark-cli setup --project my-project
 
 | 字段 | 填写建议 |
 |------|---------|
-| 应用名称 | `cc-connect-next` 或你喜欢的名称 |
+| 应用名称 | `codex-on-lark` 或你喜欢的名称 |
 | 应用描述 | `Codex 远程助手` |
 | 应用图标 | 上传一个喜欢的图标 |
 
@@ -113,11 +113,11 @@ App ID:     cli_axxxxxxxxxxxx
 App Secret: QhkMpxxxxxxxxxxxxxxxxxxxx
 ```
 
-> ⚠️ **重要**：请妥善保存这两个凭证，后续配置 cc-connect-next 时需要用到。App Secret 只会显示一次，如果忘记了需要重置。
+> ⚠️ **重要**：请妥善保存这两个凭证，后续配置 codex-on-lark 时需要用到。App Secret 只会显示一次，如果忘记了需要重置。
 
-### 2.3 配置到 cc-connect-next
+### 2.3 配置到 codex-on-lark
 
-将凭证配置到 cc-connect-next 的 `config.toml` 中：
+将凭证配置到 codex-on-lark 的 `config.toml` 中：
 
 ```toml
 [display]
@@ -169,7 +169,7 @@ thread_isolation = "topics_only" # 全局默认：仅隔离真实飞书话题
 # image_batch_window_ms = 500  # 可选：连续多图合批窗口（默认 500ms，详见下文）
 ```
 
-> `card_mode = "rich"` 是 cc-connect-next 的默认飞书回答形态：收到消息后立即引用回复一张非空 Card 2.0 卡片，只展示匿名的推理/工具次数；答案开始后在同一卡片中流式更新正文，结束时显示当前语言对应的完成文案（中文为 `已完成`）。推理文本、工具名称/参数/结果、token、上下文和工作目录不会进入这张回答卡片，也不存在可展开详情；默认 footer 只展示 model、effort 与本轮处理时间，可用 `reply_footer = false` 关闭。`hide_agent_footer = true` 还会过滤 Agent 自己附加的 model/token/context 状态尾巴。需要上游旧展示时显式设置 `card_mode = "legacy"`。精确行为和验收命令见[回答卡片契约](feishu-card-contract.md)。
+> `card_mode = "rich"` 是 codex-on-lark 的默认飞书回答形态：收到消息后立即引用回复一张非空 Card 2.0 卡片，只展示匿名的推理/工具次数；答案开始后在同一卡片中流式更新正文，结束时显示当前语言对应的完成文案（中文为 `已完成`）。推理文本、工具名称/参数/结果、token、上下文和工作目录不会进入这张回答卡片，也不存在可展开详情；默认 footer 只展示 model、effort 与本轮处理时间，可用 `reply_footer = false` 关闭。`hide_agent_footer = true` 还会过滤 Agent 自己附加的 model/token/context 状态尾巴。需要上游旧展示时显式设置 `card_mode = "legacy"`。精确行为和验收命令见[回答卡片契约](feishu-card-contract.md)。
 > 如果应用没有交互卡片权限，或后台未配置卡片回调，可将 `enable_feishu_card = false`，让所有命令统一走纯文本回复，避免卡片发送失败后用户看不到内容。
 > `thread_isolation` 使用三个描述隔离范围的模式：`off` 不隔离；`topics_only` 隔离飞书事件明确携带 `thread_id` 的所有真实话题（包括 P2P 私聊话题）；`topic_per_message` 还会让每条群主会话消息成为独立话题/session。新 Starter 和用户接受的推荐飞书 Profile 显式写入 `topics_only`。运行时省略值现在也为 `topics_only`，适用于已有配置；显式 `false` / `"off"` 仍关闭隔离，旧 `true` 仍映射 `topic_per_message`。群话题继续用稳定 root message ID 维持既有 session key；P2P 话题使用稳定 `thread_id` 作为 session identity，并把真实 `message_id` 作为最小持久 reply target 单独保存，因此不会把 `omt_` 错当成 Reply API 的消息 ID。`topics_only` 下，群主会话直接 @ 机器人、非话题引用回复以及普通无话题私聊仍按原用户/频道会话回复。`share_session_in_channel` 默认让普通群聊跨用户共享；显式 `false` 按用户区分普通群会话，但隔离话题仍在各自话题内共享；`group_reply_all` 只控制是否需要 @；`reply_to_trigger` 只控制主会话的引用展示，真实话题回复始终留在话题内。已有群级工作区会作为新话题默认值复制过去，但不会被删除，也不会覆盖已有话题绑定。机器人第一次在既有群话题中被 @ 时会补入此前根消息上下文一次；补上下文期间到达的同话题消息按接收顺序短暂排队，临时拉取失败则由下一条消息重试。后续回合不重复注入。
 
@@ -177,7 +177,7 @@ thread_isolation = "topics_only" # 全局默认：仅隔离真实飞书话题
 > `progress_style = "compact"` 会把思考/工具进度合并到一条可更新消息里，减少刷屏；`legacy` 保持原有逐条发送；`card` 会使用结构化卡片（标题 + 进度块）持续更新同一条消息，观感比纯文本更清晰。
 > `domain` 只影响运行时 API / WebSocket 请求地址；CLI `setup/new/bind` 的引导域名仍然使用内置默认值。
 > `done_emoji` 省略时默认使用 `"Done"`；agent 每次完成回复时会先移除 "OnIt"（如果有），再添加完成表情。在 quiet 模式下尤其有用，因为飞书卡片原地更新不触发推送。设为 `"none"` 可单独关闭；`reaction_emoji = "none"` 也会关闭隐式完成表情，除非又显式设置了 `done_emoji`。
-> `image_batch_window_ms` 控制连续多张图片合并成一条 agent 消息的等待窗口（默认 500ms）。飞书手机端一次连发多张图时，每张图是独立事件；cc-connect-next 会在窗口内将它们合并成一条多图消息再分发给 agent。如果你的网络/设备发送间隔超过 500ms 且仍被拆成多轮回复（每张图独立处理），可调高到 800–1200ms；如果以单图为主、希望响应更快，可适当调低。设为 `0` 时回退到默认 500ms。
+> `image_batch_window_ms` 控制连续多张图片合并成一条 agent 消息的等待窗口（默认 500ms）。飞书手机端一次连发多张图时，每张图是独立事件；codex-on-lark 会在窗口内将它们合并成一条多图消息再分发给 agent。如果你的网络/设备发送间隔超过 500ms 且仍被拆成多轮回复（每张图独立处理），可调高到 800–1200ms；如果以单图为主、希望响应更快，可适当调低。设为 `0` 时回退到默认 500ms。
 
 同一会话通过过滤的消息按本机接收顺序处理附件下载与分发，后来的文字会等待前面的图片下载并冲刷图片批次，避免图片被误判为旧消息。不同会话仍可并发处理；这不会等待 Agent 完成上一轮，也不会关闭已有的重复消息或历史消息过滤。平台本身乱序投递的历史消息不在此排序保证内。 用户名与群名查询各有两秒超时，并遵循入站消息取消；失败时退回原始 ID，避免元数据查询一直阻塞会话。
 
@@ -223,7 +223,7 @@ Explicit replies are read independently of the background window and delivered p
 
 | 配置项 | 建议值 |
 |-------|--------|
-| 机器人名称 | `cc-connect-next` |
+| 机器人名称 | `codex-on-lark` |
 | 机器人描述 | `Codex 远程助手` |
 | 机器人头像 | 与应用图标一致 |
 
@@ -308,23 +308,23 @@ Explicit replies are read independently of the background window and delivered p
 
 ---
 
-## 第六步：启动 cc-connect-next
+## 第六步：启动 codex-on-lark
 
 ### 6.1 启动服务
 
 ```bash
-cc-connect-next
+codex-on-lark
 # 或指定配置文件
-cc-connect-next -config /path/to/config.toml
+codex-on-lark -config /path/to/config.toml
 ```
 
 ### 6.2 验证连接
 
-启动后，cc-connect-next 会自动与飞书建立 WebSocket 长连接。你会在日志中看到：
+启动后，codex-on-lark 会自动与飞书建立 WebSocket 长连接。你会在日志中看到：
 
 ```
 level=INFO msg="platform started" project=my-project platform=feishu
-level=INFO msg="cc-connect-next is running" projects=1
+level=INFO msg="codex-on-lark is running" projects=1
 [Info] connected to wss://msg-frontier.feishu.cn/ws/v2?...
 ```
 
@@ -376,10 +376,10 @@ level=INFO msg="cc-connect-next is running" projects=1
 ```
 用户: 帮我分析一下当前项目的结构
 
-cc-connect-next: ⏳ 正在思考…
-cc-connect-next: ⏳ 正在调用工具…（推理 1 次 · 工具 1 次）
-cc-connect-next: ✍️ 正在回答（同一张卡片流式更新正文）
-cc-connect-next: ✅ 已完成
+codex-on-lark: ⏳ 正在思考…
+codex-on-lark: ⏳ 正在调用工具…（推理 1 次 · 工具 1 次）
+codex-on-lark: ✍️ 正在回答（同一张卡片流式更新正文）
+codex-on-lark: ✅ 已完成
 ```
 
 ---
@@ -400,7 +400,7 @@ cc-connect-next: ✅ 已完成
 ┌─────────────────────────────────────────────────────────────┐
 │                      你的本地环境                            │
 │                                                              │
-│   cc-connect-next ◄──► Codex CLI ◄──► 你的项目代码               │
+│   codex-on-lark ◄──► Codex CLI ◄──► 你的项目代码               │
 │                                                              │
 └─────────────────────────────────────────────────────────────┘
 ```
@@ -432,7 +432,7 @@ mention_map = { Reviewer-Bot = "ou_reviewer_bot_open_id" }
 **Cron 定时任务：**
 
 ```bash
-cc-connect-next cron add \
+codex-on-lark cron add \
   --cron "0 9 * * *" \
   --prompt "执行每日巡检报告，完成后通知 @张三 和 @李四 查看" \
   --desc "每日巡检"
@@ -482,7 +482,7 @@ AI 输出中包含 `@某人` 时，发送到飞书前会自动匹配并替换。
 
 ### 引用文件按需下载
 
-回复一条带文件的旧消息时，cc-connect-next 先只读取文件元数据，不立即下载。只有同时满足以下条件，文件字节才会通过飞书资源 API 下载并传给 Agent：
+回复一条带文件的旧消息时，codex-on-lark 先只读取文件元数据，不立即下载。只有同时满足以下条件，文件字节才会通过飞书资源 API 下载并传给 Agent：
 
 1. 当前消息明确 @ 了本机器人；
 2. 被引用文件的上传者与当前发消息的人是同一个飞书用户。
@@ -512,12 +512,12 @@ AI 输出中包含 `@某人` 时，发送到飞书前会自动匹配并替换。
 
 ### Q: 长连接断开怎么办？
 
-cc-connect-next 内置了自动重连机制，断开后会自动尝试重新连接。
+codex-on-lark 内置了自动重连机制，断开后会自动尝试重新连接。
 
 ### Q: 消息发送后没有响应？
 
 检查以下项目：
-1. cc-connect-next 服务是否正常运行
+1. codex-on-lark 服务是否正常运行
 2. 长连接是否建立成功（查看日志）
 3. 事件订阅是否配置了 `im.message.receive_v1`
 4. 如果是群聊中未 @ 机器人的消息，确认已申请并发布 `im:message.group_msg`；`group_reply_all = true`
@@ -525,7 +525,7 @@ cc-connect-next 内置了自动重连机制，断开后会自动尝试重新连�
 
 ### Q: 点击卡片按钮没有反应或报错？
 
-cc-connect-next 默认使用交互卡片显示权限确认、provider 选择等操作。如果点击按钮后无响应、显示加载超时或报错，请检查：
+codex-on-lark 默认使用交互卡片显示权限确认、provider 选择等操作。如果点击按钮后无响应、显示加载超时或报错，请检查：
 
 1. **事件订阅**：确认已在飞书开放平台订阅了 `card.action.trigger` 事件（详见第五步）
 2. **应用发布**：修改事件订阅后需要重新发布应用版本
@@ -546,7 +546,7 @@ enable_feishu_card = false
 
 ### Q: 扫码页显示 OpenClaw 文案，是不是配置错了？
 
-通常是飞书注册模板侧的展示文案，不影响返回 `app_id/app_secret` 和接入 cc-connect-next。
+通常是飞书注册模板侧的展示文案，不影响返回 `app_id/app_secret` 和接入 codex-on-lark。
 
 ### Q: 如何调试消息？
 

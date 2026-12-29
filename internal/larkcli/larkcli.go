@@ -17,12 +17,13 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/timmyagentic/cc-connect-next/internal/processgroup"
+	"github.com/timmyagentic/codex-on-lark/internal/identity"
+	"github.com/timmyagentic/codex-on-lark/internal/processgroup"
 )
 
 const (
-	// ProfilePrefix is the default prefix for cc-connect-next managed lark-cli profiles.
-	ProfilePrefix = "cc-connect-next-"
+	// ProfilePrefix is the default prefix for codex-on-lark managed lark-cli profiles.
+	ProfilePrefix = "codex-on-lark-"
 
 	// UnboundProfileSentinel is injected into LARKSUITE_CLI_PROFILE when the
 	// receiving bot does not have a verified lark-cli profile. lark-cli treats
@@ -476,13 +477,14 @@ func ensureTimeout(ctx context.Context, d time.Duration) (context.Context, conte
 // built-in Skills support (`skills list` + `skills read`). It never hardcodes
 // a specific CLI version or skill list and never mutates host state.
 func Probe(ctx context.Context, proc Process) ProbeResult {
+	cli := identity.Command()
 	if proc == nil {
 		return ProbeResult{
 			Status:        StatusBroken,
 			Reason:        "lark-cli process runner is unavailable",
 			ReasonZH:      "lark-cli 进程执行器不可用",
-			Remediation:   "Run `cc-connect-next lark-cli doctor` to inspect your environment.",
-			RemediationZH: "运行 `cc-connect-next lark-cli doctor` 检查本机环境。",
+			Remediation:   "Run `" + cli + " lark-cli doctor` to inspect your environment.",
+			RemediationZH: "运行 `" + cli + " lark-cli doctor` 检查本机环境。",
 		}
 	}
 	ctx, cancel := ensureTimeout(ctx, defaultProbeTimeout)
@@ -494,8 +496,8 @@ func Probe(ctx context.Context, proc Process) ProbeResult {
 			Status:        StatusMissing,
 			Reason:        "official lark-cli is not installed or not discoverable in PATH",
 			ReasonZH:      "未检测到官方 lark-cli（或不在当前 PATH / Node 常用目录中）",
-			Remediation:   "Install the official CLI with `npm install -g @larksuite/cli@latest` (or run `cc-connect-next lark-cli setup`), then rerun.",
-			RemediationZH: "请执行 `npm install -g @larksuite/cli@latest` 安装官方 CLI（或运行 `cc-connect-next lark-cli setup`）后重试。",
+			Remediation:   "Install the official CLI with `npm install -g @larksuite/cli@latest` (or run `" + cli + " lark-cli setup`), then rerun.",
+			RemediationZH: "请执行 `npm install -g @larksuite/cli@latest` 安装官方 CLI（或运行 `" + cli + " lark-cli setup`）后重试。",
 		}
 	}
 	binDir := ""
@@ -514,8 +516,8 @@ func Probe(ctx context.Context, proc Process) ProbeResult {
 				BinDir:        binDir,
 				Reason:        "lark-cli --version timed out",
 				ReasonZH:      "执行 `lark-cli --version` 超时",
-				Remediation:   "Verify Node.js / lark-cli responsiveness and rerun `cc-connect-next lark-cli doctor`.",
-				RemediationZH: "请确认本机 Node.js 与 lark-cli 可正常响应后重新运行 `cc-connect-next lark-cli doctor`。",
+				Remediation:   "Verify Node.js / lark-cli responsiveness and rerun `" + cli + " lark-cli doctor`.",
+				RemediationZH: "请确认本机 Node.js 与 lark-cli 可正常响应后重新运行 `" + cli + " lark-cli doctor`。",
 			}
 		}
 		detail := firstErrorDetail(verErrOut, err)
@@ -525,8 +527,8 @@ func Probe(ctx context.Context, proc Process) ProbeResult {
 			BinDir:        binDir,
 			Reason:        fmt.Sprintf("lark-cli failed to run (%s)", detail),
 			ReasonZH:      fmt.Sprintf("lark-cli 无法正常运行（%s）", detail),
-			Remediation:   "Reinstall official lark-cli with `npm install -g @larksuite/cli@latest` and verify with `cc-connect-next lark-cli doctor`.",
-			RemediationZH: "请执行 `npm install -g @larksuite/cli@latest` 重新安装官方 lark-cli，再运行 `cc-connect-next lark-cli doctor` 验证。",
+			Remediation:   "Reinstall official lark-cli with `npm install -g @larksuite/cli@latest` and verify with `" + cli + " lark-cli doctor`.",
+			RemediationZH: "请执行 `npm install -g @larksuite/cli@latest` 重新安装官方 lark-cli，再运行 `" + cli + " lark-cli doctor` 验证。",
 		}
 	}
 	version := parseCLIVersion(verOut)
@@ -545,8 +547,8 @@ func Probe(ctx context.Context, proc Process) ProbeResult {
 				Version:       version,
 				Reason:        "lark-cli skills list timed out",
 				ReasonZH:      "执行 `lark-cli skills list` 超时",
-				Remediation:   "Verify lark-cli responsiveness and rerun `cc-connect-next lark-cli doctor`.",
-				RemediationZH: "请确认 lark-cli 可正常响应后重试 `cc-connect-next lark-cli doctor`。",
+				Remediation:   "Verify lark-cli responsiveness and rerun `" + cli + " lark-cli doctor`.",
+				RemediationZH: "请确认 lark-cli 可正常响应后重试 `" + cli + " lark-cli doctor`。",
 			}
 		}
 		detail := firstErrorDetail(listErrOut, err)
@@ -557,8 +559,8 @@ func Probe(ctx context.Context, proc Process) ProbeResult {
 			Version:       version,
 			Reason:        fmt.Sprintf("installed lark-cli (%s) does not support built-in `skills list` (%s)", versionLabel(version), detail),
 			ReasonZH:      fmt.Sprintf("当前 lark-cli（%s）不支持内置 `skills list` 能力（%s）", versionLabel(version), detail),
-			Remediation:   "Upgrade official lark-cli with `npm install -g @larksuite/cli@latest` (or run `cc-connect-next lark-cli setup`), then rerun.",
-			RemediationZH: "请执行 `npm install -g @larksuite/cli@latest` 升级官方 lark-cli（或运行 `cc-connect-next lark-cli setup`）后重试。",
+			Remediation:   "Upgrade official lark-cli with `npm install -g @larksuite/cli@latest` (or run `" + cli + " lark-cli setup`), then rerun.",
+			RemediationZH: "请执行 `npm install -g @larksuite/cli@latest` 升级官方 lark-cli（或运行 `" + cli + " lark-cli setup`）后重试。",
 		}
 	}
 
@@ -575,8 +577,8 @@ func Probe(ctx context.Context, proc Process) ProbeResult {
 			Version:       version,
 			Reason:        fmt.Sprintf("installed lark-cli (%s) returned unusable built-in skills metadata (%s)", versionLabel(version), reasonDetail),
 			ReasonZH:      fmt.Sprintf("当前 lark-cli（%s）返回的内置 Skills 元数据不可用（%s）", versionLabel(version), reasonDetail),
-			Remediation:   "Upgrade official lark-cli with `npm install -g @larksuite/cli@latest` and verify with `cc-connect-next lark-cli doctor`.",
-			RemediationZH: "请执行 `npm install -g @larksuite/cli@latest` 升级官方 lark-cli，再运行 `cc-connect-next lark-cli doctor` 验证。",
+			Remediation:   "Upgrade official lark-cli with `npm install -g @larksuite/cli@latest` and verify with `" + cli + " lark-cli doctor`.",
+			RemediationZH: "请执行 `npm install -g @larksuite/cli@latest` 升级官方 lark-cli，再运行 `" + cli + " lark-cli doctor` 验证。",
 		}
 	}
 
@@ -591,8 +593,8 @@ func Probe(ctx context.Context, proc Process) ProbeResult {
 				Version:       version,
 				Reason:        "lark-cli skills read timed out",
 				ReasonZH:      "执行 `lark-cli skills read` 超时",
-				Remediation:   "Verify lark-cli responsiveness and rerun `cc-connect-next lark-cli doctor`.",
-				RemediationZH: "请确认 lark-cli 可正常响应后重试 `cc-connect-next lark-cli doctor`。",
+				Remediation:   "Verify lark-cli responsiveness and rerun `" + cli + " lark-cli doctor`.",
+				RemediationZH: "请确认 lark-cli 可正常响应后重试 `" + cli + " lark-cli doctor`。",
 			}
 		}
 		detail := firstErrorDetail(readErrOut, err)
@@ -603,8 +605,8 @@ func Probe(ctx context.Context, proc Process) ProbeResult {
 			Version:       version,
 			Reason:        fmt.Sprintf("installed lark-cli (%s) failed built-in `skills read` (%s)", versionLabel(version), detail),
 			ReasonZH:      fmt.Sprintf("当前 lark-cli（%s）无法读取内置 Skill（%s）", versionLabel(version), detail),
-			Remediation:   "Upgrade official lark-cli with `npm install -g @larksuite/cli@latest` and verify with `cc-connect-next lark-cli doctor`.",
-			RemediationZH: "请执行 `npm install -g @larksuite/cli@latest` 升级官方 lark-cli，再运行 `cc-connect-next lark-cli doctor` 验证。",
+			Remediation:   "Upgrade official lark-cli with `npm install -g @larksuite/cli@latest` and verify with `" + cli + " lark-cli doctor`.",
+			RemediationZH: "请执行 `npm install -g @larksuite/cli@latest` 升级官方 lark-cli，再运行 `" + cli + " lark-cli doctor` 验证。",
 		}
 	}
 	if err := VerifySkillReadJSON(readOut, sampleSkill); err != nil {
@@ -615,8 +617,8 @@ func Probe(ctx context.Context, proc Process) ProbeResult {
 			Version:       version,
 			Reason:        fmt.Sprintf("lark-cli skills read returned invalid content (%v)", err),
 			ReasonZH:      fmt.Sprintf("lark-cli skills read 返回了无效内容（%v）", err),
-			Remediation:   "Reinstall official lark-cli with `npm install -g @larksuite/cli@latest` and verify with `cc-connect-next lark-cli doctor`.",
-			RemediationZH: "请执行 `npm install -g @larksuite/cli@latest` 重装官方 lark-cli，再运行 `cc-connect-next lark-cli doctor` 验证。",
+			Remediation:   "Reinstall official lark-cli with `npm install -g @larksuite/cli@latest` and verify with `" + cli + " lark-cli doctor`.",
+			RemediationZH: "请执行 `npm install -g @larksuite/cli@latest` 重装官方 lark-cli，再运行 `" + cli + " lark-cli doctor` 验证。",
 		}
 	}
 
@@ -734,7 +736,7 @@ func InstallOrUpgrade(ctx context.Context, proc Process, secrets ...string) (Pro
 	defer cancel()
 	npmBin, err := proc.LookPath("npm")
 	if err != nil {
-		return ProbeResult{}, errors.New("npm is not found in PATH; install Node.js/npm or install `@larksuite/cli` manually (`npm install -g @larksuite/cli@latest`), then rerun `cc-connect-next lark-cli setup`")
+		return ProbeResult{}, errors.New("npm is not found in PATH; install Node.js/npm or install `@larksuite/cli` manually (`npm install -g @larksuite/cli@latest`), then rerun `" + identity.Command() + " lark-cli setup`")
 	}
 	_, stderr, installErr := proc.Run(ctx, npmBin, []string{"install", "-g", "--no-audit", "--no-fund", "@larksuite/cli@latest"}, "", secrets...)
 	if installErr != nil {
@@ -743,7 +745,7 @@ func InstallOrUpgrade(ctx context.Context, proc Process, secrets ...string) (Pro
 	probe := Probe(ctx, proc)
 	if probe.Status != StatusReady {
 		if probe.Status == StatusMissing {
-			return probe, errors.New("official `@larksuite/cli` installation completed, but `lark-cli` is still not discoverable on PATH; open a new terminal or add your npm global bin directory to PATH, then rerun `cc-connect-next lark-cli setup`")
+			return probe, errors.New("official `@larksuite/cli` installation completed, but `lark-cli` is still not discoverable on PATH; open a new terminal or add your npm global bin directory to PATH, then rerun `" + identity.Command() + " lark-cli setup`")
 		}
 		return probe, fmt.Errorf("official `@larksuite/cli` installed, but verification failed: %s (%s)", probe.Reason, probe.Remediation)
 	}
@@ -911,7 +913,7 @@ func ResolveVerifiedProfile(ctx context.Context, proc Process, binary, projectNa
 // When a project configures multiple Feishu/Lark platforms, --platform-index is
 // always included (including slot 1) so `resolveLarkCLITarget` accepts it directly.
 func RepairSetupCommand(projectName string, platformIndex, platformCount int) string {
-	cmd := "cc-connect-next lark-cli setup"
+	cmd := identity.Command() + " lark-cli setup"
 	if strings.TrimSpace(projectName) != "" {
 		cmd += " --project " + projectName
 	}

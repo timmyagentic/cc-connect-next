@@ -8,11 +8,11 @@ import (
 	"os"
 	"strings"
 
-	"github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
-// runDoctor dispatches `cc-connect-next doctor ...`.
+// runDoctor dispatches `codex-on-lark doctor ...`.
 //
 // With no subcommand it runs the full health check against the configuration,
 // without connecting to anything. That is deliberate: the check is needed most
@@ -39,8 +39,8 @@ func runDoctor(args []string) {
 	os.Exit(runDoctorHealthCheck(args))
 }
 
-const doctorUsage = `usage: cc-connect-next doctor [flags]
-       cc-connect-next doctor user-isolation [flags]
+const doctorUsage = `usage: codex-on-lark doctor [flags]
+       codex-on-lark doctor user-isolation [flags]
 
 Checks the configured agent, platforms, dependencies, and network without
 connecting to any platform. Exits 1 when a check fails.
@@ -68,7 +68,7 @@ func runDoctorHealthCheck(args []string) int {
 	cfg, err := config.Load(configPath)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "doctor: cannot read config %s: %v\n", configPath, err)
-		fmt.Fprintln(os.Stderr, "Run cc-connect-next once to create a starter config, or pass --config <path>.")
+		fmt.Fprintln(os.Stderr, "Run codex-on-lark once to create a starter config, or pass --config <path>.")
 		return 1
 	}
 	annotateUnknownPluginConfigKeys(cfg)

@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 func cleanupCodexTestSession(t *testing.T, session core.AgentSession) {
@@ -204,7 +204,7 @@ func TestBuildExecArgs_ModeMapping(t *testing.T) {
 //
 //	error: unexpected argument '--sandbox' found
 //
-// silently destroying the user's session on cc-connect-next restart / idle reset.
+// silently destroying the user's session on codex-on-lark restart / idle reset.
 func TestBuildExecArgs_ResumeUsesSandboxModeConfigOverride(t *testing.T) {
 	tests := []struct {
 		mode            string
@@ -387,7 +387,7 @@ func TestSend_WithImages_PassesImageArgsAndDefaultPrompt(t *testing.T) {
 	if imagePath == "" {
 		t.Fatalf("args missing --image: %v", args)
 	}
-	if !strings.HasPrefix(imagePath, filepath.Join(workDir, ".cc-connect-next", "attachments")+string(filepath.Separator)) {
+	if !strings.HasPrefix(imagePath, filepath.Join(workDir, ".codex-on-lark", "attachments")+string(filepath.Separator)) {
 		t.Fatalf("image path = %q, want under work dir image cache", imagePath)
 	}
 	data, err := os.ReadFile(imagePath)

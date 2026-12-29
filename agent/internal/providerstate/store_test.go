@@ -3,7 +3,7 @@ package providerstate
 import (
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 func TestStoreProviderSwitcherContract(t *testing.T) {

@@ -4,7 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
+	"github.com/timmyagentic/codex-on-lark/internal/identity"
 )
 
 func setupDomainDisplayName(platform string) string {
@@ -32,15 +33,15 @@ func setupStepCodexCheck(lang core.Language, project, workDir string) string {
 func setupCodexNextStep(lang core.Language) string {
 	switch lang {
 	case core.LangChinese:
-		return "下一步：在终端运行 `codex` 或 `codex login` 完成登录后，回到当前项目目录重新运行 `cc-connect-next feishu setup`（当前未修改任何配置）。"
+		return fmt.Sprintf("下一步：在终端运行 `codex` 或 `codex login` 完成登录后，回到当前项目目录重新运行 `%s feishu setup`（当前未修改任何配置）。", identity.Command())
 	case core.LangTraditionalChinese:
-		return "下一步：在終端執行 `codex` 或 `codex login` 完成登入後，回到目前專案目錄重新執行 `cc-connect-next feishu setup`（目前未修改任何設定）。"
+		return fmt.Sprintf("下一步：在終端執行 `codex` 或 `codex login` 完成登入後，回到目前專案目錄重新執行 `%s feishu setup`（目前未修改任何設定）。", identity.Command())
 	case core.LangJapanese:
-		return "次の手順: ターミナルで `codex` または `codex login` を実行してログインした後、このプロジェクトディレクトリで `cc-connect-next feishu setup` を再実行してください（設定は変更されていません）。"
+		return fmt.Sprintf("次の手順: ターミナルで `codex` または `codex login` を実行してログインした後、このプロジェクトディレクトリで `%s feishu setup` を再実行してください（設定は変更されていません）。", identity.Command())
 	case core.LangSpanish:
-		return "Siguiente paso: ejecuta `codex` o `codex login` en la terminal y vuelve a ejecutar `cc-connect-next feishu setup` en este directorio (no se modificó ninguna configuración)."
+		return fmt.Sprintf("Siguiente paso: ejecuta `codex` o `codex login` en la terminal y vuelve a ejecutar `%s feishu setup` en este directorio (no se modificó ninguna configuración).", identity.Command())
 	default:
-		return "Next step: run `codex` or `codex login` to sign in, then re-run `cc-connect-next feishu setup` in this project directory (no configuration was changed)."
+		return fmt.Sprintf("Next step: run `codex` or `codex login` to sign in, then re-run `%s feishu setup` in this project directory (no configuration was changed).", identity.Command())
 	}
 }
 
@@ -145,15 +146,15 @@ func setupStepResuming(lang core.Language, project, platform string) string {
 func setupServiceFailureNextStep(lang core.Language, configPath string) string {
 	switch lang {
 	case core.LangChinese:
-		return fmt.Sprintf("下一步：运行 `cc-connect-next daemon status` 查看服务状态，处理异常后回到当前项目目录重跑 `cc-connect-next feishu setup` 继续（无需重新扫码）；也可前台排查：`cc-connect-next --config %q`。", configPath)
+		return fmt.Sprintf("下一步：运行 `%[1]s daemon status` 查看服务状态，处理异常后回到当前项目目录重跑 `%[1]s feishu setup` 继续（无需重新扫码）；也可前台排查：`%[1]s --config %[2]q`。", identity.Command(), configPath)
 	case core.LangTraditionalChinese:
-		return fmt.Sprintf("下一步：執行 `cc-connect-next daemon status` 檢視服務狀態，排除問題後回到目前專案目錄重跑 `cc-connect-next feishu setup` 繼續（無須重新掃碼）；也可前景排查：`cc-connect-next --config %q`。", configPath)
+		return fmt.Sprintf("下一步：執行 `%[1]s daemon status` 檢視服務狀態，排除問題後回到目前專案目錄重跑 `%[1]s feishu setup` 繼續（無須重新掃碼）；也可前景排查：`%[1]s --config %[2]q`。", identity.Command(), configPath)
 	case core.LangJapanese:
-		return fmt.Sprintf("次の手順: `cc-connect-next daemon status` でサービス状態を確認し、解決後にこのディレクトリで `cc-connect-next feishu setup` を再実行してください（再スキャン不要）。フォアグラウンド確認: `cc-connect-next --config %q`。", configPath)
+		return fmt.Sprintf("次の手順: `%[1]s daemon status` でサービス状態を確認し、解決後にこのディレクトリで `%[1]s feishu setup` を再実行してください（再スキャン不要）。フォアグラウンド確認: `%[1]s --config %[2]q`。", identity.Command(), configPath)
 	case core.LangSpanish:
-		return fmt.Sprintf("Siguiente paso: ejecuta `cc-connect-next daemon status`, corrige el problema y vuelve a ejecutar `cc-connect-next feishu setup` en este directorio sin volver a escanear (o prueba en primer plano: `cc-connect-next --config %q`).", configPath)
+		return fmt.Sprintf("Siguiente paso: ejecuta `%[1]s daemon status`, corrige el problema y vuelve a ejecutar `%[1]s feishu setup` en este directorio sin volver a escanear (o prueba en primer plano: `%[1]s --config %[2]q`).", identity.Command(), configPath)
 	default:
-		return fmt.Sprintf("Next step: run `cc-connect-next daemon status`, resolve the issue, and re-run `cc-connect-next feishu setup` in this directory without scanning again (or test in foreground: `cc-connect-next --config %q`).", configPath)
+		return fmt.Sprintf("Next step: run `%[1]s daemon status`, resolve the issue, and re-run `%[1]s feishu setup` in this directory without scanning again (or test in foreground: `%[1]s --config %[2]q`).", identity.Command(), configPath)
 	}
 }
 

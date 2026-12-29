@@ -7,12 +7,14 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
-	"github.com/timmyagentic/cc-connect-next/daemon"
+	"github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/core"
+	"github.com/timmyagentic/codex-on-lark/daemon"
+	"github.com/timmyagentic/codex-on-lark/internal/larkcli"
 )
 
 func TestSaveWebFeishuSetupDetailed_MetadataAndFailClosedProtection(t *testing.T) {
@@ -264,7 +266,7 @@ func TestFeishuSetup_CLIShowsProgressProjectRiskAndNextSteps(t *testing.T) {
 		if strings.Contains(out.String(), "/client/bot/open") {
 			t.Fatalf("failed start must never output DM link:\n%s", out.String())
 		}
-		if !strings.Contains(err.Error(), "cc-connect-next daemon status") {
+		if !strings.Contains(err.Error(), "codex-on-lark daemon status") {
 			t.Fatalf("service failure should include concrete next step, got: %v", err)
 		}
 	})
@@ -287,8 +289,40 @@ func TestFeishuSetup_CLIShowsProgressProjectRiskAndNextSteps(t *testing.T) {
 		if strings.Contains(out.String(), "/client/bot/open") {
 			t.Fatalf("unready receipt must never expose DM link before verification:\n%s", out.String())
 		}
-		if !strings.Contains(out.String(), "cc-connect-next daemon status") || !strings.Contains(out.String(), "cli_a") {
+		if !strings.Contains(out.String(), "codex-on-lark daemon status") || !strings.Contains(out.String(), "cli_a") {
 			t.Fatalf("unready receipt should show concrete next step and saved app_id:\n%s", out.String())
 		}
 	})
+}
+
+func TestFeishuSetupRecoveryUsesInstalledCommand(t *testing.T) {
+	original := os.Args[0]
+	t.Cleanup(func() { os.Args[0] = original })
+	for _, cli := range []string{"cc-connect-next", "codex-on-lark"} {
+		os.Args[0] = filepath.Join("bin", cli)
+		path := filepath.Join("work", "codex-on-lark", "config.toml")
+		for _, lang := range []core.Language{core.LangEnglish, core.LangChinese, core.LangTraditionalChinese, core.LangJapanese, core.LangSpanish} {
+			hint := setupServiceFailureNextStep(lang, path)
+			if !strings.Contains(setupCodexNextStep(lang), cli+" feishu setup") || !strings.Contains(hint, cli+" daemon status") || !strings.Contains(hint, cli+" feishu setup") || !strings.Contains(hint, cli+" --config "+strconv.Quote(path)) {
+				t.Errorf("%s recovery does not use %s or changed the config path: %s", lang, cli, hint)
+			}
+		}
+		if got := larkcli.RepairSetupCommand("codex-on-lark", 2, 2); got != cli+" lark-cli setup --project codex-on-lark --platform-index 2" {
+			t.Errorf("wrong repair command for %s: %s", cli, got)
+		}
+		var receipt bytes.Buffer
+		if err := printFeishuSetupReceiptForSlot(&receipt, path, "demo", "cli_test", "lark", setupBot{}, "ou_owner", "", 2, false, true); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(receipt.String(), cli+" feishu setup --project demo --platform-index 2") || !strings.Contains(receipt.String(), cli+" daemon restart") {
+			t.Errorf("wrong added bot recovery for %s: %s", cli, receipt.String())
+		}
+		receipt.Reset()
+		if err := printFeishuSetupReceipt(&receipt, path, "demo", "cli_test", "lark", setupBot{}, "ou_owner", "saved", false); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(receipt.String(), cli+" daemon restart") || !strings.Contains(receipt.String(), cli+" feishu setup --project demo") {
+			t.Errorf("wrong recovery commands for %s: %s", cli, receipt.String())
+		}
+	}
 }

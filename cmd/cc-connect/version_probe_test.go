@@ -20,8 +20,8 @@ func TestVersionProbeSubprocess(t *testing.T) {
 	if os.Getenv("CCN_TEST_VERSION_PROBE") != "1" {
 		return
 	}
-	flag.CommandLine = flag.NewFlagSet("cc-connect-next", flag.ExitOnError)
-	os.Args = []string{"cc-connect-next", "--version"}
+	flag.CommandLine = flag.NewFlagSet("codex-on-lark", flag.ExitOnError)
+	os.Args = []string{"codex-on-lark", "--version"}
 	version, commit, buildTime = "v1.2.3", "probe-commit", "probe-time"
 	http.DefaultTransport = capabilityRoundTripFunc(func(*http.Request) (*http.Response, error) { return nil, context.Canceled })
 	main()
@@ -60,14 +60,14 @@ func TestVersionProbeWithDaemonLoggingDoesNotTouchLogs(t *testing.T) {
 			if err := cmd.Run(); err != nil {
 				t.Fatalf("version probe: %v; stderr=%q", err, stderr.String())
 			}
-			if got, want := stdout.String(), "cc-connect-next v1.2.3\ncommit:  probe-commit\nbuilt:   probe-time\n"; got != want {
+			if got, want := stdout.String(), "codex-on-lark v1.2.3\ncommit:  probe-commit\nbuilt:   probe-time\n"; got != want {
 				t.Errorf("stdout=%q, want %q", got, want)
 			}
 			if stderr.Len() != 0 {
 				t.Errorf("version probe polluted stderr: %q", stderr.String())
 			}
 			// Keep compatibility with old updaters that merge stdout and stderr.
-			verifier := featureupdater.ExactVersionLine("cc-connect-next")
+			verifier := featureupdater.ExactVersionLine("codex-on-lark")
 			verifier.Args = []string{"-test.run=^TestVersionProbeSubprocess$"}
 			if err := verifier.Verify(context.Background(), binary, "v1.2.3"); err != nil {
 				t.Errorf("old updater rejects new binary: %v", err)

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
-	"github.com/timmyagentic/cc-connect-next/daemon"
+	"github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/core"
+	"github.com/timmyagentic/codex-on-lark/daemon"
 )
 
 // Only a fresh QR registration or its matching retry can install. A service
@@ -217,7 +217,7 @@ func (t feishuSetupTarget) serviceReady(path string) bool {
 		}
 		dir = resolveDaemonDataDir(settings.DataDir, filepath.Dir(path))
 		singleProjectOnly = true
-	case err != nil || meta.ConfigPath != path:
+	case err != nil || setupConfigKey(meta.ConfigPath) != setupConfigKey(path):
 		return false
 	default:
 		dir = resolveDaemonDataDir(meta.DataDir, meta.WorkDir)

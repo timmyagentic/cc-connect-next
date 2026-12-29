@@ -19,7 +19,7 @@ const (
 
 // I18n provides internationalized messages.
 //
-// All exported methods are safe to call from multiple goroutines: cc-connect-next
+// All exported methods are safe to call from multiple goroutines: codex-on-lark
 // fans out platform message handlers concurrently, all of which can call
 // DetectAndSet (writes `detected`) and T / CurrentLang (read `lang`/`detected`)
 // at the same time. Without the mutex `go test -race` flags real data races
@@ -773,19 +773,62 @@ const (
 	MsgBuiltinCmdAlias     MsgKey = "alias"
 	MsgBuiltinCmdSkills    MsgKey = "skills"
 	MsgBuiltinCmdConfig    MsgKey = "config"
-	MsgBuiltinCmdDoctor    MsgKey = "doctor"
-	MsgBuiltinCmdUpgrade   MsgKey = "upgrade"
-	MsgBuiltinCmdRestart   MsgKey = "restart"
-	MsgBuiltinCmdStatus    MsgKey = "status"
-	MsgBuiltinCmdUsage     MsgKey = "usage"
-	MsgBuiltinCmdVersion   MsgKey = "version"
-	MsgBuiltinCmdHelp      MsgKey = "help"
-	MsgBuiltinCmdStart     MsgKey = "start"
-	MsgBuiltinCmdBind      MsgKey = "bind"
-	MsgBuiltinCmdShell     MsgKey = "shell"
-	MsgBuiltinCmdDir       MsgKey = "dir"
-	MsgBuiltinCmdDiff      MsgKey = "diff"
-	MsgBuiltinCmdPs        MsgKey = "ps"
+	MsgMacTitle            MsgKey = "mac_setup_Title"
+	MsgMacLegacyIntro      MsgKey = "mac_setup_LegacyIntro"
+	MsgMacReopen           MsgKey = "mac_setup_Reopen"
+	MsgMacIntro            MsgKey = "mac_setup_Intro"
+	MsgMacAccess           MsgKey = "mac_setup_Access"
+	MsgMacAccessHint       MsgKey = "mac_setup_AccessHint"
+	MsgMacScreen           MsgKey = "mac_setup_Screen"
+	MsgMacScreenHint       MsgKey = "mac_setup_ScreenHint"
+	MsgMacFolders          MsgKey = "mac_setup_Folders"
+	MsgMacFoldersHint      MsgKey = "mac_setup_FoldersHint"
+	MsgMacApps             MsgKey = "mac_setup_Apps"
+	MsgMacAppsHint         MsgKey = "mac_setup_AppsHint"
+	MsgMacSetup            MsgKey = "mac_setup_Setup"
+	MsgMacChoose           MsgKey = "mac_setup_Choose"
+	MsgMacGranted          MsgKey = "mac_setup_Granted"
+	MsgMacLater            MsgKey = "mac_setup_Later"
+	MsgMacDone             MsgKey = "mac_setup_Done"
+	MsgMacMore             MsgKey = "mac_setup_More"
+	MsgMacBack             MsgKey = "mac_setup_Back"
+	MsgMacDragAccess       MsgKey = "mac_setup_DragAccess"
+	MsgMacDragScreen       MsgKey = "mac_setup_DragScreen"
+	MsgMacDrag             MsgKey = "mac_setup_Drag"
+	MsgMacOpen             MsgKey = "mac_setup_Open"
+	MsgMacCheck            MsgKey = "mac_setup_Check"
+	MsgMacAlternative      MsgKey = "mac_setup_Alternative"
+	MsgMacPrompt           MsgKey = "mac_setup_Prompt"
+	MsgMacReveal           MsgKey = "mac_setup_Reveal"
+	MsgMacFallback         MsgKey = "mac_setup_Fallback"
+	MsgMacPending          MsgKey = "mac_setup_Pending"
+	MsgMacFailed           MsgKey = "mac_setup_Failed"
+	MsgMacFolderHelp       MsgKey = "mac_setup_FolderHelp"
+	MsgMacAppHelp          MsgKey = "mac_setup_AppHelp"
+	MsgMacDesktop          MsgKey = "mac_setup_Desktop"
+	MsgMacDocuments        MsgKey = "mac_setup_Documents"
+	MsgMacDownloads        MsgKey = "mac_setup_Downloads"
+	MsgMacAllow            MsgKey = "mac_setup_Allow"
+	MsgMacUnconfirmed      MsgKey = "mac_setup_Unconfirmed"
+	MsgMacNotRunning       MsgKey = "mac_setup_NotRunning"
+	MsgMacAllowedDetail    MsgKey = "mac_setup_AllowedDetail"
+
+	MsgBuiltinCmdPermissions MsgKey = "permissions"
+	MsgPermissionPrivate     MsgKey = "permission_private"
+	MsgPermissionReport      MsgKey = "permission_report"
+	MsgBuiltinCmdDoctor      MsgKey = "doctor"
+	MsgBuiltinCmdUpgrade     MsgKey = "upgrade"
+	MsgBuiltinCmdRestart     MsgKey = "restart"
+	MsgBuiltinCmdStatus      MsgKey = "status"
+	MsgBuiltinCmdUsage       MsgKey = "usage"
+	MsgBuiltinCmdVersion     MsgKey = "version"
+	MsgBuiltinCmdHelp        MsgKey = "help"
+	MsgBuiltinCmdStart       MsgKey = "start"
+	MsgBuiltinCmdBind        MsgKey = "bind"
+	MsgBuiltinCmdShell       MsgKey = "shell"
+	MsgBuiltinCmdDir         MsgKey = "dir"
+	MsgBuiltinCmdDiff        MsgKey = "diff"
+	MsgBuiltinCmdPs          MsgKey = "ps"
 
 	MsgDiffEmpty       MsgKey = "diff_empty"
 	MsgDiffNoDiff2HTML MsgKey = "diff_no_diff2html"
@@ -1062,11 +1105,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Esperando al paso actual; aún no hay nuevos avances.",
 	},
 	MsgUpdateRecoveryHint: {
-		LangEnglish:            "If the service does not reconnect, run cc-connect-next daemon status and cc-connect-next doctor on the host. The update result is kept for recovery.",
-		LangChinese:            "若服务未恢复，请在本机运行 cc-connect-next daemon status 和 cc-connect-next doctor。更新结果已保留，可恢复后查看。",
-		LangTraditionalChinese: "若服務未恢復，請在本機執行 cc-connect-next daemon status 和 cc-connect-next doctor。更新結果已保留。",
-		LangJapanese:           "再接続しない場合はホストで cc-connect-next daemon status と cc-connect-next doctor を実行してください。結果は保存されています。",
-		LangSpanish:            "Si no vuelve la conexión, ejecuta cc-connect-next daemon status y cc-connect-next doctor en el equipo. El resultado queda guardado.",
+		LangEnglish:            "If the service does not reconnect, run codex-on-lark daemon status and codex-on-lark doctor on the host. The update result is kept for recovery.",
+		LangChinese:            "若服务未恢复，请在本机运行 codex-on-lark daemon status 和 codex-on-lark doctor。更新结果已保留，可恢复后查看。",
+		LangTraditionalChinese: "若服務未恢復，請在本機執行 codex-on-lark daemon status 和 codex-on-lark doctor。更新結果已保留。",
+		LangJapanese:           "再接続しない場合はホストで codex-on-lark daemon status と codex-on-lark doctor を実行してください。結果は保存されています。",
+		LangSpanish:            "Si no vuelve la conexión, ejecuta codex-on-lark daemon status y codex-on-lark doctor en el equipo. El resultado queda guardado.",
 	},
 	MsgUpdateAdmissionClosed: {
 		LangEnglish:            "The service is preparing an update. This request has not started; send it again after the update, or cancel the pending update.",
@@ -1076,11 +1119,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "El servicio prepara una actualización. Esta petición no ha empezado; reenvíala al terminar o cancela la actualización pendiente.",
 	},
 	MsgUpdateNPMScripts: {
-		LangEnglish:            "npm blocked the required install script. Before retrying, check that ignore-scripts is off and allow-scripts includes cc-connect-next for this installation prefix.",
-		LangChinese:            "npm 阻止了更新所需的安装脚本。请检查此安装目录的 npm 配置，确认 ignore-scripts 已关闭、allow-scripts 已包含 cc-connect-next，然后重试。",
-		LangTraditionalChinese: "npm 阻擋了更新所需的安裝指令碼。請檢查此安裝目錄的 npm 設定，確認 ignore-scripts 已關閉、allow-scripts 已包含 cc-connect-next，然後重試。",
-		LangJapanese:           "更新に必要なインストールスクリプトが npm によってブロックされました。このインストール先の npm 設定で ignore-scripts が無効で、allow-scripts に cc-connect-next が含まれていることを確認してから、もう一度お試しください。",
-		LangSpanish:            "npm bloqueó el script de instalación necesario. Antes de reintentar, comprueba que ignore-scripts esté desactivado y que allow-scripts incluya cc-connect-next para este prefijo de instalación.",
+		LangEnglish:            "npm blocked the required install script. Before retrying, check that ignore-scripts is off and allow-scripts includes codex-on-lark for this installation prefix.",
+		LangChinese:            "npm 阻止了更新所需的安装脚本。请检查此安装目录的 npm 配置，确认 ignore-scripts 已关闭、allow-scripts 已包含 codex-on-lark，然后重试。",
+		LangTraditionalChinese: "npm 阻擋了更新所需的安裝指令碼。請檢查此安裝目錄的 npm 設定，確認 ignore-scripts 已關閉、allow-scripts 已包含 codex-on-lark，然後重試。",
+		LangJapanese:           "更新に必要なインストールスクリプトが npm によってブロックされました。このインストール先の npm 設定で ignore-scripts が無効で、allow-scripts に codex-on-lark が含まれていることを確認してから、もう一度お試しください。",
+		LangSpanish:            "npm bloqueó el script de instalación necesario. Antes de reintentar, comprueba que ignore-scripts esté desactivado y que allow-scripts incluya codex-on-lark para este prefijo de instalación.",
 	},
 	MsgUpdateSafeFailure: {
 		LangEnglish:            "The update was not installed. The current service is still running.",
@@ -1563,18 +1606,18 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "🌐 Idioma actual: **%s**\n\nUso: /lang <en|zh|zh-TW|ja|es|auto>",
 	},
 	MsgUnknownCommand: {
-		LangEnglish:            "`%s` is not a cc-connect-next command, forwarding to agent...",
-		LangChinese:            "`%s` 不是 cc-connect-next 命令，已转发给 Agent 处理...",
-		LangTraditionalChinese: "`%s` 不是 cc-connect-next 命令，已轉發給 Agent 處理...",
-		LangJapanese:           "`%s` は cc-connect-next のコマンドではありません。エージェントに転送します...",
-		LangSpanish:            "`%s` no es un comando de cc-connect-next, reenviando al agente...",
+		LangEnglish:            "`%s` is not a codex-on-lark command, forwarding to agent...",
+		LangChinese:            "`%s` 不是 codex-on-lark 命令，已转发给 Agent 处理...",
+		LangTraditionalChinese: "`%s` 不是 codex-on-lark 命令，已轉發給 Agent 處理...",
+		LangJapanese:           "`%s` は codex-on-lark のコマンドではありません。エージェントに転送します...",
+		LangSpanish:            "`%s` no es un comando de codex-on-lark, reenviando al agente...",
 	},
 	MsgWelcome: {
-		LangEnglish:            "👋 Hi! I'm cc-connect-next, bridging you to **%s**.\n\nJust send a message to chat with the agent. Type /help to see built-in commands.",
-		LangChinese:            "👋 你好！我是 cc-connect-next，已为你连接到 **%s**。\n\n直接发送消息即可与 Agent 对话。输入 /help 查看内置命令。",
-		LangTraditionalChinese: "👋 你好！我是 cc-connect-next，已為你連接到 **%s**。\n\n直接發送訊息即可與 Agent 對話。輸入 /help 查看內建命令。",
-		LangJapanese:           "👋 こんにちは！cc-connect-next が **%s** に接続しました。\n\nメッセージを送信すればエージェントと会話できます。/help で組み込みコマンド一覧を確認できます。",
-		LangSpanish:            "👋 ¡Hola! Soy cc-connect-next, conectándote con **%s**.\n\nEnvía un mensaje para chatear con el agente. Usa /help para ver los comandos integrados.",
+		LangEnglish:            "👋 Hi! I'm codex-on-lark, bridging you to **%s**.\n\nJust send a message to chat with the agent. Type /help to see built-in commands.",
+		LangChinese:            "👋 你好！我是 codex-on-lark，已为你连接到 **%s**。\n\n直接发送消息即可与 Agent 对话。输入 /help 查看内置命令。",
+		LangTraditionalChinese: "👋 你好！我是 codex-on-lark，已為你連接到 **%s**。\n\n直接發送訊息即可與 Agent 對話。輸入 /help 查看內建命令。",
+		LangJapanese:           "👋 こんにちは！codex-on-lark が **%s** に接続しました。\n\nメッセージを送信すればエージェントと会話できます。/help で組み込みコマンド一覧を確認できます。",
+		LangSpanish:            "👋 ¡Hola! Soy codex-on-lark, conectándote con **%s**.\n\nEnvía un mensaje para chatear con el agente. Usa /help para ver los comandos integrados.",
 	},
 	MsgWelcomeCardTitle: {
 		LangEnglish:            "👋 Connected to local %s",
@@ -1780,9 +1823,9 @@ var messages = map[MsgKey]map[Language]string{
 			"/doctor\n  Run system diagnostics\n\n" +
 			"/usage\n  Show account/model quota usage\n\n" +
 			"/upgrade\n  Check for updates and self-update\n\n" +
-			"/restart\n  Restart cc-connect-next service\n\n" +
+			"/restart\n  Restart codex-on-lark service\n\n" +
 			"/status\n  Show system status\n\n" +
-			"/version\n  Show cc-connect-next version\n\n" +
+			"/version\n  Show codex-on-lark version\n\n" +
 			"/whoami\n  Show your User ID (for allow_from / admin_from)\n\n" +
 			"/start\n  Show welcome guide, project, and permissions\n\n" +
 			"/help\n  Show this help\n\n" +
@@ -1826,9 +1869,9 @@ var messages = map[MsgKey]map[Language]string{
 			"/doctor\n  运行系统诊断\n\n" +
 			"/usage\n  查看账号/模型限额使用情况\n\n" +
 			"/upgrade\n  检查更新并自动升级\n\n" +
-			"/restart\n  重启 cc-connect-next 服务\n\n" +
+			"/restart\n  重启 codex-on-lark 服务\n\n" +
 			"/status\n  查看系统状态\n\n" +
-			"/version\n  查看 cc-connect-next 版本\n\n" +
+			"/version\n  查看 codex-on-lark 版本\n\n" +
 			"/whoami\n  查看你的 User ID（用于 allow_from / admin_from 配置）\n\n" +
 			"/start\n  查看欢迎引导、当前项目与执行权限\n\n" +
 			"/help\n  显示此帮助\n\n" +
@@ -1871,9 +1914,9 @@ var messages = map[MsgKey]map[Language]string{
 			"/doctor\n  執行系統診斷\n\n" +
 			"/usage\n  查看帳號/模型限額使用情況\n\n" +
 			"/upgrade\n  檢查更新並自動升級\n\n" +
-			"/restart\n  重啟 cc-connect-next 服務\n\n" +
+			"/restart\n  重啟 codex-on-lark 服務\n\n" +
 			"/status\n  查看系統狀態\n\n" +
-			"/version\n  查看 cc-connect-next 版本\n\n" +
+			"/version\n  查看 codex-on-lark 版本\n\n" +
 			"/whoami\n  查看你的 User ID（用於 allow_from / admin_from 設定）\n\n" +
 			"/start\n  查看歡迎引導、目前專案與執行權限\n\n" +
 			"/help\n  顯示此說明\n\n" +
@@ -1915,9 +1958,9 @@ var messages = map[MsgKey]map[Language]string{
 			"/doctor\n  システム診断を実行\n\n" +
 			"/usage\n  アカウント/モデル使用量を表示\n\n" +
 			"/upgrade\n  アップデートを確認して自動更新\n\n" +
-			"/restart\n  cc-connect-next サービスを再起動\n\n" +
+			"/restart\n  codex-on-lark サービスを再起動\n\n" +
 			"/status\n  システム状態を表示\n\n" +
-			"/version\n  cc-connect-next のバージョンを表示\n\n" +
+			"/version\n  codex-on-lark のバージョンを表示\n\n" +
 			"/whoami\n  あなたの User ID を表示（allow_from / admin_from 設定用）\n\n" +
 			"/start\n  ウェルカム案内・プロジェクト・実行権限を表示\n\n" +
 			"/help\n  このヘルプを表示\n\n" +
@@ -1959,9 +2002,9 @@ var messages = map[MsgKey]map[Language]string{
 			"/doctor\n  Ejecutar diagnósticos del sistema\n\n" +
 			"/usage\n  Mostrar uso de cuota de cuenta/modelo\n\n" +
 			"/upgrade\n  Buscar actualizaciones y auto-actualizar\n\n" +
-			"/restart\n  Reiniciar el servicio cc-connect-next\n\n" +
+			"/restart\n  Reiniciar el servicio codex-on-lark\n\n" +
 			"/status\n  Mostrar estado del sistema\n\n" +
-			"/version\n  Mostrar versión de cc-connect-next\n\n" +
+			"/version\n  Mostrar versión de codex-on-lark\n\n" +
 			"/whoami\n  Mostrar tu User ID (para allow_from / admin_from)\n\n" +
 			"/start\n  Mostrar guía de bienvenida, proyecto y permisos\n\n" +
 			"/help\n  Mostrar esta ayuda\n\n" +
@@ -1972,11 +2015,11 @@ var messages = map[MsgKey]map[Language]string{
 			"Modos de permisos: default / edit / plan / yolo",
 	},
 	MsgHelpTitle: {
-		LangEnglish:            "cc-connect-next Help",
-		LangChinese:            "cc-connect-next 帮助",
-		LangTraditionalChinese: "cc-connect-next 說明",
-		LangJapanese:           "cc-connect-next ヘルプ",
-		LangSpanish:            "cc-connect-next Ayuda",
+		LangEnglish:            "codex-on-lark Help",
+		LangChinese:            "codex-on-lark 帮助",
+		LangTraditionalChinese: "codex-on-lark 說明",
+		LangJapanese:           "codex-on-lark ヘルプ",
+		LangSpanish:            "codex-on-lark Ayuda",
 	},
 	MsgHelpSessionSection: {
 		LangEnglish: "**Session Management**\n" +
@@ -2263,11 +2306,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Este agente no soporta el cambio de proveedor.",
 	},
 	MsgProviderNone: {
-		LangEnglish:            "No provider configured. Using agent's default environment.\n\nAdd providers in `config.toml` or via `cc-connect-next provider add`.",
-		LangChinese:            "未配置 Provider，使用 Agent 默认环境。\n\n可在 `config.toml` 中添加或使用 `cc-connect-next provider add` 命令。",
-		LangTraditionalChinese: "未配置 Provider，使用 Agent 預設環境。\n\n可在 `config.toml` 中新增或使用 `cc-connect-next provider add` 命令。",
-		LangJapanese:           "プロバイダが設定されていません。エージェントのデフォルト環境を使用します。\n\n`config.toml` または `cc-connect-next provider add` でプロバイダを追加してください。",
-		LangSpanish:            "No hay proveedor configurado. Usando el entorno predeterminado del agente.\n\nAgregue proveedores en `config.toml` o mediante `cc-connect-next provider add`.",
+		LangEnglish:            "No provider configured. Using agent's default environment.\n\nAdd providers in `config.toml` or via `codex-on-lark provider add`.",
+		LangChinese:            "未配置 Provider，使用 Agent 默认环境。\n\n可在 `config.toml` 中添加或使用 `codex-on-lark provider add` 命令。",
+		LangTraditionalChinese: "未配置 Provider，使用 Agent 預設環境。\n\n可在 `config.toml` 中新增或使用 `codex-on-lark provider add` 命令。",
+		LangJapanese:           "プロバイダが設定されていません。エージェントのデフォルト環境を使用します。\n\n`config.toml` または `codex-on-lark provider add` でプロバイダを追加してください。",
+		LangSpanish:            "No hay proveedor configurado. Usando el entorno predeterminado del agente.\n\nAgregue proveedores en `config.toml` o mediante `codex-on-lark provider add`.",
 	},
 	MsgProviderCurrent: {
 		LangEnglish:            "📡 Active provider: **%s**\n\nUse `/provider list` to see all, `/provider switch <name>` to switch.",
@@ -2284,11 +2327,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "📡 Proveedores\n\n",
 	},
 	MsgProviderListEmpty: {
-		LangEnglish:            "No providers configured.\n\nAdd providers in `config.toml` or via `cc-connect-next provider add`.",
-		LangChinese:            "未配置 Provider。\n\n可在 `config.toml` 中添加或使用 `cc-connect-next provider add` 命令。",
-		LangTraditionalChinese: "未配置 Provider。\n\n可在 `config.toml` 中新增或使用 `cc-connect-next provider add` 命令。",
-		LangJapanese:           "プロバイダが設定されていません。\n\n`config.toml` または `cc-connect-next provider add` で追加してください。",
-		LangSpanish:            "No hay proveedores configurados.\n\nAgregue proveedores en `config.toml` o mediante `cc-connect-next provider add`.",
+		LangEnglish:            "No providers configured.\n\nAdd providers in `config.toml` or via `codex-on-lark provider add`.",
+		LangChinese:            "未配置 Provider。\n\n可在 `config.toml` 中添加或使用 `codex-on-lark provider add` 命令。",
+		LangTraditionalChinese: "未配置 Provider。\n\n可在 `config.toml` 中新增或使用 `codex-on-lark provider add` 命令。",
+		LangJapanese:           "プロバイダが設定されていません。\n\n`config.toml` または `codex-on-lark provider add` で追加してください。",
+		LangSpanish:            "No hay proveedores configurados.\n\nAgregue proveedores en `config.toml` o mediante `codex-on-lark provider add`.",
 	},
 	MsgProviderSwitchHint: {
 		LangEnglish:            "`/provider switch <name>` to switch | `/provider clear` to reset",
@@ -2589,11 +2632,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "El programador de tareas no está disponible.",
 	},
 	MsgCronUsage: {
-		LangEnglish:            "Usage:\n/cron add <min> <hour> <day> <month> <weekday> <prompt>\n/cron list\n/cron exec <id>\n/cron del <id>\n/cron enable <id> · /cron disable <id>\n/cron mute <id> · /cron unmute <id>\n/cron setup — write cc-connect-next instructions to agent memory file",
-		LangChinese:            "用法：\n/cron add <分> <时> <日> <月> <周> <任务描述>\n/cron list\n/cron exec <id> 立即执行\n/cron del <id>\n/cron enable <id> · /cron disable <id>\n/cron mute <id> · /cron unmute <id> 静音/取消静音\n/cron setup — 将 cc-connect-next 指令写入 agent 记忆文件",
-		LangTraditionalChinese: "用法：\n/cron add <分> <時> <日> <月> <週> <任務描述>\n/cron list\n/cron exec <id> 立即執行\n/cron del <id>\n/cron enable <id> · /cron disable <id>\n/cron mute <id> · /cron unmute <id> 靜音/取消靜音\n/cron setup — 將 cc-connect-next 指令寫入 agent 記憶檔案",
-		LangJapanese:           "使い方:\n/cron add <分> <時> <日> <月> <曜日> <タスク内容>\n/cron list\n/cron exec <id> 今すぐ実行\n/cron del <id>\n/cron enable <id> · /cron disable <id>\n/cron mute <id> · /cron unmute <id> ミュート/解除\n/cron setup — cc-connect-next の指示をエージェントのメモリファイルに書き込む",
-		LangSpanish:            "Uso:\n/cron add <min> <hora> <día> <mes> <día_semana> <tarea>\n/cron list\n/cron exec <id>\n/cron del <id>\n/cron enable <id> · /cron disable <id>\n/cron mute <id> · /cron unmute <id>\n/cron setup — escribir las instrucciones de cc-connect-next en el archivo de memoria del agente",
+		LangEnglish:            "Usage:\n/cron add <min> <hour> <day> <month> <weekday> <prompt>\n/cron list\n/cron exec <id>\n/cron del <id>\n/cron enable <id> · /cron disable <id>\n/cron mute <id> · /cron unmute <id>\n/cron setup — write codex-on-lark instructions to agent memory file",
+		LangChinese:            "用法：\n/cron add <分> <时> <日> <月> <周> <任务描述>\n/cron list\n/cron exec <id> 立即执行\n/cron del <id>\n/cron enable <id> · /cron disable <id>\n/cron mute <id> · /cron unmute <id> 静音/取消静音\n/cron setup — 将 codex-on-lark 指令写入 agent 记忆文件",
+		LangTraditionalChinese: "用法：\n/cron add <分> <時> <日> <月> <週> <任務描述>\n/cron list\n/cron exec <id> 立即執行\n/cron del <id>\n/cron enable <id> · /cron disable <id>\n/cron mute <id> · /cron unmute <id> 靜音/取消靜音\n/cron setup — 將 codex-on-lark 指令寫入 agent 記憶檔案",
+		LangJapanese:           "使い方:\n/cron add <分> <時> <日> <月> <曜日> <タスク内容>\n/cron list\n/cron exec <id> 今すぐ実行\n/cron del <id>\n/cron enable <id> · /cron disable <id>\n/cron mute <id> · /cron unmute <id> ミュート/解除\n/cron setup — codex-on-lark の指示をエージェントのメモリファイルに書き込む",
+		LangSpanish:            "Uso:\n/cron add <min> <hora> <día> <mes> <día_semana> <tarea>\n/cron list\n/cron exec <id>\n/cron del <id>\n/cron enable <id> · /cron disable <id>\n/cron mute <id> · /cron unmute <id>\n/cron setup — escribir las instrucciones de codex-on-lark en el archivo de memoria del agente",
 	},
 	MsgCronAddUsage: {
 		LangEnglish:            "Usage: /cron add <min> <hour> <day> <month> <weekday> <prompt>\nExample: /cron add 0 6 * * * Collect GitHub trending data and send me a summary",
@@ -2937,7 +2980,7 @@ var messages = map[MsgKey]map[Language]string{
 	},
 
 	MsgStatusTitle: {
-		LangEnglish: "cc-connect-next Status\n\n" +
+		LangEnglish: "codex-on-lark Status\n\n" +
 			"Project: %s\n" +
 			"Agent: %s\n" +
 			"Work Dir: %s\n" +
@@ -2945,7 +2988,7 @@ var messages = map[MsgKey]map[Language]string{
 			"Uptime: %s\n" +
 			"Language: %s\n" +
 			"%s" + "%s" + "%s" + "%s" + "%s" + "%s",
-		LangChinese: "cc-connect-next 状态\n\n" +
+		LangChinese: "codex-on-lark 状态\n\n" +
 			"项目: %s\n" +
 			"Agent: %s\n" +
 			"工作目录: %s\n" +
@@ -2953,7 +2996,7 @@ var messages = map[MsgKey]map[Language]string{
 			"运行时间: %s\n" +
 			"语言: %s\n" +
 			"%s" + "%s" + "%s" + "%s" + "%s" + "%s",
-		LangTraditionalChinese: "cc-connect-next 狀態\n\n" +
+		LangTraditionalChinese: "codex-on-lark 狀態\n\n" +
 			"項目: %s\n" +
 			"Agent: %s\n" +
 			"工作目錄: %s\n" +
@@ -2961,7 +3004,7 @@ var messages = map[MsgKey]map[Language]string{
 			"運行時間: %s\n" +
 			"語言: %s\n" +
 			"%s" + "%s" + "%s" + "%s" + "%s" + "%s",
-		LangJapanese: "cc-connect-next ステータス\n\n" +
+		LangJapanese: "codex-on-lark ステータス\n\n" +
 			"プロジェクト: %s\n" +
 			"エージェント: %s\n" +
 			"作業ディレクトリ: %s\n" +
@@ -2969,7 +3012,7 @@ var messages = map[MsgKey]map[Language]string{
 			"稼働時間: %s\n" +
 			"言語: %s\n" +
 			"%s" + "%s" + "%s" + "%s" + "%s" + "%s",
-		LangSpanish: "Estado de cc-connect-next\n\n" +
+		LangSpanish: "Estado de codex-on-lark\n\n" +
 			"Proyecto: %s\n" +
 			"Agente: %s\n" +
 			"Directorio: %s\n" +
@@ -3617,8 +3660,8 @@ var messages = map[MsgKey]map[Language]string{
 		LangJapanese: "次へ →", LangSpanish: "Siguiente →",
 	},
 	MsgCardTitleStatus: {
-		LangEnglish: "cc-connect-next Status", LangChinese: "cc-connect-next 状态", LangTraditionalChinese: "cc-connect-next 狀態",
-		LangJapanese: "cc-connect-next ステータス", LangSpanish: "Estado de cc-connect-next",
+		LangEnglish: "codex-on-lark Status", LangChinese: "codex-on-lark 状态", LangTraditionalChinese: "codex-on-lark 狀態",
+		LangJapanese: "codex-on-lark ステータス", LangSpanish: "Estado de codex-on-lark",
 	},
 	MsgCardTitleLanguage: {
 		LangEnglish: "Language", LangChinese: "语言", LangTraditionalChinese: "語言",
@@ -4274,25 +4317,25 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "\n✅ %d aprobados  ⚠️ %d advertencias  ❌ %d fallidos",
 	},
 	MsgRestarting: {
-		LangEnglish:            "🔄 Restarting cc-connect-next...",
-		LangChinese:            "🔄 正在重启 cc-connect-next...",
-		LangTraditionalChinese: "🔄 正在重啟 cc-connect-next...",
-		LangJapanese:           "🔄 cc-connect-next を再起動中...",
-		LangSpanish:            "🔄 Reiniciando cc-connect-next...",
+		LangEnglish:            "🔄 Restarting codex-on-lark...",
+		LangChinese:            "🔄 正在重启 codex-on-lark...",
+		LangTraditionalChinese: "🔄 正在重啟 codex-on-lark...",
+		LangJapanese:           "🔄 codex-on-lark を再起動中...",
+		LangSpanish:            "🔄 Reiniciando codex-on-lark...",
 	},
 	MsgRestartSuccess: {
-		LangEnglish:            "✅ cc-connect-next restarted successfully.",
-		LangChinese:            "✅ cc-connect-next 重启成功。",
-		LangTraditionalChinese: "✅ cc-connect-next 重啟成功。",
-		LangJapanese:           "✅ cc-connect-next の再起動が完了しました。",
-		LangSpanish:            "✅ cc-connect-next se reinició correctamente.",
+		LangEnglish:            "✅ codex-on-lark restarted successfully.",
+		LangChinese:            "✅ codex-on-lark 重启成功。",
+		LangTraditionalChinese: "✅ codex-on-lark 重啟成功。",
+		LangJapanese:           "✅ codex-on-lark の再起動が完了しました。",
+		LangSpanish:            "✅ codex-on-lark se reinició correctamente.",
 	},
 	MsgMigrationComplete: {
-		LangEnglish:            "Migration complete. cc-connect-next is running",
-		LangChinese:            "迁移完成，cc-connect-next 已运行",
-		LangTraditionalChinese: "遷移完成，cc-connect-next 已運行",
-		LangJapanese:           "移行が完了し、cc-connect-next が稼働しています",
-		LangSpanish:            "La migración terminó y cc-connect-next está en ejecución",
+		LangEnglish:            "Migration complete. codex-on-lark is running",
+		LangChinese:            "迁移完成，codex-on-lark 已运行",
+		LangTraditionalChinese: "遷移完成，codex-on-lark 已運行",
+		LangJapanese:           "移行が完了し、codex-on-lark が稼働しています",
+		LangSpanish:            "La migración terminó y codex-on-lark está en ejecución",
 	},
 	MsgUpgradeChecking: {
 		LangEnglish:            "🔍 Checking for updates...",
@@ -4886,18 +4929,18 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Abre la conversación original:",
 	},
 	MsgUpdateNoticeAvailable: {
-		LangEnglish:            "📦 cc-connect-next %s is available on the %s channel (you are on %s). Reply “update” to review the exact release plan before installing.",
-		LangChinese:            "📦 cc-connect-next %s 已在 %s 通道发布（当前版本 %s）。回复「更新」可先查看精确 Release 计划，再确认安装。",
-		LangTraditionalChinese: "📦 cc-connect-next %s 已在 %s 通道發布（目前版本 %s）。回覆「更新」可先查看精確 Release 計畫，再確認安裝。",
-		LangJapanese:           "📦 cc-connect-next %s が %s チャンネルで利用できます（現在のバージョン %s）。「update」と返信すると、正確なリリースプランを確認してからインストールできます。",
-		LangSpanish:            "📦 cc-connect-next %s está disponible en el canal %s (versión actual %s). Responde “update” para revisar el plan exacto antes de instalar.",
+		LangEnglish:            "📦 codex-on-lark %s is available on the %s channel (you are on %s). Reply “update” to review the exact release plan before installing.",
+		LangChinese:            "📦 codex-on-lark %s 已在 %s 通道发布（当前版本 %s）。回复「更新」可先查看精确 Release 计划，再确认安装。",
+		LangTraditionalChinese: "📦 codex-on-lark %s 已在 %s 通道發布（目前版本 %s）。回覆「更新」可先查看精確 Release 計畫，再確認安裝。",
+		LangJapanese:           "📦 codex-on-lark %s が %s チャンネルで利用できます（現在のバージョン %s）。「update」と返信すると、正確なリリースプランを確認してからインストールできます。",
+		LangSpanish:            "📦 codex-on-lark %s está disponible en el canal %s (versión actual %s). Responde “update” para revisar el plan exacto antes de instalar.",
 	},
 	MsgUpdateNoticeAvailableAction: {
-		LangEnglish:            "📦 cc-connect-next %s is available on the %s channel (you are on %s).",
-		LangChinese:            "📦 cc-connect-next %s 已在 %s 通道发布（当前版本 %s）。",
-		LangTraditionalChinese: "📦 cc-connect-next %s 已在 %s 通道發布（目前版本 %s）。",
-		LangJapanese:           "📦 cc-connect-next %s が %s チャンネルで利用できます（現在のバージョン %s）。",
-		LangSpanish:            "📦 cc-connect-next %s está disponible en el canal %s (versión actual %s).",
+		LangEnglish:            "📦 codex-on-lark %s is available on the %s channel (you are on %s).",
+		LangChinese:            "📦 codex-on-lark %s 已在 %s 通道发布（当前版本 %s）。",
+		LangTraditionalChinese: "📦 codex-on-lark %s 已在 %s 通道發布（目前版本 %s）。",
+		LangJapanese:           "📦 codex-on-lark %s が %s チャンネルで利用できます（現在のバージョン %s）。",
+		LangSpanish:            "📦 codex-on-lark %s está disponible en el canal %s (versión actual %s).",
 	},
 	MsgUpdateBtnNow: {
 		LangEnglish:            "Review update",
@@ -5086,25 +5129,25 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "✅ ¡Enlace exitoso! Grupo actual: %s\n\nAhora puede pedir a este bot que consulte a %s.\nEjemplo: \"Pregunta a %s sobre ...\"",
 	},
 	MsgRelaySetupHint: {
-		LangEnglish:            "\n\n⚠️ This agent does not auto-inject cc-connect-next instructions.\nPlease run `/bind setup` or `/cron setup` to write instructions to %s.",
-		LangChinese:            "\n\n⚠️ 当前 agent 不会自动注入 cc-connect-next 指令。\n请运行 `/bind setup` 或 `/cron setup` 将指令写入 %s。",
-		LangTraditionalChinese: "\n\n⚠️ 當前 agent 不會自動注入 cc-connect-next 指令。\n請執行 `/bind setup` 或 `/cron setup` 將指令寫入 %s。",
-		LangJapanese:           "\n\n⚠️ このエージェントは cc-connect-next の指示を自動注入しません。\n`/bind setup` または `/cron setup` を実行して %s に指示を書き込んでください。",
-		LangSpanish:            "\n\n⚠️ Este agente no inyecta automáticamente las instrucciones de cc-connect-next.\nEjecute `/bind setup` o `/cron setup` para escribirlas en %s.",
+		LangEnglish:            "\n\n⚠️ This agent does not auto-inject codex-on-lark instructions.\nPlease run `/bind setup` or `/cron setup` to write instructions to %s.",
+		LangChinese:            "\n\n⚠️ 当前 agent 不会自动注入 codex-on-lark 指令。\n请运行 `/bind setup` 或 `/cron setup` 将指令写入 %s。",
+		LangTraditionalChinese: "\n\n⚠️ 當前 agent 不會自動注入 codex-on-lark 指令。\n請執行 `/bind setup` 或 `/cron setup` 將指令寫入 %s。",
+		LangJapanese:           "\n\n⚠️ このエージェントは codex-on-lark の指示を自動注入しません。\n`/bind setup` または `/cron setup` を実行して %s に指示を書き込んでください。",
+		LangSpanish:            "\n\n⚠️ Este agente no inyecta automáticamente las instrucciones de codex-on-lark.\nEjecute `/bind setup` o `/cron setup` para escribirlas en %s.",
 	},
 	MsgRelaySetupOK: {
-		LangEnglish:            "✅ cc-connect-next instructions written to %s\nThe agent can now use relay, cron, and attachment send-back.",
-		LangChinese:            "✅ cc-connect-next 指令已写入 %s\nagent 现在可以使用中继、定时任务和附件回传功能了。",
-		LangTraditionalChinese: "✅ cc-connect-next 指令已寫入 %s\nagent 現在可以使用中繼、定時任務和附件回傳功能了。",
-		LangJapanese:           "✅ cc-connect-next の指示を %s に書き込みました。\nエージェントがリレー、cron、添付ファイル返送を使えるようになりました。",
-		LangSpanish:            "✅ Instrucciones de cc-connect-next escritas en %s\nEl agente ahora puede usar relay, cron y reenvío de adjuntos.",
+		LangEnglish:            "✅ codex-on-lark instructions written to %s\nThe agent can now use relay, cron, and attachment send-back.",
+		LangChinese:            "✅ codex-on-lark 指令已写入 %s\nagent 现在可以使用中继、定时任务和附件回传功能了。",
+		LangTraditionalChinese: "✅ codex-on-lark 指令已寫入 %s\nagent 現在可以使用中繼、定時任務和附件回傳功能了。",
+		LangJapanese:           "✅ codex-on-lark の指示を %s に書き込みました。\nエージェントがリレー、cron、添付ファイル返送を使えるようになりました。",
+		LangSpanish:            "✅ Instrucciones de codex-on-lark escritas en %s\nEl agente ahora puede usar relay, cron y reenvío de adjuntos.",
 	},
 	MsgRelaySetupExists: {
-		LangEnglish:            "ℹ️ cc-connect-next instructions already exist in %s — no changes made.",
-		LangChinese:            "ℹ️ cc-connect-next 指令已存在于 %s 中，无需重复写入。",
-		LangTraditionalChinese: "ℹ️ cc-connect-next 指令已存在於 %s 中，無需重複寫入。",
-		LangJapanese:           "ℹ️ cc-connect-next の指示は既に %s に存在します。変更はありません。",
-		LangSpanish:            "ℹ️ Las instrucciones de cc-connect-next ya existen en %s — sin cambios.",
+		LangEnglish:            "ℹ️ codex-on-lark instructions already exist in %s — no changes made.",
+		LangChinese:            "ℹ️ codex-on-lark 指令已存在于 %s 中，无需重复写入。",
+		LangTraditionalChinese: "ℹ️ codex-on-lark 指令已存在於 %s 中，無需重複寫入。",
+		LangJapanese:           "ℹ️ codex-on-lark の指示は既に %s に存在します。変更はありません。",
+		LangSpanish:            "ℹ️ Las instrucciones de codex-on-lark ya existen en %s — sin cambios.",
 	},
 	MsgRelaySetupNoMemory: {
 		LangEnglish:            "❌ This agent does not support instruction files.",
@@ -5114,18 +5157,18 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "❌ Este agente no soporta archivos de instrucciones.",
 	},
 	MsgSetupNative: {
-		LangEnglish:            "✅ This agent natively supports cc-connect-next instructions — no setup needed.",
-		LangChinese:            "✅ 当前 agent 已原生支持 cc-connect-next 指令，无需额外配置。",
-		LangTraditionalChinese: "✅ 當前 agent 已原生支持 cc-connect-next 指令，無需額外配置。",
-		LangJapanese:           "✅ このエージェントは cc-connect-next の指示をネイティブサポートしています。セットアップ不要です。",
-		LangSpanish:            "✅ Este agente soporta nativamente las instrucciones de cc-connect-next — no se necesita configuración.",
+		LangEnglish:            "✅ This agent natively supports codex-on-lark instructions — no setup needed.",
+		LangChinese:            "✅ 当前 agent 已原生支持 codex-on-lark 指令，无需额外配置。",
+		LangTraditionalChinese: "✅ 當前 agent 已原生支持 codex-on-lark 指令，無需額外配置。",
+		LangJapanese:           "✅ このエージェントは codex-on-lark の指示をネイティブサポートしています。セットアップ不要です。",
+		LangSpanish:            "✅ Este agente soporta nativamente las instrucciones de codex-on-lark — no se necesita configuración.",
 	},
 	MsgCronSetupOK: {
-		LangEnglish:            "✅ cc-connect-next instructions written to %s\nThe agent can now use relay, cron, and attachment send-back.",
-		LangChinese:            "✅ cc-connect-next 指令已写入 %s\nagent 现在可以使用中继、定时任务和附件回传功能了。",
-		LangTraditionalChinese: "✅ cc-connect-next 指令已寫入 %s\nagent 現在可以使用中繼、定時任務和附件回傳功能了。",
-		LangJapanese:           "✅ cc-connect-next の指示を %s に書き込みました。\nエージェントがリレー、cron、添付ファイル返送を使えるようになりました。",
-		LangSpanish:            "✅ Instrucciones de cc-connect-next escritas en %s\nEl agente ahora puede usar relay, cron y reenvío de adjuntos.",
+		LangEnglish:            "✅ codex-on-lark instructions written to %s\nThe agent can now use relay, cron, and attachment send-back.",
+		LangChinese:            "✅ codex-on-lark 指令已写入 %s\nagent 现在可以使用中继、定时任务和附件回传功能了。",
+		LangTraditionalChinese: "✅ codex-on-lark 指令已寫入 %s\nagent 現在可以使用中繼、定時任務和附件回傳功能了。",
+		LangJapanese:           "✅ codex-on-lark の指示を %s に書き込みました。\nエージェントがリレー、cron、添付ファイル返送を使えるようになりました。",
+		LangSpanish:            "✅ Instrucciones de codex-on-lark escritas en %s\nEl agente ahora puede usar relay, cron y reenvío de adjuntos.",
 	},
 	MsgSearchUsage: {
 		LangEnglish:            "Usage: /search <keyword>\nSearch sessions by name or ID.",
@@ -5324,6 +5367,300 @@ var messages = map[MsgKey]map[Language]string{
 		LangJapanese:           "ランタイム設定の表示/変更、引数: [get|set|reload] [キー] [値]",
 		LangSpanish:            "Ver/actualizar configuración en tiempo de ejecución, arg: [get|set|reload] [clave] [valor]",
 	},
+	MsgMacTitle: {
+		LangEnglish:            "Mac permissions",
+		LangChinese:            "Mac 权限设置",
+		LangTraditionalChinese: "Mac 權限設定",
+		LangJapanese:           "Mac のアクセス権",
+		LangSpanish:            "Permisos del Mac",
+	},
+	MsgMacLegacyIntro: {
+		LangEnglish:            "You can keep using cc-connect-next. macOS may ask again after an update. Chat needs no extra access.",
+		LangChinese:            "升级后，macOS 可能要求重新授权。只用飞书聊天可以跳过。",
+		LangTraditionalChinese: "升級後，macOS 可能要求重新授權。只用飛書聊天可以略過。",
+		LangJapanese:           "引き続き cc-connect-next を使えます。更新後に再許可が必要な場合があります。チャットのみなら不要です。",
+		LangSpanish:            "Puedes seguir usando cc-connect-next. macOS puede volver a pedir permisos tras actualizar. Para chatear no hacen falta.",
+	},
+	MsgMacReopen: {
+		LangEnglish:            "Reopen in Terminal",
+		LangChinese:            "稍后在终端重新打开",
+		LangTraditionalChinese: "稍後在終端機重新開啟",
+		LangJapanese:           "ターミナルから再度開く",
+		LangSpanish:            "Volver a abrir en Terminal",
+	},
+	MsgMacIntro: {
+		LangEnglish:            "Chat works without these permissions. Choose only what you need.",
+		LangChinese:            "只用飞书聊天可以跳过。需要 Codex 操作这台 Mac 时，再按需开启。",
+		LangTraditionalChinese: "只用飛書聊天可以略過。需要 Codex 操作這台 Mac 時，再選擇要開啟的項目。",
+		LangJapanese:           "チャットのみなら不要です。Mac での作業に必要な項目だけ許可してください。",
+		LangSpanish:            "Puedes chatear sin dar permisos. Activa solo lo que necesites.",
+	},
+	MsgMacAccess: {
+		LangEnglish:            "Accessibility",
+		LangChinese:            "辅助功能",
+		LangTraditionalChinese: "輔助使用",
+		LangJapanese:           "アクセシビリティ",
+		LangSpanish:            "Accesibilidad",
+	},
+	MsgMacAccessHint: {
+		LangEnglish:            "Click buttons, type and navigate apps.",
+		LangChinese:            "点击、输入和操作 Mac 上的应用。",
+		LangTraditionalChinese: "點按、輸入和操作 Mac 上的 App。",
+		LangJapanese:           "アプリの操作や文字入力を行います。",
+		LangSpanish:            "Pulsar botones, escribir y usar apps.",
+	},
+	MsgMacScreen: {
+		LangEnglish:            "Screen recording",
+		LangChinese:            "屏幕录制",
+		LangTraditionalChinese: "螢幕錄製",
+		LangJapanese:           "画面収録",
+		LangSpanish:            "Grabación de pantalla",
+	},
+	MsgMacScreenHint: {
+		LangEnglish:            "See what's on screen during a task.",
+		LangChinese:            "执行任务时查看屏幕内容。",
+		LangTraditionalChinese: "執行任務時查看螢幕內容。",
+		LangJapanese:           "タスク中に画面の内容を確認します。",
+		LangSpanish:            "Ver la pantalla durante una tarea.",
+	},
+	MsgMacFolders: {
+		LangEnglish:            "Files and folders",
+		LangChinese:            "文件与文件夹",
+		LangTraditionalChinese: "檔案與檔案夾",
+		LangJapanese:           "ファイルとフォルダ",
+		LangSpanish:            "Archivos y carpetas",
+	},
+	MsgMacFoldersHint: {
+		LangEnglish:            "Desktop, Documents and Downloads.",
+		LangChinese:            "访问桌面、文稿或下载文件夹。",
+		LangTraditionalChinese: "取用桌面、文件或下載項目。",
+		LangJapanese:           "デスクトップ、書類、ダウンロードを開きます。",
+		LangSpanish:            "Acceder al escritorio, documentos o descargas.",
+	},
+	MsgMacApps: {
+		LangEnglish:            "Automation",
+		LangChinese:            "自动化",
+		LangTraditionalChinese: "自動化",
+		LangJapanese:           "オートメーション",
+		LangSpanish:            "Automatización",
+	},
+	MsgMacAppsHint: {
+		LangEnglish:            "Control specific apps, like Finder or Safari.",
+		LangChinese:            "控制指定应用，如访达或 Safari。",
+		LangTraditionalChinese: "控制指定的 App，例如 Finder 或 Safari。",
+		LangJapanese:           "Finder や Safari などを操作します。",
+		LangSpanish:            "Controlar apps como Finder o Safari.",
+	},
+	MsgMacSetup: {
+		LangEnglish:            "Set up",
+		LangChinese:            "设置",
+		LangTraditionalChinese: "設定",
+		LangJapanese:           "設定",
+		LangSpanish:            "Configurar",
+	},
+	MsgMacChoose: {
+		LangEnglish:            "Choose",
+		LangChinese:            "选择",
+		LangTraditionalChinese: "選擇",
+		LangJapanese:           "選択",
+		LangSpanish:            "Elegir",
+	},
+	MsgMacGranted: {
+		LangEnglish:            "Allowed",
+		LangChinese:            "已允许",
+		LangTraditionalChinese: "已允許",
+		LangJapanese:           "許可済み",
+		LangSpanish:            "Permitido",
+	},
+	MsgMacLater: {
+		LangEnglish:            "Maybe later",
+		LangChinese:            "稍后再说",
+		LangTraditionalChinese: "稍後再說",
+		LangJapanese:           "あとで",
+		LangSpanish:            "Más tarde",
+	},
+	MsgMacDone: {
+		LangEnglish:            "Done",
+		LangChinese:            "完成",
+		LangTraditionalChinese: "完成",
+		LangJapanese:           "完了",
+		LangSpanish:            "Listo",
+	},
+	MsgMacMore: {
+		LangEnglish:            "Privacy & Security",
+		LangChinese:            "隐私与安全性",
+		LangTraditionalChinese: "隱私權與安全性",
+		LangJapanese:           "プライバシーとセキュリティ",
+		LangSpanish:            "Privacidad y seguridad",
+	},
+	MsgMacBack: {
+		LangEnglish:            "Back",
+		LangChinese:            "返回",
+		LangTraditionalChinese: "返回",
+		LangJapanese:           "戻る",
+		LangSpanish:            "Volver",
+	},
+	MsgMacDragAccess: {
+		LangEnglish:            "Drag the file below to Accessibility and turn on its switch. If listed, just switch it on.",
+		LangChinese:            "把下方程序拖到「辅助功能」列表，再打开开关。\n如果已在列表中，直接打开开关即可。",
+		LangTraditionalChinese: "將下方程式拖到「輔助使用」列表，再開啟開關。已在列表中可直接開啟。",
+		LangJapanese:           "下のファイルを「アクセシビリティ」にドラッグし、スイッチをオンにします。リストにあればオンにするだけです。",
+		LangSpanish:            "Arrastra el archivo a Accesibilidad y activa el interruptor. Si ya está en la lista, solo actívalo.",
+	},
+	MsgMacDragScreen: {
+		LangEnglish:            "Drag the file below to Screen Recording and turn on its switch. If listed, just switch it on.",
+		LangChinese:            "把下方程序拖到「屏幕录制」列表，再打开开关。\n如果已在列表中，直接打开开关即可。",
+		LangTraditionalChinese: "將下方程式拖到「螢幕錄製」列表，再開啟開關。已在列表中可直接開啟。",
+		LangJapanese:           "下のファイルを「画面収録」にドラッグし、スイッチをオンにします。リストにあればオンにするだけです。",
+		LangSpanish:            "Arrastra el archivo a Grabación de pantalla y actívalo. Si ya está en la lista, activa el interruptor.",
+	},
+	MsgMacDrag: {
+		LangEnglish:            "Drag to System Settings",
+		LangChinese:            "拖到系统设置",
+		LangTraditionalChinese: "拖到系統設定",
+		LangJapanese:           "システム設定にドラッグ",
+		LangSpanish:            "Arrastra a Ajustes",
+	},
+	MsgMacOpen: {
+		LangEnglish:            "Open settings",
+		LangChinese:            "打开设置",
+		LangTraditionalChinese: "打開設定",
+		LangJapanese:           "設定を開く",
+		LangSpanish:            "Abrir ajustes",
+	},
+	MsgMacCheck: {
+		LangEnglish:            "Check again",
+		LangChinese:            "重新检查",
+		LangTraditionalChinese: "重新檢查",
+		LangJapanese:           "再確認",
+		LangSpanish:            "Comprobar",
+	},
+	MsgMacAlternative: {
+		LangEnglish:            "Can't drag?",
+		LangChinese:            "无法拖入？",
+		LangTraditionalChinese: "無法拖入？",
+		LangJapanese:           "ドラッグできない場合",
+		LangSpanish:            "¿No puedes arrastrar?",
+	},
+	MsgMacPrompt: {
+		LangEnglish:            "Request access",
+		LangChinese:            "请求授权",
+		LangTraditionalChinese: "要求授權",
+		LangJapanese:           "許可をリクエスト",
+		LangSpanish:            "Solicitar acceso",
+	},
+	MsgMacReveal: {
+		LangEnglish:            "Show in Finder",
+		LangChinese:            "在访达中显示",
+		LangTraditionalChinese: "在 Finder 中顯示",
+		LangJapanese:           "Finder に表示",
+		LangSpanish:            "Mostrar en Finder",
+	},
+	MsgMacFallback: {
+		LangEnglish:            "Use the macOS prompt, or click + in the list and select the file shown in Finder.",
+		LangChinese:            "可改用系统授权提示，或点列表里的「+」，选择访达中显示的程序。",
+		LangTraditionalChinese: "可改用系統授權提示，或點列表中的「+」，選取 Finder 顯示的程式。",
+		LangJapanese:           "システムの許可を求めるか、リストの「+」で Finder に表示した項目を選択してください。",
+		LangSpanish:            "Usa la solicitud de macOS o pulsa + en la lista y elige el archivo que aparece en Finder.",
+	},
+	MsgMacPending: {
+		LangEnglish:            "Access is still unconfirmed. Check the switch. If macOS asks for a restart, wait until tasks finish.",
+		LangChinese:            "还没检测到授权。请核对程序和开关，再点「重新检查」。如果系统要求重启服务，请先等任务结束。",
+		LangTraditionalChinese: "尚未確認授權。請檢查開關。如系統要求重新啟動，請等工作完成。",
+		LangJapanese:           "未確認です。スイッチを確認し、再起動が必要な場合はタスクの終了を待ってください。",
+		LangSpanish:            "Permiso sin confirmar. Revisa el interruptor. Si macOS pide reiniciar, espera a que terminen las tareas.",
+	},
+	MsgMacFailed: {
+		LangEnglish:            "Could not open System Settings. Go to Privacy & Security.",
+		LangChinese:            "没能打开系统设置。请手动前往「隐私与安全性」。",
+		LangTraditionalChinese: "無法開啟系統設定。請手動前往「隱私權與安全性」。",
+		LangJapanese:           "システム設定を開けません。「プライバシーとセキュリティ」を開いてください。",
+		LangSpanish:            "No se pudo abrir Ajustes del Sistema. Abre Privacidad y seguridad.",
+	},
+	MsgMacFolderHelp: {
+		LangEnglish:            "Choose folders to check. macOS may ask for access to each one.",
+		LangChinese:            "只勾选任务需要的文件夹，macOS 可能会逐项询问。",
+		LangTraditionalChinese: "只勾選任務需要的檔案夾，macOS 可能會逐項詢問。",
+		LangJapanese:           "必要なフォルダだけ選択します。個別に許可を求められることがあります。",
+		LangSpanish:            "Elige las carpetas que necesites. macOS puede pedir permiso para cada una.",
+	},
+	MsgMacAppHelp: {
+		LangEnglish:            "Open the apps you need first. macOS may ask about each app.",
+		LangChinese:            "先打开要控制的应用，再勾选。macOS 可能会逐项询问。",
+		LangTraditionalChinese: "先開啟要控制的 App，再勾選。macOS 可能會逐項詢問。",
+		LangJapanese:           "操作するアプリを先に開きます。個別に許可を求められることがあります。",
+		LangSpanish:            "Abre primero las apps que quieras controlar. macOS puede pedir permiso para cada una.",
+	},
+	MsgMacDesktop: {
+		LangEnglish:            "Desktop",
+		LangChinese:            "桌面",
+		LangTraditionalChinese: "桌面",
+		LangJapanese:           "デスクトップ",
+		LangSpanish:            "Escritorio",
+	},
+	MsgMacDocuments: {
+		LangEnglish:            "Documents",
+		LangChinese:            "文稿",
+		LangTraditionalChinese: "文件",
+		LangJapanese:           "書類",
+		LangSpanish:            "Documentos",
+	},
+	MsgMacDownloads: {
+		LangEnglish:            "Downloads",
+		LangChinese:            "下载",
+		LangTraditionalChinese: "下載項目",
+		LangJapanese:           "ダウンロード",
+		LangSpanish:            "Descargas",
+	},
+	MsgMacAllow: {
+		LangEnglish:            "Request selected",
+		LangChinese:            "申请所选权限",
+		LangTraditionalChinese: "申請所選權限",
+		LangJapanese:           "選択項目を申請",
+		LangSpanish:            "Solicitar acceso",
+	},
+	MsgMacUnconfirmed: {
+		LangEnglish:            "Not confirmed",
+		LangChinese:            "未确认",
+		LangTraditionalChinese: "未確認",
+		LangJapanese:           "未確認",
+		LangSpanish:            "Sin confirmar",
+	},
+	MsgMacNotRunning: {
+		LangEnglish:            "Open app first",
+		LangChinese:            "请先打开应用",
+		LangTraditionalChinese: "請先打開 App",
+		LangJapanese:           "先に起動",
+		LangSpanish:            "Abre la app",
+	},
+	MsgMacAllowedDetail: {
+		LangEnglish:            "macOS confirms access for this program. You can close this window.",
+		LangChinese:            "已获授权。点「完成」关闭窗口，或返回设置其他权限。",
+		LangTraditionalChinese: "macOS 已允許此程式使用這項權限。可以關閉視窗了。",
+		LangJapanese:           "macOS でこのプログラムへの許可を確認しました。ウインドウを閉じられます。",
+		LangSpanish:            "macOS ha confirmado el permiso para este programa. Puedes cerrar la ventana.",
+	},
+	MsgBuiltinCmdPermissions: {
+		LangEnglish:            "Review macOS permissions in a private admin chat",
+		LangChinese:            "管理员私聊查看 macOS 权限",
+		LangTraditionalChinese: "管理員私聊查看 macOS 權限",
+		LangJapanese:           "管理者の個別チャットで macOS の権限を確認",
+		LangSpanish:            "Consultar permisos de macOS en un chat privado de administrador",
+	},
+	MsgPermissionPrivate: {
+		LangEnglish:            "Send /permissions without arguments in a private admin chat. Access can only be granted on your Mac.",
+		LangChinese:            "请由管理员私聊发送 /permissions，不带参数。只能在 Mac 上授权。",
+		LangTraditionalChinese: "請由管理員私聊傳送 /permissions，不帶參數。只能在 Mac 上授權。",
+		LangJapanese:           "管理者の個別チャットで /permissions を引数なしで送信してください。許可は Mac で行います。",
+		LangSpanish:            "Envía /permissions sin argumentos en un chat privado de administrador. Autoriza en el Mac.",
+	},
+	MsgPermissionReport: {
+		LangEnglish:            "Accessibility %s · Screen recording %s\n✓ available, – unconfirmed, ? unknown. Other access was not checked. On your Mac run %s permissions setup",
+		LangChinese:            "辅助功能 %s · 屏幕录制 %s\n✓ 可用，– 未确认，? 未知。文件夹和自动化等权限未检测。在 Mac 上运行 %s permissions setup",
+		LangTraditionalChinese: "輔助使用 %s · 螢幕錄製 %s\n✓ 可用，– 未確認，? 未知。其他權限未檢查。在 Mac 上執行 %s permissions setup",
+		LangJapanese:           "アクセシビリティ %s · 画面収録 %s\n✓ 利用可、– 未確認、? 不明。その他は未確認です。Mac で %s permissions setup を実行してください。",
+		LangSpanish:            "Accesibilidad %s · Grabación de pantalla %s\n✓ disponible, – sin confirmar, ? desconocido. Otros permisos sin verificar. En el Mac ejecuta %s permissions setup",
+	},
 	MsgBuiltinCmdDoctor: {
 		LangEnglish:            "Run system diagnostics",
 		LangChinese:            "运行系统诊断",
@@ -5339,11 +5676,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Buscar actualizaciones y auto-actualizar",
 	},
 	MsgBuiltinCmdRestart: {
-		LangEnglish:            "Restart cc-connect-next service",
-		LangChinese:            "重启 cc-connect-next 服务",
-		LangTraditionalChinese: "重啟 cc-connect-next 服務",
-		LangJapanese:           "cc-connect-next サービスを再起動",
-		LangSpanish:            "Reiniciar el servicio cc-connect-next",
+		LangEnglish:            "Restart codex-on-lark service",
+		LangChinese:            "重启 codex-on-lark 服务",
+		LangTraditionalChinese: "重啟 codex-on-lark 服務",
+		LangJapanese:           "codex-on-lark サービスを再起動",
+		LangSpanish:            "Reiniciar el servicio codex-on-lark",
 	},
 	MsgBuiltinCmdStatus: {
 		LangEnglish:            "Show system status",
@@ -5360,11 +5697,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Mostrar uso de cuota de cuenta/modelo",
 	},
 	MsgBuiltinCmdVersion: {
-		LangEnglish:            "Show cc-connect-next version",
-		LangChinese:            "查看 cc-connect-next 版本",
-		LangTraditionalChinese: "查看 cc-connect-next 版本",
-		LangJapanese:           "cc-connect-next のバージョンを表示",
-		LangSpanish:            "Mostrar versión de cc-connect-next",
+		LangEnglish:            "Show codex-on-lark version",
+		LangChinese:            "查看 codex-on-lark 版本",
+		LangTraditionalChinese: "查看 codex-on-lark 版本",
+		LangJapanese:           "codex-on-lark のバージョンを表示",
+		LangSpanish:            "Mostrar versión de codex-on-lark",
 	},
 	MsgBuiltinCmdHelp: {
 		LangEnglish:            "Show this help",
@@ -5932,4 +6269,18 @@ func replyFooterDurationCopyForLanguage(lang Language) ReplyFooterDurationCopy {
 func (i *I18n) Tf(key MsgKey, args ...interface{}) string {
 	template := i.T(key)
 	return fmt.Sprintf(template, args...)
+}
+
+// MacPermissionCopy supplies the native assistant with its localized labels.
+// The Mac's preferred language is independent of any active chat.
+func MacPermissionCopy(locale string) map[string]string {
+	const prefix = "mac_setup_"
+	i := NewI18n(Language(locale))
+	labels := make(map[string]string)
+	for key := range messages {
+		if len(key) > len(prefix) && key[:len(prefix)] == prefix {
+			labels[string(key[len(prefix):])] = i.T(key)
+		}
+	}
+	return labels
 }

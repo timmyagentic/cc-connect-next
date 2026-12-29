@@ -82,6 +82,8 @@ test/
 scripts/*
 !scripts/check-release-assets.js
 !scripts/macos-signing.js
+!scripts/legacy-npm.js
+!scripts/lark-entitlements.plist
 !scripts/macos-signing.test.js
 !scripts/sign-macos-release.js
 !scripts/with-macos-signing-keychain.sh
@@ -188,3 +190,8 @@ scripts/certificates/*
 # Cloud release entry and its focused tests
 !scripts/admin-beta.py
 !scripts/test_admin_beta.py
+
+/codex-on-lark
+codex-on-lark.bak-*
+.codex-on-lark/
+codex-on-lark-new

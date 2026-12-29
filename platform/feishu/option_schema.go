@@ -4,7 +4,7 @@ import (
 	"strconv"
 
 	lark "github.com/larksuite/oapi-sdk-go/v3"
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 func init() {
@@ -218,7 +218,7 @@ func feishuConfigOptions(defaultDomain string) []core.ConfigOption {
 		}
 	}
 	options = core.ConfigureOptionExample(options, "group_reply_all_chats", `group_reply_all_chats = "oc_chat_a,oc_chat_b"`)
-	options = core.ConfigureOptionExample(options, "lark_cli_profile", `lark_cli_profile = "cc-connect-next-shop"`)
+	options = core.ConfigureOptionExample(options, "lark_cli_profile", `lark_cli_profile = "codex-on-lark-shop"`)
 	options = core.ConfigureOptionExample(options, "completion_notify", "completion_notify = true")
 	options = core.ConfigureOptionExample(options, "completion_notify_users", `completion_notify_users = ["ou_your_open_id"]`)
 	options = core.ConfigureOptionExample(options, "unread_reminder", "unread_reminder = true")

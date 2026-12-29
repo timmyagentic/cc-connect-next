@@ -9,12 +9,12 @@ only a summary. See also the [migration compatibility matrix](migration-compatib
 The normal user journey requires no second Feishu app. Preview everything read-only, then authorize one explicit production cutover:
 
 ```bash
-cc-connect-next migrate --dry-run
-cc-connect-next migrate --switch
-cc-connect-next daemon status
+codex-on-lark migrate --dry-run
+codex-on-lark migrate --switch
+codex-on-lark daemon status
 ```
 
-`--switch` repeats the full preflight, stops and disables official CC Connect, final-syncs against the quiet source, then installs and starts cc-connect-next with the migrated config and the official runtime's original working directory. It does not treat a service-manager `Running` flag as success: the local API and every configured platform must report Ready before completion is announced or privately messaged. If final sync or activation/readiness fails, official is restored only after the Next service is unregistered, its runtime socket no longer answers, and the migrated config lock is free; otherwise official remains disabled to prevent duplicate consumers. Official binaries and data remain intact.
+`--switch` repeats the full preflight, stops and disables official CC Connect, final-syncs against the quiet source, then installs and starts codex-on-lark with the migrated config and the official runtime's original working directory. It does not treat a service-manager `Running` flag as success: the local API and every configured platform must report Ready before completion is announced or privately messaged. If final sync or activation/readiness fails, official is restored only after the Next service is unregistered, its runtime socket no longer answers, and the migrated config lock is free; otherwise official remains disabled to prevent duplicate consumers. Official binaries and data remain intact.
 
 Before writing target files or stopping the official daemon, real migration
 preflights the required official `lark-cli` (with built-in Skills); if preflight
@@ -30,18 +30,18 @@ for multiple Feishu/Lark platforms in one project). `--dry-run` reports
 preflight readiness and never installs or changes any profile. `--no-lark-cli`
 is deprecated and rejected.
 
-Plain `cc-connect-next migrate` remains a copy-only advanced operation for backups or an intentionally configured parallel trial; it is not the default user journey.
+Plain `codex-on-lark migrate` remains a copy-only advanced operation for backups or an intentionally configured parallel trial; it is not the default user journey.
 
 The one-command migration covers three sources before writing anything: exactly the official `config.toml`, the effective `data_dir` (including a custom path), and every project-local `.cc-connect` directory discoverable from configured work directories, multi-workspace roots, project state, or workspace bindings. When the config file lives outside the effective data directory, no sibling file or directory beside it is inventoried. The command therefore preserves configuration, sessions, project overrides, cron/timer and heartbeat state, bindings, local provider configuration, and staged images/attachments without accidentally copying a repository, `.env`, backup tree, or service home. External Agent stores such as Codex sessions stay in place and their existing IDs remain valid.
 
-Every source file is hashed during preflight and the complete result is built and verified in sibling staging directories. Immediately before activation, migration rebuilds the full source inventory; any added or deleted file, changed content, changed project discovery, or changed access metadata fails closed without activating an incomplete target. Existing destinations are also snapshotted before staging, revalidated after copying, checked again immediately before each promotion, and compared once more at the backup path after the atomic rename. If another cc-connect-next process creates or changes target state during the migration—even through an already-open writer at the rename boundary, and especially during a `--force` merge—the command restores and leaves that newer target untouched instead of activating a stale staged copy. Stable destinations are then activated with atomic renames. If a later destination fails, every earlier promoted tree is preserved in a unique `.failed-migration-*/preserved` recovery directory before its pre-migration backup is restored; rollback never deletes a tree that may contain post-promotion writes, and the error prints every recovery path. Every destination is canonicalized and refused if it overlaps any official source tree; the comparison uses filesystem identity, so symlinked ancestors and case-only aliases on case-insensitive volumes are rejected too. The effective global `data_dir` and project-local `.cc-connect-next` trees preserve source directory/file modes and ownership for `run_as_user` traversal; any missing target ancestors created by migration inherit the corresponding source root's traversal access and ownership, while pre-existing ancestors are never modified. The rewritten `config.toml` remains a generated `0600` file. Runtime-only logs, sockets, locks, restart notifications, and daemon metadata are excluded; source symlinks are skipped. Existing non-empty targets are refused by default. With an explicit `--force`, merging is deliberate; every previous target that existed, including an empty one, remains available as a timestamped `*.pre-migration-*` backup and is recorded in the report and manifest. The result includes `migration-manifest.json` with every source, destination, size, and SHA-256. Use `--skip-project-data` only when project-local images and attachments are intentionally not wanted.
+Every source file is hashed during preflight and the complete result is built and verified in sibling staging directories. Immediately before activation, migration rebuilds the full source inventory; any added or deleted file, changed content, changed project discovery, or changed access metadata fails closed without activating an incomplete target. Existing destinations are also snapshotted before staging, revalidated after copying, checked again immediately before each promotion, and compared once more at the backup path after the atomic rename. If another codex-on-lark process creates or changes target state during the migration—even through an already-open writer at the rename boundary, and especially during a `--force` merge—the command restores and leaves that newer target untouched instead of activating a stale staged copy. Stable destinations are then activated with atomic renames. If a later destination fails, every earlier promoted tree is preserved in a unique `.failed-migration-*/preserved` recovery directory before its pre-migration backup is restored; rollback never deletes a tree that may contain post-promotion writes, and the error prints every recovery path. Every destination is canonicalized and refused if it overlaps any official source tree; the comparison uses filesystem identity, so symlinked ancestors and case-only aliases on case-insensitive volumes are rejected too. The effective global `data_dir` and project-local `.codex-on-lark` trees preserve source directory/file modes and ownership for `run_as_user` traversal; any missing target ancestors created by migration inherit the corresponding source root's traversal access and ownership, while pre-existing ancestors are never modified. The rewritten `config.toml` remains a generated `0600` file. Runtime-only logs, sockets, locks, restart notifications, and daemon metadata are excluded; source symlinks are skipped. Existing non-empty targets are refused by default. With an explicit `--force`, merging is deliberate; every previous target that existed, including an empty one, remains available as a timestamped `*.pre-migration-*` backup and is recorded in the report and manifest. The result includes `migration-manifest.json` with every source, destination, size, and SHA-256. Use `--skip-project-data` only when project-local images and attachments are intentionally not wanted.
 
 During copy-only migration, the official instance may remain installed and running. If it keeps writing persistent data during the migration window, the command asks you to rerun during a quieter moment instead of silently omitting new files. Production `--switch` stops it before the final scan and sync.
 
 Custom locations are supported:
 
 ```bash
-cc-connect-next migrate \
+codex-on-lark migrate \
   --source /path/to/official-data \
   --target /path/to/next-data \
 	  --source-version v1.5.0 \
@@ -58,21 +58,21 @@ Configuration paths use the same `${NAME}` placeholder syntax as official CC Con
 
 ## Coexistence and switching
 
-Official CC Connect and cc-connect-next can be installed side by side:
+Official CC Connect and codex-on-lark can be installed side by side:
 
-| Boundary | Official | cc-connect-next |
+| Boundary | Official | codex-on-lark |
 |---|---|---|
-| Command | `cc-connect` | `cc-connect-next` |
-| Data | `~/.cc-connect` | `~/.cc-connect-next` |
-| macOS service | `com.cc-connect.service` | `com.cc-connect-next.service` |
-| Linux service | `cc-connect.service` | `cc-connect-next.service` |
-| API socket | `~/.cc-connect/run/api.sock` | `~/.cc-connect-next/run/api.sock` |
+| Command | `cc-connect` | `codex-on-lark` |
+| Data | `~/.cc-connect` | `~/.codex-on-lark` |
+| macOS service | `com.cc-connect.service` | `com.codex-on-lark.service` |
+| Linux service | `cc-connect.service` | `codex-on-lark.service` |
+| API socket | `~/.cc-connect/run/api.sock` | `~/.codex-on-lark/run/api.sock` |
 
 Do not run both against the same Feishu app credentials at the same time: two WebSocket consumers can race or duplicate handling. Default `--switch` stops and disables the official daemon before starting Next with the migrated credentials, so no test app is needed. Only an advanced parallel trial needs separate credentials. Ordinary `lark-cli` HTTP API commands may share the bot; do not run `lark-cli event consume` with that profile while Next is running, because it opens another event connection.
 
 This rule is enforced by the product, not just documented:
 
-- **Startup guard.** `cc-connect-next` refuses to start while an official daemon is running with a platform credential the loaded config also uses, and names the exact stop/disarm commands. A merely *armed* autostart (service registered with `RunAtLoad`/`enabled`, daemon not currently running) logs a prominent warning instead, because the conflict is one reboot away. `CC_NEXT_ALLOW_OFFICIAL_CONFLICT=1` overrides the refusal (not recommended).
+- **Startup guard.** `codex-on-lark` refuses to start while an official daemon is running with a platform credential the loaded config also uses, and names the exact stop/disarm commands. A merely *armed* autostart (service registered with `RunAtLoad`/`enabled`, daemon not currently running) logs a prominent warning instead, because the conflict is one reboot away. `CC_NEXT_ALLOW_OFFICIAL_CONFLICT=1` overrides the refusal (not recommended).
 - **Migration guidance.** After a copy-only migration, the report inspects the official binary, autostart registration, live daemon, and credential overlap, and makes direct `migrate --switch` the default next step; parallel trial is advanced.
 - **`doctor`.** A dedicated *official CC Connect coexistence* section reports binary, autostart, daemon, and shared-credential state; a running daemon with shared credentials is a failure, an armed autostart is a warning. Credential values are redacted.
 - **`migrate --switch`.** One command performs a first-time cutover: it rejects an installed Next service before touching official, then stops/disables official, final-syncs, installs/starts Next, waits for local runtime and platform readiness, and directly sends one private completion message to a unique or explicit operator. `--switch` cannot be combined with `--dry-run`.
@@ -80,8 +80,8 @@ This rule is enforced by the product, not just documented:
 No test instance or manual config/work-dir assembly is required. After the dry run succeeds:
 
 ```bash
-cc-connect-next migrate --switch
-cc-connect-next daemon status
+codex-on-lark migrate --switch
+codex-on-lark daemon status
 ```
 
 Run it from a terminal outside the official daemon lifecycle. When `CC_SESSION_KEY` is present, the command refuses before any service mutation.
@@ -91,7 +91,7 @@ Repeat every custom path option from the dry run. With one uniquely configured F
 For rollback, unregister the Next service, re-enable official autostart, then start official CC Connect:
 
 ```bash
-cc-connect-next daemon uninstall
+codex-on-lark daemon uninstall
 # macOS: launchctl enable gui/$(id -u)/com.cc-connect.service
 # Linux user: systemctl --user enable cc-connect.service
 # Linux system: sudo systemctl enable cc-connect.service
@@ -106,13 +106,13 @@ The official data directory remains untouched.
 Paste this into a coding agent:
 
 ```text
-	Install the published stable cc-connect-next from https://github.com/timmyagentic/codex-on-lark.
+	Install the published stable codex-on-lark from https://github.com/timmyagentic/codex-on-lark.
 	Verify OS/architecture and whether cc-connect is running; never uninstall, overwrite,
-	or delete official CC Connect. Run `cc-connect-next migrate --dry-run` and report the
+	or delete official CC Connect. Run `codex-on-lark migrate --dry-run` and report the
 	full plan, skips, old-path references, and target. When it passes, run
-	`cc-connect-next migrate --switch`. Do not create a second Feishu app or manually run
+	`codex-on-lark migrate --switch`. Do not create a second Feishu app or manually run
 	two same-credential services in parallel. Verify the command reports official stopped
-	and disabled, a readable final manifest/backups, and cc-connect-next installed and
+	and disabled, a readable final manifest/backups, and codex-on-lark installed and
 	Running with exact config/work-dir and whether the private completion message was sent or skipped. If `CC_SESSION_KEY` is present, hand the command to an external terminal instead of running the cutover in that Agent session.
 	In an interactive terminal, preflight and confirm the required official lark-cli
 	(with built-in Skills) before cutover; for a script use `--lark-cli` and select

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 func TestPlatform_ConnectionErrorStartsClean(t *testing.T) {

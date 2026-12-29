@@ -11,8 +11,8 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/core"
 	_ "modernc.org/sqlite"
 )
 
@@ -45,7 +45,7 @@ func runProviderCommand(args []string) {
 }
 
 func printProviderUsage() {
-	fmt.Println(`Usage: cc-connect-next provider <command> [options]
+	fmt.Println(`Usage: codex-on-lark provider <command> [options]
 
 Commands:
   add      Add a new API provider to a project
@@ -56,14 +56,14 @@ Commands:
   global   Manage global shared providers
 
 Examples:
-  cc-connect-next provider add --project my-backend --name relay --api-key sk-xxx
-  cc-connect-next provider add --project my-backend --name gateway --base-url https://gateway.example.com/v1 --model gpt-5.4
-  cc-connect-next provider list --project my-backend
-  cc-connect-next provider remove --project my-backend --name relay
-  cc-connect-next provider import --project my-backend
-  cc-connect-next provider presets
-  cc-connect-next provider global list
-  cc-connect-next provider global add --name minimaxi --api-key sk-xxx --base-url https://api.minimaxi.chat/v1`)
+  codex-on-lark provider add --project my-backend --name relay --api-key sk-xxx
+  codex-on-lark provider add --project my-backend --name gateway --base-url https://gateway.example.com/v1 --model gpt-5.4
+  codex-on-lark provider list --project my-backend
+  codex-on-lark provider remove --project my-backend --name relay
+  codex-on-lark provider import --project my-backend
+  codex-on-lark provider presets
+  codex-on-lark provider global list
+  codex-on-lark provider global add --name minimaxi --api-key sk-xxx --base-url https://api.minimaxi.chat/v1`)
 }
 
 // initConfigPath resolves the config path and sets config.ConfigPath.
@@ -575,7 +575,7 @@ func runProviderPresets(args []string) {
 
 func runProviderGlobal(args []string) {
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, `Usage: cc-connect-next provider global <command>
+		fmt.Fprintln(os.Stderr, `Usage: codex-on-lark provider global <command>
 
 Commands:
   list     List global providers
@@ -611,7 +611,7 @@ func runGlobalProviderList(args []string) {
 	}
 	if len(providers) == 0 {
 		fmt.Println("No global providers configured.")
-		fmt.Println("\nAdd one with: cc-connect-next provider global add --name <name> --api-key <key>")
+		fmt.Println("\nAdd one with: codex-on-lark provider global add --name <name> --api-key <key>")
 		return
 	}
 

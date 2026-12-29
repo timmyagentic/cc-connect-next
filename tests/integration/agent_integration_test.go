@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/agent/codex"
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/agent/codex"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 // skipUnlessAgentReady skips the test when the agent CLI binary is not

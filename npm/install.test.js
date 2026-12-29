@@ -12,7 +12,7 @@ const {
   verifyChecksum,
 } = require("./install.js");
 
-const filename = "cc-connect-next-v0.1.0-beta.1-darwin-arm64.tar.gz";
+const filename = "codex-on-lark-v0.1.0-beta.1-darwin-arm64.tar.gz";
 const payload = Buffer.from("verified archive bytes");
 const digest = crypto.createHash("sha256").update(payload).digest("hex");
 
@@ -54,9 +54,9 @@ test("fetch drains redirect bodies so the installer process can exit", async (t)
 
 test("parseChecksumManifest selects one exact asset entry", () => {
   const manifest = [
-    `${"1".repeat(64)}  cc-connect-next-v0.1.0-beta.1-linux-amd64.tar.gz`,
+    `${"1".repeat(64)}  codex-on-lark-v0.1.0-beta.1-linux-amd64.tar.gz`,
     `${digest}  ${filename}`,
-    `${"2".repeat(64)} *cc-connect-next-v0.1.0-beta.1-windows-amd64.zip`,
+    `${"2".repeat(64)} *codex-on-lark-v0.1.0-beta.1-windows-amd64.zip`,
   ].join("\n");
 
   assert.equal(parseChecksumManifest(manifest, filename), digest);

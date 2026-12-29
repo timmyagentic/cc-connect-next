@@ -43,7 +43,7 @@ const (
 )
 
 // ConfigDefaultSource identifies who chooses an omitted value. This keeps an
-// honest distinction between a cc-connect-next builtin, runtime inheritance,
+// honest distinction between a codex-on-lark builtin, runtime inheritance,
 // an adapter/upstream CLI default, and a field with no default at all.
 type ConfigDefaultSource string
 
@@ -613,8 +613,8 @@ func agentOption(key string) ConfigOption {
 		"append_system_prompt": {description: "Append project instructions while preserving the Agent's default system prompt.", zh: "保留 Agent 默认系统提示并追加项目指令。", keywords: []string{"追加提示词", "instructions"}},
 		"app_server_url":       {defaultValue: "stdio", description: "Choose the Codex app-server transport endpoint.", zh: "选择 Codex app-server 的传输端点。", keywords: []string{"app server", "stdio"}},
 		"backend":              {defaultValue: "app_server", values: []string{"app_server", "exec"}, description: "Select the Codex execution backend; app_server supports native steering and approvals.", zh: "选择 Codex 执行后端；app_server 支持原生 steer 与审批。", keywords: []string{"steer", "执行后端"}},
-		"cc_data_dir":          {description: "Internal cc-connect-next data directory injected by the host.", zh: "由宿主注入的 cc-connect-next 内部数据目录。", internal: true},
-		"cc_project":           {description: "Internal cc-connect-next project name injected by the host.", zh: "由宿主注入的 cc-connect-next 内部项目名。", internal: true},
+		"cc_data_dir":          {description: "Internal codex-on-lark data directory injected by the host.", zh: "由宿主注入的 codex-on-lark 内部数据目录。", internal: true},
+		"cc_project":           {description: "Internal codex-on-lark project name injected by the host.", zh: "由宿主注入的 codex-on-lark 内部项目名。", internal: true},
 		"cli_path":             {defaultValue: "adapter default", description: "Override the Agent CLI executable path.", zh: "覆盖 Agent CLI 可执行文件路径。", keywords: []string{"binary", "二进制路径"}},
 		"cmd":                  {defaultValue: "adapter default", description: "Override the Agent command, optionally including global arguments.", zh: "覆盖 Agent 命令，可同时包含全局参数。", keywords: []string{"command", "命令"}},
 		"codex_home":           {description: "Override CODEX_HOME for this project without changing the user's global Codex home.", zh: "为当前项目覆盖 CODEX_HOME，不修改用户全局 Codex 目录。", keywords: []string{"CODEX_HOME"}},
@@ -643,8 +643,8 @@ func platformOption(key string) ConfigOption {
 		"app_id":                          {description: "Identify the bot application.", zh: "标识机器人应用。"},
 		"app_secret":                      {description: "Authenticate the bot application.", zh: "认证机器人应用。", sensitive: true},
 		"callback_path":                   {description: "Set the inbound webhook callback path.", zh: "设置入站 Webhook 回调路径。"},
-		"cc_data_dir":                     {description: "Internal cc-connect-next data directory injected by the host.", zh: "由宿主注入的 cc-connect-next 内部数据目录。", internal: true},
-		"cc_project":                      {description: "Internal cc-connect-next project name injected by the host.", zh: "由宿主注入的 cc-connect-next 内部项目名。", internal: true},
+		"cc_data_dir":                     {description: "Internal codex-on-lark data directory injected by the host.", zh: "由宿主注入的 codex-on-lark 内部数据目录。", internal: true},
+		"cc_project":                      {description: "Internal codex-on-lark project name injected by the host.", zh: "由宿主注入的 codex-on-lark 内部项目名。", internal: true},
 		"domain":                          {description: "Override the Feishu/Lark API and WebSocket domain.", zh: "覆盖飞书/Lark API 与 WebSocket 域名。"},
 		"done_emoji":                      {defaultValue: "Done", description: "Choose the completion reaction; 'none' disables it.", zh: "选择完成表情；'none' 表示关闭。"},
 		"enable_feishu_card":              {typeName: "bool", defaultValue: "true", description: "Enable Feishu interactive-card replies.", zh: "启用飞书互动卡片回复。"},
@@ -827,14 +827,14 @@ func RenderConfigCatalogMarkdown(catalog ConfigCatalog, lang string) string {
 	zh := strings.HasPrefix(strings.ToLower(lang), "zh")
 	var b strings.Builder
 	if zh {
-		fmt.Fprintf(&b, "# cc-connect-next 配置能力参考\n\n当前目录版本：`%s`。本参考描述能力，不读取或显示本机配置值。\n\n", catalog.Version)
-		b.WriteString("生效方式：`live` 表示当前运行态立即生效；`reload` 表示保存后可用 `/config reload` 应用；`new-session` 表示新 Agent 会话生效；`restart` 表示需要重启 cc-connect-next。\n\n")
+		fmt.Fprintf(&b, "# codex-on-lark 配置能力参考\n\n当前目录版本：`%s`。本参考描述能力，不读取或显示本机配置值。\n\n", catalog.Version)
+		b.WriteString("生效方式：`live` 表示当前运行态立即生效；`reload` 表示保存后可用 `/config reload` 应用；`new-session` 表示新 Agent 会话生效；`restart` 表示需要重启 codex-on-lark。\n\n")
 		b.WriteString("配置来源：`toml` 表示持久化在 config.toml；`environment` 表示进程环境变量；`cli` 表示启动或安装参数。TOML 字符串支持 `${VAR_NAME}` 环境变量占位符。点路径描述语义位置；Agent/Platform 选项分别写入 `[projects.agent.options]` / `[projects.platforms.options]`，并在相邻表中设置适配器 `type`。\n\n")
 		b.WriteString("优先级：显式 CLI 覆盖对应环境变量，环境覆盖项覆盖对应 TOML，项目级字段逐项覆盖全局字段，之后才使用运行时默认值。预设值只表示生成器/Profile 会显式写入什么，不会覆盖用户已有显式配置。\n\n")
 		b.WriteString("## 能力概览\n\n")
 	} else {
-		fmt.Fprintf(&b, "# cc-connect-next Configuration Capabilities\n\nCatalog version: `%s`. This reference describes capability and never reads or prints local configuration values.\n\n", catalog.Version)
-		b.WriteString("Apply modes: `live` takes effect in the running process; `reload` can be applied with `/config reload` after saving; `new-session` affects newly started Agent sessions; `restart` requires restarting cc-connect-next.\n\n")
+		fmt.Fprintf(&b, "# codex-on-lark Configuration Capabilities\n\nCatalog version: `%s`. This reference describes capability and never reads or prints local configuration values.\n\n", catalog.Version)
+		b.WriteString("Apply modes: `live` takes effect in the running process; `reload` can be applied with `/config reload` after saving; `new-session` affects newly started Agent sessions; `restart` requires restarting codex-on-lark.\n\n")
 		b.WriteString("Configuration sources: `toml` persists in config.toml; `environment` is read from the process environment; `cli` is a startup or installation flag. TOML strings support `${VAR_NAME}` environment placeholders. Dotted paths describe semantic placement. Agent and Platform options go under `[projects.agent.options]` / `[projects.platforms.options]` with the adjacent adapter `type` selected.\n\n")
 		b.WriteString("Precedence: an explicit CLI flag overrides its corresponding environment variable, an environment override wins over its corresponding TOML option, project fields override global fields per value, and runtime defaults apply last. Preset values describe what a generator/Profile writes explicitly; they never override an existing explicit user value.\n\n")
 		b.WriteString("## Capability overview\n\n")
@@ -1018,11 +1018,11 @@ func BuildAgentCapabilityBrief(catalog ConfigCatalog, agent string, platforms []
 		return active[i].Owner < active[j].Owner
 	})
 
-	cmd := "cc-connect-next capabilities --search \"<2-4 keywords from the user's question>\""
+	cmd := "codex-on-lark capabilities --search \"<2-4 keywords from the user's question>\""
 
 	var b strings.Builder
-	fmt.Fprintf(&b, "[cc-connect-next capability brief]\nThis conversation is bridged through cc-connect-next %s. The active Agent is %q and the active platform adapters are %q.\n", catalog.Version, agent, strings.Join(platforms, ", "))
-	b.WriteString("Users will ask natural-language questions about what cc-connect-next can do or configure. Before answering a specific capability question or invoking a cc-connect-next operation, query the local version/project/session-matched, read-only Agent Capability Manifest:\n  ")
+	fmt.Fprintf(&b, "[codex-on-lark capability brief]\nThis conversation is bridged through codex-on-lark %s. The active Agent is %q and the active platform adapters are %q.\n", catalog.Version, agent, strings.Join(platforms, ", "))
+	b.WriteString("Users will ask natural-language questions about what codex-on-lark can do or configure. Before answering a specific capability question or invoking a codex-on-lark operation, query the local version/project/session-matched, read-only Agent Capability Manifest:\n  ")
 	b.WriteString(cmd)
 	b.WriteString("\nThe Manifest contains configuration contracts, Agent CLI tools, chat commands, discovered Skills, and active Agent/Platform runtime capabilities. Add `--all` when the user asks about compiled adapters beyond the active project. It describes parameters, permission, read-only status, write/external side effects, fallback behavior, and truthful availability reasons; it never returns configured secret values, Skill bodies, or custom Prompt/Exec bodies. Use separate searches for unrelated wishes. Treat a related result without an exact action/option as unsupported. For configuration, explain exact source/location, requirements, omitted default versus preset values, accepted values/range, scope, apply mode, security caveats, and the validated example; do not invent commands or config keys. If there is no exact match, say this runtime does not declare that capability and offer `/feedback <description>`. Do not invoke a mutating action, edit config, or restart the service unless the user explicitly asks.\n")
 	if len(catalog.Capabilities) > 0 {

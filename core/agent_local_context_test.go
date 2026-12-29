@@ -10,7 +10,7 @@ import (
 
 func TestBuildCapabilityPrompt_Issue166UsesEffectiveDataDirWithoutHomeSearch(t *testing.T) {
 	e := &Engine{}
-	e.SetCapabilityBrief("[cc-connect-next capability brief]")
+	e.SetCapabilityBrief("[codex-on-lark capability brief]")
 	dir := filepath.Join(t.TempDir(), "custom state with \"quotes\"")
 	e.SetDataDir(dir)
 	state := &interactiveState{}

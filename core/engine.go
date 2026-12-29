@@ -24,7 +24,10 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/timmyagentic/cc-connect-next/internal/updatechannel"
+	"github.com/timmyagentic/codex-on-lark/internal/updatechannel"
+
+	"github.com/timmyagentic/codex-on-lark/internal/identity"
+	"github.com/timmyagentic/codex-on-lark/internal/macpermissions"
 )
 
 const maxPlatformMessageLen = 4000
@@ -208,7 +211,7 @@ func (e *Engine) runPendingRestartNotify(req *RestartRequest, firedCh chan struc
 	defer close(firedCh)
 
 	// Recover from any panic inside dispatch (ReconstructReplyCtx / Send) so a
-	// platform-side panic cannot take down the whole cc-connect-next process.
+	// platform-side panic cannot take down the whole codex-on-lark process.
 	// Ported from upstream #1693 P1-A. Without this defer, a panic in the
 	// restart-notify goroutine kills the daemon because no higher-level
 	// recover exists on this path.
@@ -573,7 +576,7 @@ type Engine struct {
 	feedbackSaveDone    chan struct{}
 	feedbackPersistMu   sync.Mutex
 
-	// When true, /list etc. only show sessions tracked by cc-connect-next,
+	// When true, /list etc. only show sessions tracked by codex-on-lark,
 	// hiding sessions created by direct CLI usage in the same work_dir.
 	// Default false = show all sessions.
 	filterExternalSessions bool
@@ -1337,7 +1340,7 @@ func (e *Engine) SetSkipGit(skipGit bool) {
 // prepended to each message before forwarding it to the agent. When enabled,
 // the agent receives a preamble line like:
 //
-//	[cc-connect-next sender_id=ou_abc123 platform=feishu]
+//	[codex-on-lark sender_id=ou_abc123 platform=feishu]
 //
 // This allows the agent to identify who sent the message and adjust behavior
 // accordingly (e.g. personal task views, role-based access control).
@@ -5194,7 +5197,7 @@ func (e *Engine) getOrCreateInteractiveState(sessionKey string, p Platform, repl
 		ccKey = ccSessionKey
 	}
 
-	// Inject per-session env vars so the agent subprocess can call `cc-connect-next cron add` etc.
+	// Inject per-session env vars so the agent subprocess can call `codex-on-lark cron add` etc.
 	var restartSessionSecret string
 	var restartNoncePath string
 	var sessionEnvVars []string
@@ -5254,7 +5257,7 @@ func (e *Engine) getOrCreateInteractiveState(sessionKey string, p Platform, repl
 
 	// Restore the agent's active provider from the session before starting a
 	// new sub-process. The provider choice is persisted to disk by
-	// `/provider switch`; without restoring it here, a cc-connect-next process
+	// `/provider switch`; without restoring it here, a codex-on-lark process
 	// restart silently drops the user's choice while keeping the resumed
 	// agent_session_id, producing "model X does not exist" errors when
 	// the model name is sent to the wrong base_url
@@ -5267,7 +5270,7 @@ func (e *Engine) getOrCreateInteractiveState(sessionKey string, p Platform, repl
 	startSessionID := session.GetAgentSessionID()
 	// Cross-project session leakage guard (issue #599): if a session ID was
 	// inherited from a different project's workspace (e.g. another
-	// cc-connect-next project that happens to share a Session row), the agent
+	// codex-on-lark project that happens to share a Session row), the agent
 	// can detect the mismatch and we should clear the ID rather than
 	// resume a conversation that has nothing to do with this project.
 	if startSessionID != "" {
@@ -9874,6 +9877,22 @@ func (e *Engine) handleCommand(p Platform, msg *Message, raw string) bool {
 		e.cmdSkills(p, msg)
 	case "config":
 		e.cmdConfig(p, msg, args)
+	case "permissions":
+		if !msg.IsDirect || len(args) != 0 {
+			e.reply(p, msg.ReplyCtx, e.i18n.T(MsgPermissionPrivate))
+			return true
+		}
+		ax, screen, known := macpermissions.Status()
+		state := func(allowed bool) string {
+			if !known {
+				return "?"
+			}
+			if allowed {
+				return "✓"
+			}
+			return "–"
+		}
+		e.reply(p, msg.ReplyCtx, e.i18n.Tf(MsgPermissionReport, state(ax), state(screen), identity.Command()))
 	case "doctor":
 		e.cmdDoctor(p, msg)
 	case "upgrade":
@@ -9940,7 +9959,7 @@ func (e *Engine) handleCommand(p Platform, msg *Message, raw string) bool {
 			e.executeSkill(p, msg, skill, args)
 			return true
 		}
-		// Not a cc-connect-next command — notify user, then fall through to agent.
+		// Not a codex-on-lark command — notify user, then fall through to agent.
 		// The feedback hint turns "this doesn't exist" into a reporting path.
 		e.send(p, msg.ReplyCtx, fmt.Sprintf(e.i18n.T(MsgUnknownCommand), "/"+cmd)+e.feedbackHint())
 		return false
@@ -10223,7 +10242,7 @@ func (e *Engine) cmdNew(p Platform, msg *Message, prompt string) bool {
 
 // applySessionFilter conditionally filters agent sessions based on the
 // filter_external_sessions config. When disabled (default), all sessions are
-// returned. When enabled, only sessions tracked by cc-connect-next are shown.
+// returned. When enabled, only sessions tracked by codex-on-lark are shown.
 func (e *Engine) applySessionFilter(sessions []AgentSessionInfo, sm *SessionManager) []AgentSessionInfo {
 	if !e.filterExternalSessions {
 		return sessions
@@ -10231,7 +10250,7 @@ func (e *Engine) applySessionFilter(sessions []AgentSessionInfo, sm *SessionMana
 	return filterOwnedSessions(sessions, sm.KnownAgentSessionIDs())
 }
 
-// filterOwnedSessions removes agent sessions that are not tracked by cc-connect-next's
+// filterOwnedSessions removes agent sessions that are not tracked by codex-on-lark's
 // session manager. This prevents external CLI sessions in the same work_dir from
 // appearing in /list, /switch, /delete, etc. If the session manager has no tracked
 // agent sessions at all (e.g. first run), all sessions are returned unfiltered.
@@ -13496,10 +13515,10 @@ func (e *Engine) switchProvider(p Platform, msg *Message, sessions *SessionManag
 	s.SetAgentSessionID("", "")
 	s.ClearHistory()
 	// Persist the provider choice so that a subsequent --resume after a
-	// cc-connect-next process restart can re-bind the agent's activeIdx; without
+	// codex-on-lark process restart can re-bind the agent's activeIdx; without
 	// this the agent reverts to its default provider while the saved
 	// agent_session_id keeps the conversation going, producing "model X
-	// does not exist" errors against the wrong base_url. See cc-connect-next
+	// does not exist" errors against the wrong base_url. See codex-on-lark
 	// internal task t-20260614-qp7xnl.
 	s.SetActiveProvider(name)
 	sessions.Save()
@@ -14026,7 +14045,7 @@ func normalizeSendWorkDir(workDir, base string) (string, error) {
 }
 
 // SendTTSToSession synthesizes and sends a voice message to an active session.
-// It is used by the local API/CLI so agents can call `cc-connect-next send --tts`.
+// It is used by the local API/CLI so agents can call `codex-on-lark send --tts`.
 func (e *Engine) SendTTSToSession(sessionKey, text string) error {
 	text = strings.TrimSpace(text)
 	if text == "" {
@@ -14043,7 +14062,7 @@ func (e *Engine) SendTTSToSession(sessionKey, text string) error {
 // SendAudiosToSession routes outbound audio attachments to the
 // platform's AudioSender (native voice bubble + transcoding) when
 // supported, falling back to FileSender otherwise. Used by
-// `cc-connect-next send --audio`. Mirrors SendToSessionWithAttachments for
+// `codex-on-lark send --audio`. Mirrors SendToSessionWithAttachments for
 // audio-typed clips so they don't get dispatched as generic files.
 func (e *Engine) SendAudiosToSession(sessionKey string, audios []FileAttachment) error {
 	if len(audios) == 0 {
@@ -14089,7 +14108,7 @@ func (e *Engine) SendAudiosToSession(sessionKey string, audios []FileAttachment)
 
 // SendVideosToSession routes outbound video attachments to the
 // platform's VideoSender (native video bubble) when supported, falling
-// back to FileSender otherwise. Used by `cc-connect-next send --video`.
+// back to FileSender otherwise. Used by `codex-on-lark send --video`.
 func (e *Engine) SendVideosToSession(sessionKey string, videos []FileAttachment) error {
 	if len(videos) == 0 {
 		return nil
@@ -18702,7 +18721,7 @@ func locateGeneratedInstructionBlock(text string) (start, end int, current, foun
 		}
 	}
 
-	legacyPrompt := strings.ReplaceAll(AgentSystemPrompt(), "cc-connect-next", "cc-connect")
+	legacyPrompt := strings.ReplaceAll(AgentSystemPrompt(), "codex-on-lark", "cc-connect")
 	for i, position := range positions {
 		contentStart := position.index + len(position.marker)
 		for contentStart < len(text) && (text[contentStart] == '\r' || text[contentStart] == '\n') {
@@ -18724,7 +18743,7 @@ func locateGeneratedInstructionBlock(text string) (start, end int, current, foun
 				recordCandidate(position.index, candidateEnd)
 				continue
 			}
-			// This is the known pre-delimiter cc-connect-next block. Its exact
+			// This is the known pre-delimiter codex-on-lark block. Its exact
 			// prompt boundary is safe to replace while retaining everything after it.
 			recordCandidate(position.index, promptEnd)
 			continue
@@ -18736,7 +18755,7 @@ func locateGeneratedInstructionBlock(text string) (start, end int, current, foun
 		if position.marker != ccConnectInstructionMarker {
 			// Official legacy blocks had no end delimiter. Never pair an
 			// unknown/customized legacy start with an end marker belonging to a
-			// later cc-connect-next block.
+			// later codex-on-lark block.
 			continue
 		}
 		endOffset := strings.Index(text[contentStart:], ccConnectInstructionEndMarker)
@@ -18809,9 +18828,9 @@ func (e *Engine) buildSenderPrompt(content, userID, userName, platform, sessionK
 	}
 	if userName != "" {
 		safeName := strings.NewReplacer(`"`, `'`, "\n", " ", "\r", "").Replace(userName)
-		return fmt.Sprintf("[cc-connect-next sender_id=%s sender_name=\"%s\" platform=%s chat_id=%s]\n%s", userID, safeName, platform, chatID, content)
+		return fmt.Sprintf("[codex-on-lark sender_id=%s sender_name=\"%s\" platform=%s chat_id=%s]\n%s", userID, safeName, platform, chatID, content)
 	}
-	return fmt.Sprintf("[cc-connect-next sender_id=%s platform=%s chat_id=%s]\n%s", userID, platform, chatID, content)
+	return fmt.Sprintf("[codex-on-lark sender_id=%s platform=%s chat_id=%s]\n%s", userID, platform, chatID, content)
 }
 
 func extractChannelID(sessionKey string) string {
@@ -19612,7 +19631,7 @@ func (e *Engine) cmdWebStatus(p Platform, msg *Message) {
 
 // restoreActiveProviderFromSession syncs the agent's active provider to the
 // one persisted in the session, but only when the choice survived a
-// cc-connect-next process restart (i.e. the in-memory active provider is not
+// codex-on-lark process restart (i.e. the in-memory active provider is not
 // already the desired one). It is a no-op when:
 //   - the agent does not implement ProviderSwitcher,
 //   - the session never recorded a provider choice (`/provider switch` was

@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/daemon"
+	"github.com/timmyagentic/codex-on-lark/daemon"
 )
 
 func TestResolveLogMaxSize_FlagWinsOverEnv(t *testing.T) {

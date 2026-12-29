@@ -6,5 +6,5 @@
 package helper
 
 import (
-	_ "github.com/timmyagentic/cc-connect-next/agent/codex"
+	_ "github.com/timmyagentic/codex-on-lark/agent/codex"
 )

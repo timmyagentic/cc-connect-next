@@ -11,9 +11,10 @@ import (
 	"strings"
 	"time"
 
-	ccconfig "github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
-	"github.com/timmyagentic/cc-connect-next/internal/larkcli"
+	ccconfig "github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/core"
+	"github.com/timmyagentic/codex-on-lark/internal/identity"
+	"github.com/timmyagentic/codex-on-lark/internal/larkcli"
 )
 
 type larkCLITarget = larkcli.Target
@@ -81,7 +82,7 @@ func resolveLarkCLITarget(configPath, projectName string, platformIndex int) (la
 	}
 
 	if target.AppID == "" || target.AppSecret == "" {
-		return larkCLITarget{}, fmt.Errorf("project %q Feishu/Lark platform %d is missing app_id/app_secret; run cc-connect-next feishu setup first", target.ProjectName, target.PlatformIndex)
+		return larkCLITarget{}, fmt.Errorf("project %q Feishu/Lark platform %d is missing app_id/app_secret; run "+identity.Command()+" feishu setup first", target.ProjectName, target.PlatformIndex)
 	}
 	return target, nil
 }
@@ -145,8 +146,8 @@ func preflightRequiredLarkCLI(ctx context.Context, out io.Writer, in io.Reader, 
 		_, _ = fmt.Fprintf(out, "ℹ️  Codex on Lark 依赖官方 lark-cli（含内置 Skills）：%s。\n", probe.ReasonZH)
 		_, _ = fmt.Fprintln(out, "   将仅通过 `npm install -g @larksuite/cli@latest` 安装/升级官方 CLI，不会改动个人默认 profile，也不会安装全局 Skills 副本。")
 		if !promptYesNoExplicit(in, out, fmt.Sprintf("是否现在%s官方 lark-cli？", actionVerb)) {
-			return probe, fmt.Errorf(
-				"lark-cli installation declined by user; install official lark-cli with `npm install -g @larksuite/cli@latest` and rerun `cc-connect-next feishu setup`",
+			return probe, errors.New(
+				"lark-cli installation declined by user; install official lark-cli with `npm install -g @larksuite/cli@latest` and rerun `" + identity.Command() + " feishu setup`",
 			)
 		}
 	}
@@ -200,7 +201,7 @@ func resolveLarkCLICompanionFlags(yes, no bool) (decided, apply bool, err error)
 		return false, false, errors.New("--lark-cli and --no-lark-cli cannot be combined")
 	}
 	if no {
-		return false, false, errors.New("--no-lark-cli is no longer supported: official lark-cli is a required dependency of Codex on Lark; verify or repair with `cc-connect-next lark-cli doctor` or `cc-connect-next lark-cli setup`")
+		return false, false, errors.New("--no-lark-cli is no longer supported: official lark-cli is a required dependency of Codex on Lark; verify or repair with `" + identity.Command() + " lark-cli doctor` or `" + identity.Command() + " lark-cli setup`")
 	}
 	if yes {
 		return true, true, nil
@@ -232,10 +233,10 @@ func runLarkCLICommand(args []string, stdout, stderr io.Writer, process larkCLIP
 func runLarkCLISetupCommand(args []string, stdout, stderr io.Writer, process larkCLIProcess) int {
 	fs := flag.NewFlagSet("lark-cli setup", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	configFile := fs.String("config", "", "path to cc-connect-next config file")
+	configFile := fs.String("config", "", "path to codex-on-lark config file")
 	project := fs.String("project", "", "project whose Feishu/Lark bot should be bound")
 	platformIndex := fs.Int("platform-index", 0, "1-based index among Feishu/Lark platforms in the project")
-	profileName := fs.String("profile", "", "lark-cli profile name (default: cc-connect-next-<project>)")
+	profileName := fs.String("profile", "", "lark-cli profile name (default: codex-on-lark-<project>)")
 	setDefault := fs.Bool("set-default", false, "also switch the global default lark-cli profile to this bot (default: preserve existing global default)")
 	fs.Usage = func() { printLarkCLIUsage(stderr) }
 	if err := fs.Parse(args); err != nil {
@@ -269,7 +270,7 @@ func runLarkCLISetupCommand(args []string, stdout, stderr io.Writer, process lar
 func runLarkCLIDoctorCommand(args []string, stdout, stderr io.Writer, process larkCLIProcess) int {
 	fs := flag.NewFlagSet("lark-cli doctor", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	configFile := fs.String("config", "", "path to cc-connect-next config file")
+	configFile := fs.String("config", "", "path to codex-on-lark config file")
 	projectFilter := fs.String("project", "", "limit checks to one project")
 	fs.Usage = func() { printLarkCLIUsage(stderr) }
 	if err := fs.Parse(args); err != nil {
@@ -357,11 +358,11 @@ func reportLarkCLISetupResult(stdout io.Writer, result larkCLISetupResult, switc
 	if switchedDefault && result.PreviousProfile != "" {
 		_, _ = fmt.Fprintf(stdout, "   上一个默认 profile：%q（可用 `lark-cli profile use -` 切回）。\n", result.PreviousProfile)
 	}
-	_, _ = fmt.Fprintln(stdout, "⚠️  cc-connect-next 运行时，不要用这个 profile 执行 `lark-cli event consume`；第二条事件长连接会与机器人争抢事件。")
+	_, _ = fmt.Fprintln(stdout, "⚠️  codex-on-lark 运行时，不要用这个 profile 执行 `lark-cli event consume`；第二条事件长连接会与机器人争抢事件。")
 }
 
 func printLarkCLIUsage(out io.Writer) {
-	_, _ = fmt.Fprintln(out, `Usage: cc-connect-next lark-cli <setup|doctor> [options]
+	_, _ = fmt.Fprintln(out, strings.ReplaceAll(`Usage: codex-on-lark lark-cli <setup|doctor> [options]
 
 Manage and diagnose the required official lark-cli dependency and per-bot
 profile bindings for Codex on Lark.
@@ -376,7 +377,7 @@ Subcommands:
            verified profile binding. (Aliases: status, check)
 
 Options:
-  --config <path>          Path to cc-connect-next config
+  --config <path>          Path to codex-on-lark config
   --project <name>         Target project (required when multiple bots exist)
   --platform-index <n>     1-based index among Feishu/Lark platforms in project
   --profile <name>         Override the generated profile name (setup only)
@@ -384,5 +385,5 @@ Options:
 
 This command never runs auth login, sends a real message, installs global
 skills copies, or starts event consumption. Do not run `+"`lark-cli event consume`"+`
-with the same App while cc-connect-next is running.`)
+with the same App while codex-on-lark is running.`, identity.Name, identity.Command()))
 }

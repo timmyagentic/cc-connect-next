@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 type localCapabilityClientFactory func(socketPath string) *http.Client
@@ -32,7 +32,7 @@ func runCapabilitiesCommand(args []string, stdout, stderr io.Writer, clientFacto
 	format := fs.String("format", "markdown", "output format: markdown or json")
 	lang := fs.String("lang", "", "Markdown language: en or zh (auto-detected from search when omitted)")
 	all := fs.Bool("all", false, "include configuration and activation entries for every compiled adapter")
-	dataDir := fs.String("data-dir", "", "cc-connect-next data directory containing run/api.sock")
+	dataDir := fs.String("data-dir", "", "codex-on-lark data directory containing run/api.sock")
 	if err := fs.Parse(args); err != nil {
 		if err == flag.ErrHelp {
 			printCapabilitiesUsage(stdout)
@@ -80,8 +80,8 @@ func runCapabilitiesCommand(args []string, stdout, stderr io.Writer, clientFacto
 	defer client.CloseIdleConnections()
 	resp, err := client.Do(req)
 	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "Error: query running cc-connect-next capability manifest: %v\n", err)
-		_, _ = fmt.Fprintln(stderr, "The unified manifest requires a running daemon; use `cc-connect-next config capabilities` for the static configuration contract.")
+		_, _ = fmt.Fprintf(stderr, "Error: query running codex-on-lark capability manifest: %v\n", err)
+		_, _ = fmt.Fprintln(stderr, "The unified manifest requires a running daemon; use `codex-on-lark config capabilities` for the static configuration contract.")
 		return 1
 	}
 	defer func() { _ = resp.Body.Close() }()
@@ -124,7 +124,7 @@ func runCapabilitiesCommand(args []string, stdout, stderr io.Writer, clientFacto
 }
 
 func printCapabilitiesUsage(w io.Writer) {
-	_, _ = fmt.Fprint(w, `Usage: cc-connect-next capabilities [options]
+	_, _ = fmt.Fprint(w, `Usage: codex-on-lark capabilities [options]
 
 Query the running project's unified, read-only Agent Capability Manifest.
 The response describes configuration contracts, Agent CLI tools, chat commands,
@@ -142,9 +142,9 @@ Options:
   --data-dir <path>     Data directory containing run/api.sock
 
 Examples:
-  cc-connect-next capabilities --search "switch model"
-  cc-connect-next capabilities --search "已有话题" --lang zh
-  cc-connect-next capabilities --all --search "Feishu"
-  cc-connect-next capabilities --format json
+  codex-on-lark capabilities --search "switch model"
+  codex-on-lark capabilities --search "已有话题" --lang zh
+  codex-on-lark capabilities --all --search "Feishu"
+  codex-on-lark capabilities --format json
 `)
 }

@@ -5,11 +5,11 @@
   Use live progress cards, per-thread sessions, mid-task instructions and in-chat approvals.
 </p>
 
-<p align="center">Formerly CC Connect Next. The npm package, CLI command (<code>cc-connect-next</code>), background service and <code>~/.cc-connect-next</code> directory remain unchanged. An independent community project, not affiliated with or endorsed by OpenAI or Lark / Feishu.</p>
+<p align="center">Formerly CC Connect Next. Existing installations keep their configuration and history through the <a href="INSTALL.md#upgrading-from-cc-connect-next">compatibility upgrade</a>. An independent community project, not affiliated with or endorsed by OpenAI or Lark / Feishu.</p>
 
 <p align="center">
   <a href="https://github.com/timmyagentic/codex-on-lark/releases/latest"><img alt="Stable release" src="https://img.shields.io/github/v/release/timmyagentic/codex-on-lark?logo=github&amp;label=release&amp;color=1649df"></a>
-  <a href="INSTALL.md#2-install"><img alt="npm version" src="https://img.shields.io/npm/v/cc-connect-next?logo=npm&amp;logoColor=white&amp;color=cb3837"></a>
+  <a href="INSTALL.md#2-install"><img alt="npm version" src="https://img.shields.io/npm/v/codex-on-lark?logo=npm&amp;logoColor=white&amp;color=cb3837"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/MIT-247351"></a>
 </p>
 
@@ -32,13 +32,15 @@
 
 ## Quick start
 
+**Upgrading from CC Connect Next?** Update in place with `cc-connect-next update` (stable) or `cc-connect-next update beta` (beta). Wait for tasks to finish before restarting the existing service. No new QR scan is needed. [Upgrade and macOS permissions](docs/getting-started.md#macos-permissions-and-upgrades)
+
 Feishu and Lark connect outbound over WebSocket with no public IP or reverse proxy required. Install Node.js/npm and install and sign in to Codex CLI on the host machine. Supported on macOS, Linux, and Windows.
 
 Run these two commands in your project directory and scan the QR code with Feishu or Lark:
 
 ```bash
-npm install -g cc-connect-next
-cc-connect-next feishu setup
+npm install -g codex-on-lark
+codex-on-lark feishu setup
 ```
 
 Once setup reports the background connection is ready, open the printed chat link and send your first real task:
@@ -54,7 +56,7 @@ Trace the sign-in flow in this project and show me the relevant code.
 ```text
 Connect this Codex project to Lark or Feishu. Keep existing bots, services and logins.
 
-For a fresh install, run npm install -g cc-connect-next, then cc-connect-next feishu setup --lark-cli in this project. Keep Full Access, show me the QR code and keep secrets private. Preflight and reuse or install the required official lark-cli (with built-in Skills, CLI only without global Skills installers) and bind an isolated bot profile with existing permissions while preserving personal defaults.
+For a fresh install, run npm install -g codex-on-lark, then codex-on-lark feishu setup --lark-cli in this project. Keep Full Access, show me the QR code and keep secrets private. Preflight and reuse or install the required official lark-cli (with built-in Skills, CLI only without global Skills installers) and bind an isolated bot profile with existing permissions while preserving personal defaults.
 
 If an older version skips automatic startup and no service conflicts, start the background service. Verify the project and connection, then give me the chat link for my first task.
 ```
@@ -63,13 +65,13 @@ If an older version skips automatic startup and no service conflicts, start the 
 <details>
 <summary><strong>Release channels (stable / beta) and rollback</strong></summary>
 
-- `npm install -g cc-connect-next` installs the stable channel. To opt into the public beta channel (specialized exclusively to Codex + Feishu / Lark starting with v0.5), run `npm install -g cc-connect-next@beta`.
+- `npm install -g codex-on-lark` installs the stable channel. To opt into the public beta channel (specialized exclusively to Codex + Feishu / Lark starting with v0.5), run `npm install -g codex-on-lark@beta`.
 - Stay on the v0.4 stable line if you still need legacy adapters outside Codex + Feishu/Lark. Rolling back from a beta build requires installing the pinned stable version explicitly and restarting the daemon (`/upgrade stable` does not downgrade). See [installation and rollback details](INSTALL.md#2-install).
 </details>
 
-- **Saved config is not proof of delivery**: verify readiness with `cc-connect-next daemon status` and `cc-connect-next doctor`, and confirm you receive an actual reply to your task in Feishu/Lark.
-- **Recovering an interrupted first start**: rerun `cc-connect-next feishu setup` in the same project directory; it resumes without scanning again.
-- **Adding a second bot vs rebinding**: use CLI `cc-connect-next feishu add --project <name>` or Web **Project Detail → Add platform** (safe Web append starting with `v0.5.0-beta.1`) to attach another Feishu/Lark bot safely; on the v0.4 stable line, back up `config.toml` first and add a separate `[[projects.platforms]]` block manually instead of using Web QR (older Web QR can overwrite the existing binding). `feishu new` refuses to overwrite an existing binding; use `feishu bind` to explicitly replace or rotate credentials on a targeted slot. [Multi-bot version boundary](INSTALL.md#4-configure-feishu)
+- **Saved config is not proof of delivery**: verify readiness with `codex-on-lark daemon status` and `codex-on-lark doctor`, and confirm you receive an actual reply to your task in Feishu/Lark.
+- **Recovering an interrupted first start**: rerun `codex-on-lark feishu setup` in the same project directory; it resumes without scanning again.
+- **Adding a second bot vs rebinding**: use CLI `codex-on-lark feishu add --project <name>` or Web **Project Detail → Add platform** (safe Web append starting with `v0.5.0-beta.1`) to attach another Feishu/Lark bot safely; on the v0.4 stable line, back up `config.toml` first and add a separate `[[projects.platforms]]` block manually instead of using Web QR (older Web QR can overwrite the existing binding). `feishu new` refuses to overwrite an existing binding; use `feishu bind` to explicitly replace or rotate credentials on a targeted slot. [Multi-bot version boundary](INSTALL.md#4-configure-feishu)
 
 [First installation guide](docs/getting-started.md) · [Installation runbook](INSTALL.md) · [Feishu / Lark setup guide](docs/feishu.md)
 
@@ -125,11 +127,11 @@ The bot forwards a message to Codex on the host machine and returns the result i
 
 ## Migrate from CC Connect
 
-Codex on Lark uses its own command (`cc-connect-next`), background service, and `~/.cc-connect-next` data directory. You can reuse an existing Feishu/Lark bot—preview read-only before switching:
+Codex on Lark uses its own command (`codex-on-lark`), background service, and `~/.codex-on-lark` data directory. You can reuse an existing Feishu/Lark bot—preview read-only before switching:
 
 ```bash
-cc-connect-next migrate --dry-run
-cc-connect-next migrate --switch
+codex-on-lark migrate --dry-run
+codex-on-lark migrate --switch
 ```
 
 `migrate --switch` stops and disables the official service before starting Codex on Lark, keeping the official binary and data intact for rollback. Starting with v0.5, builds compile only Codex and Feishu/Lark; if an official config contains other adapters, migration preflight rejects it before writing—stay on the v0.4 stable line or remove unsupported projects first.
@@ -153,7 +155,7 @@ cc-connect-next migrate --switch
 Query every supported option in your installed binary directly from the CLI without reading the full catalog:
 
 ```bash
-cc-connect-next config capabilities --search "group context"
+codex-on-lark config capabilities --search "group context"
 ```
 
 ## Community and attribution

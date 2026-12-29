@@ -1,11 +1,11 @@
-// Package mocks provides mock implementations for testing cc-connect-next components.
+// Package mocks provides mock implementations for testing codex-on-lark components.
 package mocks
 
 import (
 	"context"
 
 	"github.com/stretchr/testify/mock"
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 // MockPlatform is a mock implementation of the core.Platform interface.

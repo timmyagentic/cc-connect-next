@@ -13,7 +13,7 @@ import (
 
 // Starter configuration identity. The first-run template writes exactly these
 // values, and the startup preflight recognises them again by the same
-// constants, so cc-connect-next never has to guess whether a value merely
+// constants, so codex-on-lark never has to guess whether a value merely
 // looks unfinished.
 const (
 	StarterProjectName = "my-project"
@@ -34,8 +34,8 @@ const (
 // replace to the next step that replaces it.
 var starterPlaceholderFixes = map[string]string{
 	PlaceholderWorkDir:         "set it to the absolute path of the project the agent should work in",
-	PlaceholderFeishuAppID:     "run `cc-connect-next feishu setup` to create the app and write both credentials, or paste the App ID from https://open.feishu.cn",
-	PlaceholderFeishuAppSecret: "run `cc-connect-next feishu setup` to create the app and write both credentials, or paste the App Secret from https://open.feishu.cn",
+	PlaceholderFeishuAppID:     "run `codex-on-lark feishu setup` to create the app and write both credentials, or paste the App ID from https://open.feishu.cn",
+	PlaceholderFeishuAppSecret: "run `codex-on-lark feishu setup` to create the app and write both credentials, or paste the App Secret from https://open.feishu.cn",
 }
 
 var feishuOwnerIDPattern = regexp.MustCompile(`^ou_[A-Za-z0-9_-]+$`)
@@ -55,14 +55,14 @@ func IsUnusedFeishuStarter(raw string) bool {
 	}
 	// Recognize only the exact unedited template shipped in v0.3.7.
 	const v037 = "5c0da0d8d2ca9e402d88cd9f8e41683487ad94828da0210947689f7077e76f35"
-	return raw == StarterConfigTOML() || fmt.Sprintf("%x", sha256.Sum256([]byte(raw))) == v037
+	return raw == StarterConfigTOML() || raw == strings.Replace(StarterConfigTOML(), "codex-on-lark", "cc-connect-next", 1) || fmt.Sprintf("%x", sha256.Sum256([]byte(raw))) == v037
 }
 
 // StarterConfigTOML renders the configuration written on first run.
 //
 // The CLI and Web setup use the same project block with real credentials.
 func StarterConfigTOML() string {
-	return `# Run cc-connect-next feishu setup from your project directory.
+	return `# Run codex-on-lark feishu setup from your project directory.
 [log]
 level = "info"
 
@@ -139,7 +139,7 @@ func writeStarterProfileSettings(b *strings.Builder, settings []RecommendedFeish
 	}
 }
 
-// StarterPlaceholder is one configuration value that cc-connect-next generated
+// StarterPlaceholder is one configuration value that codex-on-lark generated
 // for the user to replace and that is still unreplaced.
 type StarterPlaceholder struct {
 	Project string

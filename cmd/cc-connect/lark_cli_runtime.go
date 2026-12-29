@@ -7,9 +7,10 @@ import (
 	"sync"
 	"time"
 
-	ccconfig "github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
-	"github.com/timmyagentic/cc-connect-next/internal/larkcli"
+	ccconfig "github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/core"
+	"github.com/timmyagentic/codex-on-lark/internal/identity"
+	"github.com/timmyagentic/codex-on-lark/internal/larkcli"
 )
 
 const (
@@ -202,8 +203,8 @@ func (r *projectLarkCLIRuntime) ResolvePlatformTools(ctx context.Context, p core
 		return r.unavailableSpec(
 			"target Feishu/Lark bot identity is unknown",
 			"无法确定目标飞书/Lark 机器人身份",
-			"Run `cc-connect-next lark-cli doctor` to inspect bot bindings.",
-			"请运行 `cc-connect-next lark-cli doctor` 检查机器人绑定。",
+			"Run `"+identity.Command()+" lark-cli doctor` to inspect bot bindings.",
+			"请运行 `"+identity.Command()+" lark-cli doctor` 检查机器人绑定。",
 		)
 	}
 
@@ -215,8 +216,8 @@ func (r *projectLarkCLIRuntime) ResolvePlatformTools(ctx context.Context, p core
 		return r.unavailableSpec(
 			"receiving platform does not expose a verified bot app_id",
 			"当前接收消息的平台未提供可核验的机器人 app_id",
-			"Run `cc-connect-next lark-cli doctor` and verify this bot binding.",
-			"请运行 `cc-connect-next lark-cli doctor` 核对当前机器人绑定。",
+			"Run `"+identity.Command()+" lark-cli doctor` and verify this bot binding.",
+			"请运行 `"+identity.Command()+" lark-cli doctor` 核对当前机器人绑定。",
 		)
 	}
 
@@ -225,8 +226,8 @@ func (r *projectLarkCLIRuntime) ResolvePlatformTools(ctx context.Context, p core
 		return r.unavailableSpec(
 			"receiving bot is not registered in this project",
 			"当前接收任务的机器人未在当前项目中登记",
-			"Run `cc-connect-next lark-cli doctor` to inspect configured bot bindings.",
-			"请运行 `cc-connect-next lark-cli doctor` 检查已配置的机器人绑定。",
+			"Run `"+identity.Command()+" lark-cli doctor` to inspect configured bot bindings.",
+			"请运行 `"+identity.Command()+" lark-cli doctor` 检查已配置的机器人绑定。",
 		)
 	}
 
@@ -349,8 +350,8 @@ func buildLarkCLIManifestTools(cliAvail, skillsAvail core.CapabilityAvailability
 			},
 			Fallback: core.CapabilityFallback{
 				Mode:          "reject",
-				Description:   "If lark-cli is missing, outdated, or the bot profile is unbound/mismatched, fail closed and report the exact `cc-connect-next lark-cli setup` repair command without falling back to a personal or another bot's profile.",
-				DescriptionZH: "若 lark-cli 缺失、过旧或机器人 profile 未绑定/不匹配，直接失败关闭并给出 `cc-connect-next lark-cli setup` 修复命令，绝不串用个人默认或其他机器人配置。",
+				Description:   "If lark-cli is missing, outdated, or the bot profile is unbound/mismatched, fail closed and report the exact `" + identity.Command() + " lark-cli setup` repair command without falling back to a personal or another bot's profile.",
+				DescriptionZH: "若 lark-cli 缺失、过旧或机器人 profile 未绑定/不匹配，直接失败关闭并给出 `" + identity.Command() + " lark-cli setup` 修复命令，绝不串用个人默认或其他机器人配置。",
 			},
 			Availability: cliAvail,
 		},
@@ -376,7 +377,7 @@ func buildLarkCLIManifestTools(cliAvail, skillsAvail core.CapabilityAvailability
 }
 
 // LocalDoctorChecks returns full read-only diagnostic results for the local
-// operator CLI (`cc-connect-next doctor`, `cc-connect-next lark-cli doctor`,
+// operator CLI (`codex-on-lark doctor`, `codex-on-lark lark-cli doctor`,
 // and local startup logs), including host binary path and all configured bots.
 func (r *projectLarkCLIRuntime) LocalDoctorChecks(ctx context.Context) []core.DoctorCheckResult {
 	if !r.hasFeishuBindings() {
@@ -401,7 +402,7 @@ func (r *projectLarkCLIRuntime) LocalDoctorChecks(ctx context.Context) []core.Do
 			results = append(results, core.DoctorCheckResult{
 				Name:   label,
 				Status: core.DoctorFail,
-				Detail: "bot app_id is not configured yet; run `cc-connect-next feishu setup` first",
+				Detail: "bot app_id is not configured yet; run `" + identity.Command() + " feishu setup` first",
 			})
 			continue
 		}
@@ -458,7 +459,7 @@ func (r *projectLarkCLIRuntime) DoctorChecksForPlatform(ctx context.Context, p c
 			return append(results, core.DoctorCheckResult{
 				Name:   "Lark CLI Bot Profile",
 				Status: core.DoctorFail,
-				Detail: "receiving bot binding could not be verified\n   Run `cc-connect-next lark-cli doctor` locally to inspect bot bindings.",
+				Detail: "receiving bot binding could not be verified\n   Run `" + identity.Command() + " lark-cli doctor` locally to inspect bot bindings.",
 			})
 		}
 		res := r.resolveProfile(ctx, probe.BinaryPath, b, true)
@@ -496,7 +497,7 @@ func (r *projectLarkCLIRuntime) DoctorChecksForPlatform(ctx context.Context, p c
 	return append(results, core.DoctorCheckResult{
 		Name:   "Lark CLI Bot Profiles",
 		Status: core.DoctorFail,
-		Detail: fmt.Sprintf("%d/%d verified; run `cc-connect-next lark-cli doctor` locally for details", verified, len(r.bindings)),
+		Detail: fmt.Sprintf("%d/%d verified; run `"+identity.Command()+" lark-cli doctor` locally for details", verified, len(r.bindings)),
 	})
 }
 
@@ -514,7 +515,7 @@ func larkCLIUpdatePreflight(proc larkcli.Process) func(context.Context) error {
 			return nil
 		}
 		return fmt.Errorf(
-			"upgrade preflight blocked: Codex on Lark requires official lark-cli with built-in Skills (%s). Existing service, configuration, and sessions were left untouched. %s Then run `cc-connect-next lark-cli doctor` and retry the update",
+			"upgrade preflight blocked: Codex on Lark requires official lark-cli with built-in Skills (%s). Existing service, configuration, and sessions were left untouched. %s Then run `"+identity.Command()+" lark-cli doctor` and retry the update",
 			probe.SafeReason(), probe.Remediation,
 		)
 	}
@@ -549,7 +550,7 @@ func verifyWebSetupLarkCLI(ctx context.Context, configPath string, req core.Feis
 		res.LarkCLIReady = false
 		res.LarkCLIStatus = "config_unavailable"
 		res.LarkCLIReason = "could not read saved project configuration"
-		res.LarkCLIRemediation = "Check your configuration file and run `cc-connect-next lark-cli doctor` locally."
+		res.LarkCLIRemediation = "Check your configuration file and run `" + identity.Command() + " lark-cli doctor` locally."
 		return res, nil
 	}
 
@@ -584,7 +585,7 @@ func verifyWebSetupLarkCLI(ctx context.Context, configPath string, req core.Feis
 		res.LarkCLIReady = false
 		res.LarkCLIStatus = "binding_mismatch"
 		res.LarkCLIReason = "configured bot binding changed or is no longer present for this project"
-		res.LarkCLIRemediation = "Refresh this project or run `cc-connect-next lark-cli doctor` locally to verify the current bot binding."
+		res.LarkCLIRemediation = "Refresh this project or run `" + identity.Command() + " lark-cli doctor` locally to verify the current bot binding."
 		return res, nil
 	}
 

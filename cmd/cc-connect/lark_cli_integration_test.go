@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
-	"github.com/timmyagentic/cc-connect-next/internal/larkcli"
+	"github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/core"
+	"github.com/timmyagentic/codex-on-lark/internal/larkcli"
 )
 
 type boundTestPlatform struct {
@@ -299,7 +299,7 @@ func TestAttachWebSetupLarkCLIStatus_NeverInstallsFromHTTPAndReportsTruthfully(t
 	if res.LarkCLIReady == nil || *res.LarkCLIReady {
 		t.Fatalf("expected lark_cli_ready=false, got %+v", res)
 	}
-	if res.LarkCLIStatus != string(larkcli.StatusMissing) || !strings.Contains(res.LarkCLIRemediation, "cc-connect-next lark-cli setup") {
+	if res.LarkCLIStatus != string(larkcli.StatusMissing) || !strings.Contains(res.LarkCLIRemediation, "codex-on-lark lark-cli setup") {
 		t.Fatalf("unexpected web lark-cli metadata: %+v", res)
 	}
 	for _, c := range missingProc.calls {
@@ -432,7 +432,7 @@ func TestProjectLarkCLIRuntime_MultiBotConcurrencyAndFailClosed(t *testing.T) {
 			if !slices.Contains(spec.Env, "LARKSUITE_CLI_PROFILE="+larkcli.UnboundProfileSentinel) {
 				errs <- "unbound botC did not fail closed with sentinel profile"
 			}
-			if !strings.Contains(spec.PromptBrief, "UNAVAILABLE") || !strings.Contains(spec.PromptBrief, "cc-connect-next lark-cli setup") {
+			if !strings.Contains(spec.PromptBrief, "UNAVAILABLE") || !strings.Contains(spec.PromptBrief, "codex-on-lark lark-cli setup") {
 				errs <- "unbound botC brief missing truthful unavailability + repair"
 			}
 		}()
@@ -716,7 +716,7 @@ func TestCrossBoundarySanitization_ChatDoctorWebManifestPromptAndMultiBotSlotOne
 		// Also verify bind-error path does not leak raw stderr.
 		procBindFail := newReadyFakeLarkCLI()
 		procBindFail.whoamiErrByProfile = map[string]string{
-			"cc-connect-next-multi": "BIND_RAW_STDERR_DETAIL /etc/secret",
+			"codex-on-lark-multi": "BIND_RAW_STDERR_DETAIL /etc/secret",
 		}
 		res2 := &core.FeishuSetupSaveResult{ProjectName: "multi", ConfigSaved: true}
 		attachWebSetupLarkCLIStatus(res2, saved, core.FeishuSetupSaveRequest{AppID: "cli_botA", AppSecret: "secA"}, procBindFail)
@@ -856,7 +856,7 @@ app_secret = "sec_migA"
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(string(dstBytes), `lark_cli_profile = "cc-connect-next-alpha"`) {
+		if !strings.Contains(string(dstBytes), `lark_cli_profile = "codex-on-lark-alpha"`) {
 			t.Fatalf("custom target config missing bound lark_cli_profile:\n%s", string(dstBytes))
 		}
 		decoyBytes, err := os.ReadFile(decoy)
@@ -882,7 +882,7 @@ app_secret = "sec_migA"
 		}
 		proc := newReadyFakeLarkCLI()
 		proc.whoamiErrByProfile = map[string]string{
-			"cc-connect-next-alpha": "token verify failed",
+			"codex-on-lark-alpha": "token verify failed",
 		}
 
 		var stdout, stderr bytes.Buffer
@@ -1001,7 +1001,7 @@ func TestLarkCLIUpdatePreflight_SanitizesSensitiveStderrForChatUpgradeCard(t *te
 			t.Fatalf("larkCLIUpdatePreflight leaked sensitive stderr %q into error: %q", forbidden, msg)
 		}
 	}
-	if !strings.Contains(msg, "cc-connect-next lark-cli doctor") || !strings.Contains(msg, "npm install -g @larksuite/cli@latest") {
+	if !strings.Contains(msg, "codex-on-lark lark-cli doctor") || !strings.Contains(msg, "npm install -g @larksuite/cli@latest") {
 		t.Fatalf("expected actionable remediation in preflight error, got: %q", msg)
 	}
 }

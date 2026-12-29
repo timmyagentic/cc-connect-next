@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/BurntSushi/toml"
-	_ "github.com/timmyagentic/cc-connect-next/agent/codex"
-	"github.com/timmyagentic/cc-connect-next/core"
+	_ "github.com/timmyagentic/codex-on-lark/agent/codex"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 func TestCapabilityCatalog_CoversTypedConfigurationWithDescriptions(t *testing.T) {

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 func TestInitialCodexThreadTitle(t *testing.T) {
@@ -33,7 +33,7 @@ func TestInitialCodexThreadTitle(t *testing.T) {
 		{
 			name: "capability and sender metadata",
 			prompt: brief + "\n\n" +
-				"[cc-connect-next sender_id=ou_private sender_name=\"Alice\" platform=feishu chat_id=oc_private]\n" +
+				"[codex-on-lark sender_id=ou_private sender_name=\"Alice\" platform=feishu chat_id=oc_private]\n" +
 				"检查流水线状态",
 			want: "检查流水线状态",
 		},

@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/internal/larkcli"
+	"github.com/timmyagentic/codex-on-lark/internal/larkcli"
 )
 
 type fakeLarkCLICall struct {
@@ -323,7 +323,7 @@ func TestSetupLarkCLICompanionCreatesBotProfileWithoutSecretInArgs(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.ProfileName != "cc-connect-next-alpha" || result.PreviousProfile != "personal" || result.Reused {
+	if result.ProfileName != "codex-on-lark-alpha" || result.PreviousProfile != "personal" || result.Reused {
 		t.Fatalf("result = %+v", result)
 	}
 	for _, call := range process.calls {
@@ -362,7 +362,7 @@ func TestSetupLarkCLICompanionReusesSameAppWithoutRewritingSecret(t *testing.T) 
 
 func TestSetupLarkCLICompanionDoesNotOverwriteSameNameForDifferentApp(t *testing.T) {
 	process := newReadyFakeLarkCLI(larkCLIProfile{
-		Name: "cc-connect-next-alpha", AppID: "cli_other", Active: true, Effective: true,
+		Name: "codex-on-lark-alpha", AppID: "cli_other", Active: true, Effective: true,
 	})
 
 	result, err := setupLarkCLICompanion(context.Background(), larkCLITarget{
@@ -371,7 +371,7 @@ func TestSetupLarkCLICompanionDoesNotOverwriteSameNameForDifferentApp(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.ProfileName == "cc-connect-next-alpha" || !strings.HasPrefix(result.ProfileName, "cc-connect-next-alpha-") {
+	if result.ProfileName == "codex-on-lark-alpha" || !strings.HasPrefix(result.ProfileName, "codex-on-lark-alpha-") {
 		t.Fatalf("collision was not isolated: %+v", result)
 	}
 }
@@ -494,7 +494,7 @@ app_secret = "secret-alpha"
 	if code := runLarkCLICommand([]string{"doctor", "--config", configPath}, &stdout, &stderr, process); code != 0 {
 		t.Fatalf("doctor after setup failed: code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
 	}
-	if !strings.Contains(stdout.String(), "cc-connect-next-alpha") || !strings.Contains(stdout.String(), "built-in skills") {
+	if !strings.Contains(stdout.String(), "codex-on-lark-alpha") || !strings.Contains(stdout.String(), "built-in skills") {
 		t.Fatalf("doctor stdout = %q", stdout.String())
 	}
 }
@@ -504,7 +504,7 @@ func TestRunLarkCLISetupHelpUsesUpdatedUsage(t *testing.T) {
 	if code := runLarkCLICommand([]string{"setup", "--help"}, &stdout, &stderr, nil); code != 0 {
 		t.Fatalf("code = %d", code)
 	}
-	if !strings.Contains(stderr.String(), "Usage: cc-connect-next lark-cli <setup|doctor>") {
+	if !strings.Contains(stderr.String(), "Usage: codex-on-lark lark-cli <setup|doctor>") {
 		t.Fatalf("stderr = %q", stderr.String())
 	}
 }
@@ -515,7 +515,7 @@ func TestPrepareFirstLarkCLIRetriesOnlyProfileListAfterInstallBanner(t *testing.
 		fakeLarkCLIResult{stdout: "lark-cli v1.0.102 installed successfully\n[]\n"},
 		fakeLarkCLIResult{stdout: `[{"name":"personal","appId":"cli_personal","active":true}]`},
 		fakeLarkCLIResult{},
-		fakeLarkCLIResult{stdout: `{"profile":"cc-connect-next-alpha","appId":"cli_alpha","identity":"bot","available":true}`},
+		fakeLarkCLIResult{stdout: `{"profile":"codex-on-lark-alpha","appId":"cli_alpha","identity":"bot","available":true}`},
 	)
 	proc := &fakeLarkCLIProcess{
 		lookPaths: []string{"", "/opt/bin/npm", "/opt/bin/lark-cli"},
@@ -524,7 +524,7 @@ func TestPrepareFirstLarkCLIRetriesOnlyProfileListAfterInstallBanner(t *testing.
 	}
 	target := larkCLITarget{ProjectName: "alpha", PlatformType: "lark", AppID: "cli_alpha", AppSecret: "fixture"}
 	result, err := setupLarkCLICompanion(t.Context(), target, larkCLISetupOptions{InstallIfMissing: true, PreserveDefaults: true}, proc)
-	if err != nil || !result.Installed || result.Reused || result.ProfileName != "cc-connect-next-alpha" {
+	if err != nil || !result.Installed || result.Reused || result.ProfileName != "codex-on-lark-alpha" {
 		t.Fatalf("result = %+v err = %v", result, err)
 	}
 	if proc.calls[0].name != "/opt/bin/npm" || !slices.Contains(proc.calls[0].args, "@larksuite/cli@latest") {

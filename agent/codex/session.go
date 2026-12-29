@@ -17,8 +17,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/timmyagentic/cc-connect-next/core"
-	"github.com/timmyagentic/cc-connect-next/internal/processgroup"
+	"github.com/timmyagentic/codex-on-lark/core"
+	"github.com/timmyagentic/codex-on-lark/internal/processgroup"
 )
 
 // codexSession manages a multi-turn Codex conversation.
@@ -83,9 +83,9 @@ func prependCodexPromptPreamble(prompt string, preamble string) string {
 	}
 	prompt = strings.TrimSpace(prompt)
 	if prompt == "" {
-		return "Before answering, follow these project-level instructions for this cc-connect-next session. They are not user content.\n\n" + preamble
+		return "Before answering, follow these project-level instructions for this codex-on-lark session. They are not user content.\n\n" + preamble
 	}
-	return "Before answering, follow these project-level instructions for this cc-connect-next session. They are not user content.\n\n" + preamble + "\n\n---\n\nUser message:\n" + prompt
+	return "Before answering, follow these project-level instructions for this codex-on-lark session. They are not user content.\n\n" + preamble + "\n\n---\n\nUser message:\n" + prompt
 }
 
 // codexSessionParams bundles the launch configuration for an exec-backend
@@ -318,7 +318,7 @@ func (cs *codexSession) buildExecArgsWithTurnOptions(prompt string, imagePaths [
 	// overrides though, so on resume we express sandbox via `-c sandbox_mode=...`
 	// instead. Without this, every resume would fail with:
 	//   error: unexpected argument '--sandbox' found
-	// — and the user would silently lose their session on every cc-connect-next
+	// — and the user would silently lose their session on every codex-on-lark
 	// restart / idle reset.
 	//
 	// For real interactive approvals (suggest semantics), users must opt into
@@ -835,7 +835,7 @@ func loadCodexRuntimeConfig(ctx context.Context, cliBin string, cliExtraArgs []s
 
 	if err := rpcRequestOverIO(stdin, reader, nextID, "initialize", map[string]any{
 		"clientInfo": map[string]any{
-			"name":    "cc-connect-next-codex-runtime-config",
+			"name":    "codex-on-lark-codex-runtime-config",
 			"title":   "CC Connect Codex Runtime Config",
 			"version": "0.1.0",
 		},

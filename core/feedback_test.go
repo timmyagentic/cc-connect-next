@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/internal/appfeatures"
+	"github.com/timmyagentic/codex-on-lark/internal/appfeatures"
 )
 
 func newFeedbackTestEngine(t *testing.T) (*Engine, *restartNotifyStub) {
@@ -29,7 +29,7 @@ func captureFeedbackSubmissions(engine *Engine) <-chan appfeatures.FeedbackRepor
 			panic("core submitted without explicit approval")
 		}
 		submitted <- draft.Report()
-		return appfeatures.FeedbackReceipt{ReferenceURL: "https://github.com/timmyagentic/cc-connect-next/issues/99"}, nil
+		return appfeatures.FeedbackReceipt{ReferenceURL: "https://github.com/timmyagentic/codex-on-lark/issues/99"}, nil
 	}
 	return submitted
 }
@@ -190,7 +190,7 @@ func TestFeedbackCardActionDirectlySubmitsAndUpdatesOnlyOriginalCard(t *testing.
 				if !approved {
 					t.Fatal("explicit card action was not treated as approval")
 				}
-				return appfeatures.FeedbackReceipt{ReferenceURL: "https://github.com/timmyagentic/cc-connect-next/issues/99"}, test.submitErr
+				return appfeatures.FeedbackReceipt{ReferenceURL: "https://github.com/timmyagentic/codex-on-lark/issues/99"}, test.submitErr
 			}
 
 			message := feedbackTestMsg()
@@ -450,7 +450,7 @@ func TestFeedbackOfferCardClickSubmitsOnceAndBecomesLinkFreeResult(t *testing.T)
 		if !approved || draft.Report().RecentError == nil {
 			t.Fatalf("clicked offer did not approve its prepared Draft: %#v", draft.Report())
 		}
-		return appfeatures.FeedbackReceipt{ReferenceURL: "https://github.com/timmyagentic/cc-connect-next/issues/99"}, nil
+		return appfeatures.FeedbackReceipt{ReferenceURL: "https://github.com/timmyagentic/codex-on-lark/issues/99"}, nil
 	}
 	engine.maybeSendFeedbackErrorHint(platform, "original-card", "feishu:oc_chat:ou_user", "ou_user", nil)
 

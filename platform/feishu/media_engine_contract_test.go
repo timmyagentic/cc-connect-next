@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 type mediaContractSession struct {
@@ -86,7 +86,7 @@ func TestIssue146_PostThroughEngineToStagedAgentInput(t *testing.T) {
 		if len(got.Images) != 1 || string(got.Images[0].Data) != string(image) || len(got.Files) != 1 || !strings.Contains(got.Content, "unavailable") {
 			t.Fatalf("pipeline lost media/failure: %+v", got)
 		}
-		path := filepath.Join(s.dir, ".cc-connect-next", "attachments", "source", "video.mp4")
+		path := filepath.Join(s.dir, ".codex-on-lark", "attachments", "source", "video.mp4")
 		data, err := os.ReadFile(path)
 		if err != nil || string(data) != string(video) || !strings.Contains(got.Content, path) {
 			t.Fatalf("video not fully accessible: %q %v", data, err)

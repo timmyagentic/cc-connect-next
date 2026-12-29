@@ -1,6 +1,6 @@
 //go:build performance
 
-// Package performance contains benchmark tests for cc-connect-next.
+// Package performance contains benchmark tests for codex-on-lark.
 // These tests measure latency, throughput, and resource usage.
 //
 // Run with: go test -bench=. -benchmem -tags=performance ./tests/performance/...
@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/core"
-	"github.com/timmyagentic/cc-connect-next/tests/mocks/fake"
+	"github.com/timmyagentic/codex-on-lark/core"
+	"github.com/timmyagentic/codex-on-lark/tests/mocks/fake"
 )
 
 // ---------------------------------------------------------------------------

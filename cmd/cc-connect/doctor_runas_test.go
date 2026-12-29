@@ -4,16 +4,17 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 func TestDefaultAuditDir_HomeSuffix(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	dir, err := defaultAuditDir()
 	if err != nil {
 		t.Fatalf("defaultAuditDir error: %v", err)
 	}
-	if !strings.HasSuffix(dir, "/.cc-connect-next/audits") {
-		t.Errorf("audit dir = %q, want suffix /.cc-connect-next/audits", dir)
+	if !strings.HasSuffix(dir, "/.codex-on-lark/audits") {
+		t.Errorf("audit dir = %q, want suffix /.codex-on-lark/audits", dir)
 	}
 }
 

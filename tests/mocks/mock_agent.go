@@ -5,7 +5,7 @@ import (
 	"io"
 
 	"github.com/stretchr/testify/mock"
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 // MockAgent is a mock implementation of the core.Agent interface.

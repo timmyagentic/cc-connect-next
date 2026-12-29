@@ -61,13 +61,13 @@ var (
 
 	// Strong, form 1: update verb aimed at the latest version or an
 	// explicit version tag ("更新到最新版", "upgrade to latest", "升级到 v0.2.0").
-	updateStrongVersionRe = regexp.MustCompile(`^(?:请|麻烦|帮我|给我)?(?:把)?(?:你(?:自己)?|机器人|bot|cc-?connect(?:-?next)?)?(?:更新|升级|update|upgrade)(?:一下)?(?:到|至| to )? ?(?:最新版本|最新版|最新|新版本|latest(?: version)?|newest(?: version)?|v?\d+\.\d+[0-9a-z.\-]*)(?:吧|呗)?$`)
+	updateStrongVersionRe = regexp.MustCompile(`^(?:请|麻烦|帮我|给我)?(?:把)?(?:你(?:自己)?|机器人|bot|cc-?connect(?:-?next)?|codex[- ]on[- ]lark)?(?:更新|升级|update|upgrade)(?:一下)?(?:到|至| to )? ?(?:最新版本|最新版|最新|新版本|latest(?: version)?|newest(?: version)?|v?\d+\.\d+[0-9a-z.\-]*)(?:吧|呗)?$`)
 
 	// Strong, form 2: update verb aimed at the bot itself, in either order
-	// ("把你自己升级一下", "更新你自己", "升级 cc-connect-next", "update yourself").
-	updateStrongSelfRe = regexp.MustCompile(`^(?:请|麻烦|帮我|给我)?(?:把)?(?:你自己|你|机器人|bot|cc-?connect(?:-?next)?)(?:更新|升级)(?:一下)?(?:吧|呗)?$` +
-		`|^(?:请|麻烦|帮我|给我)?(?:更新|升级)(?:一下)? ?(?:你自己|机器人|bot|cc-?connect(?:-?next)?)(?:吧|呗)?$` +
-		`|^(?:update|upgrade) ?(?:yourself|cc-?connect(?:-?next)?|the bot)$`)
+	// ("把你自己升级一下", "更新你自己", "升级 codex-on-lark", "update yourself").
+	updateStrongSelfRe = regexp.MustCompile(`^(?:请|麻烦|帮我|给我)?(?:把)?(?:你自己|你|机器人|bot|cc-?connect(?:-?next)?|codex[- ]on[- ]lark)(?:更新|升级)(?:一下)?(?:吧|呗)?$` +
+		`|^(?:请|麻烦|帮我|给我)?(?:更新|升级)(?:一下)? ?(?:你自己|机器人|bot|cc-?connect(?:-?next)?|codex[- ]on[- ]lark)(?:吧|呗)?$` +
+		`|^(?:update|upgrade) ?(?:yourself|cc-?connect(?:-?next)?|codex[- ]on[- ]lark|the bot)$`)
 
 	updateConfirmRe = regexp.MustCompile(`^(?:确认|确定|確認|確定|是的|是|好的|好|嗯|可以|行|安装|开始吧|yes|y|ok|okay|confirm|sure|do it|go ahead)$`)
 )

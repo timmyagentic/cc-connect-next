@@ -20,7 +20,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/config"
+	"github.com/timmyagentic/codex-on-lark/config"
 )
 
 const officialServiceLabel = "com.cc-connect.service"
@@ -347,11 +347,11 @@ func officialConflictRefusal(st officialInstallState, overlap []string, _ string
 		return ""
 	}
 	if st.ProbeErr != nil {
-		return fmt.Sprintf(`Refusing to start: cc-connect-next could not verify the official CC Connect service state (%v).
+		return fmt.Sprintf(`Refusing to start: codex-on-lark could not verify the official CC Connect service state (%v).
 The configurations share %d platform credential(s), so starting could create two consumers.
 
 Resolve the service probe, then run the direct production cutover:
-  cc-connect-next migrate --switch
+  codex-on-lark migrate --switch
 
 Set CC_NEXT_ALLOW_OFFICIAL_CONFLICT=1 to start anyway (not recommended).
 `, st.ProbeErr, len(overlap))
@@ -365,8 +365,8 @@ Two daemons consuming the same credentials race for the same events and
 produce duplicate or lost replies.
 
 Run the direct production cutover, which stops and disables official CC Connect,
-performs the final sync, and starts cc-connect-next:
-  cc-connect-next migrate --switch
+performs the final sync, and starts codex-on-lark:
+  codex-on-lark migrate --switch
 
 Advanced side-by-side trials still require separate app credentials.
 
@@ -398,9 +398,9 @@ func renderOfficialCoexistenceGuidance(st officialInstallState, overlap []string
 		fmt.Fprintf(&b, "⚠ %d platform credential(s) are shared between the official config and the migrated one — running both daemons duplicates message handling.\n", len(overlap))
 	}
 
-	b.WriteString("\nTo switch production traffic to cc-connect-next:\n")
-	b.WriteString("  cc-connect-next migrate --switch\n")
-	b.WriteString("This stops any existing successor, stops and disables official CC Connect, performs the final sync, then installs and starts cc-connect-next.\n")
+	b.WriteString("\nTo switch production traffic to codex-on-lark:\n")
+	b.WriteString("  codex-on-lark migrate --switch\n")
+	b.WriteString("This stops any existing successor, stops and disables official CC Connect, performs the final sync, then installs and starts codex-on-lark.\n")
 	if len(overlap) > 0 {
 		b.WriteString("Advanced side-by-side trials remain possible with separate app credentials.\n")
 	}
@@ -451,7 +451,7 @@ func printOfficialCoexistenceSection(w io.Writer, cfg *config.Config) bool {
 		redacted[i] = redactCredentialID(id)
 	}
 	if st.Running {
-		_, _ = fmt.Fprintf(w, "❌ shared credentials: %d (%s) — both daemons consume the same event stream; run `cc-connect-next migrate --switch` for direct cutover (separate credentials are only for an advanced parallel trial)\n", len(overlap), strings.Join(redacted, ", "))
+		_, _ = fmt.Fprintf(w, "❌ shared credentials: %d (%s) — both daemons consume the same event stream; run `codex-on-lark migrate --switch` for direct cutover (separate credentials are only for an advanced parallel trial)\n", len(overlap), strings.Join(redacted, ", "))
 		return true
 	}
 	_, _ = fmt.Fprintf(w, "⚠️ shared credentials: %d (%s) — safe only while the official daemon stays stopped and disarmed\n", len(overlap), strings.Join(redacted, ", "))
@@ -460,7 +460,7 @@ func printOfficialCoexistenceSection(w io.Writer, cfg *config.Config) bool {
 
 // runOfficialSwitchover stops the running official daemon and disarms its
 // autostart. It never deletes binaries or data — rollback stays
-// "cc-connect-next daemon stop; re-enable and start the official service".
+// "codex-on-lark daemon stop; re-enable and start the official service".
 // It fails closed: if the official daemon still answers after the stop
 // attempts, the switchover (and therefore the final sync) does not proceed.
 func runOfficialSwitchover(p officialProbe, st officialInstallState, out func(format string, args ...any) bool) error {

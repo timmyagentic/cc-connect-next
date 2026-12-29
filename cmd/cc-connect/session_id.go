@@ -233,21 +233,21 @@ func fileModTime(path string) int64 {
 }
 
 func printAgentSIDUsage() {
-	fmt.Println(`Usage: cc-connect-next agent-sid [options]
+	fmt.Println(`Usage: codex-on-lark agent-sid [options]
 
 Print the Codex session ID for the current session. This is the ID used for
 resuming the conversation.
 
-The command reads from the persisted session file; no running cc-connect-next
+The command reads from the persisted session file; no running codex-on-lark
 instance is required.
 
 Options:
   -p, --project <name>       Project name (auto-detected from CC_PROJECT env)
   -s, --session-key <key>    Session key  (auto-detected from CC_SESSION_KEY env)
-      --data-dir <path>      Data directory (default: ~/.cc-connect-next)
+      --data-dir <path>      Data directory (default: ~/.codex-on-lark)
   -h, --help                 Show this help
 
 Examples:
-  cc-connect-next agent-sid                         Auto-detect from env (inside a session)
-  cc-connect-next agent-sid -p mybot -s "feishu:oc_xxx:ou_yyy"`)
+  codex-on-lark agent-sid                         Auto-detect from env (inside a session)
+  codex-on-lark agent-sid -p mybot -s "feishu:oc_xxx:ou_yyy"`)
 }

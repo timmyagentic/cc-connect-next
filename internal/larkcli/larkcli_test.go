@@ -226,25 +226,25 @@ func TestResolveVerifiedProfile_FailClosedOnUnboundAmbiguousAndMismatch(t *testi
 	t.Run("unique auto match verified", func(t *testing.T) {
 		proc := &fakeProcess{
 			results: []fakeResult{
-				{stdout: `[{"name":"personal","appId":"cli_personal","active":true},{"name":"cc-connect-next-alpha","appId":"cli_botA"}]`},
-				{stdout: `{"profile":"cc-connect-next-alpha","appId":"cli_botA","identity":"bot","available":true}`},
+				{stdout: `[{"name":"personal","appId":"cli_personal","active":true},{"name":"codex-on-lark-alpha","appId":"cli_botA"}]`},
+				{stdout: `{"profile":"codex-on-lark-alpha","appId":"cli_botA","identity":"bot","available":true}`},
 			},
 		}
 		res := ResolveVerifiedProfile(t.Context(), proc, "lark-cli", "alpha", 1, 1, "cli_botA", "")
-		if res.Status != ProfileReady || res.ProfileName != "cc-connect-next-alpha" {
+		if res.Status != ProfileReady || res.ProfileName != "codex-on-lark-alpha" {
 			t.Fatalf("res = %+v, want ProfileReady", res)
 		}
 	})
 }
 
 func TestRepairSetupCommand_MultiBotSlotOneIncludesPlatformIndex(t *testing.T) {
-	if got := RepairSetupCommand("alpha", 1, 1); got != "cc-connect-next lark-cli setup --project alpha" {
+	if got := RepairSetupCommand("alpha", 1, 1); got != "codex-on-lark lark-cli setup --project alpha" {
 		t.Fatalf("single-bot slot 1 = %q", got)
 	}
-	if got := RepairSetupCommand("alpha", 1, 2); got != "cc-connect-next lark-cli setup --project alpha --platform-index 1" {
+	if got := RepairSetupCommand("alpha", 1, 2); got != "codex-on-lark lark-cli setup --project alpha --platform-index 1" {
 		t.Fatalf("multi-bot slot 1 = %q", got)
 	}
-	if got := RepairSetupCommand("alpha", 2, 2); got != "cc-connect-next lark-cli setup --project alpha --platform-index 2" {
+	if got := RepairSetupCommand("alpha", 2, 2); got != "codex-on-lark lark-cli setup --project alpha --platform-index 2" {
 		t.Fatalf("multi-bot slot 2 = %q", got)
 	}
 }
@@ -353,5 +353,17 @@ func TestAppendPathDir_DeduplicatesAndPreservesOrder(t *testing.T) {
 	}
 	if again := AppendPathDir(got, "/opt/node/bin"); again != got {
 		t.Fatalf("duplicate added: %q", again)
+	}
+}
+
+func TestRenamedCLIReusesExistingBotProfileByAppID(t *testing.T) {
+	old := []Profile{{Name: "cc-connect-next-demo", AppID: "cli_one"}}
+	target := Target{ProjectName: "demo", AppID: "cli_one"}
+	if name, reused := ChooseProfileName(old, target, ""); name != "cc-connect-next-demo" || !reused {
+		t.Fatalf("existing bot lost its profile: %s %v", name, reused)
+	}
+	target.AppID = "cli_two"
+	if name, reused := ChooseProfileName(old, target, ""); name != "codex-on-lark-demo" || reused {
+		t.Fatalf("new bot should have its own profile: %s %v", name, reused)
 	}
 }

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 // classifyCodexError keeps provider-specific error recognition next to the

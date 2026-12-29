@@ -15,7 +15,7 @@ import (
 
 const (
 	windowsTaskName                 = ServiceName
-	windowsScriptName               = "cc-connect-next-daemon.ps1"
+	windowsScriptName               = "codex-on-lark-daemon.ps1"
 	windowsTaskNotInstalledSentinel = "__CC_CONNECT_NEXT_TASK_NOT_INSTALLED__"
 )
 
@@ -30,6 +30,13 @@ func strictPowerShell(script string) string {
 }
 
 type schtasksManager struct{}
+
+func taskName() string {
+	if _, err := os.Stat(filepath.Join(DefaultDataDir(), "cc-connect-next-daemon.ps1")); err == nil {
+		return "cc-connect-next"
+	}
+	return windowsTaskName
+}
 
 func newPlatformManager() (Manager, error) {
 	if _, err := exec.LookPath("powershell.exe"); err != nil {
@@ -52,7 +59,7 @@ func (m *schtasksManager) Install(cfg Config) error {
 	// 0644 has weak semantics on Windows; the file ACL is what matters.
 	// We still write 0600 so the file's POSIX bits do not advertise read
 	// access, and rely on the user's own profile ACLs for primary defense
-	// (the script lives under %USERPROFILE%\.cc-connect-next by default).
+	// (the script lives under %USERPROFILE%\.codex-on-lark by default).
 	// WriteFile only applies perm on create, so Chmod the existing file
 	// after writing to harden reinstalls of pre-existing 0644 scripts.
 	if err := os.WriteFile(scriptPath, []byte(buildWindowsTaskScript(cfg)), 0600); err != nil {
@@ -149,6 +156,9 @@ Write-Output $task.State
 }
 
 func windowsTaskScriptPath() string {
+	if taskName() != windowsTaskName {
+		return filepath.Join(DefaultDataDir(), taskName()+"-daemon.ps1")
+	}
 	return filepath.Join(DefaultDataDir(), windowsScriptName)
 }
 
@@ -166,7 +176,7 @@ $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument %s
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
 Register-ScheduledTask -TaskName %s -Action $action -Trigger $trigger -Principal $principal -Force | Out-Null
-`, powerShellLiteral(windowsTaskActionArgs(scriptPath)), powerShellLiteral(windowsTaskName)))
+`, powerShellLiteral(windowsTaskActionArgs(scriptPath)), powerShellLiteral(taskName())))
 	if err != nil {
 		return fmt.Errorf("register scheduled task: %s (%w)", out, err)
 	}
@@ -185,7 +195,7 @@ foreach ($action in $task.Actions) {
 	}
 }
 exit 1
-`, powerShellLiteral(windowsTaskName), powerShellLiteral(windowsTaskActionArgs(scriptPath))))
+`, powerShellLiteral(taskName()), powerShellLiteral(windowsTaskActionArgs(scriptPath))))
 	return err == nil && strings.EqualFold(strings.TrimSpace(out), "true")
 }
 
@@ -250,7 +260,7 @@ for ($i = 0; $i -lt 20; $i++) {
 }
 Write-Error 'scheduled task did not stop within timeout'
 exit 1
-`, powerShellLiteral(windowsTaskName), powerShellLiteral(windowsTaskName)))
+`, powerShellLiteral(taskName()), powerShellLiteral(taskName())))
 	if err != nil {
 		return fmt.Errorf("stop scheduled task: %s (%w)", out, err)
 	}
@@ -262,7 +272,7 @@ func startWindowsTask() error {
 $task = Get-ScheduledTask -TaskName %s -ErrorAction SilentlyContinue
 if ($null -eq $task) { Write-Error 'scheduled task not found'; exit 1 }
 if ($task.State -ne 'Running') { Start-ScheduledTask -TaskName %s }
-`, powerShellLiteral(windowsTaskName), powerShellLiteral(windowsTaskName)))
+`, powerShellLiteral(taskName()), powerShellLiteral(taskName())))
 	if err != nil {
 		return fmt.Errorf("start scheduled task: %s (%w)", out, err)
 	}
@@ -273,7 +283,7 @@ func deleteWindowsTask() error {
 	out, err := runPowerShell(windowsTaskLookupScript() + fmt.Sprintf(`
 if ($null -eq $task) { exit 0 }
 Unregister-ScheduledTask -TaskName %s -Confirm:$false
-`, powerShellLiteral(windowsTaskName)))
+`, powerShellLiteral(taskName())))
 	if err != nil {
 		return fmt.Errorf("delete scheduled task: %s (%w)", out, err)
 	}
@@ -283,10 +293,10 @@ Unregister-ScheduledTask -TaskName %s -Confirm:$false
 func windowsTaskLookupScript() string {
 	return fmt.Sprintf(`
 $matches = @(Get-ScheduledTask -ErrorAction Stop | Where-Object { $_.TaskName -eq %s })
-if ($matches.Count -gt 1) { throw 'multiple cc-connect-next scheduled tasks found' }
+if ($matches.Count -gt 1) { throw 'multiple codex-on-lark scheduled tasks found' }
 $task = $null
 if ($matches.Count -eq 1) { $task = $matches[0] }
-`, powerShellLiteral(windowsTaskName))
+`, powerShellLiteral(taskName()))
 }
 
 // CheckLinger is a no-op on Windows (always returns false).

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/timmyagentic/cc-connect-next/config"
-	"github.com/timmyagentic/cc-connect-next/core"
+	"github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/core"
 )
 
 type doctorSteerAgent struct {
@@ -103,7 +103,7 @@ func TestProjectConfigChecks_FailOnStarterPlaceholdersAndSayHowToFixThem(t *test
 	if got.Status != core.DoctorFail {
 		t.Fatalf("starter config = %+v, want fail", got)
 	}
-	for _, want := range []string{path, "app_id", "cc-connect-next feishu setup"} {
+	for _, want := range []string{path, "app_id", "codex-on-lark feishu setup"} {
 		if !strings.Contains(got.Detail, want) {
 			t.Fatalf("detail is missing %q:\n%s", want, got.Detail)
 		}

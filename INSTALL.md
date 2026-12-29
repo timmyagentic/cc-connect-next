@@ -1,10 +1,10 @@
 # Codex on Lark installation runbook
 
-Formerly CC Connect Next. The `cc-connect-next` command, npm package, service and data directory are unchanged.
+Formerly CC Connect Next. New installations use `codex-on-lark`. See [upgrading an existing installation](#upgrading-from-cc-connect-next) before installing another package.
 
 First installation without an existing bot/config? Copy the [Agent install prompt](docs/getting-started.md) / [首次安装 Prompt](docs/getting-started.zh-CN.md).
 
-This runbook is intentionally safe for a person or coding agent to follow. cc-connect-next can be installed beside official CC Connect, but the two runtimes must not connect to the same Feishu app at the same time.
+This runbook is intentionally safe for a person or coding agent to follow. codex-on-lark can be installed beside official CC Connect, but the two runtimes must not connect to the same Feishu app at the same time.
 
 Repository: <https://github.com/timmyagentic/codex-on-lark>
 
@@ -15,11 +15,21 @@ uname -s
 uname -m
 command -v cc-connect || true
 command -v cc-connect-next || true
+command -v codex-on-lark || true
 cc-connect --version 2>/dev/null || true
 cc-connect-next --version 2>/dev/null || true
+codex-on-lark --version 2>/dev/null || true
 ```
 
 Do not modify official CC Connect during inspection, installation, or copy-only migration. The explicit `migrate --switch` cutover is the sole exception and preserves official binaries/data.
+
+## Upgrading from CC Connect Next
+
+Use `cc-connect-next update` for stable or `cc-connect-next update beta` to opt into beta, in the existing npm prefix or standalone location. Once tasks finish, run `cc-connect-next daemon restart` for a managed service. The old package continues to own that command. Replace `codex-on-lark` with `cc-connect-next` in examples when using it. Avoid two concurrent services. The migration command is for original CC Connect installations.
+
+On macOS and Linux, first startup with an existing `~/.cc-connect-next` backs up regular files into a private `~/.cc-connect-next-backup-*` directory, then links `~/.codex-on-lark` to the existing store. Keep both paths. Old absolute paths, configuration, active threads, history, bindings and scheduled tasks continue to reference the same data. Existing service registrations keep their installed name. Windows uses the original directory directly when it exists. Explicit config and data paths remain in effect. Back up external data directories separately. The snapshot skips links, sockets and devices. Protect it like the original configuration.
+
+If both directories already exist independently, startup stops without merging or overwriting files. Stop both services and back up each directory before reconciling. To roll back an ordinary upgrade, stop the service, restore the old executable in place and use the original path. Do not overwrite newer conversations with the initial snapshot. Never reset macOS permissions to recover data.
 
 ## 2. Install
 
@@ -27,44 +37,44 @@ Do not modify official CC Connect during inspection, installation, or copy-only 
 
 Choose the channel that matches your environment (see [GitHub Releases](https://github.com/timmyagentic/codex-on-lark/releases) for exact current tags):
 
-- **Stable (`@latest`)**: default install channel. The v0.4 stable line (e.g. `v0.4.0`) retains legacy multi-adapter compatibility if your setup still uses agents or platforms outside Codex + Feishu/Lark.
+- **Stable (`@latest`)**: default install channel. The v0.4 stable line (e.g. `cc-connect-next@0.4.0`, available only under the old package name) retains legacy multi-adapter compatibility if your setup still uses agents or platforms outside Codex + Feishu/Lark.
 - **Beta (`@beta`)**: explicit prerelease channel. Starting with v0.5, builds focus exclusively on **Codex** (`app_server` / `exec`) and **Feishu / Lark** (domestic and international), with reduced dependencies and stricter config/multi-bot boundaries.
 
 ```bash
 # Stable channel (default)
-npm install -g cc-connect-next
-cc-connect-next --version
+npm install -g codex-on-lark
+codex-on-lark --version
 
 # Public beta channel (explicit opt-in; v0.5+ is Codex + Feishu/Lark only)
-npm install -g cc-connect-next@beta
+npm install -g codex-on-lark@beta
 ```
 
 The npm installer downloads the same-version native asset from the GitHub release. Supported targets are macOS, Linux, and Windows on amd64 or arm64.
 
-**Rolling back from a v0.5 beta to an earlier stable release (e.g. `v0.4.0`):** `/upgrade stable` does not downgrade from a higher beta version. Wait for active tasks to finish, install the pinned release version explicitly, and restart the daemon:
+**Rolling back an existing `cc-connect-next` installation from a v0.5 beta to an earlier stable release (e.g. `v0.4.0`):** `/upgrade stable` does not downgrade from a higher beta version. Wait for active tasks to finish, install the pinned release version explicitly, and restart the daemon:
 
 ```bash
 npm install -g cc-connect-next@0.4.0
 cc-connect-next daemon restart
 ```
 
-For standalone binary installs, replace the binary with the matching GitHub Release archive before restarting the daemon.
+Do not install the old package alongside a new `codex-on-lark` service. For standalone binary installs, replace the binary with the matching GitHub Release archive before restarting the daemon.
 
 ### Update a published installation
 
 ```bash
-cc-connect-next update
+codex-on-lark update
 ```
 
-`update` defaults to the Stable channel and accepts an explicit Beta opt-in: `cc-connect-next update [stable|beta]` or `--channel`. It detects whether the running binary belongs to a global npm package or is a standalone executable. npm installs are updated in their existing global prefix to the exact selected version; standalone installs verify the same-release archive against `checksums.txt`, stage and probe the binary, lock the target, and retain rollback protection before replacement. Restart a running daemon after the command completes:
+`update` defaults to the Stable channel and accepts an explicit Beta opt-in: `codex-on-lark update [stable|beta]` or `--channel`. It detects whether the running binary belongs to a global npm package or is a standalone executable. npm installs are updated in their existing global prefix to the exact selected version; standalone installs verify the same-release archive against `checksums.txt`, stage and probe the binary, lock the target, and retain rollback protection before replacement. Restart a running daemon after the command completes:
 
 ```bash
-cc-connect-next daemon restart
+codex-on-lark daemon restart
 ```
 
-Prerelease updates remain explicit through `npm install -g cc-connect-next@beta`; `cc-connect-next update --pre` and `--beta` are intentionally rejected.
+Prerelease updates remain explicit through `npm install -g codex-on-lark@beta`; `codex-on-lark update --pre` and `--beta` are intentionally rejected.
 
-**How you learn about new releases.** A running daemon checks `update_channel` (`stable` by default, or explicit `beta`) shortly after startup and then daily. When exactly one configured platform supports direct-user messaging, it privately notifies all explicitly listed `admin_from` users. Recent groups, topics, and ordinary sessions are never reminder targets; empty, wildcard, or ambiguous targets stay silent because they cannot identify a fixed private recipient safely. A pass records the project/channel/version only after every administrator succeeds; after a partial failure, the next pass sends to the full explicit list again. From chat, `/upgrade [stable|beta]` shows the exact channel, release type, and artifact, and a later `/upgrade confirm` applies that immutable Plan. Set `update_notice = false` to disable reminders. Pull-based checks remain available with `/upgrade [stable|beta]` or `cc-connect-next check-update [stable|beta]`.
+**How you learn about new releases.** A running daemon checks `update_channel` (`stable` by default, or explicit `beta`) shortly after startup and then daily. When exactly one configured platform supports direct-user messaging, it privately notifies all explicitly listed `admin_from` users. Recent groups, topics, and ordinary sessions are never reminder targets; empty, wildcard, or ambiguous targets stay silent because they cannot identify a fixed private recipient safely. A pass records the project/channel/version only after every administrator succeeds; after a partial failure, the next pass sends to the full explicit list again. From chat, `/upgrade [stable|beta]` shows the exact channel, release type, and artifact, and a later `/upgrade confirm` applies that immutable Plan. Set `update_notice = false` to disable reminders. Pull-based checks remain available with `/upgrade [stable|beta]` or `codex-on-lark check-update [stable|beta]`.
 
 ### Current source
 
@@ -74,7 +84,7 @@ When testing an unreleased commit, use Go 1.25+, Node.js 20+, and Git:
 git clone https://github.com/timmyagentic/codex-on-lark.git
 cd codex-on-lark
 make build
-./cc-connect-next --version
+./codex-on-lark --version
 ```
 
 `make build` builds the embedded web UI before compiling the native binary. For a backend-only development build:
@@ -88,29 +98,31 @@ make build-noweb
 Release archives use these names:
 
 ```text
-cc-connect-next-v<VERSION>-darwin-amd64.tar.gz
-cc-connect-next-v<VERSION>-darwin-arm64.tar.gz
-cc-connect-next-v<VERSION>-linux-amd64.tar.gz
-cc-connect-next-v<VERSION>-linux-arm64.tar.gz
-cc-connect-next-v<VERSION>-windows-amd64.zip
-cc-connect-next-v<VERSION>-windows-arm64.zip
+codex-on-lark-v<VERSION>-darwin-amd64.tar.gz
+codex-on-lark-v<VERSION>-darwin-arm64.tar.gz
+codex-on-lark-v<VERSION>-linux-amd64.tar.gz
+codex-on-lark-v<VERSION>-linux-arm64.tar.gz
+codex-on-lark-v<VERSION>-windows-amd64.zip
+codex-on-lark-v<VERSION>-windows-arm64.zip
 ```
 
 Download the exact asset shown on the [release page](https://github.com/timmyagentic/codex-on-lark/releases), verify it against `checksums.txt`, extract it, and place the binary on `PATH`.
 
-Homebrew is not currently a supported cc-connect-next installation method.
+Homebrew is not currently a supported codex-on-lark installation method.
 
 ### macOS permissions after an update
 
 Release builds use a stable Developer ID Application identity for both Mac
-architectures. Moving from an older ad hoc build to the first Developer ID build
-may require you to grant the needed permissions once again. Later signed builds
-must satisfy the previous build's designated requirement; the release gate checks
+architectures. The switch from `com.timmyagentic.cc-connect-next` to
+`com.timmyagentic.codex-on-lark` may require fresh approval even when the
+filename stays the same. Only grant access for tasks you need. For later
+updates under the same identity, builds must satisfy the previous build's
+designated requirement; the release gate checks
 the extracted binaries as well as archive checksums. npm and the built-in updater
 install the same signed release bytes.
 
 macOS may attribute an Agent child process's access to the background
-cc-connect-next service. The Agent receives the effective state directory and
+codex-on-lark service. The Agent receives the effective state directory and
 instructions to keep searches within relevant locations. Grant only the access
 your task needs. Do not reset the TCC database or grant unrelated directory access
 to work around an identity mismatch. See the [macOS signing runbook](docs/macos-signing.md)
@@ -137,12 +149,12 @@ process-lifetime even with stable signing; signing alone cannot prevent it.
 Use the [first-install task](docs/getting-started.md) or run the following command in your project directory with Codex signed in.
 
 ```bash
-cc-connect-next feishu setup
+codex-on-lark feishu setup
 ```
 
-For a fresh install or untouched starter, setup checks Codex before showing the QR code. After scanning, it saves the bot and starts a user-level background service. The link appears when the current project and its platform are ready. **Saving configuration alone does not prove the bot is online or replying**: confirm service readiness with `cc-connect-next daemon status` and `cc-connect-next doctor`, then send a real task in Feishu/Lark and verify you receive an actual reply. Keep the configuration private.
+For a fresh install or untouched starter, setup checks Codex before showing the QR code. After scanning, it saves the bot and starts a user-level background service. The link appears when the current project and its platform are ready. **Saving configuration alone does not prove the bot is online or replying**: confirm service readiness with `codex-on-lark daemon status` and `codex-on-lark doctor`, then send a real task in Feishu/Lark and verify you receive an actual reply. Keep the configuration private.
 
-If startup is interrupted after saving the bot, rerun `cc-connect-next feishu setup` in the same project directory to resume verification without scanning again. If a service already exists, setup leaves it in place. The Web console runs inside an existing service and retains its restart controls.
+If startup is interrupted after saving the bot, rerun `codex-on-lark feishu setup` in the same project directory to resume verification without scanning again. If a service already exists, setup leaves it in place. The Web console runs inside an existing service and retains its restart controls.
 
 New Codex projects preflight the required official `lark-cli` (with built-in
 Skills) before QR scanning and bind an isolated bot profile per platform.
@@ -155,8 +167,8 @@ platform credentials; you do not need to create a second Feishu app. Start with
 a read-only dry run, then authorize the switch explicitly:
 
 ```bash
-cc-connect-next migrate --dry-run
-cc-connect-next migrate --switch
+codex-on-lark migrate --dry-run
+codex-on-lark migrate --switch
 ```
 
 Before writing files or stopping existing services, real migration preflights
@@ -167,9 +179,9 @@ defaults). For unattended migration where `lark-cli` may need to be installed or
 upgraded during preflight, pass `--lark-cli`:
 
 ```bash
-cc-connect-next migrate --switch --lark-cli
+codex-on-lark migrate --switch --lark-cli
 # When different bots exist:
-cc-connect-next migrate --switch --lark-cli --lark-cli-project my-project
+codex-on-lark migrate --switch --lark-cli --lark-cli-project my-project
 ```
 
 `--dry-run` only reports preflight status; it never installs `lark-cli` or
@@ -177,7 +189,7 @@ changes a profile.
 
 `--switch` must run outside a connected CC Agent session and rejects an installed
 Next service before touching official. It stops and disables official CC Connect, performs the
-final migration against a quiet source, then installs and starts cc-connect-next
+final migration against a quiet source, then installs and starts codex-on-lark
 with the migrated config and the detected official runtime work directory. The
 cutover waits for the local API and every configured platform to report Ready;
 only then does it privately notify one unique or explicit Feishu/Lark operator.
@@ -186,7 +198,7 @@ Next is unregistered, its runtime socket no longer answers, and the migrated
 config lock is free. Otherwise official stays disabled to prevent duplicate
 consumers. Official binaries and data are never deleted.
 
-Plain `cc-connect-next migrate` remains a copy-only advanced operation. It does
+Plain `codex-on-lark migrate` remains a copy-only advanced operation. It does
 not switch traffic or start a daemon and is useful for backups or a deliberately
 configured parallel trial.
 
@@ -197,8 +209,8 @@ through stable v1.5.0. When provenance is known, record it explicitly on both th
 run and real migration, for example:
 
 ```bash
-cc-connect-next migrate --source-version v1.5.0 --dry-run
-cc-connect-next migrate --source-version v1.5.0 --switch
+codex-on-lark migrate --source-version v1.5.0 --dry-run
+codex-on-lark migrate --source-version v1.5.0 --switch
 ```
 
 Unknown configuration fields and unavailable Agent/platform implementations
@@ -213,7 +225,7 @@ The defaults are:
 
 ```text
 source: ~/.cc-connect
-target: ~/.cc-connect-next
+target: ~/.codex-on-lark
 ```
 
 The command reads exactly the official `config.toml`, inventories the effective `data_dir` (including a custom location), and inventories project-local `.cc-connect` directories referenced by configured work directories, multi-workspace roots, project state, or workspace bindings. If the config file is separate from the effective data directory, its sibling files and directories are never inventoried. It copies persistent configuration, sessions, project overrides, cron/timer/heartbeat state, bindings, local provider configuration, and project-local images/attachments without copying a surrounding repository, `.env`, backup tree, or service home. Agent-native stores such as Codex and Claude sessions remain in their original locations, so their existing IDs stay valid.
@@ -223,7 +235,7 @@ Before activation it hashes every source, builds the complete result in sibling 
 For custom locations:
 
 ```bash
-cc-connect-next migrate \
+codex-on-lark migrate \
   --source /absolute/path/to/official-data \
   --target /absolute/path/to/next-data \
   --dry-run
@@ -238,11 +250,11 @@ Configuration paths follow official CC Connect's `${NAME}` placeholder semantics
 If you already have bot credentials, bind them in place of the QR step. Skip this command after a successful scan.
 
 ```bash
-cc-connect-next feishu setup --project my-project --app cli_xxx:sec_xxx
+codex-on-lark feishu setup --project my-project --app cli_xxx:sec_xxx
 ```
 
 **Adding a second bot vs rebinding an existing bot:**
-- **CLI `feishu add --project <name>`** (QR onboarding or `--app cli_xxx:sec_xxx`, supports `--platform-type feishu|lark`): appends an additional Feishu/Lark bot to an existing project without creating a new project or modifying existing bots, `work_dir`, or differing `allow_from` lists. Rejects `--platform-index` and duplicate apps; new bindings verify owner access independently and fail closed when no verified scanner identity is available. Restart the service after saving and verify the new slot with `cc-connect-next feishu setup --project <name> --platform-index <N>`.
+- **CLI `feishu add --project <name>`** (QR onboarding or `--app cli_xxx:sec_xxx`, supports `--platform-type feishu|lark`): appends an additional Feishu/Lark bot to an existing project without creating a new project or modifying existing bots, `work_dir`, or differing `allow_from` lists. Rejects `--platform-index` and duplicate apps; new bindings verify owner access independently and fail closed when no verified scanner identity is available. Restart the service after saving and verify the new slot with `codex-on-lark feishu setup --project <name> --platform-index <N>`.
 - **Web dashboard (`Project Detail → Add platform` / 「项目详情 → 添加平台」)**: safe non-overwriting append and duplicate-project / multi-bot `allow_from` safeguards apply **starting with `v0.5.0-beta.1`** (builds with `create`/`add` separation). On those versions, creating a project refuses to overwrite an existing project name, **Project Detail → Add platform** appends an additional Feishu/Lark bot without modifying existing bots, `work_dir`, or differing `allow_from` lists, and project settings keep differing multi-bot `allow_from` lists read-only.
 - **Stable `v0.4` users**: Web QR setup in `v0.4` does not separate create vs add and can update/overwrite an existing first platform binding. Back up `config.toml` first and manually append a separate `[[projects.platforms]]` block instead of using Web QR to add another bot on `v0.4`.
 - **CLI `feishu new` vs `feishu bind`**: `feishu new` is for creating a new or unconfigured target via QR onboarding and refuses to overwrite an already-configured binding. Use `feishu bind --project <name> --app cli_xxx:sec_xxx` (adding `--platform-index <N>` for a specific slot) to explicitly rebind or rotate credentials.
@@ -259,25 +271,25 @@ settings and preserves explicit values.
 
 Codex on Lark requires the official `lark-cli` with built-in Skills support (`lark-cli skills list` and `lark-cli skills read`).
 
-- **Early preflight**: `cc-connect-next feishu setup` checks both Codex and official `lark-cli` (including built-in Skills) before issuing a QR code. If `lark-cli` is missing or outdated, setup offers to install or upgrade only the official npm CLI package (`npm install -g @larksuite/cli@latest`, never running global Skills installers). `--no-lark-cli` is deprecated and rejected.
+- **Early preflight**: `codex-on-lark feishu setup` checks both Codex and official `lark-cli` (including built-in Skills) before issuing a QR code. If `lark-cli` is missing or outdated, setup offers to install or upgrade only the official npm CLI package (`npm install -g @larksuite/cli@latest`, never running global Skills installers). `--no-lark-cli` is deprecated and rejected.
 - **Per-bot identity isolation**: Each Feishu/Lark bot binds its own verified profile (`[projects.platforms.options].lark_cli_profile`) checked via `lark-cli --profile <name> whoami --as bot`. Multi-bot projects inject the exact receiving bot's `LARKSUITE_CLI_PROFILE` per session without mutating your global default profile, personal logins, or custom `agent.options.env` / `append_system_prompt`. Unbound or mismatched bots fail closed instead of falling back to personal or other bot profiles.
 - **On-demand official Skills**: New Codex sessions (`app_server` and `exec`) receive concise guidance to discover and read built-in official Skills on demand (`lark-cli skills list` / `lark-cli skills read <name>[/<path>]`) strictly under `--as bot`.
-- **Upgrade safety**: Both `cc-connect-next update` and in-chat `/upgrade` preflight `lark-cli` before draining or replacing a running service, preserving existing config, sessions, and running daemons when the dependency is missing or outdated.
+- **Upgrade safety**: Both `codex-on-lark update` and in-chat `/upgrade` preflight `lark-cli` before draining or replacing a running service, preserving existing config, sessions, and running daemons when the dependency is missing or outdated.
 
-Setup passes the App Secret to `lark-cli profile add --app-secret-stdin`, never through child argv, inherited environment values, cc-connect-next output, or temporary files. It never runs `auth login`, grants scopes, installs global Skills copies, or sends a test message.
+Setup passes the App Secret to `lark-cli profile add --app-secret-stdin`, never through child argv, inherited environment values, codex-on-lark output, or temporary files. It never runs `auth login`, grants scopes, installs global Skills copies, or sends a test message.
 
 Use the commands below to diagnose or repair `lark-cli` and bot profile bindings at any time without rescanning your bot:
 
 ```bash
-cc-connect-next lark-cli doctor
-cc-connect-next lark-cli setup --project my-project
+codex-on-lark lark-cli doctor
+codex-on-lark lark-cli setup --project my-project
 ```
 
 If several different Feishu/Lark bots are configured, `--project` is required;
 use `--platform-index` when that project itself has more than one. Pass
 `--set-default` only if you deliberately want to switch the global default
 profile (by default, personal defaults are preserved). Do not run
-`lark-cli event consume` with this same profile while cc-connect-next is
+`lark-cli event consume` with this same profile while codex-on-lark is
 running: normal HTTP API commands can share the App, but a second event
 connection can compete for the bot's events.
 
@@ -332,8 +344,8 @@ Set `card_mode = "legacy"` only when intentionally opting back into inherited CC
 Validate the source and environment before switching production:
 
 ```bash
-cc-connect-next --version
-cc-connect-next migrate --dry-run
+codex-on-lark --version
+codex-on-lark migrate --dry-run
 ```
 
 The dry run uses the same config, plugin, path, permissions, persistent-state,
@@ -344,11 +356,11 @@ continuing.
 After a successful `--switch`, run:
 
 ```bash
-cc-connect-next daemon status
-cc-connect-next doctor
+codex-on-lark daemon status
+codex-on-lark doctor
 ```
 
-`--switch` already waits for the service manager to report cc-connect-next as
+`--switch` already waits for the service manager to report codex-on-lark as
 installed and running. `doctor` checks the migrated configuration, Agent CLI and
 login state, every configured platform, local dependencies, network reachability,
 and official-service coexistence. It never opens a platform connection, so one
@@ -367,13 +379,13 @@ only for an advanced parallel trial using copy-only migration.
 
 Expected isolated identities:
 
-| Boundary | Official CC Connect | cc-connect-next |
+| Boundary | Official CC Connect | codex-on-lark |
 |---|---|---|
-| Command | `cc-connect` | `cc-connect-next` |
-| Data | `~/.cc-connect` | `~/.cc-connect-next` |
-| macOS launchd | `com.cc-connect.service` | `com.cc-connect-next.service` |
-| Linux systemd | `cc-connect.service` | `cc-connect-next.service` |
-| API socket | `~/.cc-connect/run/api.sock` | `~/.cc-connect-next/run/api.sock` |
+| Command | `cc-connect` | `codex-on-lark` |
+| Data | `~/.cc-connect` | `~/.codex-on-lark` |
+| macOS launchd | `com.cc-connect.service` | `com.codex-on-lark.service` |
+| Linux systemd | `cc-connect.service` | `codex-on-lark.service` |
+| API socket | `~/.cc-connect/run/api.sock` | `~/.codex-on-lark/run/api.sock` |
 
 ## 6. Direct production switch
 
@@ -382,8 +394,8 @@ custom `--source`, `--target`, `--source-version`, or `--runtime-work-dir`
 options from the dry run:
 
 ```bash
-cc-connect-next migrate --switch
-cc-connect-next daemon status
+codex-on-lark migrate --switch
+codex-on-lark daemon status
 ```
 
 The command requires no installed Next service, then stops/disables official,
@@ -396,7 +408,7 @@ Notification failure does not roll back a successful cutover.
 Rollback leaves official data intact:
 
 ```bash
-cc-connect-next daemon uninstall
+codex-on-lark daemon uninstall
 # Re-enable official autostart for your service manager:
 # macOS: launchctl enable gui/$(id -u)/com.cc-connect.service
 # Linux user: systemctl --user enable cc-connect.service
@@ -409,9 +421,9 @@ cc-connect daemon start
 
 For a fresh QR setup, give the user the chat link once the connection is ready. For an official CC Connect migration, report these items separately.
 
-- exact cc-connect-next version and installation source;
+- exact codex-on-lark version and installation source;
 - target OS and architecture;
-- `~/.cc-connect-next` and config permission checks;
+- `~/.codex-on-lark` and config permission checks;
 - dry-run migration result and whether `--switch` was authorized;
 - confirmation that `--switch` ran outside a connected CC Agent session and no Next service was already installed;
 - migration manifest path and every timestamped pre-migration backup;

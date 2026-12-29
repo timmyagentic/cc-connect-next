@@ -25,7 +25,7 @@
 //     these are the user-facing surfaces.
 //  5. Keep each test self-contained (own t.TempDir(), own engine).
 //
-// Full inventory: projects/cc-connect-next/agents/qa-cursor/release-gate/CUJ-INVENTORY.md
+// Full inventory: projects/codex-on-lark/agents/qa-cursor/release-gate/CUJ-INVENTORY.md
 package core
 
 import (
@@ -41,7 +41,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/timmyagentic/cc-connect-next/internal/appfeatures"
+	"github.com/timmyagentic/codex-on-lark/internal/appfeatures"
 )
 
 // ---------------------------------------------------------------------------
@@ -729,7 +729,7 @@ func TestCUJ_B9_SearchFindsKeywordInHistory(t *testing.T) {
 }
 
 // ===========================================================================
-// CUJ-D7 · outgoing_rate_limit throttles bursts so cc-connect-next does not get
+// CUJ-D7 · outgoing_rate_limit throttles bursts so codex-on-lark does not get
 // the bot banned by IM platforms for spamming. Throttle is end-to-end:
 // SendToSession → waitOutgoing → p.Send.
 //
@@ -1007,7 +1007,7 @@ func TestCUJ_E5_TimerDisappearsAfterFiring(t *testing.T) {
 }
 
 // ===========================================================================
-// CUJ-B12 · After cc-connect-next restarts, the user's session, history, agent
+// CUJ-B12 · After codex-on-lark restarts, the user's session, history, agent
 // session ID, and cron jobs all survive — the user can continue as if
 // nothing happened.
 //
@@ -2019,7 +2019,7 @@ func TestCUJ_D6_InboundRateLimitDrops(t *testing.T) {
 	n := len(env.agent.sessions)
 	env.agent.mu.Unlock()
 	// With limit=2, the agent should not see all 5 — at most 2 sessions
-	// (or 1 if cc-connect-next reuses session per burst).
+	// (or 1 if codex-on-lark reuses session per burst).
 	if n > 2 {
 		t.Fatalf("rate_limit failed: agent received %d session starts for 5 fast messages", n)
 	}
@@ -2490,7 +2490,7 @@ func TestCUJ_J1_FeedbackExplicitTriggerSubmitsDirectly(t *testing.T) {
 			t.Fatal("explicit chat Feedback was not treated as approval")
 		}
 		submitted <- draft.Report()
-		return appfeatures.FeedbackReceipt{ReferenceURL: "https://github.com/timmyagentic/cc-connect-next/issues/7"}, nil
+		return appfeatures.FeedbackReceipt{ReferenceURL: "https://github.com/timmyagentic/codex-on-lark/issues/7"}, nil
 	}
 	session := env.engine.sessions.GetOrCreateActive("test:feedback")
 	session.AddHistory("user", "why is beta called stable? token=private-value")
@@ -2774,7 +2774,7 @@ func TestCUJ_J2_UpdateReviewAppliesExactPlanOnce(t *testing.T) {
 
 	t.Run("installed but verification failed", func(t *testing.T) {
 		previousInfo := VersionInfo
-		VersionInfo = "cc-connect-next v1.0.0"
+		VersionInfo = "codex-on-lark v1.0.0"
 		t.Cleanup(func() { VersionInfo = previousInfo })
 		failed := newCUJEnv(t)
 		failed.engine.SetAdminFrom("updater")
@@ -2866,7 +2866,7 @@ func TestCUJ_G6_NetworkFlapLinkedToPlatformLayer(t *testing.T) {
 // SPRINT 2 · H organization (multi-platform/multi-project remaining)
 // ===========================================================================
 
-// CUJ-H1 · Two projects in one cc-connect-next: sessions/messages do not cross
+// CUJ-H1 · Two projects in one codex-on-lark: sessions/messages do not cross
 // project boundaries. Covered at integration level.
 func TestCUJ_H1_MultiProjectLinkedToIntegration(t *testing.T) {
 	t.Log("CUJ-H1: covered by release-gate TestCC_MULTI_01_multi_project")
@@ -3907,6 +3907,35 @@ func (a *cujWelcomeAgent) PermissionModes() []PermissionModeInfo {
 	}
 }
 
+// A room must not reveal the host's grants. No IM invocation starts setup.
+func TestCUJ_MacPermissionsArePrivateAndReadOnly(t *testing.T) {
+	platform := &stubPlatformEngine{n: "test"}
+	engine := NewEngine("test", &stubAgent{}, []Platform{platform}, "", LangEnglish)
+	engine.SetAdminFrom("owner")
+	for i, row := range []struct {
+		user      string
+		direct    bool
+		cmd, want string
+	}{
+		{"member", true, "/permissions", "admin"},
+		{"owner", false, "/permissions", "private admin chat"},
+		{"owner", true, "/permissions setup", "private admin chat"},
+		{"owner", true, "/permissions", "screen recording"},
+	} {
+		msg := &Message{UserID: row.user, Platform: "test", IsDirect: row.direct, ReplyCtx: "reply"}
+		if !engine.handleCommand(platform, msg, row.cmd) {
+			t.Fatal("command fell through to agent")
+		}
+		replies := platform.getSent()
+		if len(replies) != i+1 || !strings.Contains(strings.ToLower(replies[i]), row.want) {
+			t.Fatalf("%d: %v", i, replies)
+		}
+		if i < 3 && strings.Contains(replies[i], "Screen recording") {
+			t.Fatal("status leaked")
+		}
+	}
+}
+
 type cujToolPlatform struct {
 	*stubPlatformEngine
 	bindingID string
@@ -3986,7 +4015,7 @@ func TestCUJ_H7_PlatformToolRuntimeMultiBotIsolationAndUpgradePreflight(t *testi
 	sm := NewSessionManager(filepath.Join(t.TempDir(), "sessions.json"))
 	e := NewEngine("cuj-tools", agent, []Platform{platA, platB}, "", LangEnglish)
 	e.sessions = sm
-	e.SetCapabilityBrief("[cc-connect-next capability brief]\nRuntime contract.")
+	e.SetCapabilityBrief("[codex-on-lark capability brief]\nRuntime contract.")
 	e.SetPlatformToolRuntime(&cujToolRuntime{
 		resolutions: map[string]PlatformToolSessionSpec{
 			"bot-a": {

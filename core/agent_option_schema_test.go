@@ -25,7 +25,7 @@ func TestBuildCapabilityPrompt_OncePerSessionState(t *testing.T) {
 	state := &interactiveState{}
 
 	first := e.buildCapabilityPrompt(state, "hello")
-	if !strings.HasPrefix(first, "[cc-connect-next capability brief]") || !strings.HasSuffix(first, "hello") {
+	if !strings.HasPrefix(first, "[codex-on-lark capability brief]") || !strings.HasSuffix(first, "hello") {
 		t.Fatalf("first prompt must carry the brief, got %q", first)
 	}
 	if second := e.buildCapabilityPrompt(state, "again"); second != "again" {
