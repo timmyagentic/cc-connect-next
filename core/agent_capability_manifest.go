@@ -231,6 +231,7 @@ var builtinCommands = []builtinCommandDefinition{
 	{id: "stop", category: "session", usage: "/stop", effects: []string{"agent_process"}, probe: "active_session"},
 	{id: "cancel", category: "session", usage: "/cancel", effects: []string{"session_state", "agent_process"}, probe: "active_session"},
 	{id: "help", category: "system", usage: "/help", readOnly: true},
+	{id: "start", category: "system", usage: "/start", readOnly: true},
 	{id: "version", category: "system", usage: "/version", readOnly: true},
 	{id: "commands", aliases: []string{"command", "cmd"}, category: "system", usage: "/commands [list|add|addexec|del] [arguments]", parameters: []CapabilityParameter{capabilityParam("action", "string", false, "Custom-command registry operation.", "自定义命令注册表操作。", "list", "add", "addexec", "del"), capabilityParam("arguments", "string", false, "Name, description, prompt, shell command, or working directory required by the action.", "操作所需的名称、说明、Prompt、Shell 命令或工作目录。")}, effects: []string{"configuration", "persistent_state"}, subcommands: []string{"list", "add", "addexec", "del", "delete", "rm", "remove"}, privilegedWhen: []string{"addexec"}},
 	{id: "skills", aliases: []string{"skill"}, category: "system", usage: "/skills", readOnly: true},

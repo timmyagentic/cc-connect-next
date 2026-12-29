@@ -24,6 +24,34 @@ type ProjectBinder interface {
 	BindProject(name string)
 }
 
+// DirectWelcomeEvent describes a platform-verified first private conversation
+// entry for an authorized user. Platforms must validate user identity,
+// authorization, and private chat scope before invoking SendWelcome.
+type DirectWelcomeEvent struct {
+	Context           context.Context
+	Platform          string
+	SessionKey        string
+	ChannelKey        string
+	UserID            string
+	ReplyCtx          any
+	AmbiguousProjects bool
+}
+
+// DirectWelcomeCallbacks connects a DirectWelcomeSource platform to its Engine
+// without routing lifecycle events through the normal chat message pipeline.
+type DirectWelcomeCallbacks struct {
+	WelcomeAllowed       func(userID string) bool
+	HasPriorConversation func(sessionKey, channelKey string) bool
+	SendWelcome          func(p Platform, ev DirectWelcomeEvent) error
+}
+
+// DirectWelcomeSource is an optional interface for platforms that can detect
+// verified first-time private conversation events (such as P2P chat creation or
+// empty P2P chat entry).
+type DirectWelcomeSource interface {
+	SetDirectWelcomeCallbacks(cb DirectWelcomeCallbacks)
+}
+
 // DirectUserSender is an optional proactive-messaging capability for sending
 // a private message to one platform-scoped user ID without borrowing any
 // recent chat, group, topic, or session target.
@@ -59,6 +87,11 @@ type DirectUserCardSender interface {
 
 // ErrNotSupported indicates a platform doesn't support a particular operation.
 var ErrNotSupported = errors.New("operation not supported by this platform")
+
+// ErrCardRejected indicates a platform definitively rejected a card payload
+// before delivering any message, making a plain-text fallback safe. Uncertain
+// transport or timeout errors must not wrap ErrCardRejected.
+var ErrCardRejected = errors.New("card rejected before delivery")
 
 // ErrPersistentProactiveDeliveryUnsupported indicates that a platform can
 // reply while its live transport is connected, but cannot be used as the

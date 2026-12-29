@@ -1044,6 +1044,15 @@ func NewEngine(name string, ag Agent, platforms []Platform, sessionStorePath str
 		if binder, ok := platform.(ProjectBinder); ok {
 			binder.BindProject(name)
 		}
+		if welcomeSource, ok := platform.(DirectWelcomeSource); ok {
+			welcomeSource.SetDirectWelcomeCallbacks(DirectWelcomeCallbacks{
+				WelcomeAllowed: func(userID string) bool {
+					return !e.isCommandDisabledForUser(userID, "start")
+				},
+				HasPriorConversation: e.hasPriorDirectConversation,
+				SendWelcome:          e.handleDirectWelcome,
+			})
+		}
 	}
 
 	if ag != nil {
@@ -12092,22 +12101,18 @@ func (e *Engine) cmdHelp(p Platform, msg *Message) {
 
 // cmdStart handles the `/start` slash command.
 //
-// On Telegram, `/start` is a protocol convention sent by the client when a
-// user first opens a bot (or taps the Start button). Without a native
-// handler, the message previously fell through to the default branch and
-// got forwarded verbatim to the agent — and Claude Code's CLI interprets a
-// leading "/" as a slash-command request, replying "Unknown command:
-// /start. Did you mean /stats?" instead of greeting the user.
-//
-// Replying with a localized welcome that names the project keeps the
-// behavior consistent with every other Telegram bot framework, and is a
-// no-op improvement on platforms where /start has no special meaning.
+// In verified private chats, it renders the same concise welcome card (or
+// plain-text fallback) shown on verified first-time private chats. In group
+// chats, it sends only a brief group greeting without disclosing private-chat
+// project or permission details.
 func (e *Engine) cmdStart(p Platform, msg *Message) {
-	name := e.name
-	if name == "" {
-		name = e.agent.Name()
+	if !msg.IsDirect {
+		e.deliverGroupStartReply(p, msg)
+		return
 	}
-	e.reply(p, msg.ReplyCtx, fmt.Sprintf(e.i18n.T(MsgWelcome), name))
+	if err := e.deliverWelcome(e.ctx, p, msg.ReplyCtx, effectiveWorkspaceChannelKey(msg), msg.UserID, false, true); err != nil {
+		slog.Warn("welcome reply failed", "platform", p.Name(), "project", e.name, "error", err)
+	}
 }
 
 const defaultHelpGroup = "session"
@@ -12178,6 +12183,7 @@ func helpCardGroups() []helpCardGroup {
 			titleKey: MsgHelpSystemSection,
 			items: []helpCardItem{
 				{command: "/status", action: "nav:/status"},
+				{command: "/start", action: "cmd:/start"},
 				{command: "/doctor", action: "nav:/doctor"},
 				{command: "/feedback", action: "cmd:/feedback"},
 				{command: "/usage", action: "cmd:/usage"},
