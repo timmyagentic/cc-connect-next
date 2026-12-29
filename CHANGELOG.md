@@ -7,6 +7,12 @@
 - Restore the original website and preserve language switching and keyboard navigation in the conversation demo.
 
 
+## v0.5.0-beta.10 (2026-12-30)
+
+- **Breaking:** Retire legacy `run_as_user` / `run_as_env` OS-user switching and `doctor user-isolation`. Explicit non-empty values (including `${VAR}` placeholders under `[[projects]]` or `[projects.agent.options]`) now fail closed before startup, `doctor`, `web`, or `migrate`; move projects that require OS isolation to a dedicated OS user account before removing the retired keys (#326).
+- Remove Anthropic TCP/HTTPS probes from `doctor` and `/doctor` (keeping OpenAI TCP and HTTPS diagnostics), delete dead Claude/Telegram/Weixin/menu remnants, and preserve existing provider `thinking` values as inert TOML data without affecting Codex `reasoning_effort` or display thinking settings (#326).
+- Update `/help`, `/skills`, Web Skills empty-state hints, built-in agent instructions, `relay` help, and current API/migration docs to reflect Codex skill directories (`.codex/skills`, `.agents/skills`) and Codex permission modes (`suggest` / `auto-edit` / `full-auto` / `yolo`). See the [release notes](changelogs/v0.5.0-beta.10.md).
+
 ## v0.5.0-beta.9 (2026-12-30)
 
 - Find the right macOS permission switch with illustrated examples for Accessibility and Screen Recording. Show the drag card only when the program is missing from the list (#327).
