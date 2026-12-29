@@ -7,6 +7,13 @@
 - Restore the original website and preserve language switching and keyboard navigation in the conversation demo.
 
 
+## v0.5.0-beta.3 (2026-12-29)
+
+- **Breaking:** Setup now requires the official Lark CLI with built-in Skills. Codex discovers Skills on demand using the receiving bot's verified profile. Web setup can recheck tools without another QR scan (#313).
+- `feishu new` refuses to overwrite existing bindings. Use `feishu add` to append a bot with independent access settings, or `feishu bind` to replace a selected binding (#313).
+- Show a neutral stopped card when a user interrupts a Feishu turn with `/stop` (#311).
+- See [release notes](changelogs/v0.5.0-beta.3.md).
+
 ## v0.5.0-beta.2 (2026-12-29)
 
 - Redesign CLI and Web Feishu/Lark first-connection onboarding to clearly distinguish "config saved", "target bot online & ready", and "first real Feishu reply", with target `(project, app_id)` readiness polling, restart error surfacing, and bounded save timeout handling (#309).
