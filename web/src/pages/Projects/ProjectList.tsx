@@ -12,6 +12,7 @@ export default function ProjectList() {
   const { t } = useTranslation();
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   // Add project wizard state
   const [showWizard, setShowWizard] = useState(false);
@@ -27,7 +28,11 @@ export default function ProjectList() {
     try {
       setLoading(true);
       const data = await listProjects();
-      setProjects(data.projects || []);
+      if (!Array.isArray(data?.projects)) throw new Error();
+      setProjects(data.projects);
+      setFailed(false);
+    } catch {
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -92,8 +97,13 @@ export default function ProjectList() {
   };
 
   if (loading && projects.length === 0) {
-    return <div className="flex items-center justify-center h-64 text-gray-400 animate-pulse">Loading...</div>;
+    return <div className="flex items-center justify-center h-64 text-gray-500">{t('common.loading')}</div>;
   }
+
+  if (failed) return <div role="alert" className="space-y-3">
+    <p>{t('admin.center.projectFail')}</p>
+    <Button onClick={() => void fetch()}>{t('common.refresh')}</Button>
+  </div>;
 
   const wizardSteps = [
     t('setup.stepProject', 'Project & scope'),
@@ -163,7 +173,7 @@ export default function ProjectList() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {projects.map((p) => (
-            <Link key={p.name} to={`/projects/${p.name}`}>
+            <Link key={p.name} to={`/projects/${encodeURIComponent(p.name)}`}>
               <Card hover className="h-full flex flex-col">
                 <div className="flex items-start justify-between mb-3">
                   <div className="flex items-center gap-2">

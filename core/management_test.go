@@ -1291,7 +1291,8 @@ func TestMgmt_GlobalSettings_PatchSaveError(t *testing.T) {
 	mgmt.SetSaveGlobalSettings(func(updates map[string]any) error {
 		return errors.New("write failed")
 	})
-	r := mgmtPatch(t, ts.URL+"/api/v1/settings", "tok", map[string]any{"x": 1})
+	// Use a supported field so the request reaches the failing persistence callback.
+	r := mgmtPatch(t, ts.URL+"/api/v1/settings", "tok", map[string]any{"language": "ja"})
 	if r.OK {
 		t.Fatal("expected save error")
 	}
@@ -1883,8 +1884,8 @@ func TestMgmt_Reload_Failure(t *testing.T) {
 	if r.OK {
 		t.Fatal("expected reload failure")
 	}
-	if !strings.Contains(r.Error, "parse error") {
-		t.Fatalf("error = %q, want parse error", r.Error)
+	if r.Error != "reload test-project: failed" {
+		t.Fatalf("reload should identify the project, not return parser output: %q", r.Error)
 	}
 }
 

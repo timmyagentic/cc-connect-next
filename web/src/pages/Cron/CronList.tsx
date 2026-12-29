@@ -1,18 +1,27 @@
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Clock, Play, Plus, Trash2, Terminal, MessageSquare, Power,
-  ChevronDown,
+  ChevronDown, History, Pencil,
 } from 'lucide-react';
-import { Button, Badge, Modal, Input, Textarea, EmptyState } from '@/components/ui';
-import { listCronJobs, createCronJob, updateCronJob, deleteCronJob, triggerCronJob, getCronCapabilities, type CronJob } from '@/api/cron';
+import { Button, Modal, Input, Textarea, EmptyState } from '@/components/ui';
+import {
+  listCronJobs, listCronSchedules, createCronJob, updateCronJob, deleteCronJob,
+  triggerCronJob, getCronCapabilities, type CronJob, type CronSchedule,
+} from '@/api/cron';
+import RunHistory from './RunHistory';
+import HistoryPreferences from './HistoryPreferences';
+import { runTime } from './runDisplay.js';
 import { listProjects, type ProjectSummary } from '@/api/projects';
 import { listSessions } from '@/api/sessions';
 import { buildScheduledSessionTargets, type ScheduledSessionTarget } from './sessionTargets.js';
 import { cronModelFields, cronModelAvailability } from './modelFields.js';
 import { cronBackendFields, cronBackendAvailability } from './backendFields.js';
 import { cronReasoningEffortFields, cronReasoningEffortCapability } from './reasoningEffortFields.js';
-import { formatTime, cn } from '@/lib/utils';
+import { cn } from '@/lib/utils';
+
+const actionClass = 'inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50 dark:text-gray-300 dark:hover:bg-white/[0.08]';
 
 const MODE_OPTIONS = ['bypassPermissions', 'acceptEdits', 'auto', 'plan', 'dontAsk'] as const;
 
@@ -41,10 +50,11 @@ const PRESETS: CronPreset[] = [
   { label: 'Monthly 1st',   labelZh: '每月 1 号',  expr: '0 0 1 * *'    },
 ];
 
-function describeCron(expr: string): string {
+function describeCron(expr: string, language: string): string {
   const preset = PRESETS.find(p => p.expr === expr);
-  if (preset) return preset.labelZh;
-  return expr;
+  if (!preset) return expr;
+  if (language.startsWith('zh')) return preset.labelZh;
+  return language.startsWith('en') ? preset.label : expr;
 }
 
 /* ── Cron Schedule Picker (dropdown + custom input) ── */
@@ -186,8 +196,13 @@ const emptyForm: JobForm = {
 
 /* ── Main page ── */
 export default function CronList() {
-  const { t } = useTranslation();
-  const [jobs, setJobs] = useState<CronJob[]>([]);
+  const { t, i18n } = useTranslation();
+  const [params, setParams] = useSearchParams();
+  const selectedID = params.get('job');
+  const [jobs, setJobs] = useState<CronSchedule[]>([]);
+  const request = useRef<AbortController | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [notice, setNotice] = useState('');
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -195,7 +210,8 @@ export default function CronList() {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<JobForm>({ ...emptyForm });
   const [saving, setSaving] = useState(false);
-  const [triggeringId, setTriggeringId] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState('');
+  const [busy, setBusy] = useState(false);
   const [sessionTargets, setSessionTargets] = useState<ScheduledSessionTarget[]>([]);
 
   const [modelAvailability, setModelAvailability] = useState<string>();
@@ -250,13 +266,20 @@ export default function CronList() {
   }, [form.project]);
 
   const fetchData = useCallback(async () => {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
     setLoading(true);
+    setFailed(false);
     try {
-      const [cronData, projData] = await Promise.all([listCronJobs(), listProjects()]);
+      const [cronData, projData] = await Promise.all([listCronSchedules(controller.signal), listProjects()]);
+      if (controller.signal.aborted) return;
       setJobs(cronData.jobs || []);
       setProjects(projData.projects || []);
+    } catch {
+      if (!controller.signal.aborted) setFailed(true);
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   }, []);
 
@@ -264,23 +287,28 @@ export default function CronList() {
     fetchData();
     const handler = () => fetchData();
     window.addEventListener('cc:refresh', handler);
-    return () => window.removeEventListener('cc:refresh', handler);
+    return () => {
+      request.current?.abort();
+      window.removeEventListener('cc:refresh', handler);
+    };
   }, [fetchData]);
 
   const openAdd = () => {
+    setSaveError('');
     setEditJob(null);
     setForm({ ...emptyForm });
     setShowForm(true);
   };
 
   const openEdit = (job: CronJob) => {
+    setSaveError('');
     setEditJob(job);
     setForm({
       project: job.project,
       session_key: job.session_key,
       cron_expr: job.cron_expr,
       prompt: job.prompt,
-      exec: job.exec,
+      exec: job.exec || '',
       description: job.description,
       silent: !!job.silent,
       enabled: job.enabled,
@@ -297,6 +325,7 @@ export default function CronList() {
   const handleSave = async () => {
     if (modelUnsupported || reasoningUnsupported || backendUnsupported) return;
     setSaving(true);
+    setSaveError('');
     const activePrompt = form._type === 'prompt' ? form.prompt : '';
     const activeExec   = form._type === 'exec'   ? form.exec   : '';
     try {
@@ -331,177 +360,142 @@ export default function CronList() {
       }
       setShowForm(false);
       fetchData();
-    } catch (e: any) {
-      alert(['cron.modelPromptOnly', 'cron.reasoningEffortPromptOnly', 'cron.backendPromptOnly'].includes(e.message) ? t(e.message) : e.message);
+    } catch (error) {
+      const key = error instanceof Error ? error.message : '';
+      setSaveError(['cron.modelPromptOnly', 'cron.reasoningEffortPromptOnly', 'cron.backendPromptOnly'].includes(key) ? key : 'admin.runs.actionError');
     } finally {
       setSaving(false);
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm(t('common.confirmDelete'))) return;
-    await deleteCronJob(id);
-    fetchData();
+  const selectJob = (id?: string) => {
+    const next = new URLSearchParams(params);
+    if (id) next.set('job', id);
+    else next.delete('job');
+    setParams(next);
   };
 
-  const handleToggleEnabled = async (job: CronJob) => {
+  const perform = async (job: CronSchedule, action: 'edit' | 'delete' | 'toggle' | 'trigger') => {
+    if (busy) return;
+    if (action === 'delete' && !window.confirm(t('common.confirmDelete'))) return;
+    if (action === 'trigger' && !window.confirm(t('admin.runs.confirmTrigger', { name: job.description || job.id }))) return;
+    setBusy(true);
+    setNotice('');
     try {
-      await updateCronJob(job.id, { enabled: !job.enabled });
-      fetchData();
-    } catch (e: any) {
-      alert(e.message);
-    }
-  };
-
-  const handleTrigger = async (job: CronJob) => {
-    setTriggeringId(job.id);
-    try {
-      await triggerCronJob(job.id);
-      alert(t('cron.triggerPending'));
-      fetchData();
-    } catch (e: any) {
-      alert(e.message);
+      if (action === 'edit') {
+        // Only the explicit editor needs the private task definition.
+        const { jobs: definitions } = await listCronJobs(job.project);
+        const detail = definitions?.find(item => item.id === job.id && item.project === job.project);
+        if (detail) openEdit(detail);
+        else setNotice('missing');
+        return;
+      }
+      if (action === 'delete') {
+        await deleteCronJob(job.id);
+        if (selectedID === job.id) selectJob();
+      } else if (action === 'toggle') {
+        await updateCronJob(job.id, { enabled: !job.enabled });
+      } else {
+        await triggerCronJob(job.id);
+        setNotice('submitted');
+      }
+      await fetchData();
+    } catch {
+      setNotice(action === 'trigger' ? 'uncertain' : 'actionError');
     } finally {
-      setTriggeringId(null);
+      setBusy(false);
     }
   };
-
-  if (loading && jobs.length === 0) {
-    return <div className="flex items-center justify-center h-64 text-gray-400 animate-pulse">Loading...</div>;
-  }
 
   return (
-    <div className="space-y-4 animate-fade-in ">
-      <div className="flex justify-between items-center">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('cron.title')}</h2>
-        <Button onClick={openAdd}><Plus size={16} /> {t('cron.add')}</Button>
-      </div>
-
-      {jobs.length === 0 ? (
-        <EmptyState message={t('cron.noJobs')} icon={Clock} />
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {jobs.map(job => (
-            <div
-              key={job.id}
-              onClick={() => openEdit(job)}
-              className={cn(
-                'relative p-4 rounded-xl border transition-all cursor-pointer group',
-                'bg-white dark:bg-white/[0.02]',
-                job.enabled
-                  ? 'border-gray-200/80 dark:border-white/[0.06] hover:border-accent/40 hover:shadow-md hover:shadow-accent/5'
-                  : 'border-dashed border-gray-300/60 dark:border-white/[0.04] opacity-60 hover:opacity-80',
-              )}
-            >
-              {/* Header */}
-              <div className="flex items-center gap-2 mb-2 sm:pr-24">
-                {job.prompt ? (
-                  <MessageSquare size={14} className="text-blue-400 shrink-0" />
-                ) : (
-                  <Terminal size={14} className="text-amber-400 shrink-0" />
-                )}
-                <span className="font-medium text-sm text-gray-900 dark:text-white truncate">
-                  {job.description || job.id}
-                </span>
-              </div>
-
-              {/* Schedule badge + mode badge */}
-              <div className="flex items-center gap-2 mb-3">
-                <span className="inline-flex items-center gap-1 text-[11px] font-mono bg-accent/10 text-accent px-2 py-0.5 rounded-md">
-                  <Clock size={10} />
-                  {describeCron(job.cron_expr)}
-                </span>
-                {job.silent && <Badge variant="default" className="text-[10px] px-1.5 py-0">silent</Badge>}
-                <Badge variant="default" className="text-[10px] px-1.5 py-0">{job.mode || t('cron.modeDefault')}</Badge>
-              </div>
-
-              {/* Info */}
-              <div className="space-y-1 text-xs text-gray-500 dark:text-gray-400">
-                <div className="flex items-center gap-1.5">
-                  <span className="font-medium w-12 shrink-0 text-gray-400">{t('cron.project')}</span>
-                  <span className="truncate">{job.project}</span>
-                </div>
-                {job.prompt && (
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-medium w-12 shrink-0 text-gray-400">{t('cron.model')}</span>
-                    <span className="break-all">{job.model || t('cron.modelInherit')}</span>
-                  </div>
-                )}
-                {job.prompt && (
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-medium w-12 shrink-0 text-gray-400">{t('cron.backend')}</span>
-                    <span className="break-all">{job.backend || t('cron.backendInherit')}</span>
-                  </div>
-                )}
-                {job.prompt && (
-                  <div className="flex items-start gap-1.5">
-                    <span className="font-medium max-w-[50%] shrink-0 text-gray-400">{t('cron.reasoningEffort')}</span>
-                    <span className="min-w-0 break-words">{job.reasoning_effort || t('cron.reasoningEffortInherit')}</span>
-                  </div>
-                )}
-                {job.prompt && (
-                  <div className="flex items-start gap-1.5">
-                    <span className="font-medium w-12 shrink-0 text-gray-400">{t('cron.prompt')}</span>
-                    <span className="line-clamp-2">{job.prompt}</span>
-                  </div>
-                )}
-                {job.exec && (
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-medium w-12 shrink-0 text-gray-400">{t('cron.exec')}</span>
-                    <code className="truncate text-[11px]">{job.exec}</code>
-                  </div>
-                )}
-                {job.last_run && (
-                  <div className="flex items-center gap-1.5 pt-1 border-t border-gray-100 dark:border-white/[0.04] mt-1">
-                    <span className="font-medium w-12 shrink-0 text-gray-400">{t('cron.lastRun')}</span>
-                    <span>{formatTime(job.last_run)}</span>
-                  </div>
-                )}
-              </div>
-
-              {job.last_error && (
-                <p className="text-[11px] text-red-500 mt-2 line-clamp-1">{job.last_error}</p>
-              )}
-
-              {/* Keep touch actions below content on narrow screens. */}
-              <div
-                className="mt-3 flex items-center justify-end gap-1 sm:absolute sm:top-3 sm:right-3 sm:mt-0 sm:opacity-0 group-hover:opacity-100 transition-opacity"
-                onClick={e => e.stopPropagation()}
-              >
-                <button
-                  onClick={() => handleTrigger(job)}
-                  disabled={triggeringId === job.id}
-                  className={cn(
-                    'p-1.5 rounded-lg transition-colors',
-                    'text-sky-500 hover:bg-sky-50 dark:hover:bg-sky-900/20 disabled:opacity-50 disabled:cursor-wait',
-                  )}
-                  title={t('cron.trigger')}
-                >
-                  <Play size={14} />
-                </button>
-                <button
-                  onClick={() => handleToggleEnabled(job)}
-                  className={cn(
-                    'p-1.5 rounded-lg transition-colors',
-                    job.enabled
-                      ? 'text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-900/20'
-                      : 'text-gray-400 hover:bg-gray-100 dark:hover:bg-white/[0.06]',
-                  )}
-                  title={job.enabled ? 'Disable' : 'Enable'}
-                >
-                  <Power size={14} />
-                </button>
-                <button
-                  onClick={() => handleDelete(job.id)}
-                  className="p-1.5 rounded-lg text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
-                  title={t('cron.delete')}
-                >
-                  <Trash2 size={14} />
-                </button>
-              </div>
-            </div>
-          ))}
+    <div className="min-w-0 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold text-gray-900 dark:text-white">{t('cron.title')}</h2>
+        <div className="flex flex-wrap gap-2">
+          <HistoryPreferences />
+          <Button onClick={openAdd} disabled={busy || loading || failed}><Plus size={16} aria-hidden /> {t('cron.add')}</Button>
         </div>
+      </div>
+      {notice && <p role="status" className="text-sm">{t(`admin.runs.${notice}`)}</p>}
+      {loading && !jobs.length && (
+        <div role="status" className="space-y-3">
+          <span className="sr-only">{t('common.loading')}</span>
+          {[0, 1].map(i => <div key={i} className="h-24 rounded-xl bg-gray-200 dark:bg-white/[0.06] motion-safe:animate-pulse" />)}
+        </div>
+      )}
+      {failed && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
+          {t('admin.runs.listError')}
+          <Button variant="secondary" onClick={() => void fetchData()}>{t('admin.runs.reload')}</Button>
+        </div>
+      )}
+      {!loading && !failed && selectedID && !jobs.some(job => job.id === selectedID) && (
+        <p role="status" className="text-sm">{t('admin.runs.missing')}</p>
+      )}
+      {!loading && !failed && !jobs.length && <EmptyState message={t('cron.noJobs')} icon={Clock} />}
+      {jobs.length > 0 && (
+        <ul aria-busy={loading || busy} className="min-w-0 divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white dark:divide-white/10 dark:border-white/10 dark:bg-white/[0.02]">
+          {jobs.map(job => {
+            const expanded = job.id === selectedID;
+            const name = job.description || job.id;
+            const toggle = job.enabled ? t('admin.runs.disable') : t('admin.runs.enable');
+            const next = job.enabled ? runTime(job.next_run, i18n.language) : '';
+            const disabled = busy || loading || failed;
+            return (
+              <li key={job.id} className="min-w-0 [overflow-wrap:anywhere]">
+                <div className="grid min-w-0 gap-3 p-4 sm:grid-cols-2 sm:items-center sm:gap-4 sm:px-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+                  <div className="min-w-0 space-y-1">
+                    <h3 className="flex items-center gap-2 font-medium text-gray-900 dark:text-white">
+                      {job.shell ? <Terminal size={16} aria-hidden className="shrink-0" /> : <MessageSquare size={16} aria-hidden className="shrink-0" />}
+                      {name}
+                    </h3>
+                    <p className="text-sm text-gray-600 dark:text-gray-300">
+                      {job.project} · {describeCron(job.cron_expr, i18n.language)}
+                      {job.mute ? ` · ${t('admin.runs.status.muted')}` : job.silent && ` · ${t('cron.silent')}`}
+                    </p>
+                    {!job.shell && (job.model || job.backend || job.reasoning_effort) && (
+                      <p className="text-xs text-gray-600 dark:text-gray-400">
+                        {[job.model, job.backend, job.reasoning_effort || t('cron.reasoningEffortInherit')].filter(Boolean).join(' · ')}
+                      </p>
+                    )}
+                  </div>
+                  <div className="min-w-0 space-y-1 text-sm tabular-nums">
+                    <p className="flex flex-wrap items-baseline gap-x-2">
+                      <span className="text-gray-600 dark:text-gray-400">{t('admin.runs.next')}</span>
+                      {next
+                        ? <time dateTime={job.next_run}>{next}</time>
+                        : <span>{job.enabled ? t('admin.runs.unscheduled') : t('admin.runs.paused')}</span>}
+                    </p>
+                    <p className="flex flex-wrap items-baseline gap-x-2 text-xs text-gray-600 dark:text-gray-400">
+                      <span>{t('cron.lastRun')}</span>
+                      <span>{runTime(job.last_run, i18n.language) || t('admin.runs.never')}</span>
+                      {job.last_failed && <span className="text-red-700 dark:text-red-400">{t('admin.runs.scheduler')}: {t('admin.runs.status.failed')}</span>}
+                    </p>
+                  </div>
+                  <div role="group" aria-label={name} className="flex flex-wrap items-center gap-1 sm:col-span-2 sm:justify-end xl:col-span-1">
+                    <button type="button" aria-expanded={expanded} onClick={() => selectJob(expanded ? undefined : job.id)}
+                      className={cn(actionClass, 'gap-2 px-2 text-sm font-medium', expanded && 'bg-gray-100 dark:bg-white/[0.08]')}>
+                      <History size={16} aria-hidden />{t('admin.runs.title')}
+                    </button>
+                    <button type="button" className={actionClass} title={t('cron.editJob')} aria-label={t('cron.editJob')} disabled={disabled} onClick={() => void perform(job, 'edit')}>
+                      <Pencil size={16} aria-hidden />
+                    </button>
+                    <button type="button" className={actionClass} title={t('cron.trigger')} aria-label={t('cron.trigger')} disabled={disabled} onClick={() => void perform(job, 'trigger')}>
+                      <Play size={16} aria-hidden />
+                    </button>
+                    <button type="button" className={actionClass} title={toggle} aria-label={toggle} disabled={disabled} onClick={() => void perform(job, 'toggle')}>
+                      <Power size={16} aria-hidden className={job.enabled ? 'text-emerald-700 dark:text-emerald-400' : ''} />
+                    </button>
+                    <button type="button" className={actionClass} title={t('cron.delete')} aria-label={t('cron.delete')} disabled={disabled} onClick={() => void perform(job, 'delete')}>
+                      <Trash2 size={16} aria-hidden className="text-red-700 dark:text-red-400" />
+                    </button>
+                  </div>
+                </div>
+                {expanded && <RunHistory key={job.project} job={job} onRefresh={fetchData} />}
+              </li>
+            );
+          })}
+        </ul>
       )}
 
       {/* Add / Edit modal */}
@@ -664,6 +658,7 @@ export default function CronList() {
             <Toggle checked={form.silent} onChange={v => setForm({ ...form, silent: v })} label={t('cron.silent')} />
           </div>
 
+          {saveError && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{t(saveError)}</p>}
           <div className="flex justify-end gap-2 pt-3 border-t border-gray-100 dark:border-white/[0.06]">
             <Button variant="secondary" onClick={() => setShowForm(false)}>{t('common.cancel')}</Button>
             <Button onClick={handleSave} loading={saving} disabled={modelUnsupported || reasoningUnsupported || backendUnsupported}>

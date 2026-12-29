@@ -208,6 +208,15 @@ func validateUpdateReleaseForChannel(release featureupdater.Release, channel upd
 	return nil
 }
 
+// IsNewerReleaseInChannel checks a prepared release against the same policy
+// used during discovery. A presentation layer must not reinterpret a tag.
+func IsNewerReleaseInChannel(release UpdateRelease, current string, channel updatechannel.Channel) (bool, error) {
+	if err := validateUpdateReleaseForChannel(release, channel); err != nil {
+		return false, err
+	}
+	return isNewerUpdateRelease(release.Tag, current, channel)
+}
+
 func isNewerUpdateRelease(candidate, current string, channel updatechannel.Channel) (bool, error) {
 	if channel.Effective() == updatechannel.Stable {
 		return featureupdater.IsNewerStable(candidate, current)

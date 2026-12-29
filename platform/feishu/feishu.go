@@ -387,6 +387,7 @@ type Platform struct {
 	cancel               context.CancelFunc
 	dedup                *core.MessageDedup
 	botOpenID            string
+	botDisplay           managementBotDisplay
 	botIdentityErr       error
 	botOpenIDFetcher     func() (string, error)
 	botRetryCancel       context.CancelFunc
@@ -4609,7 +4610,9 @@ func (p *Platform) fetchBotOpenID() (string, error) {
 	var result struct {
 		Code int `json:"code"`
 		Bot  struct {
-			OpenID string `json:"open_id"`
+			OpenID    string `json:"open_id"`
+			AppName   any    `json:"app_name"`
+			AvatarURL any    `json:"avatar_url"`
 		} `json:"bot"`
 	}
 	if err := json.Unmarshal(resp.RawBody, &result); err != nil {
@@ -4618,6 +4621,7 @@ func (p *Platform) fetchBotOpenID() (string, error) {
 	if result.Code != 0 {
 		return "", fmt.Errorf("api code=%d", result.Code)
 	}
+	p.rememberBotDisplay(result.Bot.OpenID, result.Bot.AppName, result.Bot.AvatarURL)
 	return result.Bot.OpenID, nil
 }
 

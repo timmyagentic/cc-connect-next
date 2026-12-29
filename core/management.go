@@ -20,6 +20,7 @@ import (
 // ProjectSettingsUpdate is passed to SetSaveProjectSettings to persist management API PATCH fields.
 // The implementation (typically in cmd/cc-connect) maps this to config.ProjectSettingsUpdate.
 type ProjectSettingsUpdate struct {
+	Revision             string
 	Language             *string
 	AdminFrom            *string
 	DisabledCommands     []string
@@ -49,6 +50,9 @@ type ManagementServer struct {
 	timerScheduler     *TimerScheduler
 	heartbeatScheduler *HeartbeatScheduler
 	bridgeServer       *BridgeServer
+	bots               managementBotHooks
+	access             managementAccessHooks
+	maintenance        maintenanceState
 
 	setupFeishuSave            func(req FeishuSetupSaveRequest) error
 	setupFeishuSaveDetailed    func(req FeishuSetupSaveRequest) (*FeishuSetupSaveResult, error)
@@ -222,6 +226,12 @@ func (m *ManagementServer) Start() {
 
 func (m *ManagementServer) buildHandler(mux *http.ServeMux) http.Handler {
 	prefix := "/api/v1"
+	m.registerActivityRoutes(mux, prefix)
+	mux.HandleFunc(prefix+"/activity/sessions", m.wrap(m.handleRecentSessions))
+	m.registerRunRoutes(mux, prefix)
+	m.registerBotRoutes(mux, prefix)
+	m.registerAccessRoutes(mux, prefix)
+	m.registerMaintenanceRoutes(mux, prefix)
 
 	// System
 	mux.HandleFunc(prefix+"/status", m.wrap(m.handleStatus))
@@ -289,6 +299,7 @@ func (m *ManagementServer) withStaticFallback(apiMux *http.ServeMux) http.Handle
 			apiMux.ServeHTTP(w, r)
 			return
 		}
+		w.Header().Set("Cache-Control", "no-store")
 		m.setCORS(w, r)
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
@@ -319,6 +330,7 @@ func (m *ManagementServer) withStaticFallback(apiMux *http.ServeMux) http.Handle
 
 func (m *ManagementServer) wrap(handler http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
 		m.setCORS(w, r)
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
@@ -413,8 +425,10 @@ func (m *ManagementServer) handleStatus(w http.ResponseWriter, r *http.Request) 
 
 	platformSet := make(map[string]bool)
 	for _, e := range m.engines {
-		for _, p := range e.platforms {
-			platformSet[p.Name()] = true
+		for _, p := range e.PlatformStatuses() {
+			if p.Usable() {
+				platformSet[p.Name] = true
+			}
 		}
 	}
 	platforms := make([]string, 0, len(platformSet))
@@ -501,18 +515,17 @@ func (m *ManagementServer) handleRestart(w http.ResponseWriter, r *http.Request)
 		_ = json.NewDecoder(r.Body).Decode(&body)
 	}
 
-	for _, engine := range m.engines {
-		if engine.queueServiceRestart(RestartRequest{SessionKey: body.SessionKey, Platform: body.Platform}) {
-			mgmtOK(w, "restart initiated")
-		} else {
-			mgmtError(w, http.StatusConflict, "restart or update already in progress")
-		}
+	finish, ok := m.reserveIdleWindow()
+	if !ok {
+		mgmtError(w, http.StatusConflict, "work, restart or update in progress")
 		return
 	}
 	select {
 	case RestartCh <- RestartRequest{SessionKey: body.SessionKey, Platform: body.Platform}:
+		finish(true)
 		mgmtOK(w, "restart initiated")
 	default:
+		finish(false)
 		mgmtError(w, http.StatusConflict, "restart already in progress")
 	}
 }
@@ -523,14 +536,24 @@ func (m *ManagementServer) handleReload(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	finish, ok := m.reserveIdleWindow()
+	if !ok {
+		mgmtError(w, http.StatusConflict, "work, restart or update in progress")
+		return
+	}
+	defer finish(false)
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
-	var updated []string
+	updated := []string{}
 	for name, e := range m.engines {
 		if e.configReloadFunc != nil {
 			if _, err := e.configReloadFunc(); err != nil {
-				mgmtError(w, http.StatusInternalServerError, fmt.Sprintf("reload %s: %v", name, err))
+				if errors.Is(err, ErrAccessRestartRequired) {
+					mgmtError(w, http.StatusConflict, "access_restart_required")
+					return
+				}
+				mgmtError(w, http.StatusInternalServerError, fmt.Sprintf("reload %s: failed", name))
 				return
 			}
 			updated = append(updated, name)
@@ -549,6 +572,10 @@ func (m *ManagementServer) handleConfig(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	if r.URL.Query().Has("redacted") {
+		m.configSummary(w)
+		return
+	}
 	if m.configFilePath == "" {
 		mgmtError(w, http.StatusNotFound, "config file path not set")
 		return
@@ -567,11 +594,7 @@ func (m *ManagementServer) handleConfig(w http.ResponseWriter, r *http.Request) 
 func (m *ManagementServer) handleGlobalSettings(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
-		if m.getGlobalSettings == nil {
-			mgmtError(w, http.StatusServiceUnavailable, "global settings not available")
-			return
-		}
-		mgmtJSON(w, http.StatusOK, m.getGlobalSettings())
+		m.settingsResponse(w, nil)
 
 	case http.MethodPatch:
 		if m.saveGlobalSettings == nil {
@@ -583,12 +606,17 @@ func (m *ManagementServer) handleGlobalSettings(w http.ResponseWriter, r *http.R
 			mgmtError(w, http.StatusBadRequest, "invalid JSON: "+err.Error())
 			return
 		}
+		apply, valid := settingsApply(updates)
+		if !valid {
+			mgmtError(w, http.StatusBadRequest, "invalid settings patch")
+			return
+		}
 		if err := m.saveGlobalSettings(updates); err != nil {
-			mgmtError(w, http.StatusInternalServerError, "save: "+err.Error())
+			settingsSaveError(w, err)
 			return
 		}
 		if m.getGlobalSettings != nil {
-			mgmtJSON(w, http.StatusOK, m.getGlobalSettings())
+			m.settingsResponse(w, apply)
 		} else {
 			mgmtOK(w, "settings saved")
 		}
@@ -699,11 +727,13 @@ func (m *ManagementServer) handleProjectRoutes(w http.ResponseWriter, r *http.Re
 
 func (m *ManagementServer) handleProjectDetail(w http.ResponseWriter, r *http.Request, name string, e *Engine) {
 	if r.Method == http.MethodGet {
-		platInfos := make([]map[string]any, len(e.platforms))
-		for i, p := range e.platforms {
+		// Use the same per-binding evidence as QR verification, not config presence.
+		platforms := snapshotRuntimeHealth(map[string]*Engine{name: e}, redactHealthReason).Projects[0].Platforms
+		platInfos := make([]map[string]any, len(platforms))
+		for i, p := range platforms {
 			platInfos[i] = map[string]any{
-				"type":      p.Name(),
-				"connected": true,
+				"type": p.Name, "connected": p.State == RuntimePlatformReady,
+				"state": p.State, "reason": p.Reason, "binding_fingerprint": p.BindingFingerprint,
 			}
 		}
 
@@ -771,6 +801,7 @@ func (m *ManagementServer) handleProjectDetail(w http.ResponseWriter, r *http.Re
 
 	if r.Method == http.MethodPatch {
 		var body struct {
+			Revision             string            `json:"revision"`
 			Language             *string           `json:"language"`
 			AdminFrom            *string           `json:"admin_from"`
 			DisabledCommands     []string          `json:"disabled_commands"`
@@ -788,9 +819,20 @@ func (m *ManagementServer) handleProjectDetail(w http.ResponseWriter, r *http.Re
 			return
 		}
 
+		// Never allow an old type-wide write to undo a binding-specific ACL.
+		if m.access.read != nil && (body.AdminFrom != nil || body.DisabledCommands != nil || body.Mode != nil || body.PlatformAllowFrom != nil) {
+			mgmtError(w, http.StatusConflict, "manage permissions through /api/v1/access")
+			return
+		}
+		if body.Language != nil && m.access.read != nil {
+			mgmtError(w, http.StatusConflict, "language is global; use /api/v1/settings")
+			return
+		}
 		// Validate and persist before touching the running engine so a
 		// rejected request never leaves a half-applied runtime state.
-		restartRequired := false
+		// Changing the agent default does not move a running process. A saved
+		// directory change only takes effect after restart (including live chats).
+		restartRequired := body.WorkDir != nil || body.PlatformAllowFrom != nil
 		if body.AgentType != nil && *body.AgentType != e.agent.Name() {
 			if !IsRegisteredAgent(*body.AgentType) {
 				mgmtError(w, http.StatusBadRequest, fmt.Sprintf("unknown agent type %q", *body.AgentType))
@@ -801,6 +843,7 @@ func (m *ManagementServer) handleProjectDetail(w http.ResponseWriter, r *http.Re
 
 		if m.saveProjectSettings != nil {
 			patch := ProjectSettingsUpdate{
+				Revision:             body.Revision,
 				Language:             body.Language,
 				AdminFrom:            body.AdminFrom,
 				DisabledCommands:     body.DisabledCommands,
@@ -814,7 +857,10 @@ func (m *ManagementServer) handleProjectDetail(w http.ResponseWriter, r *http.Re
 				PlatformAllowFrom:    body.PlatformAllowFrom,
 			}
 			if err := m.saveProjectSettings(name, patch); err != nil {
-				slog.Warn("management: failed to persist project settings", "project", name, "error", err)
+				if m.access.read != nil || errors.Is(err, ErrSettingsChanged) {
+					settingsSaveError(w, err)
+					return
+				}
 				mgmtError(w, http.StatusBadRequest, "save project settings: "+err.Error())
 				return
 			}
@@ -848,11 +894,6 @@ func (m *ManagementServer) handleProjectDetail(w http.ResponseWriter, r *http.Re
 		}
 		if body.DisabledCommands != nil {
 			e.SetDisabledCommands(body.DisabledCommands)
-		}
-		if body.WorkDir != nil {
-			if switcher, ok := e.agent.(WorkDirSwitcher); ok {
-				switcher.SetWorkDir(*body.WorkDir)
-			}
 		}
 		if body.Mode != nil {
 			if switcher, ok := e.agent.(ModeSwitcher); ok {
@@ -920,6 +961,10 @@ func (m *ManagementServer) handleProjectUsers(w http.ResponseWriter, r *http.Req
 		mgmtJSON(w, http.StatusOK, urm.Snapshot())
 
 	case http.MethodPatch:
+		if m.access.read != nil {
+			mgmtError(w, http.StatusConflict, "manage roles through /api/v1/access")
+			return
+		}
 		var body struct {
 			DefaultRole string                     `json:"default_role"`
 			Roles       map[string]json.RawMessage `json:"roles"`
@@ -1029,6 +1074,7 @@ func (m *ManagementServer) handleProjectSessions(w http.ResponseWriter, r *http.
 				"session_key":   idToKey[s.ID],
 				"agent_type":    s.AgentType,
 				"active":        activeIDs[s.ID],
+				"busy":          s.busy,
 				"history_count": histCount,
 				"created_at":    s.CreatedAt,
 				"updated_at":    s.UpdatedAt,
@@ -1038,7 +1084,8 @@ func (m *ManagementServer) handleProjectSessions(w http.ResponseWriter, r *http.
 
 			sessionKey := idToKey[s.ID]
 			_, live := activeKeys[sessionKey]
-			info["live"] = live
+			info["live"] = live && activeIDs[s.ID]
+			info["can_continue"] = e.managementSessionRoutable(sessionKey)
 			supported, reason := e.PersistentProactiveTargetSupport(sessionKey)
 			info["supports_scheduled_delivery"] = supported
 			if reason != "" {
@@ -1080,6 +1127,12 @@ func (m *ManagementServer) handleProjectSessions(w http.ResponseWriter, r *http.
 			return
 		}
 
+		finish, err := e.beginUpdateWork()
+		if err != nil {
+			mgmtError(w, http.StatusConflict, "service busy")
+			return
+		}
+		defer finish()
 		s := e.sessions.GetOrCreateActive(body.SessionKey)
 		if body.Name != "" {
 			s.SetName(body.Name)
@@ -1136,13 +1189,15 @@ func (m *ManagementServer) handleProjectSessionDetail(w http.ResponseWriter, r *
 			"agent_session_id": s.AgentSessionID,
 			"agent_type":       s.AgentType,
 			"active":           activeIDs[s.ID],
-			"live":             live,
+			"busy":             s.busy,
+			"live":             live && activeIDs[s.ID],
 			"history_count":    len(s.History),
 			"created_at":       s.CreatedAt,
 			"updated_at":       s.UpdatedAt,
 			"history":          histJSON,
 		}
 		s.mu.Unlock()
+		data["can_continue"] = e.managementSessionRoutable(sessionKey)
 
 		if len(sessionKey) > 0 {
 			parts := splitSessionKey(sessionKey)
@@ -1154,6 +1209,16 @@ func (m *ManagementServer) handleProjectSessionDetail(w http.ResponseWriter, r *
 		mgmtJSON(w, http.StatusOK, data)
 
 	case http.MethodDelete:
+		finish, err := e.beginUpdateWork()
+		if err != nil {
+			mgmtError(w, http.StatusConflict, "service busy")
+			return
+		}
+		defer finish()
+		if s := e.sessions.FindByID(sessionID); s != nil && s.Busy() {
+			mgmtError(w, http.StatusConflict, "session busy")
+			return
+		}
 		if e.sessions.DeleteByID(sessionID) {
 			mgmtOK(w, "session deleted")
 		} else {
@@ -1182,9 +1247,24 @@ func (m *ManagementServer) handleProjectSessionSwitch(w http.ResponseWriter, r *
 		mgmtError(w, http.StatusBadRequest, "session_key and session_id are required")
 		return
 	}
-	s, err := e.sessions.SwitchSession(body.SessionKey, body.SessionID)
+	// Do not publish a new routing target in the middle of admission, a
+	// scheduled reuse, a session-changing command, or an old process Close.
+	finish, ok := m.reserveIdleWindow()
+	if !ok {
+		mgmtError(w, http.StatusConflict, "session busy")
+		return
+	}
+	defer finish(false)
+	s, err := e.switchManagementSession(body.SessionKey, body.SessionID)
 	if err != nil {
-		mgmtError(w, http.StatusNotFound, err.Error())
+		switch {
+		case errors.Is(err, errManagementBusy):
+			mgmtError(w, http.StatusConflict, "session busy")
+		case errors.Is(err, errManagementSessionMissing):
+			mgmtError(w, http.StatusNotFound, "session not found")
+		default:
+			mgmtError(w, http.StatusInternalServerError, "could not activate session")
+		}
 		return
 	}
 	mgmtJSON(w, http.StatusOK, map[string]any{

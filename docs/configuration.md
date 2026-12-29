@@ -70,7 +70,7 @@ Related configuration: `webhook.enabled`, `bridge.enabled`, `management.enabled`
 
 Control anonymous feedback availability, release-channel selection, and update reminder delivery.
 
-Related configuration: `feedback.enabled`, `feedback.endpoint`, `update_channel`, `update_notice`
+Related configuration: `feedback.enabled`, `feedback.endpoint`, `update_channel`, `update_notice`, `projects.update_notice_binding`
 
 ### Catch up on recent group discussion (`group-conversation-context`)
 
@@ -3192,6 +3192,21 @@ Allow multi-workspace directories that are not Git repositories.
 - Takes effect: `restart`
 - Example: `skip_git = false`
 
+### `projects.update_notice_binding`
+
+Pin private update reminders to one bot in this project by its 64-character lowercase SHA-256 binding fingerprint. Empty selects the only direct sender; missing or ambiguous bindings never fall back. Web saves apply immediately.
+
+- Source: `toml`
+- Placement: `[[projects]]`
+- Scope: `project`
+- Type: `string`
+- Requirement: `optional`
+- Default: `unset`
+- Default source: `unset`
+- Takes effect: `reload`
+- Requires: `update_notice`, `projects.admin_from`
+- Example: `update_notice_binding = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"`
+
 ### `projects.users.default_role`
 
 Choose the role assigned to users not explicitly listed.
@@ -4324,7 +4339,7 @@ Set the provider-specific voice ID used by tts.
 
 ### `update_channel`
 
-Choose the release line used by daemon notices and chat update plans. Stable is the compatibility default; beta is an explicit prerelease opt-in and never changes npm/GitHub Latest.
+Choose the release line used by daemon notices, Web maintenance and chat update plans. Stable is the compatibility default; beta is an explicit prerelease opt-in and never changes npm/GitHub Latest.
 
 - Source: `toml`
 - Placement: `config.toml root`
@@ -4339,7 +4354,7 @@ Choose the release line used by daemon notices and chat update plans. Stable is 
 
 ### `update_notice`
 
-With one unambiguous direct-user platform, each pass privately notifies all explicit admin_from users until one pass succeeds for everyone; a partial failure retries the full list next time. Empty/wildcard/ambiguous targets stay silent, recent groups/topics are never targets, and the user reviews an exact immutable Plan before confirmation.
+Privately notify all explicit admin_from users through the selected or only direct sender. Partial deliveries retry the full list. Empty, wildcard, missing or ambiguous targets stay silent; recent groups/topics are never targets.
 
 - Source: `toml`
 - Placement: `config.toml root`

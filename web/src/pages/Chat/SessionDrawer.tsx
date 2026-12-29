@@ -1,21 +1,8 @@
+import { useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  X, MessageSquare, Circle, User, Bot, Plus,
-} from 'lucide-react';
-import { Badge } from '@/components/ui';
+import { X, MessageSquare, Plus } from 'lucide-react';
 import type { Session } from '@/api/sessions';
 import { cn } from '@/lib/utils';
-
-function timeAgo(iso: string): string {
-  if (!iso) return '';
-  const diff = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return '<1m';
-  if (mins < 60) return `${mins}m`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h`;
-  return `${Math.floor(hours / 24)}d`;
-}
 
 interface Props {
   open: boolean;
@@ -27,104 +14,86 @@ interface Props {
 }
 
 export default function SessionDrawer({ open, onClose, sessions, currentSessionId, onSelect, onNewSession }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  // The native modal keeps keyboard focus away from the underlying composer
+  // and restores it to the opener on Escape or close.
+  useLayoutEffect(() => {
+    const node = dialog.current;
+    if (!open || !node) return;
+    node.showModal();
+    return () => node.close();
+  }, [open]);
+
+  if (!open) return null;
+  const date = new Intl.DateTimeFormat(i18n.language, { month: 'short', day: 'numeric' });
+  const iconButton = 'p-2.5 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/[0.08] focus-visible:ring-2 focus-visible:ring-accent';
 
   return (
-    <>
-      {/* Backdrop */}
-      {open && (
-        <div className="fixed inset-0 bg-black/20 dark:bg-black/40 z-40 transition-opacity" onClick={onClose} />
-      )}
-
-      {/* Drawer */}
-      <div
-        className={cn(
-          'fixed top-0 right-0 h-full w-80 z-50 flex flex-col transition-transform duration-300 ease-out',
-          'bg-white/95 backdrop-blur-xl border-l border-gray-200/80 shadow-2xl shadow-black/15',
-          'dark:bg-[rgba(15,15,15,0.97)] dark:border-white/[0.08] dark:shadow-black/50',
-          open ? 'translate-x-0' : 'translate-x-full',
-        )}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between px-4 h-14 border-b border-gray-200/80 dark:border-white/[0.08] shrink-0">
-          <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('chat.sessions')}</h3>
+    <dialog
+      ref={dialog}
+      onCancel={onClose}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      aria-labelledby="sessions-title"
+      aria-describedby="sessions-hint"
+      className="fixed inset-y-0 right-0 ml-auto mr-0 p-0 h-dvh max-h-full w-80 max-w-full bg-white dark:bg-[#151515] text-gray-900 dark:text-white shadow-2xl backdrop:bg-black/30 dark:backdrop:bg-black/60"
+    >
+      <div className="flex h-full flex-col">
+        <div className="shrink-0 border-b border-gray-200 dark:border-white/10 p-4">
           <div className="flex items-center gap-1">
-            {onNewSession && (
-              <button
-                type="button"
-                onClick={onNewSession}
-                className="p-1.5 rounded-lg text-gray-400 hover:text-accent hover:bg-accent/10 transition-colors"
-                title={t('cmd.new')}
-              >
-                <Plus size={16} />
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/[0.06] transition-colors"
-            >
-              <X size={16} />
+            <h3 id="sessions-title" className="flex-1 text-base font-semibold">{t('chat.sessions')}</h3>
+            <button type="button" onClick={onClose} className={iconButton} aria-label={t('common.close')}>
+              <X size={18} />
             </button>
           </div>
+          <p id="sessions-hint" className="mt-1 text-sm text-gray-600 dark:text-gray-300">{t('admin.chat.drawerHint')}</p>
         </div>
 
-        {/* Session list */}
-        <div className="flex-1 overflow-y-auto py-2 px-2">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-2">
           {sessions.length === 0 ? (
-            <div className="text-center text-sm text-gray-400 py-8">{t('sessions.noSessions')}</div>
-          ) : (
-            sessions.map((s) => {
-              const isCurrent = s.id === currentSessionId;
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => onSelect(s)}
-                  className={cn(
-                    'w-full text-left p-3 rounded-xl mb-1 transition-all duration-200',
-                    isCurrent
-                      ? 'bg-accent/10 ring-1 ring-accent/30'
-                      : 'hover:bg-gray-100/80 dark:hover:bg-white/[0.04]',
+            <p className="text-center text-sm text-gray-600 dark:text-gray-300 py-8">{t('sessions.noSessions')}</p>
+          ) : sessions.map((s) => {
+            const current = s.id === currentSessionId;
+            const timestamp = Date.parse(s.updated_at || s.created_at);
+            return (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => onSelect(s)}
+                aria-current={current ? 'true' : undefined}
+                className={cn(
+                  'block w-full rounded-xl p-3 mb-1 text-left focus-visible:ring-2 focus-visible:ring-accent',
+                  current ? 'bg-accent/10 ring-1 ring-accent/30' : 'hover:bg-gray-100 dark:hover:bg-white/[0.06]',
+                )}
+              >
+                <span className="flex items-center gap-2">
+                  <MessageSquare size={14} className="shrink-0" />
+                  <span className="flex-1 truncate text-sm font-medium">{s.chat_name || s.user_name || s.name || s.id}</span>
+                  {Number.isFinite(timestamp) && (
+                    <span className="shrink-0 text-xs text-gray-600 dark:text-gray-400">{date.format(timestamp)}</span>
                   )}
-                >
-                  <div className="flex items-start justify-between gap-2 mb-1">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <MessageSquare
-                        size={13}
-                        className={cn(s.live ? 'text-accent' : 'text-gray-400', 'shrink-0')}
-                      />
-                      <span className="text-sm font-medium text-gray-900 dark:text-white truncate">
-                        {s.name || s.user_name || s.id.slice(0, 8)}
-                      </span>
-                      {s.live && <Circle size={4} className="fill-emerald-500 text-emerald-500 shrink-0" />}
-                    </div>
-                    <span className="text-[10px] text-gray-400 shrink-0 mt-0.5">
-                      {timeAgo(s.updated_at || s.created_at)}
-                    </span>
-                  </div>
-
-                  {s.last_message && (
-                    <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-1 leading-relaxed mb-1.5 pl-5">
-                      {s.last_message.role === 'user' ? (
-                        <User size={9} className="inline mr-0.5 -mt-0.5 opacity-60" />
-                      ) : (
-                        <Bot size={9} className="inline mr-0.5 -mt-0.5 opacity-60" />
-                      )}
-                      {s.last_message.content.replace(/\n/g, ' ').slice(0, 80)}
-                    </p>
-                  )}
-
-                  <div className="flex items-center gap-1.5 pl-5">
-                    {s.platform && <Badge variant="info" className="text-[9px] px-1 py-0">{s.platform}</Badge>}
-                    <span className="text-[10px] text-gray-400 ml-auto">{s.history_count} msgs</span>
-                  </div>
-                </button>
-              );
-            })
-          )}
+                </span>
+                {s.last_message && (
+                  <span className="block truncate text-xs text-gray-600 dark:text-gray-300 mt-1">
+                    {s.last_message.content.replace(/\n/g, ' ').slice(0, 80)}
+                  </span>
+                )}
+                <span className="flex flex-wrap items-center gap-2 mt-2 text-xs text-gray-600 dark:text-gray-400">
+                  <span className="truncate">{[s.platform, s.id].filter(Boolean).join(' · ')}</span>
+                  {s.busy && <span className="text-amber-800 dark:text-amber-300">{t('admin.chat.running')}</span>}
+                  {current && <span className="ms-auto font-medium">{t('admin.chat.viewing')}</span>}
+                </span>
+              </button>
+            );
+          })}
         </div>
+        {onNewSession && (
+          <button type="button" className="m-2 flex justify-center items-center gap-2 rounded-lg py-3 text-sm font-medium hover:bg-gray-100 dark:hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:ring-accent" onClick={onNewSession}>
+            <Plus size={16} /> {t('cmd.new')}
+          </button>
+        )}
       </div>
-    </>
+    </dialog>
   );
 }

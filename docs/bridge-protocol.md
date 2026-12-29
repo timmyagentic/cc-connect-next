@@ -162,6 +162,8 @@ Delivers an incoming user message to the engine.
 | `type` | string | yes | `"message"` |
 | `msg_id` | string | yes | Platform-specific message ID used for tracing and short-window idempotency. |
 | `session_key` | string | yes | Unique session identifier. Format: `{platform}:{scope}:{user}`. The adapter defines how to compose this. |
+| `project` | string | no | Target project. Required for guarded requests when multiple projects are registered. |
+| `expected_session_id` | string | no | Exact active local session ID (`id` in the Management API), not a session name or agent session ID. |
 | `user_id` | string | yes | User identifier on the platform. |
 | `user_name` | string | no | Display name. |
 | `content` | string | yes | Text content. |
@@ -195,6 +197,8 @@ User clicked a button or selected an option on a card.
 |-------|------|----------|-------------|
 | `type` | string | yes | `"card_action"` |
 | `session_key` | string | yes | Session that triggered the action. |
+| `project` | string | no | Target project, as for `message`. |
+| `expected_session_id` | string | no | Same active-session check as for `message`, including for permission responses and commands. |
 | `action` | string | yes | The callback value from the button (e.g., `"cmd:/new"`, `"nav:/model"`, `"act:/heartbeat pause"`). |
 | `reply_ctx` | string | yes | Reply context for routing the response. |
 
@@ -483,9 +487,30 @@ Response to `ping`.
 }
 ```
 
+#### `session_selected`
+
+Set `metadata.session_selection: true` at registration to track project-local sessions. Pass `project` on requests. Omit `expected_session_id` only on the first message to an empty chat: an existing selection is rejected rather than silently adopted. After creating that first session or successfully handling this connection’s `/new`, `/switch` or corresponding card action, the server confirms its selected ID on this connection only:
+
+```json
+{
+  "type": "session_selected",
+  "project": "demo",
+  "session_key": "bridge:web-admin:demo",
+  "previous_session_id": "s1",
+  "session_id": "s2",
+  "reason": "switch"
+}
+```
+
+`reason` is `created` (previous ID is empty), `new`, or `switch`. Match the project, key and previous ID before adopting the next ID. A switch by another client never generates a confirmation here. Workspace chats use a separate store: do not send a project-local ID for them. The Management API marks earlier project history that cannot be continued with `can_continue: false`.
+
 #### `error`
 
 Notify the adapter of a server-side error.
+
+For `message` and `card_action`, `expected_session_id` is a precondition, not a switch request. A stale, missing or invalid target returns `{"type":"error","code":"session_changed","session_key":"…","message":"…"}` to the originating connection without dispatching to a different session. Refresh the session list and ask the user to confirm before sending again. Do not silently retry without the field.
+
+Omit the field for first contact or legacy key-based routing. A pinned turn does not automatically rotate to another session on idle; an explicit `/new` still starts a new session.
 
 ```json
 {

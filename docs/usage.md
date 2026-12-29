@@ -995,7 +995,7 @@ type = "codex"
 
 A full-featured management UI embedded in the binary — project CRUD, Feishu/Lark QR setup, session management, cron job editor, global settings, chat interface, and i18n support.
 
-> **Multi-bot safeguards (starting with `v0.5.0-beta.1`)**: starting with `v0.5.0-beta.1`, creating a project refuses to overwrite an existing project name, **Project Detail → Add platform** appends another Feishu/Lark bot without touching existing bots, `work_dir`, or differing `allow_from` lists, project settings display differing multi-bot `allow_from` values read-only to prevent accidental overwrites, and `PATCH /api/v1/projects/{name}` validates and persists before mutating runtime state. On the v0.4 stable line, back up `config.toml` and add a separate `[[projects.platforms]]` block manually instead of using Web QR to add a second bot.
+> **[Operations console guide](management-center.md)**: check live work, open the exact bot and run diagnostics on demand. Add a second bot from Project details → Add platform. Edit each bot’s user/chat lists and project-wide roles, administrators and mode in Access & permissions. Maintenance covers updates, the direct-notice bot and restart verification. Run history is off by default: opt in under Scheduled jobs → History settings. It is not retroactive.
 
 ### Quick Setup (Chat Command)
 
@@ -1274,6 +1274,12 @@ Saving `config.toml` or completing `feishu setup` does not by itself verify that
 - **Append a second bot**: use CLI `codex-on-lark feishu add --project <name>` (QR or `--app`, rejects `--platform-index`) or Web **Project Detail → Add platform** (starting with `v0.5.0-beta.1`), or append a separate `[[projects.platforms]]` block in `config.toml`. Existing bots, `work_dir`, and differing `allow_from` lists stay intact.
 - **Append a second bot on the v0.4 stable line**: back up `config.toml` first and manually append a separate `[[projects.platforms]]` block, then restart; do not use Web QR on v0.4, as it can overwrite the existing binding.
 - **Replace an existing bot's credentials**: use CLI `codex-on-lark feishu bind --project <name> --app cli_xxx:sec_xxx`, adding `--platform-index <N>` when a project has multiple bots (`feishu new` refuses already-configured bindings). See [INSTALL.md](../INSTALL.md#4-configure-feishu).
+
+### Which bot sends update reminders?
+
+With `update_notice` enabled, the only eligible bot in a project privately messages that project's explicit `admin_from` users. For multiple bots, choose one in Web maintenance. This saves its full binding fingerprint as `update_notice_binding` under `[[projects]]` and applies immediately without sending a test message. After a manual edit, reload the configuration. Clearing the selection restores automatic selection only when there is exactly one private sender.
+
+An empty or wildcard administrator list, an ambiguous choice, or a missing binding suppresses reminders. Replacing a bot does not transfer the selection. Check that the administrators' app-scoped IDs belong to the selected bot. A failed delivery never falls back to another bot or a recent group. Only the recipient may use **Update now** from the original private card, once within 48 hours, for the same version and channel. **Review update** keeps a separate confirmation step.
 
 ### Choosing between `app_server` and `exec` backends
 

@@ -70,7 +70,7 @@
 
 控制匿名反馈能力、发布通道选择和升级提醒投递。
 
-相关配置： `feedback.enabled`, `feedback.endpoint`, `update_channel`, `update_notice`
+相关配置： `feedback.enabled`, `feedback.endpoint`, `update_channel`, `update_notice`, `projects.update_notice_binding`
 
 ### 补读近期群聊讨论 (`group-conversation-context`)
 
@@ -3192,6 +3192,21 @@ completion_notify_users 的废弃兼容别名，仅在新选项未设置时生�
 - 生效方式：`restart`
 - 示例: `skip_git = false`
 
+### `projects.update_notice_binding`
+
+用管理后台给出的 64 位小写 SHA-256 绑定指纹指定本项目负责私聊更新通知的机器人。留空只自动选择唯一的私聊机器人；失配或有歧义时不发送。后台保存即时生效。
+
+- 来源：`toml`
+- 配置位置：`[[projects]]`
+- 作用域：`project`
+- 类型：`string`
+- 要求：`可选`
+- 默认值：`unset`
+- 默认值来源：`unset`
+- 生效方式：`reload`
+- 依赖: `update_notice`, `projects.admin_from`
+- 示例: `update_notice_binding = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"`
+
 ### `projects.users.default_role`
 
 选择未显式列出用户的默认角色。
@@ -4324,7 +4339,7 @@ Agent 流式输出期间持续更新一条预览消息。
 
 ### `update_channel`
 
-选择 daemon 提醒与聊天更新 Plan 使用的发布通道。stable 是兼容默认值；beta 需要显式选择，且不会改变 npm/GitHub Latest。
+选择 daemon 提醒、管理后台和聊天更新计划使用的发布通道。stable 是兼容默认值；beta 需要显式选择，且不会改变 npm/GitHub Latest。
 
 - 来源：`toml`
 - 配置位置：`config.toml root`
@@ -4339,7 +4354,7 @@ Agent 流式输出期间持续更新一条预览消息。
 
 ### `update_notice`
 
-仅当存在唯一明确的私聊平台时，每轮私聊提醒全部明确列出的 admin_from 用户，直到某一轮全部成功；部分失败会在下一轮重试完整名单。空值/通配符/歧义目标保持静默，绝不投递最近群聊/话题，用户确认前先查看精确 immutable Plan。
+由指定或唯一的机器人私聊全部明确列出的 admin_from 用户，部分失败时下一轮重试完整名单。空值、通配符、失配或歧义目标保持静默，绝不投递最近群聊或话题。
 
 - 来源：`toml`
 - 配置位置：`config.toml root`

@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
@@ -10,14 +10,12 @@ import { getProject, updateProject, deleteProject, type ProjectDetail as Project
 import type { FeishuSetupSaveResponse } from '@/api/setup';
 import { listProviders, addProvider, removeProvider, activateProvider, type Provider, listGlobalProviders, type GlobalProvider, saveProviderRefs } from '@/api/providers';
 import { getHeartbeat, pauseHeartbeat, resumeHeartbeat, triggerHeartbeat, setHeartbeatInterval, type HeartbeatStatus } from '@/api/heartbeat';
-import { restartSystem } from '@/api/status';
+import { ApiError } from '@/api/client';
+import { listBots, type Bot } from '@/api/bots';
+import { botName, botQuery, botState } from '../Bots/model';
 import { formatTime, cn } from '@/lib/utils';
 import PlatformSetupQR, { type PlatformSetupCompletion } from './PlatformSetupQR';
-import {
-  buildDirtyPlatformAllowFromPatch,
-  buildPlatformAllowFromGroups,
-  type PlatformAllowFromGroup,
-} from './platformAllowFrom';
+import { projectPatch } from './projectSettings';
 
 type Tab = 'overview' | 'providers' | 'heartbeat' | 'settings';
 
@@ -31,15 +29,13 @@ export default function ProjectDetail() {
   const [loading, setLoading] = useState(true);
 
   // Settings form
-  const [language, setLanguage] = useState('');
-  const [adminFrom, setAdminFrom] = useState('');
-  const [disabledCmds, setDisabledCmds] = useState('');
+  const [directory, setDirectory] = useState<Bot[]>();
+  const [notice, setNotice] = useState('');
+  const [failed, setFailed] = useState(false);
+  const latest = useRef(0);
   const [workDir, setWorkDir] = useState('');
-  const [agentMode, setAgentMode] = useState('');
   const [replyFooter, setReplyFooter] = useState(true);
   const [injectSender, setInjectSender] = useState(false);
-  const [platformAllowFromGroups, setPlatformAllowFromGroups] = useState<PlatformAllowFromGroup[]>([]);
-  const [platformAllowFrom, setPlatformAllowFrom] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
 
@@ -58,7 +54,6 @@ export default function ProjectDetail() {
 
   // Add platform
   const [showAddPlatform, setShowAddPlatform] = useState(false);
-  const [showRestartModal, setShowRestartModal] = useState(false);
   const [pendingPlatformSaved, setPendingPlatformSaved] = useState<FeishuSetupSaveResponse | null>(null);
   const [resumePlatformSaved, setResumePlatformSaved] = useState<FeishuSetupSaveResponse | null>(null);
   const [savingPlatformSetup, setSavingPlatformSetup] = useState(false);
@@ -74,61 +69,40 @@ export default function ProjectDetail() {
     try {
       const res = await deleteProject(name);
       setShowDeleteConfirm(false);
-      if (res.restart_required && window.confirm(t('setup.restartAfterDelete'))) {
-        await restartSystem();
-        // Wait for service to come back up before navigating
-        await waitForService(8000);
-      }
-      navigate('/projects');
-    } catch (e: any) {
-      alert(e?.message || String(e));
+      navigate(res.restart_required ? `/maintenance?reason=removed&project=${encodeURIComponent(name)}` : '/projects');
+    } catch {
+      setShowDeleteConfirm(false);
+      setSaveError('saveFailed');
     } finally {
       setDeleting(false);
     }
   };
 
-  const waitForService = (maxMs: number) =>
-    new Promise<void>((resolve) => {
-      const start = Date.now();
-      const poll = () => {
-        fetch('/api/v1/status')
-          .then((r) => { if (r.ok) resolve(); else throw new Error(); })
-          .catch(() => {
-            if (Date.now() - start > maxMs) { resolve(); return; }
-            setTimeout(poll, 500);
-          });
-      };
-      setTimeout(poll, 1500);
-    });
-
   const fetchAll = useCallback(async () => {
     if (!name) return;
+    const request = ++latest.current;
     try {
       setLoading(true);
-      const [proj, provs, hb, gp] = await Promise.allSettled([
+      const [proj, provs, hb, gp, bots] = await Promise.allSettled([
         getProject(name),
         listProviders(name),
         getHeartbeat(name),
         listGlobalProviders(),
+        listBots(),
       ]);
-      if (proj.status === 'fulfilled') {
+      if (latest.current !== request) return;
+      setDirectory(bots.status === 'fulfilled' && Array.isArray(bots.value?.bots) ? bots.value.bots.filter(b => b.project === name) : undefined);
+      const loaded = proj.status === 'fulfilled' && proj.value?.name === name;
+      setFailed(!loaded);
+      if (loaded) {
         setProject(proj.value);
-        setLanguage(proj.value.settings?.language || '');
-        setAdminFrom(proj.value.settings?.admin_from || '');
-        setDisabledCmds(proj.value.settings?.disabled_commands?.join(', ') || '');
         setWorkDir(proj.value.work_dir || '');
-        setAgentMode(proj.value.agent_mode || 'suggest');
         setReplyFooter(proj.value.reply_footer !== false);
         setInjectSender(proj.value.inject_sender === true);
         setProviderRefs(proj.value.provider_refs || []);
-        const groups = buildPlatformAllowFromGroups(proj.value.platform_configs);
-        setPlatformAllowFromGroups(groups);
-        const afMap: Record<string, string> = {};
-        groups.forEach(group => {
-          if (group.editable) afMap[group.type] = group.initialValue;
-        });
-        setPlatformAllowFrom(afMap);
         setSaveError('');
+      } else {
+        setProject(null);
       }
       if (provs.status === 'fulfilled') {
         setProviders(provs.value.providers || []);
@@ -140,41 +114,36 @@ export default function ProjectDetail() {
       if (gp.status === 'fulfilled') {
         setGlobalProviders(gp.value.providers || []);
       }
+      return loaded ? proj.value : undefined;
     } finally {
-      setLoading(false);
+      if (latest.current === request) setLoading(false);
     }
   }, [name]);
 
+  const patch = projectPatch(project, { workDir, replyFooter, injectSender });
+  useEffect(() => { void fetchAll(); }, [fetchAll]);
   useEffect(() => {
-    fetchAll();
-    const handler = () => fetchAll();
+    if (saving || patch) return;
+    const handler = () => { setNotice(''); void fetchAll(); };
     window.addEventListener('cc:refresh', handler);
     return () => window.removeEventListener('cc:refresh', handler);
-  }, [fetchAll]);
+  }, [fetchAll, saving, patch]);
 
   const handleSaveSettings = async () => {
-    if (!name) return;
+    if (!name || !patch || saving || loading) return;
     setSaving(true);
     setSaveError('');
+    setNotice('');
     try {
-      const dirtyAllowFrom = buildDirtyPlatformAllowFromPatch(platformAllowFromGroups, platformAllowFrom);
-      const res = await updateProject(name, {
-        language,
-        admin_from: adminFrom,
-        disabled_commands: disabledCmds.split(',').map(s => s.trim()).filter(Boolean),
-        work_dir: workDir,
-        mode: agentMode,
-        reply_footer: replyFooter,
-        inject_sender: injectSender,
-        ...(dirtyAllowFrom ? { platform_allow_from: dirtyAllowFrom } : {}),
-      });
-      if (res && (res as any).restart_required) {
-        setShowRestartModal(true);
+      const result = await updateProject(name, patch);
+      const verified = await fetchAll();
+      if (!verified?.revision || projectPatch(verified, { workDir, replyFooter, injectSender })) {
+        setSaveError('saveFailed');
         return;
       }
-      await fetchAll();
-    } catch (e: any) {
-      setSaveError(e?.message || String(e));
+      setNotice(result?.restart_required ? 'workDirPending' : 'saved');
+    } catch (e) {
+      setSaveError(e instanceof ApiError && e.status === 409 ? 'conflict' : 'saveFailed');
     } finally {
       setSaving(false);
     }
@@ -203,11 +172,17 @@ export default function ProjectDetail() {
   ];
 
   if (loading && !project) {
-    return <div className="flex items-center justify-center h-64 text-gray-400 animate-pulse">Loading...</div>;
+    return <div className="flex items-center justify-center h-64 text-gray-400 animate-pulse">{t('common.loading')}</div>;
   }
 
+  if (failed) return <div className="space-y-4" role="alert">
+    <p>{t('admin.center.projectFail')}</p>
+    <Button onClick={() => void fetchAll()}>{t('common.refresh')}</Button>
+    <Link className="ml-3 text-accent" to="/projects">{t('nav.projects')}</Link>
+  </div>;
+  const accessURL = `/access?project=${encodeURIComponent(name || '')}`;
   return (
-    <div className="space-y-6 animate-fade-in ">
+    <div className="space-y-6">
       {/* Back + title */}
       <div className="flex items-center gap-3">
         <Link to="/projects" className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
@@ -218,13 +193,13 @@ export default function ProjectDetail() {
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {tabs.map(({ key, icon: Icon }) => (
           <button
             key={key}
             onClick={() => setTab(key)}
             className={cn(
-              'flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all',
+              'flex min-h-10 items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
               tab === key
                 ? 'bg-gray-900 dark:bg-gray-700 text-white shadow-md'
                 : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
@@ -241,17 +216,30 @@ export default function ProjectDetail() {
         <div className="space-y-4">
           <Card>
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('projects.platforms')}</h3>
+              <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('admin.center.bots')}</h3>
               <Button size="sm" onClick={() => { setResumePlatformSaved(null); setShowAddPlatform(true); }}>
                 <Plus size={14} /> {t('setup.addPlatform', 'Add platform')}
               </Button>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {project.platforms?.map((p, idx) => (
-                <Badge key={`${p.type}-${idx}`} variant={p.connected ? 'success' : 'danger'}>
-                  <Plug size={12} className="mr-1" /> {p.type} {p.connected ? '✓' : '✗'}
-                </Badge>
-              ))}
+            <div className="divide-y divide-slate-100 dark:divide-white/10">
+              {directory === undefined && <p role="alert">{t('admin.center.unknown')}</p>}
+              {directory?.length === 0 && <p>{t('admin.center.noBots')}</p>}
+              {directory?.map((bot, i) => {
+                const state = botState(bot);
+                const query = botQuery(bot);
+                return <div key={`${query}-${i}`} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                  <div className="min-w-0">
+                    <Link className="font-semibold hover:underline" to={`/bots?${query}`}>{botName(bot)}</Link>
+                    <div className="mt-1 text-xs text-gray-600 dark:text-gray-300">{bot.platform} · {bot.app_id || '—'}</div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Badge variant={state === 'ready' ? 'success' : state === 'unavailable' ? 'danger' : 'default'}>{t(`admin.center.issue.${state}`)}</Badge>
+                    {(!bot.configured || bot.settings_pending) && <Link className="text-amber-800 dark:text-amber-300" to="/maintenance">{t(bot.configured ? 'admin.center.issue.pending' : 'admin.center.issue.removed')}</Link>}
+                    <Link className="text-accent hover:underline" to={`/diagnostics?${query}`}>{t('admin.center.diagnostics')}</Link>
+                    {bot.configured && <Link className="text-accent hover:underline" to={`/access?${query}`}>{t('admin.center.access')}</Link>}
+                  </div>
+                </div>;
+              })}
             </div>
             {pendingPlatformSaved && (
               <div
@@ -310,13 +298,7 @@ export default function ProjectDetail() {
             <p className="text-sm text-gray-500 dark:text-gray-400">
               {project.sessions_count} {t('nav.sessions').toLowerCase()}
             </p>
-            {project.active_session_keys?.length > 0 && (
-              <div className="mt-2 flex flex-wrap gap-1">
-                {project.active_session_keys.map((k) => (
-                  <Badge key={k} variant="default">{k}</Badge>
-                ))}
-              </div>
-            )}
+            <Link className="mt-2 inline-flex text-sm font-medium text-accent" to={`/chat/${encodeURIComponent(project.name)}`}>{t('admin.center.chat')}</Link>
           </Card>
         </div>
       )}
@@ -511,6 +493,7 @@ export default function ProjectDetail() {
 
       {tab === 'settings' && project && (
         <div className="space-y-4">
+        <fieldset disabled={saving || loading || !project.revision || !!saveError} className="min-w-0 space-y-4 disabled:opacity-75">
         {/* Agent settings */}
         <Card>
           <div className="flex items-center justify-between mb-4">
@@ -519,21 +502,8 @@ export default function ProjectDetail() {
           </div>
           <div className="space-y-4 max-w-lg">
             <Input label={t('projects.workDir', 'Working directory')} value={workDir} onChange={(e) => setWorkDir(e.target.value)} placeholder="/path/to/project" />
-            <div>
-              <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">
-                {t('projects.agentMode', 'Permission mode')}
-              </label>
-              <select
-                value={agentMode}
-                onChange={(e) => setAgentMode(e.target.value)}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-accent/50"
-              >
-                <option value="suggest">suggest</option>
-                <option value="auto-edit">auto-edit</option>
-                <option value="full-auto">full-auto</option>
-                <option value="yolo">Full Access (yolo)</option>
-              </select>
-            </div>
+            <Link to={accessURL} className="block text-sm font-medium text-accent hover:underline">{t('admin.center.access')}</Link>
+            <p className="text-sm text-gray-600 dark:text-gray-300">{t('admin.center.accessHint')}</p>
           </div>
         </Card>
 
@@ -547,6 +517,7 @@ export default function ProjectDetail() {
                 <p className="text-[11px] text-gray-400 mt-0.5">{t('projects.replyFooterHint', 'Master toggle for the per-turn reply footer')}</p>
               </div>
               <button
+                role="switch" aria-checked={replyFooter} aria-label={t('projects.replyFooter')}
                 onClick={() => setReplyFooter(!replyFooter)}
                 className={cn('w-10 h-6 rounded-full transition-colors', replyFooter ? 'bg-accent' : 'bg-gray-300 dark:bg-gray-700')}
               >
@@ -559,61 +530,25 @@ export default function ProjectDetail() {
                 <p className="text-[11px] text-gray-400 mt-0.5">{t('projects.injectSenderHint', 'Prepend sender identity to messages sent to agent')}</p>
               </div>
               <button
+                role="switch" aria-checked={injectSender} aria-label={t('projects.injectSender')}
                 onClick={() => setInjectSender(!injectSender)}
                 className={cn('w-10 h-6 rounded-full transition-colors', injectSender ? 'bg-accent' : 'bg-gray-300 dark:bg-gray-700')}
               >
                 <div className={cn('w-4 h-4 bg-white rounded-full transition-transform mx-1', injectSender ? 'translate-x-4' : 'translate-x-0')} />
               </button>
             </div>
-            <Input label={t('projects.language')} value={language} onChange={(e) => setLanguage(e.target.value)} placeholder="en, zh, ja..." />
-            <Input label={t('projects.adminFrom')} value={adminFrom} onChange={(e) => setAdminFrom(e.target.value)} placeholder="user1,user2 or *" />
-            <Input label={t('projects.disabledCommands')} value={disabledCmds} onChange={(e) => setDisabledCmds(e.target.value)} placeholder="restart, upgrade, cron" />
           </div>
         </Card>
-
-        {/* Per-platform allow_from */}
-        {platformAllowFromGroups.length > 0 && (
-        <Card>
-          <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">{t('projects.platformAccess', 'Platform access control')}</h3>
-          <div className="space-y-3 max-w-lg">
-            {platformAllowFromGroups.map(group => (
-              group.editable ? (
-                <div key={group.type} className="space-y-1">
-                  <Input
-                    label={group.count > 1 ? `${group.type} (${group.count}) — ${t('fields.allowFrom')}` : `${group.type} — ${t('fields.allowFrom')}`}
-                    value={platformAllowFrom[group.type] ?? group.initialValue}
-                    onChange={(e) => setPlatformAllowFrom(prev => ({ ...prev, [group.type]: e.target.value }))}
-                    placeholder='user1,user2 or *'
-                  />
-                </div>
-              ) : (
-                <div key={group.type} className="space-y-2 rounded-lg border border-amber-200 dark:border-amber-500/20 bg-amber-50/50 dark:bg-amber-900/10 p-3">
-                  <p className="text-xs text-amber-700 dark:text-amber-300">
-                    {t('projects.platformAccessMultiBotHint', 'Multiple {{platform}} bots use different allow_from lists. Edit them individually in config.toml.', { platform: group.type })}
-                  </p>
-                  <div className="space-y-2">
-                    {group.entries.map(entry => (
-                      <Input
-                        key={`${group.type}-${entry.index}`}
-                        label={`${group.type} #${entry.index} — ${t('fields.allowFrom')}`}
-                        value={entry.allowFrom}
-                        disabled
-                        readOnly
-                      />
-                    ))}
-                  </div>
-                </div>
-              )
-            ))}
-          </div>
-        </Card>
-        )}
-
-        <div className="max-w-lg space-y-2">
-          {saveError && (
-            <p className="text-xs text-red-600 dark:text-red-400">{saveError}</p>
-          )}
-          <Button loading={saving} onClick={handleSaveSettings}>{t('common.save')}</Button>
+        </fieldset>
+        <div className="max-w-lg space-y-3">
+          {!project.revision && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{t('admin.center.projectFail')}</p>}
+          {saveError && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{t(`admin.center.${saveError}`)}</p>}
+          {notice && !patch && <div role="status" className="space-y-2 text-sm">
+            <p>{t(`admin.center.${notice}`)}</p>
+            {notice === 'workDirPending' && <Link className="text-accent underline" to="/maintenance?reason=restart">{t('admin.center.maintenance')}</Link>}
+          </div>}
+          <Button disabled={!patch || loading || (!workDir.trim() && !!project.work_dir) || !!saveError} loading={saving} onClick={handleSaveSettings}>{t('common.save')}</Button>
+          {saveError && <Button variant="secondary" className="ml-3" onClick={() => void fetchAll()}>{t('common.refresh')}</Button>}
         </div>
         <Card>
           <h3 className="text-sm font-semibold text-red-600 dark:text-red-400 mb-3">{t('projects.dangerZone', 'Danger Zone')}</h3>
@@ -685,22 +620,6 @@ export default function ProjectDetail() {
         />
       </Modal>
 
-      {/* Restart Required Modal */}
-      <Modal open={showRestartModal} onClose={() => setShowRestartModal(false)} title={t('setup.restartRequired', 'Restart required')}>
-        <div className="space-y-4 py-2">
-          <p className="text-sm text-gray-600 dark:text-gray-400">
-            {t('setup.restartHint', 'Restart the service for the new platform to take effect.')}
-          </p>
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => { setShowRestartModal(false); setTimeout(fetchAll, 300); }}>
-              {t('setup.later', 'Later')}
-            </Button>
-            <Button onClick={async () => { await restartSystem(); setShowRestartModal(false); await waitForService(8000); await fetchAll(); }}>
-              {t('setup.restartNow', 'Restart now')}
-            </Button>
-          </div>
-        </div>
-      </Modal>
     </div>
   );
 }

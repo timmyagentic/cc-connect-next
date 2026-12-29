@@ -12,13 +12,14 @@ var errUpdateAdmissionClosed = errors.New("service update is waiting for running
 // Closing admission and observing the last accepted task share one mutex.
 // Waiting is event-driven; there is no background polling of sessions.
 type UpdateCoordinator struct {
-	mu             sync.Mutex
-	active         int
-	draining       bool
-	restartPending bool
-	changed        chan struct{}
-	operation      *updateOperation
-	engines        []*Engine
+	mu              sync.Mutex
+	active          int
+	draining        bool
+	restartPending  bool
+	restartReserved bool // a deferred restart owns the pending slot until dispatch
+	changed         chan struct{}
+	operation       *updateOperation
+	engines         []*Engine
 }
 
 func NewUpdateCoordinator() *UpdateCoordinator {
@@ -57,10 +58,16 @@ func (c *UpdateCoordinator) activeCount() int { c.mu.Lock(); defer c.mu.Unlock()
 func (c *UpdateCoordinator) reserve(op *updateOperation) (*updateOperation, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.operation != nil || c.restartPending {
+	if c.operation != nil || c.restartPending || c.draining {
 		return c.operation, false
 	}
 	c.operation = op
+	// Web returns 202 before its asynchronous preflight. Fence new work in
+	// the same critical section as acceptance, not later in waitIdle.
+	if op.record.Management {
+		c.draining = true
+		c.signalLocked()
+	}
 	return op, true
 }
 func (c *UpdateCoordinator) release(op *updateOperation) {
@@ -144,24 +151,36 @@ func (c *UpdateCoordinator) recoverReceipts() {
 func (c *UpdateCoordinator) reserveRestart() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.operation != nil {
+	if c.operation != nil || c.draining || c.restartPending {
 		return false
 	}
-	c.restartPending = true
+	c.restartPending, c.restartReserved = true, true
 	return true
 }
+
 func (e *Engine) queueServiceRestart(req RestartRequest) bool {
-	c := e.updates()
+	return e.updates().queueRestart(req, false)
+}
+
+func (e *Engine) queueReservedRestart(req RestartRequest) bool {
+	return e.updates().queueRestart(req, true)
+}
+
+func (c *UpdateCoordinator) queueRestart(req RestartRequest, reserved bool) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.operation != nil {
+	if c.operation != nil || c.draining || c.restartPending != reserved || c.restartReserved != reserved {
 		return false
 	}
+	c.restartReserved = false
 	select {
 	case RestartCh <- req:
 		c.restartPending = true
 		return true
 	default:
+		// Release only the reservation owned by this attempt, never a
+		// concurrent maintenance window or another queued restart.
+		c.restartPending = false
 		return false
 	}
 }

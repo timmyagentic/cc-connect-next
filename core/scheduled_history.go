@@ -43,6 +43,12 @@ CREATE TABLE IF NOT EXISTS runs (
 );
 CREATE INDEX IF NOT EXISTS runs_by_job_time ON runs(kind, job_id, started_at);
 CREATE INDEX IF NOT EXISTS runs_by_agent_session ON runs(agent_session_id);
+CREATE INDEX IF NOT EXISTS runs_by_scope ON runs(kind, project, job_id);
+CREATE TABLE IF NOT EXISTS run_receipts (
+ run_id TEXT PRIMARY KEY REFERENCES runs(run_id),
+ preflight_error TEXT NOT NULL, terminal_status TEXT NOT NULL,
+ delivery_status TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS legacy_events (
  event_id TEXT PRIMARY KEY, kind TEXT NOT NULL, job_id TEXT NOT NULL,
  occurred_at TEXT, event TEXT NOT NULL, source TEXT NOT NULL,
@@ -108,9 +114,10 @@ func (h *ScheduledHistory) Close() error { return h.db.Close() }
 // RecoverInterrupted is called only at daemon startup, after its instance lock.
 // Observation of a lost scheduler is not proof that an external agent finished.
 func (h *ScheduledHistory) RecoverInterrupted() {
-	_, err := h.db.Exec(`UPDATE runs SET scheduler_status='interrupted',
+	_, err := h.db.Exec(`UPDATE runs SET
+ scheduler_status=CASE WHEN scheduler_status='running' THEN 'interrupted' ELSE scheduler_status END,
  interrupted_observed_at=?, execution_status=CASE WHEN execution_status='running' THEN 'unknown' ELSE execution_status END
- WHERE scheduler_status='running' AND process_id<>?`, historyTime(), h.processID)
+ WHERE (scheduler_status='running' OR execution_status='running') AND process_id<>?`, historyTime(), h.processID)
 	historyWarning("recover interrupted scheduler records", err)
 }
 

@@ -159,6 +159,8 @@ token = "your-secret"     # 认证密钥，必填
 | `type` | string | 是 | `"message"` |
 | `msg_id` | string | 是 | 平台消息 ID，用于追踪和短窗口幂等。 |
 | `session_key` | string | 是 | 唯一会话标识。格式：`{platform}:{scope}:{user}`。由适配器定义组合方式。 |
+| `project` | string | 否 | 目标项目。注册了多个项目时，指定下方预期会话 ID 就必须同时提供项目名。 |
+| `expected_session_id` | string | 否 | 预期的当前会话完整 ID（管理 API 中的 `id`），不是会话名或 Agent 会话 ID。 |
 | `user_id` | string | 是 | 用户在平台上的唯一标识。 |
 | `user_name` | string | 否 | 显示名称。 |
 | `content` | string | 是 | 文本内容。 |
@@ -191,6 +193,8 @@ token = "your-secret"     # 认证密钥，必填
 |------|------|------|------|
 | `type` | string | 是 | `"card_action"` |
 | `session_key` | string | 是 | 触发操作的会话。 |
+| `project` | string | 否 | 目标项目，规则同 `message`。 |
+| `expected_session_id` | string | 否 | 同 `message`，审批响应和命令等卡片操作也会核对当前会话。 |
 | `action` | string | 是 | 按钮的回调值（如 `"cmd:/new"`、`"nav:/model"`、`"act:/heartbeat pause"`）。 |
 | `reply_ctx` | string | 是 | 用于路由响应的回复上下文。 |
 
@@ -479,9 +483,30 @@ token = "your-secret"     # 认证密钥，必填
 }
 ```
 
+#### `session_selected`
+
+注册时设置 `metadata.session_selection: true` 可跟踪项目内的会话。请求中附上 `project`。仅在空白聊天首次发送消息时省略 `expected_session_id`；若此时已有其他客户端选定的会话，服务端会拒绝请求。首次创建会话或成功执行本连接发起的 `/new`、`/switch` 及对应卡片操作后，服务端仅向原连接确认本次选中的 ID：
+
+```json
+{
+  "type": "session_selected",
+  "project": "demo",
+  "session_key": "bridge:web-admin:demo",
+  "previous_session_id": "s1",
+  "session_id": "s2",
+  "reason": "switch"
+}
+```
+
+`reason` 为 `created`（首次创建，前一个 ID 为空）、`new` 或 `switch`。客户端核对项目、会话键和前一个 ID 后才使用新 ID。其他客户端的切换不会向本连接发确认。工作区聊天使用独立存储，不应携带项目根会话 ID。无法继续的旧项目记录在管理 API 中标记为 `can_continue: false`。
+
 #### `error`
 
 通知适配器服务端错误。
+
+`message` 和 `card_action` 的 `expected_session_id` 只用于核对，不会触发切换。目标会话已变化、不存在或 ID 无效时，服务器向原连接返回 `{"type":"error","code":"session_changed","session_key":"…","message":"…"}`，不会改投其他会话。请刷新会话列表，让用户确认后再发送，不要删除该字段后自动重试。
+
+首次发送或需要沿用旧版按会话键路由时，省略该字段。指定会话 ID 后，本轮不会因空闲超时自动换到其他会话；明确发送 `/new` 仍可新建会话。
 
 ```json
 {

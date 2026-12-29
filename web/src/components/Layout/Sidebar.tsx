@@ -1,93 +1,45 @@
+import { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import {
-  LayoutDashboard,
-  FolderKanban,
-  MessageSquare,
-  Clock,
-  Settings,
-  ChevronLeft,
-  ChevronRight,
-  Plug,
-  Puzzle,
-} from 'lucide-react';
+import { Activity, Bot, CalendarClock, ChevronLeft, ChevronRight, FolderKanban, MessageSquare, Plug, Puzzle, Settings, ShieldCheck, Stethoscope, Wrench, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useState } from 'react';
 
-const navItems = [
-  { key: 'dashboard', path: '/', icon: LayoutDashboard },
-  { key: 'projects', path: '/projects', icon: FolderKanban },
-  { key: 'providers', path: '/providers', icon: Plug },
-  { key: 'skills', path: '/skills', icon: Puzzle },
-  { key: 'chat', path: '/chat', icon: MessageSquare },
-  { key: 'cron', path: '/cron', icon: Clock },
-  { key: 'system', path: '/system', icon: Settings },
-];
+const sections = [
+  [['overview', '/', Activity], ['bots', '/bots', Bot], ['projects', '/projects', FolderKanban], ['chat', '/chat', MessageSquare], ['cron', '/cron', CalendarClock]],
+  [['access', '/access', ShieldCheck], ['providers', '/providers', Plug], ['skills', '/skills', Puzzle]],
+  [['diagnostics', '/diagnostics', Stethoscope], ['maintenance', '/maintenance', Wrench], ['settings', '/system', Settings]],
+] as const;
 
-export default function Sidebar() {
+export default function Sidebar({ onClose }: { onClose?: () => void }) {
   const { t } = useTranslation();
   const [collapsed, setCollapsed] = useState(false);
-
+  const small = !onClose && collapsed;
   return (
-    <aside
-      className={cn(
-        'h-screen flex flex-col border-r transition-all duration-300 ease-out',
-        'bg-white/75 backdrop-blur-xl border-gray-200/80',
-        'dark:bg-[rgba(0,0,0,0.85)] dark:backdrop-blur-xl dark:border-white/[0.08]',
-        collapsed ? 'w-16' : 'w-56',
-      )}
-    >
-      {/* Brand */}
-      <div
-        className={cn(
-          'flex items-center px-4 h-14 border-b transition-colors shrink-0',
-          'border-gray-200/80 dark:border-white/[0.08]',
-          collapsed ? 'justify-center' : 'gap-2',
-        )}
-      >
-        <img src="/a7.png" alt={collapsed ? 'Codex on Lark' : ''} className="w-8 h-8 shrink-0 rounded-lg" />
-        {!collapsed && (
-          <span className="text-base font-bold tracking-tight text-gray-900 dark:text-white">
-            Codex on Lark
-          </span>
-        )}
+    <aside className={cn('flex h-dvh flex-col border-r border-gray-200 bg-white dark:border-white/10 dark:bg-[#18191d]',
+      onClose ? 'w-full' : small ? 'w-16' : 'w-60')}>
+      <div className={cn('flex h-16 shrink-0 items-center gap-3 px-4', small && 'justify-center')}>
+        <img src="/a7.png" alt={small ? 'Codex on Lark' : ''} className="h-8 w-8 shrink-0" />
+        {!small && <span className="text-base font-semibold tracking-tight text-gray-900 dark:text-white">Codex on Lark</span>}
+        {onClose && <button className="ml-auto rounded-lg p-2 text-gray-600 dark:text-gray-300" onClick={onClose} aria-label={t('common.close')}><X size={19} /></button>}
       </div>
-
-      {/* Navigation */}
-      <nav className="flex-1 py-4 space-y-1 px-2 overflow-y-auto">
-        {navItems.map(({ key, path, icon: Icon }) => (
-          <NavLink
-            key={key}
-            to={path}
-            end={path === '/'}
-            className={({ isActive }) =>
-              cn(
-                'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200',
-                isActive
-                  ? 'bg-accent/12 text-accent ring-1 ring-accent/25'
-                  : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100/80 dark:hover:bg-white/[0.06] hover:text-gray-900 dark:hover:text-white',
-              )
-            }
-          >
-            <Icon size={18} className="shrink-0" />
-            {!collapsed && <span>{t(`nav.${key}`)}</span>}
-          </NavLink>
+      <nav className="flex-1 divide-y divide-gray-100 overflow-y-auto px-3 dark:divide-white/10" aria-label={t('admin.center.menu')}>
+        {sections.map(group => (
+          <div className="space-y-1 py-3" key={group[0][0]}>
+            {group.map(([key, route, Icon]) => {
+              const label = t(`admin.center.${key}`);
+              return <NavLink key={route} to={route} end={route === '/'} onClick={onClose} title={small ? label : undefined}
+                aria-label={label} className={({ isActive }) => cn('flex min-h-10 items-center gap-3 rounded-lg py-2 text-sm font-medium transition-colors',
+                  small ? 'justify-center' : 'px-3', isActive ? 'bg-accent/10 text-accent' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10')}>
+                <Icon size={18} className="shrink-0" aria-hidden />{!small && label}
+              </NavLink>;
+            })}
+          </div>
         ))}
       </nav>
-
-      {/* Collapse toggle */}
-      <div className={cn('border-t p-2', 'border-gray-200/80 dark:border-white/[0.08]')}>
-        <button
-          type="button"
-          onClick={() => setCollapsed(!collapsed)}
-          className={cn(
-            'flex items-center justify-center w-full px-3 py-2 rounded-xl transition-colors duration-200',
-            'text-gray-400 hover:bg-gray-100/80 dark:hover:bg-white/[0.06]',
-          )}
-        >
-          {collapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
-        </button>
-      </div>
+      {!onClose && <button type="button" aria-label={t(small ? 'admin.center.expand' : 'admin.center.collapse')}
+        onClick={() => setCollapsed(!small)} className="m-3 flex min-h-10 items-center justify-center gap-2 rounded-lg text-xs text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/10">
+        {small ? <ChevronRight size={16} /> : <><ChevronLeft size={16} />{t('admin.center.collapse')}</>}
+      </button>}
     </aside>
   );
 }

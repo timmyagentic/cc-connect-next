@@ -1,7 +1,9 @@
 package core
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -137,6 +139,9 @@ func (n *UpdateNotifier) CheckOnce() {
 
 	if release.Channel == "" {
 		release.Channel = string(n.channel)
+	} else if release.Channel != string(n.channel) {
+		slog.Warn("update notice: unexpected release channel")
+		return
 	}
 	slog.Info("update notice: newer release available",
 		"current", cur,
@@ -224,6 +229,56 @@ func (n *UpdateNotifier) saveState() {
 	}
 }
 
+// SetUpdateNoticeBinding pins reminders to the exact application, not a platform name.
+func (e *Engine) SetUpdateNoticeBinding(binding string) {
+	e.updateIntents.deliveryMu.Lock()
+	defer e.updateIntents.deliveryMu.Unlock()
+	e.setUpdateNoticeBindingLocked(binding)
+}
+
+// ReloadUpdateNotice refreshes the pair from disk under the same narrow lock
+// as management edits. The callback may verify local access policy but must
+// not perform network I/O or re-enter notice configuration.
+func (e *Engine) ReloadUpdateNotice(read func() (string, string, error)) error {
+	e.updateIntents.deliveryMu.Lock()
+	defer e.updateIntents.deliveryMu.Unlock()
+	if e.updateIntents.delivering {
+		return errors.New("update reminder delivery in progress")
+	}
+	admins, binding, err := read()
+	if err != nil {
+		return err
+	}
+	e.SetAdminFrom(admins)
+	e.setUpdateNoticeBindingLocked(binding)
+	return nil
+}
+
+func (e *Engine) setUpdateNoticeBindingLocked(binding string) {
+	e.updateServiceMu.Lock()
+	defer e.updateServiceMu.Unlock()
+	if e.updateNoticeBinding == binding {
+		return
+	}
+	e.updateNoticeBinding = binding
+	// A previously delivered shortcut must not outlive a binding change.
+	s := &e.updateIntents
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.directCards = nil
+	for key := range s.noticeAt {
+		if strings.HasPrefix(key, "direct-user:") {
+			delete(s.noticeAt, key)
+		}
+	}
+}
+
+func (e *Engine) noticeBinding() string {
+	e.updateServiceMu.Lock()
+	defer e.updateServiceMu.Unlock()
+	return e.updateNoticeBinding
+}
+
 func (e *Engine) explicitAdminUserIDs() []string {
 	e.userRolesMu.RLock()
 	raw := e.adminFrom
@@ -251,21 +306,52 @@ func (e *Engine) explicitAdminUserIDs() []string {
 	return users
 }
 
-func (e *Engine) directUserNoticePlatform() (Platform, DirectUserSender, bool) {
-	var platform Platform
-	var sender DirectUserSender
-	for _, candidate := range e.platforms {
-		direct, ok := candidate.(DirectUserSender)
+type noticeSender struct {
+	platform Platform
+	sender   DirectUserSender
+	binding  string
+}
+
+func (e *Engine) noticeSenders() []noticeSender {
+	e.platformLifecycleMu.Lock()
+	platforms := append([]Platform(nil), e.platforms...)
+	e.platformLifecycleMu.Unlock()
+	var senders []noticeSender
+	for _, p := range platforms {
+		sender, ok := p.(DirectUserSender)
 		if !ok {
 			continue
 		}
-		if sender != nil {
-			return nil, nil, false
-		}
-		platform = candidate
-		sender = direct
+		senders = append(senders, noticeSender{p, sender, updateBindingFingerprint(p)})
 	}
-	return platform, sender, sender != nil
+	return senders
+}
+
+// Sending, display, and edits must agree on one exact sender. Never filter by
+// health before resolving: an offline bot must not redirect to another bot.
+func selectNoticeSender(senders []noticeSender, binding string) (noticeSender, string) {
+	var selected noticeSender
+	for _, candidate := range senders {
+		if binding != "" && candidate.binding != binding {
+			continue
+		}
+		if selected.sender != nil {
+			return noticeSender{}, "ambiguous"
+		}
+		selected = candidate
+	}
+	if selected.sender == nil {
+		if binding != "" {
+			return selected, "missing_binding"
+		}
+		return selected, "unsupported"
+	}
+	return selected, ""
+}
+
+func (e *Engine) directUserNoticePlatform() (Platform, DirectUserSender, bool) {
+	selected, reason := selectNoticeSender(e.noticeSenders(), e.noticeBinding())
+	return selected.platform, selected.sender, reason == ""
 }
 
 type updateNoticeTarget struct {
@@ -307,21 +393,43 @@ func (e *Engine) NotifyUpdateAvailable(release *ReleaseInfo) bool {
 	if release == nil || release.TagName == "" {
 		return false
 	}
+	channel, valid := updatechannel.Parse(release.Channel)
+	if !valid {
+		return false
+	}
+	// Keep the target pair stable without holding a mutex during network I/O.
+	s := &e.updateIntents
+	s.deliveryMu.Lock()
+	if s.delivering {
+		s.deliveryMu.Unlock()
+		return false
+	}
+	s.delivering = true
+	s.deliveryMu.Unlock()
+	defer func() {
+		s.deliveryMu.Lock()
+		s.delivering = false
+		s.deliveryMu.Unlock()
+	}()
 	targets := e.updateNoticeTargets()
 	if len(targets) == 0 {
 		return false
 	}
-	channel := updatechannel.Channel(release.Channel).Effective()
+	ctx, cancel := context.WithTimeout(e.ctx, 45*time.Second)
+	defer cancel()
 	text := e.i18n.Tf(MsgUpdateNoticeAvailable, release.TagName, channel, CurrentVersion)
 	delivered := 0
 	for _, target := range targets {
-		shortcut, err := e.sendUpdateNoticeTarget(target, *release, channel, text)
+		if ctx.Err() != nil || !e.isAdmin(target.userID) {
+			return false
+		}
+		shortcut, err := e.sendUpdateNoticeTarget(ctx, target, *release, channel, text)
 		if err != nil {
 			slog.Debug("update notice: admin private send failed",
-				"project", e.name, "platform", target.platform.Name(), "error", err)
+				"project", e.name, "platform", target.platform.Name())
 			continue
 		}
-		e.updateIntents.recordDirectNotice(target.platform.Name(), target.userID, shortcut)
+		e.updateIntents.recordDirectNotice(platformToolBindingKey(target.platform), target.userID, shortcut)
 		delivered++
 	}
 	if delivered != len(targets) {
@@ -381,25 +489,25 @@ func (s *updateIntentState) takeDirectCard(platform, userID string, channel upda
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	card, ok := s.directCards[key]
-	if !ok || card.channel != channel || card.id != id {
+	if !ok || card.channel != channel || card.id != id || time.Since(s.noticeAt[key]) >= updateNoticeConsentTTL {
 		return ""
 	}
 	delete(s.directCards, key)
 	return card.tag
 }
 
-func (e *Engine) sendUpdateNoticeTarget(target updateNoticeTarget, release ReleaseInfo, channel updatechannel.Channel, text string) (directUpdateCard, error) {
+func (e *Engine) sendUpdateNoticeTarget(ctx context.Context, target updateNoticeTarget, release ReleaseInfo, channel updatechannel.Channel, text string) (directUpdateCard, error) {
 	if cards, ok := target.platform.(DirectUserCardSender); ok {
 		id, err := newPendingActionToken()
 		if err != nil {
 			return directUpdateCard{}, err
 		}
 		card := e.updateNoticeCard(release, channel, id)
-		if err := cards.SendDirectUserCard(e.ctx, target.userID, e.renderCardForPlatform(target.platform, card)); err == nil {
+		if err := cards.SendDirectUserCard(ctx, target.userID, e.renderCardForPlatform(target.platform, card)); err == nil {
 			return directUpdateCard{id: id, tag: release.TagName, channel: channel}, nil
 		}
 	}
-	return directUpdateCard{}, target.sender.SendDirectUser(e.ctx, target.userID, text)
+	return directUpdateCard{}, target.sender.SendDirectUser(ctx, target.userID, text)
 }
 
 // notifyMostRecentSessionFn invokes deliver for candidates ordered by recent

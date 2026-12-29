@@ -222,68 +222,15 @@ If provided, the restart notification will be sent to the specified session afte
 
 #### POST /api/v1/reload
 
-Reloads configuration from disk without restarting the process. New projects may be added; removed projects are stopped. Changed project settings take effect.
+Reloads only hot-reloadable fields of existing projects. Returns `data.projects_updated`; does not attach or remove projects or bots. A project policy requiring new bot filters is refused with 409 `access_restart_required`. Restart and reload require idle service. A restart acknowledgement is not readiness: check the new `started_at` and exact bot bindings in `/health`, not just the Web Bridge.
 
-**Response:**
+#### GET /api/v1/config?redacted=1
 
-```json
-{
-  "ok": true,
-  "data": {
-    "message": "config reloaded",
-    "projects_added": ["new-project"],
-    "projects_removed": [],
-    "projects_updated": ["my-backend"]
-  }
-}
-```
+Expanded by the console only on demand. `data.redacted: true` and `data.content` (a JSON string) expose an allow-listed settings summary. The legacy bare `/config` API returns raw TOML to privileged callers and may contain secrets. Do not use it for previews, reports or logs.
 
----
+#### GET / PATCH /api/v1/settings
 
-#### GET /api/v1/config
-
-Returns the current configuration with secrets redacted. Useful for debugging and UI display.
-
-**Query parameters:** None
-
-**Response:**
-
-```json
-{
-  "ok": true,
-  "data": {
-    "data_dir": "/home/user/.codex-on-lark",
-    "language": "en",
-    "projects": [
-      {
-        "name": "my-backend",
-        "agent": {
-          "type": "codex",
-          "providers": [
-            {
-              "name": "anthropic",
-              "api_key": "***",
-              "base_url": "",
-              "model": "claude-sonnet-4-20250514"
-            }
-          ]
-        },
-        "platforms": [
-          {
-            "type": "feishu",
-            "options": {
-              "app_id": "***",
-              "app_secret": "***"
-            }
-          }
-        ]
-      }
-    ]
-  }
-}
-```
-
-Secrets (e.g. `api_key`, `token`, `app_secret`, `client_secret`) are replaced with `"***"`.
+Read or patch global settings. The console sends only edited fields plus the `revision` it read. On 409, refresh and review. The response groups edited fields in `apply.live`, `apply.reload` and `apply.restart`. History changes require a separate `{revision, history_enabled: boolean, confirm_history: true}` request. `history_recording` reports whether the running Cron scheduler has a history store, not that every write succeeded.
 
 ---
 
@@ -421,42 +368,11 @@ The response schema is `cc-connect-next.agent-capabilities/v1`. It never contain
 
 #### PATCH /api/v1/projects/{name}
 
-Updates project settings. Only provided fields are updated.
+The console sends the current `revision` and changed `work_dir`, `reply_footer` or `inject_sender` fields. Restart when `restart_required` is returned for directory changes. Language belongs to global settings. In a daemon with binding-aware access control, legacy platform-wide permission writes and the non-persistent `/users` write are refused. Use `/access`.
 
-**Request body:**
+#### Operations console
 
-```json
-{
-  "quiet": true,
-  "admin_from": "user1,user2,user3",
-  "language": "zh",
-  "disabled_commands": ["restart", "upgrade", "cron"]
-}
-```
-
-| Field               | Type     | Description                                              |
-|---------------------|----------|----------------------------------------------------------|
-| `quiet`             | boolean  | Suppress thinking/tool progress messages                 |
-| `admin_from`        | string   | Comma-separated user IDs for privileged commands; `"*"` = all |
-| `language`          | string   | UI language: `en`, `zh`, `zh-TW`, `ja`, `es`             |
-| `disabled_commands` | string[] | Commands to disable (e.g. `restart`, `upgrade`, `cron`)  |
-
-**Response:**
-
-```json
-{
-  "ok": true,
-  "data": {
-    "name": "my-backend",
-    "settings": {
-      "quiet": true,
-      "admin_from": "user1,user2,user3",
-      "language": "zh",
-      "disabled_commands": ["restart", "upgrade", "cron"]
-    }
-  }
-}
-```
+See [console workflows and API](management-center.md), [bot directory and diagnostics](management-bots.md) and [maintenance](management-maintenance.md). Reading a session never activates it. Continuation requires an idle service and the exact internal ID and `session_key`. `busy`, `can_continue` and `active` mean processing, supported current route and selected session, respectively.
 
 ---
 
