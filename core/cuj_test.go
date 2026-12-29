@@ -3721,3 +3721,33 @@ func TestCUJ_CronServiceTierIsolation(t *testing.T) {
 		})
 	}
 }
+
+// CUJ-J5: an administrator can check the transition, stay on the current
+// line, then resume reminders without starting an installation.
+func TestCUJ_J5_TransitionPrepareKeepResume(t *testing.T) {
+	withCurrentVersion(t, "v0.4.1")
+	e, p := newUpdateNoticeTestEngine(t, "test")
+	e.SetDataDir(t.TempDir())
+	t.Cleanup(func() { _ = e.Stop() })
+	e.SetTransitionCheck(func(ctx context.Context, backup bool) ([]MsgKey, string) {
+		if backup {
+			t.Error("check triggered a backup")
+		}
+		return []MsgKey{MsgBridgeAdapter}, ""
+	})
+	for i, tc := range []struct {
+		cmd  string
+		want MsgKey
+	}{
+		{"prepare", MsgBridgeAdapter}, {"keep", MsgBridgeKept}, {"resume", MsgBridgeResumed},
+	} {
+		e.ReceiveMessage(p, &Message{Platform: "test", SessionKey: "test:ou_admin", UserID: "ou_admin", IsDirect: true, MessageID: fmt.Sprintf("transition-%d", i), Content: "/upgrade " + tc.cmd, ReplyCtx: "ctx"})
+		texts := p.waitForSent(t, i+1, 2*time.Second)
+		if len(texts) != i+1 || !strings.Contains(texts[i], e.i18n.T(tc.want)) {
+			t.Fatalf("%s: %v", tc.cmd, texts)
+		}
+	}
+	if e.hasTransitionMarker("keep") {
+		t.Fatal("resume did not clear preference")
+	}
+}

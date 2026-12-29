@@ -132,6 +132,15 @@ func (n *UpdateNotifier) CheckOnce() {
 		return
 	}
 	if release == nil || release.TagName == "" {
+		n.mu.Lock()
+		engines := make([]*Engine, 0, len(n.engines))
+		for _, e := range n.engines {
+			engines = append(engines, e)
+		}
+		n.mu.Unlock()
+		for _, e := range engines {
+			e.announceTransition()
+		}
 		return
 	}
 
@@ -154,11 +163,14 @@ func (n *UpdateNotifier) CheckOnce() {
 		e := n.engines[name]
 		already := updateNoticeAlreadyDelivered(n.notified[name], n.channel, release.TagName)
 		n.mu.Unlock()
-		if e == nil || already {
+		if e == nil || already || (e.transitionCheck != nil && IsProductTransition(release.TagName) && e.hasTransitionMarker("keep")) {
 			continue
 		}
 		if !e.NotifyUpdateAvailable(release) {
 			continue
+		}
+		if e.transitionCheck != nil && IsProductTransition(release.TagName) {
+			_ = e.setTransitionMarker("seen", true)
 		}
 		n.mu.Lock()
 		n.notified[name] = updateNoticeVersionKey(n.channel, release.TagName)
@@ -341,6 +353,9 @@ func (e *Engine) updateNoticeCard(release ReleaseInfo, channel updatechannel.Cha
 	buttons := []CardButton{
 		DefaultBtn(e.i18n.T(MsgUpdateBtnNow), command),
 		PrimaryBtn(e.i18n.T(MsgUpdateBtnDirect), command+" direct "+id),
+	}
+	if e.transitionCheck != nil && IsProductTransition(release.TagName) {
+		buttons = append([]CardButton{DefaultBtn(e.i18n.T(MsgBridgeCheck), "cmd:/upgrade prepare")}, buttons...)
 	}
 	details := releaseNotesLink(release, e.i18n.T(MsgUpdateDetails))
 	if details == "" {

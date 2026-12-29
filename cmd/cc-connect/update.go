@@ -11,6 +11,7 @@ import (
 
 	"github.com/timmyagentic/cc-connect-next/core"
 	"github.com/timmyagentic/cc-connect-next/internal/appfeatures"
+	"github.com/timmyagentic/cc-connect-next/internal/transition"
 	"github.com/timmyagentic/cc-connect-next/internal/updatechannel"
 )
 
@@ -151,8 +152,23 @@ func runChannelUpdate(options updateOptions) error {
 		return fmt.Errorf("unsupported installation method %q", installation.Kind)
 	}
 	fmt.Printf("Selected exact artifact: %s\n", plan.ArchiveAsset().Name)
+	var recoveryDir string
+	if core.IsProductTransition(latest) {
+		var lock *InstanceLock
+		lock, recoveryDir, err = prepareTransitionUpdate(context.Background(), os.Stdout)
+		if err != nil {
+			return err
+		}
+		defer lock.Release()
+	}
 	result, err := service.Apply(context.Background(), plan)
 	if err != nil {
+		if recoveryDir != "" && errors.Is(err, appfeatures.ErrUpdateInstalledUnverified) {
+			if restoreErr := transition.RestoreFailedInstall(recoveryDir, installation.ExecutablePath); restoreErr != nil {
+				return errors.Join(err, restoreErr)
+			}
+			return fmt.Errorf("upgrade failed, previous program restored: %w", err)
+		}
 		return err
 	}
 	if !result.Updated {

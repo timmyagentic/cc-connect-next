@@ -264,6 +264,8 @@ func main() {
 				os.Exit(code)
 			}
 			return
+		case "transition":
+			os.Exit(runTransition(os.Args[2:], os.Stdout))
 		case "check-update":
 			checkUpdate(os.Args[2:])
 			return
@@ -546,6 +548,7 @@ func main() {
 
 		engine := core.NewEngine(proj.Name, agent, platforms, sessionFile, lang)
 		engine.SetUpdateCoordinator(updateCoordinator)
+		engine.SetTransitionCheck(transitionGuard(configPath))
 		engine.SetAnswerProfiles(configAnswerProfilesToCore(proj.Agent.AnswerProfiles))
 		// Global [display] config can be overridden by project-level settings.
 		_, _, _, _, _, _, showFooter, _ := config.EffectiveDisplay(cfg, &proj)
@@ -1583,6 +1586,13 @@ func main() {
 		slog.Info("restarting...", "path", execPath, "args", os.Args)
 		if err := restartProcess(execPath); err != nil {
 			slog.Error("restart: failed", "error", err)
+			if restartReq.RecoveryDir != "" {
+				if restoreErr := retryPreviousProgram(configPath, restartReq.RecoveryDir, execPath); restoreErr == nil {
+					return
+				} else {
+					slog.Error("restart: recovery failed", "error", restoreErr)
+				}
+			}
 			os.Exit(1)
 		}
 	}
@@ -1592,7 +1602,7 @@ func main() {
 
 // Feedback actions and version probes must not start background network I/O.
 func shouldCheckUpdateAsync(args []string) bool {
-	if len(args) > 0 && args[0] == "feedback" {
+	if len(args) > 0 && (args[0] == "feedback" || args[0] == "transition") {
 		return false
 	}
 	for _, arg := range args {
@@ -1833,6 +1843,7 @@ Commands:
 
   update             Update the current install on the stable or beta channel
   migrate            Copy official CC Connect config/state into ~/.cc-connect-next
+  transition         Prepare for Codex on Lark [check|backup|alias|verify|rollback]
   check-update       Check if a newer version is available
   config-example     (deprecated: use 'config example' instead)
 

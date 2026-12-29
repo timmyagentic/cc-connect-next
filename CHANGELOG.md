@@ -7,6 +7,11 @@
 - Restore the original website and preserve language switching and keyboard navigation in the conversation demo.
 
 
+## v0.4.1 (unreleased)
+
+- Keep existing adapters and service identity while preparing for Codex on Lark. Check all projects before switching, save a private recovery copy and let administrators pause migration notices.
+- See [release notes](changelogs/v0.4.1.md).
+
 ## v0.4.0 (2026-12-28)
 
 - Codex on Lark is the new public identity of CC Connect Next. The existing GitHub repository moved to `timmyagentic/codex-on-lark`, and the [official website](https://codex-on-lark.timmyagentic.si/) uses the new canonical domain. Existing npm package, command, service, data, and upgrade compatibility are preserved.
