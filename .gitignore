@@ -47,7 +47,7 @@ config.*.toml
 # Instance lock files (created at startup, released on shutdown)
 *.toml.lock
 
-# CC-Connect runtime state
+# Codex on Lark runtime state and legacy data
 .cc-connect-next/
 
 # npm / pnpm (for npm package distribution and web admin)

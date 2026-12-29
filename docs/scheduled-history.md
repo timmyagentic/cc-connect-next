@@ -33,7 +33,7 @@ when that definition was recorded, not a reconstructed historical edit time.
   timeout, its actual result is retained without overwriting `timed_out`.
 - Startup, under the daemon instance lock, marks unfinished waits as interrupted.
   It records an observation time and leaves unproven execution end times empty.
-- Prompt runs link their cc-connect session and actual agent session IDs.
+- Prompt runs link their Codex on Lark session and actual agent session IDs.
   Shell jobs receive `CC_SCHEDULED_RUN_ID` for linking their own business receipts.
 - Scheduler success is not proof of a business decision, notification delivery,
   or external repair. Those facts belong to the linked business receipts.

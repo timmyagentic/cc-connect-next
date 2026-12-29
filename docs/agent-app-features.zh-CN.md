@@ -2,7 +2,7 @@
 
 [English](agent-app-features.md)
 
-CC Connect Next 固定使用
+Codex on Lark 固定使用
 `github.com/timmyagentic/awesome-agent-app-features v0.1.3`，对应源码提交
 `c8650a6886031ac722b4e7dd6bf25279ff8c93bf`。没有本地 `replace`、Git
 submodule 或浮动 `main` 依赖。正式发布的 v0.1.3 tag 及其已通过 CI 的源码提交均不可变；
@@ -10,7 +10,7 @@ Feedback 和 Updater 使用同一模块版本。
 
 ## Feedback
 
-CC Connect Next 继续负责命令、卡片、文本回退、本地化、故障选择、能力缺口
+Codex on Lark 继续负责命令、卡片、文本回退、本地化、故障选择、能力缺口
 提示和公开 fallback；Foundation 负责版本化诊断报告、字段白名单、脱敏与限长、
 opaque 批准值以及拒绝重定向的 HTTP Client。新增 `feedback/diagnostic` 和
 `/v2/feedback`，保持原有 v1 API 兼容。
@@ -66,7 +66,7 @@ token 应用此前展示的计划，不再查找最新版本。有多份待确�
   独占文件句柄；只有它经过验证的旧运行映像备份可以在更新前清理。
 - npm 宿主 adapter 安装所选 Stable/Beta 通道中已审阅的精确 package version，并验证
   package metadata 与二进制版本。
-- 重启、重启后回执、卡片、自然语言意图、授权和本地化仍由 CC Connect Next 负责。
+- 重启、重启后回执、卡片、自然语言意图、授权和本地化仍由 Codex on Lark 负责。
 
 进度、任务等待、重启恢复、失败处理与真实客户端验收边界，见
 [聊天更新体验](update-experience.md)。
@@ -104,8 +104,8 @@ GOWORK=off go run \
   validate \
   --source "$EXACT_SOURCE_ROOT" \
   --source-commit c8650a6886031ac722b4e7dd6bf25279ff8c93bf \
-  --host "$CC_CONNECT_NEXT_ROOT" \
-  --lock "$CC_CONNECT_NEXT_ROOT/agent-app-features.lock.json"
+  --host "$CODEX_ON_LARK_ROOT" \
+  --lock "$CODEX_ON_LARK_ROOT/agent-app-features.lock.json"
 ```
 
 Lock 只是维护元数据，不是运行配置，也不能证明公开 Relay endpoint 已部署新协议。

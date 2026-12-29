@@ -7,6 +7,12 @@
 - Restore the original website and preserve language switching and keyboard navigation in the conversation demo.
 
 
+## v0.5.0-beta.5 (2026-12-29)
+
+- Prefer the signed Codex desktop runtime on macOS before checking PATH (#316).
+- Use the new icon in the dashboard, Mac permissions and README (#317).
+- Update CLI help, Codex client names, feedback and webhook identity while preserving existing installations. See [release notes](changelogs/v0.5.0-beta.5.md) for the new webhook User-Agent.
+
 ## v0.5.0-beta.4 (2026-12-29)
 
 - Rename CC Connect Next to Codex on Lark. Keep the existing command, bot profiles and conversation store during in-place updates (#306).

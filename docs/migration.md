@@ -14,7 +14,7 @@ codex-on-lark migrate --switch
 codex-on-lark daemon status
 ```
 
-`--switch` repeats the full preflight, stops and disables official CC Connect, final-syncs against the quiet source, then installs and starts codex-on-lark with the migrated config and the official runtime's original working directory. It does not treat a service-manager `Running` flag as success: the local API and every configured platform must report Ready before completion is announced or privately messaged. If final sync or activation/readiness fails, official is restored only after the Next service is unregistered, its runtime socket no longer answers, and the migrated config lock is free; otherwise official remains disabled to prevent duplicate consumers. Official binaries and data remain intact.
+`--switch` repeats the full preflight, stops and disables official CC Connect, final-syncs against the quiet source, then installs and starts codex-on-lark with the migrated config and the official runtime's original working directory. It does not treat a service-manager `Running` flag as success: the local API and every configured platform must report Ready before completion is announced or privately messaged. If final sync or activation/readiness fails, official is restored only after the Codex on Lark service is unregistered, its runtime socket no longer answers, and the migrated config lock is free; otherwise official remains disabled to prevent duplicate consumers. Official binaries and data remain intact.
 
 Before writing target files or stopping the official daemon, real migration
 preflights the required official `lark-cli` (with built-in Skills); if preflight
@@ -68,14 +68,14 @@ Official CC Connect and codex-on-lark can be installed side by side:
 | Linux service | `cc-connect.service` | `codex-on-lark.service` |
 | API socket | `~/.cc-connect/run/api.sock` | `~/.codex-on-lark/run/api.sock` |
 
-Do not run both against the same Feishu app credentials at the same time: two WebSocket consumers can race or duplicate handling. Default `--switch` stops and disables the official daemon before starting Next with the migrated credentials, so no test app is needed. Only an advanced parallel trial needs separate credentials. Ordinary `lark-cli` HTTP API commands may share the bot; do not run `lark-cli event consume` with that profile while Next is running, because it opens another event connection.
+Do not run both against the same Feishu app credentials at the same time: two WebSocket consumers can race or duplicate handling. Default `--switch` stops and disables the official daemon before starting Codex on Lark with the migrated credentials, so no test app is needed. Only an advanced parallel trial needs separate credentials. Ordinary `lark-cli` HTTP API commands may share the bot; do not run `lark-cli event consume` with that profile while Codex on Lark is running, because it opens another event connection.
 
 This rule is enforced by the product, not just documented:
 
 - **Startup guard.** `codex-on-lark` refuses to start while an official daemon is running with a platform credential the loaded config also uses, and names the exact stop/disarm commands. A merely *armed* autostart (service registered with `RunAtLoad`/`enabled`, daemon not currently running) logs a prominent warning instead, because the conflict is one reboot away. `CC_NEXT_ALLOW_OFFICIAL_CONFLICT=1` overrides the refusal (not recommended).
 - **Migration guidance.** After a copy-only migration, the report inspects the official binary, autostart registration, live daemon, and credential overlap, and makes direct `migrate --switch` the default next step; parallel trial is advanced.
 - **`doctor`.** A dedicated *official CC Connect coexistence* section reports binary, autostart, daemon, and shared-credential state; a running daemon with shared credentials is a failure, an armed autostart is a warning. Credential values are redacted.
-- **`migrate --switch`.** One command performs a first-time cutover: it rejects an installed Next service before touching official, then stops/disables official, final-syncs, installs/starts Next, waits for local runtime and platform readiness, and directly sends one private completion message to a unique or explicit operator. `--switch` cannot be combined with `--dry-run`.
+- **`migrate --switch`.** One command performs a first-time cutover: it rejects an installed Codex on Lark service before touching official, then stops/disables official, final-syncs, installs/starts Codex on Lark, waits for local runtime and platform readiness, and directly sends one private completion message to a unique or explicit operator. `--switch` cannot be combined with `--dry-run`.
 
 No test instance or manual config/work-dir assembly is required. After the dry run succeeds:
 
@@ -88,7 +88,7 @@ Run it from a terminal outside the official daemon lifecycle. When `CC_SESSION_K
 
 Repeat every custom path option from the dry run. With one uniquely configured Feishu/Lark operator, the CLI privately sends the completion message; otherwise pass `--notify-project` and `--notify-user`. It never searches recent chats or broadcasts to a group.
 
-For rollback, unregister the Next service, re-enable official autostart, then start official CC Connect:
+For rollback, unregister the Codex on Lark service, re-enable official autostart, then start official CC Connect:
 
 ```bash
 codex-on-lark daemon uninstall

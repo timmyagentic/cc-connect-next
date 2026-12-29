@@ -836,7 +836,7 @@ func loadCodexRuntimeConfig(ctx context.Context, cliBin string, cliExtraArgs []s
 	if err := rpcRequestOverIO(stdin, reader, nextID, "initialize", map[string]any{
 		"clientInfo": map[string]any{
 			"name":    "codex-on-lark-codex-runtime-config",
-			"title":   "CC Connect Codex Runtime Config",
+			"title":   "Codex on Lark Runtime Config",
 			"version": "0.1.0",
 		},
 	}, nil); err != nil {

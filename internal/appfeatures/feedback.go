@@ -1,4 +1,4 @@
-// Package appfeatures maps CC Connect Next host decisions onto the reusable
+// Package appfeatures maps Codex on Lark host decisions onto the reusable
 // Awesome Agent App Features contracts. Product UI and policy stay in core.
 package appfeatures
 
@@ -18,8 +18,8 @@ import (
 	featurehttp "github.com/timmyagentic/awesome-agent-app-features/feedback/httpclient"
 )
 
-// Feedback reports retain the deployed relay contract across the rename.
-const feedbackProduct = "cc-connect-next"
+// Only new reports use this name. Restored drafts retain their original identity.
+const feedbackProduct = "codex-on-lark"
 
 var (
 	ccConnectIdentifierKVRE = regexp.MustCompile(`(?i)\b(app[_-]?id|session[_-]?key)\b(["']?\s*[=:]\s*)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;]+)`)
@@ -64,7 +64,7 @@ type FeedbackContext struct {
 	Diagnostic                *FeedbackDiagnostic
 }
 
-// BuildFeedbackDraft maps CC Connect Next state into the provider-neutral v2
+// BuildFeedbackDraft maps Codex on Lark state into the provider-neutral v2
 // report and applies product-specific identifier redaction in addition to the
 // foundation's generic credential and path redaction.
 func BuildFeedbackDraft(input FeedbackContext) (FeedbackDraft, error) {
@@ -212,6 +212,6 @@ func (relay FeedbackRelay) Submit(ctx context.Context, draft FeedbackDraft, user
 	return (featurehttp.Client{
 		Endpoint:   endpoint,
 		HTTPClient: relay.HTTPClient,
-		UserAgent:  "cc-connect-next-feedback/2",
+		UserAgent:  "codex-on-lark-feedback/2",
 	}).SubmitDiagnostic(ctx, approved)
 }

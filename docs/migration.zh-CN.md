@@ -15,7 +15,7 @@ codex-on-lark daemon status
 `--switch` 会重新执行完整预检，停止并禁用官方 CC Connect，确认源已静止后完成
 最终迁移，再以迁移配置和官方原运行目录安装、启动 codex-on-lark。它不会把服务
 管理器的 `Running` 当作成功：本地 API 与所有配置平台都必须真实 Ready，才宣布完成
-并发送私聊。最终同步或激活/就绪失败时，只有 Next 已解除注册、runtime socket 不再
+并发送私聊。最终同步或激活/就绪失败时，只有 Codex on Lark 已解除注册、runtime socket 不再
 应答且迁移配置锁已释放，才恢复官方服务；否则保持官方禁用，避免双消费者。官方
 binary 与数据目录始终保留。
 
@@ -58,14 +58,14 @@ codex-on-lark migrate \
 | Linux 服务 | `cc-connect.service` | `codex-on-lark.service` |
 | API socket | `~/.cc-connect/run/api.sock` | `~/.codex-on-lark/run/api.sock` |
 
-两者可以同时安装，但不要让它们同时使用同一个飞书应用凭证建立 WebSocket：两个消费者可能争抢或重复处理消息。默认 `--switch` 会在启动 Next 前停止并禁用官方 daemon，所以直接复用迁移过来的原凭证，不需要测试应用。只有主动选择高级并行试用时才需要单独应用。普通 `lark-cli` HTTP API 命令可以共用同一机器人；不要在 Next 运行时用该 profile 执行 `lark-cli event consume`，因为它会再建立一条事件连接。
+两者可以同时安装，但不要让它们同时使用同一个飞书应用凭证建立 WebSocket：两个消费者可能争抢或重复处理消息。默认 `--switch` 会在启动 Codex on Lark 前停止并禁用官方 daemon，所以直接复用迁移过来的原凭证，不需要测试应用。只有主动选择高级并行试用时才需要单独应用。普通 `lark-cli` HTTP API 命令可以共用同一机器人；不要在 Codex on Lark 运行时用该 profile 执行 `lark-cli event consume`，因为它会再建立一条事件连接。
 
 这条规则由产品层强制执行，而不只是写在文档里：
 
 - **启动守卫。** 官方 daemon 正在运行且与当前配置共用平台凭证时，`codex-on-lark` 拒绝启动，并给出确切的停止/解除自启命令。官方自启只是"待命"（服务已注册 `RunAtLoad`/`enabled` 但 daemon 未运行）时记录显著警告——冲突离触发只差一次重启。`CC_NEXT_ALLOW_OFFICIAL_CONFLICT=1` 可跳过拒绝（不推荐）。
 - **迁移收尾引导。** 只复制迁移结束后，报告会检测官方 binary、自启注册、运行态和凭证重叠，并把直接 `migrate --switch` 作为默认下一步；并行试用降为高级选项。
 - **`doctor`。** 新增"official CC Connect coexistence"检查区，报告 binary/自启/运行态/共享凭证四项；官方 daemon 运行且凭证重叠记为失败，自启待命记为警告。凭证值一律脱敏。
-- **`migrate --switch`。** 一条命令完成首次割接：若已有 Next 服务则在变更官方服务前拒绝；否则停止并禁用官方 daemon，执行最终 `--force` 同步，用迁移配置和原运行目录安装启动 Next，等待本地 runtime 与平台真实 Ready，再由 CLI 直接私聊唯一或显式操作者。`--switch` 不能与 `--dry-run` 同用。
+- **`migrate --switch`。** 一条命令完成首次割接：若已有 Codex on Lark 服务则在变更官方服务前拒绝；否则停止并禁用官方 daemon，执行最终 `--force` 同步，用迁移配置和原运行目录安装启动 Codex on Lark，等待本地 runtime 与平台真实 Ready，再由 CLI 直接私聊唯一或显式操作者。`--switch` 不能与 `--dry-run` 同用。
 
 正式切换不要求先运行测试实例，也不要求手工拼接配置路径和工作目录。预检成功后直接执行：
 
@@ -78,7 +78,7 @@ codex-on-lark daemon status
 
 `--switch` 必须重复 dry-run 用过的所有自定义路径参数。若配置只有一个可确认的飞书/Lark 操作者，CLI 会私聊“迁移完成，codex-on-lark 已运行”；否则用 `--notify-project` 与 `--notify-user` 明确指定。不会搜索最近会话或向群广播。
 
-回滚时先解除 Next 服务注册，再重新启用官方服务自启并启动官方 daemon；两边数据始终保留：
+回滚时先解除 Codex on Lark 服务注册，再重新启用官方服务自启并启动官方 daemon；两边数据始终保留：
 
 ```bash
 codex-on-lark daemon uninstall

@@ -50,7 +50,7 @@ The two systems are fully isolated:
 | Linux service | `cc-connect.service` | `codex-on-lark.service` |
 | API socket | `~/.cc-connect/run/api.sock` | `~/.codex-on-lark/run/api.sock` |
 
-Default migration reuses the existing Feishu credentials. `migrate --switch` stops and disables the official daemon before starting Next, so it does not intentionally create two same-credential consumers. No test app is required. The separate runtime identities and preserved official data still provide rollback; only an advanced parallel trial needs a second app.
+Default migration reuses the existing Feishu credentials. `migrate --switch` stops and disables the official daemon before starting Codex on Lark, so it does not intentionally create two same-credential consumers. No test app is required. The separate runtime identities and preserved official data still provide rollback; only an advanced parallel trial needs a second app.
 
 ## Why the one-command migration can be trusted
 
@@ -72,7 +72,7 @@ codex-on-lark migrate --switch
 codex-on-lark daemon status
 ```
 
-Run `--switch` outside a connected CC Agent session and with no installed Next service. It stops/disables official, final-syncs, installs/starts Next, waits for the local API and every configured platform to report Ready, then privately sends the completion message to one unique or explicit Feishu/Lark operator. Failed activation restores official only after Next is proven unregistered and stopped. For manual rollback, unregister Next before restoring official autostart:
+Run `--switch` outside a connected CC Agent session and with no installed Codex on Lark service. It stops/disables official, final-syncs, installs/starts Codex on Lark, waits for the local API and every configured platform to report Ready, then privately sends the completion message to one unique or explicit Feishu/Lark operator. Failed activation restores official only after Codex on Lark is proven unregistered and stopped. For manual rollback, unregister Codex on Lark before restoring official autostart:
 
 ```bash
 codex-on-lark daemon uninstall

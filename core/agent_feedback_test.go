@@ -57,7 +57,7 @@ func TestAgentFeedbackRequiresPreviewAndSubmitsExactDraftOnce(t *testing.T) {
 		t.Fatalf("preview envelope = %#v", preview)
 	}
 	if !strings.HasPrefix(preview.Draft.Description, "Agent needs a supported feedback tool\n") ||
-		preview.Draft.Environment.Product != "cc-connect-next" ||
+		preview.Draft.Environment.Product != "codex-on-lark" ||
 		len(preview.Draft.CapabilityGaps) != 1 ||
 		preview.Draft.CapabilityGaps[0] != "first.gap" {
 		t.Fatalf("preview Draft = %#v", preview.Draft)
