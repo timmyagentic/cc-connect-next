@@ -18,6 +18,7 @@ import (
 	qrterminal "github.com/mdp/qrterminal/v3"
 	"github.com/timmyagentic/codex-on-lark/config"
 	"github.com/timmyagentic/codex-on-lark/core"
+	"github.com/timmyagentic/codex-on-lark/internal/feishuqr"
 	"github.com/timmyagentic/codex-on-lark/internal/identity"
 	"github.com/timmyagentic/codex-on-lark/internal/macpermissions"
 	"golang.org/x/term"
@@ -990,11 +991,15 @@ func runRegistrationFlow(opts registrationFlowOptions) (*registrationFlowResult,
 		return nil, fmt.Errorf("incomplete onboarding response")
 	}
 
+	qrURL, err := feishuqr.NewAppURL(beginRes.VerificationURIComplete)
+	if err != nil {
+		return nil, err
+	}
 	fmt.Println("请使用飞书/Lark 手机 App 扫码完成机器人创建与授权：")
-	fmt.Printf("URL: %s\n\n", beginRes.VerificationURIComplete)
-	tryPrintTerminalQRCode(beginRes.VerificationURIComplete)
+	fmt.Printf("URL: %s\n\n", qrURL)
+	tryPrintTerminalQRCode(qrURL)
 	if opts.QRImagePath != "" {
-		if err := saveQRCodeImage(beginRes.VerificationURIComplete, opts.QRImagePath); err != nil {
+		if err := saveQRCodeImage(qrURL, opts.QRImagePath); err != nil {
 			fmt.Fprintf(os.Stderr, "Warning: failed to save QR image: %v\n", err)
 		} else {
 			fmt.Printf("QR code saved to: %s\n\n", opts.QRImagePath)
@@ -1109,12 +1114,15 @@ func tryPrintTerminalQRCode(content string) {
 		return
 	}
 	qrterminal.GenerateWithConfig(content, qrterminal.Config{
-		Level:      qrterminal.M,
-		Writer:     os.Stdout,
-		HalfBlocks: false,
-		BlackChar:  "██",
-		WhiteChar:  "  ",
-		QuietZone:  4,
+		Level:  qrterminal.M,
+		Writer: os.Stdout,
+		// Keep the longer avatar preset URL scannable in an 80-column terminal.
+		HalfBlocks:     true,
+		BlackChar:      "█",
+		WhiteChar:      " ",
+		BlackWhiteChar: "▀",
+		WhiteBlackChar: "▄",
+		QuietZone:      4,
 	})
 	if _, err := fmt.Fprintln(os.Stdout); err != nil {
 		return

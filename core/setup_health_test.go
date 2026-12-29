@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -321,5 +322,40 @@ func TestMgmt_SetupFeishuVerifyToolsEnforcesAuthValidationAndReadOnlyResult(t *t
 	}
 	if !res.BindingMatched || !res.LarkCLIReady || res.LarkCLIStatus != "ready" {
 		t.Fatalf("verify-tools result = %+v", res)
+	}
+}
+
+func TestMgmt_SetupFeishuBeginNewAppAvatar(t *testing.T) {
+	mgmt, ts := testRealManagementServer(t, "tok")
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.FormValue("action") {
+		case "init":
+			_, _ = w.Write([]byte("{}"))
+		case "begin":
+			_, _ = w.Write([]byte(`{"device_code":"mock","verification_uri_complete":"https://open.feishu.cn/scan?user_code=a%2Bb&state=one&state=two#scan"}`))
+		default:
+			t.Error("unexpected registration action")
+			w.WriteHeader(http.StatusBadRequest)
+		}
+	}))
+	defer upstream.Close()
+	mgmt.setupFeishuAccountsBaseURL = upstream.URL
+	result := mgmtPost(t, ts.URL+"/api/v1/setup/feishu/begin", "tok", map[string]any{})
+	if !result.OK {
+		t.Fatal(result.Error)
+	}
+	var data struct {
+		URL string `json:"qr_url"`
+	}
+	if err := json.Unmarshal(result.Data, &data); err != nil {
+		t.Fatal(err)
+	}
+	u, err := url.Parse(data.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := u.Query()
+	if q.Get("avatar") != "https://codex-on-lark.timmyagentic.si/icons/a7.png" || q.Get("createOnly") != "true" || q.Get("user_code") != "a+b" || strings.Join(q["state"], ",") != "one,two" || len(q) != 4 || u.Fragment != "scan" {
+		t.Fatalf("unexpected new app link: %s", data.URL)
 	}
 }
