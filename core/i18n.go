@@ -4536,11 +4536,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "🌐 **Administración Web**\n\nURL: %s",
 	},
 	MsgSetupToolsUnavailable: {
-		LangEnglish:            "lark-cli is unavailable. Chat setup will continue. Feishu document and history tools may be limited.",
-		LangChinese:            "飞书工具暂未就绪，文档和消息检索可能受限。继续连接聊天。",
-		LangTraditionalChinese: "飛書工具尚未就緒，文件與訊息搜尋可能受限。繼續連接聊天。",
-		LangJapanese:           "lark-cli を利用できません。文書や履歴の検索は制限されますが、チャットの設定を続けます。",
-		LangSpanish:            "lark-cli no está disponible. La búsqueda de documentos y mensajes puede estar limitada. Continúa la configuración del chat.",
+		LangEnglish:            "Official lark-cli is required for Codex on Lark, but setup could not verify it yet. Your bot config was saved (no need to scan again).",
+		LangChinese:            "Codex on Lark 依赖官方 lark-cli，但当前尚未完成核验。机器人配置已保存（无需重新扫码）。",
+		LangTraditionalChinese: "Codex on Lark 依賴官方 lark-cli，但目前尚未完成核驗。機器人設定已儲存（無須重新掃碼）。",
+		LangJapanese:           "Codex on Lark には公式 lark-cli が必要ですが、まだ検証が完了していません。ボット設定は保存済みです（再スキャン不要）。",
+		LangSpanish:            "Codex on Lark requiere lark-cli oficial, pero aún no se ha verificado. La configuración del bot se guardó (no hace falta volver a escanear).",
 	},
 	MsgAliasEmpty: {
 		LangEnglish:            "No aliases configured. Use `/alias add <trigger> <command>` to create one.",

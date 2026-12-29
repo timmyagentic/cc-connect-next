@@ -19,11 +19,7 @@ cc-connect-next daemon status
 应答且迁移配置锁已释放，才恢复官方服务；否则保持官方禁用，避免双消费者。官方
 binary 与数据目录始终保留。
 
-迁移成功后，交互终端会提供官方 `lark-cli` companion：复用迁移后的机器人创建或
-复用独立 profile，将它设为默认 profile 和默认 bot 身份，旧 profile 与用户 OAuth
-完整保留。脚本模式不会隐式写入，使用 `--lark-cli` 明确启用；若配置中有多个不同
-机器人，再加 `--lark-cli-project <项目名>`（同一项目内多个平台用
-`--lark-cli-platform-index`）。`--dry-run --lark-cli` 只报告计划，绝不安装或改 profile。
+真实迁移在写入任何文件或停止旧服务**之前**会先预检必需的官方 `lark-cli`（含内置 Skills）；预检未通过直接阻断，不改文件也不停旧服务。写入目标配置**之后**，再为迁移后的机器人绑定独立平台级 profile（写入目标 `config.toml` 的 `[projects.platforms.options].lark_cli_profile`），保留所有既有 profile、个人默认配置与用户 OAuth 登录。若 `lark-cli` 缺失或过旧，交互终端须明确确认后才通过官方 npm 包安装/升级（不安装全局 Skills 副本）；脚本模式可传 `--lark-cli` 允许在预检阶段自动安装/升级。若配置中有多个不同机器人，请加 `--lark-cli-project <项目名>`（同一项目内多个平台用 `--lark-cli-platform-index`）。`--dry-run` 仅只读报告预检结果，绝不安装或修改 profile；`--no-lark-cli` 已废弃并会被拒绝。
 
 不带 `--switch` 的 `cc-connect-next migrate` 仍是只复制、不切换流量的高级操作，
 适用于备份或主动配置的并行试用，不是默认用户旅程。
@@ -105,7 +101,8 @@ cc-connect daemon start
 	第二个飞书应用，也不要手工并行启动两套同凭证服务。确认命令报告官方 daemon 已
 	停止并禁用、最终 migration-manifest.json 与备份可读、cc-connect-next daemon 已
 	安装并 Running，配置路径和 work_dir 精确，并确认机器人私聊完成消息已发送或如实报告跳过原因。若已有 `CC_SESSION_KEY`，只交付外部终端命令，不在该 Agent 会话内执行割接。
-	在交互终端确认安装官方 lark-cli companion；脚本执行时使用 `--lark-cli`，多个机器人
-	显式传 `--lark-cli-project`。确认 profile 默认身份是 bot、原 profile 未删除、密钥只走
-	stdin；不要执行 auth login、真实测试消息或 event consume。
+	在交互终端于割接前预检并明确确认所需的官方 lark-cli（含内置 Skills）；脚本执行时
+	使用 `--lark-cli`，多个机器人显式传 `--lark-cli-project`。迁移写盘后确认独立机器人
+	profile 通过 `--as bot` 核验、原 profile 与个人默认配置未被改动、密钥只走 stdin；不要执行
+	auth login、真实测试消息或 event consume。
 ```

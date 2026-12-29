@@ -1,4 +1,34 @@
+import type { FeishuSetupSaveResponse, FeishuSetupVerifyToolsResponse } from '@/api/setup';
 import type { RuntimeHealthResponse, RuntimeProjectHealth } from '@/api/status';
+
+export const FEISHU_TOOLS_VERIFY_TIMEOUT_MS: number;
+
+export type WebOnboardingReadiness =
+  | { complete: true; reason: 'ready' }
+  | { complete: false; reason: 'allow_from_closed' | 'lark_cli_not_ready' | 'lark_cli_unknown' };
+
+export type VerifyLarkCLIToolsOutcome =
+  | { outcome: 'ready'; data: FeishuSetupVerifyToolsResponse }
+  | { outcome: 'not_ready'; status: string; reason: string; remediation: string }
+  | { outcome: 'binding_mismatch'; status: string; reason: string; remediation: string }
+  | { outcome: 'unknown'; status: string; reason: string; remediation: string }
+  | { outcome: 'cancelled' };
+
+export function evaluateWebOnboardingReadiness(
+  saved: Partial<FeishuSetupSaveResponse> | null | undefined,
+): WebOnboardingReadiness;
+
+export function verifyLarkCLIToolsOnce(options: {
+  verifyFn: (opts?: { signal?: AbortSignal }) => Promise<FeishuSetupVerifyToolsResponse>;
+  target: TargetBotIdentity;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+}): Promise<VerifyLarkCLIToolsOutcome>;
+
+export function applyLarkCLIToolsOutcome(
+  saved: FeishuSetupSaveResponse,
+  outcome: VerifyLarkCLIToolsOutcome,
+): FeishuSetupSaveResponse;
 
 export type TargetBotStatus =
   | 'ready'

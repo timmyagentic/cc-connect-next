@@ -202,6 +202,119 @@ func planFeishuSetup(path, project, workDir string, index int) (feishuSetupTarge
 	return t, nil
 }
 
+// planFeishuAdd resolves an unambiguous existing project for `feishu add`
+// before any QR registration, credential validation, or config mutation.
+// It never creates a new project or targets an existing slot for overwrite.
+func planFeishuAdd(path, project, workDir string) (feishuSetupTarget, map[string]int, error) {
+	t := feishuSetupTarget{
+		project:    strings.TrimSpace(project),
+		agent:      config.StarterAgentType,
+		newProject: false,
+	}
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return t, nil, fmt.Errorf("no existing config found at %s; run `cc-connect-next feishu setup` or `cc-connect-next feishu new` to create a project first", path)
+		}
+		return t, nil, err
+	}
+	if config.IsUnusedFeishuStarter(string(data)) {
+		return t, nil, errors.New("no configured project found yet (starter template only); run `cc-connect-next feishu setup` or `cc-connect-next feishu new` first")
+	}
+
+	var cfg config.Config
+	if err := toml.Unmarshal(data, &cfg); err != nil {
+		return t, nil, fmt.Errorf("read existing configuration: %w", err)
+	}
+	if len(cfg.Projects) == 0 {
+		return t, nil, errors.New("no existing project found; run `cc-connect-next feishu setup` or `cc-connect-next feishu new` to create a project first")
+	}
+
+	lang := cfg.Language
+	if lang == "" {
+		lang, _, _ = strings.Cut(os.Getenv("LANG"), ".")
+	}
+	t.lang = configLanguage(lang)
+	t.privacy = cfg.MacOSPrivacy.Enabled == nil || *cfg.MacOSPrivacy.Enabled
+
+	var selected *config.ProjectConfig
+	if t.project != "" {
+		for i := range cfg.Projects {
+			if cfg.Projects[i].Name == t.project {
+				selected = &cfg.Projects[i]
+				break
+			}
+		}
+		if selected == nil {
+			return t, nil, fmt.Errorf(
+				"project %q not found; `feishu add` only appends to an existing project (use `cc-connect-next feishu setup --project %s` or `cc-connect-next feishu new --project %s` to create it)",
+				t.project, t.project, t.project,
+			)
+		}
+	} else {
+		var matches []*config.ProjectConfig
+		for i := range cfg.Projects {
+			wd, _ := cfg.Projects[i].Agent.Options["work_dir"].(string)
+			wd = strings.TrimSpace(wd)
+			if wd == "" || wd == config.PlaceholderWorkDir {
+				continue
+			}
+			if sameSetupDirectory(config.ExpandUserPath(wd), workDir) {
+				matches = append(matches, &cfg.Projects[i])
+			}
+		}
+		switch len(matches) {
+		case 1:
+			selected = matches[0]
+			t.project = selected.Name
+		case 0:
+			if len(cfg.Projects) == 1 {
+				only := cfg.Projects[0].Name
+				return t, nil, fmt.Errorf(
+					"target project is not confirmed for this directory; specify `--project %s` explicitly to add another bot to project %q",
+					only, only,
+				)
+			}
+			return t, nil, errors.New("multiple projects found; specify the target project explicitly with --project <name>")
+		default:
+			return t, nil, errors.New("multiple projects use this directory; specify the target project explicitly with --project <name>")
+		}
+	}
+
+	if at := strings.TrimSpace(selected.Agent.Type); at != "" && !config.IsSupportedAgentType(at) {
+		return t, nil, fmt.Errorf("project %q uses unsupported agent %q: only %q is supported; no changes were written", selected.Name, at, config.StarterAgentType)
+	}
+	if len(config.FindStarterPlaceholders(&config.Config{Projects: []config.ProjectConfig{*selected}})) > 0 {
+		return t, nil, fmt.Errorf(
+			"project %q still has unconfigured starter placeholders; finish setup with `cc-connect-next feishu setup --project %s` or `cc-connect-next feishu new --project %s` before adding another bot",
+			selected.Name, selected.Name, selected.Name,
+		)
+	}
+
+	t.agent = selected.Agent.Type
+	if wd, _ := selected.Agent.Options["work_dir"].(string); wd != "" && wd != config.PlaceholderWorkDir {
+		t.workDir = config.ExpandUserPath(wd)
+	}
+
+	existingAppIDs := make(map[string]int)
+	feishuPos := 0
+	for _, p := range selected.Platforms {
+		pt := strings.ToLower(strings.TrimSpace(p.Type))
+		if pt != "feishu" && pt != "lark" {
+			continue
+		}
+		feishuPos++
+		appID, _ := p.Options["app_id"].(string)
+		appID = strings.TrimSpace(appID)
+		if appID != "" && appID != config.PlaceholderFeishuAppID {
+			existingAppIDs[appID] = feishuPos
+		}
+	}
+
+	return t, existingAppIDs, nil
+}
+
 // verifiedRegistrationOwner trusts an onboarding owner open_id only when it is
 // a valid user open_id and proven distinct from the bot's own open_id.
 func verifiedRegistrationOwner(owner string, info setupBot) string {
@@ -481,14 +594,29 @@ func (t feishuSetupTarget) chatReady(out io.Writer, path, name string) error {
 }
 
 func printFeishuSetupReceipt(dest io.Writer, configPath, project, appID, platform string, bot setupBot, allowFrom, savedNotice string, rebound bool) error {
+	return printFeishuSetupReceiptForSlot(dest, configPath, project, appID, platform, bot, allowFrom, savedNotice, 0, rebound, false)
+}
+
+func printFeishuSetupReceiptForSlot(dest io.Writer, configPath, project, appID, platform string, bot setupBot, allowFrom, savedNotice string, platformIndex int, rebound, added bool) error {
 	out := new(strings.Builder)
+	verifyCmd := fmt.Sprintf("cc-connect-next feishu setup --project %s", project)
+	if platformIndex > 1 {
+		verifyCmd += fmt.Sprintf(" --platform-index %d", platformIndex)
+	}
+
 	if savedNotice != "" {
 		fmt.Fprintln(out, savedNotice)
+	} else if added {
+		fmt.Fprintf(out, "✅ Appended Feishu/Lark bot #%d to project %q (%s) — saved only, not confirmed online yet.\n", max(1, platformIndex), project, appID)
+		fmt.Fprintf(out, "   Config:   %s\n", configPath)
 	} else {
 		fmt.Fprintf(out, "✅ Feishu/Lark bot configuration saved for project %q (%s) — not confirmed online yet.\n", project, appID)
 		fmt.Fprintf(out, "   Config:   %s\n", configPath)
 	}
 	fmt.Fprintf(out, "   Project:  %s\n", project)
+	if added || platformIndex > 1 {
+		fmt.Fprintf(out, "   Slot:     #%d\n", max(1, platformIndex))
+	}
 	fmt.Fprintf(out, "   App ID:   %s\n", appID)
 	fmt.Fprintf(out, "   Platform: %s\n", platform)
 	if name := sanitizeBotName(bot.name); name != "" {
@@ -502,32 +630,47 @@ func printFeishuSetupReceipt(dest io.Writer, configPath, project, appID, platfor
 	switch {
 	case allowFrom == config.PlaceholderFeishuAllowFrom:
 		fmt.Fprintln(out, "⚠️  Owner identity could not be verified automatically; this bot is saved with a closed allow_from placeholder and will reject all messages until bound.")
+		if added {
+			fmt.Fprintln(out, "   Feishu/Lark open_id values are scoped per app. Edit this bot's allow_from in config.toml with your open_id for this app before restarting.")
+		}
+	case added && config.IsFeishuOwner(allowFrom):
+		fmt.Fprintf(out, "🔒 Private chat access for this newly added bot is limited to %s (existing bots and their allow_from lists were left unchanged).\n", allowFrom)
 	case rebound && allowFrom != "":
 		fmt.Fprintln(out, "ℹ️  Feishu open_id values are scoped per app. Verify allow_from matches your open_id for this bot before restarting.")
-	case allowFrom == "*" && bot.soleVisibleUser != "" && !rebound:
+	case allowFrom == "*" && bot.soleVisibleUser != "" && !rebound && !added:
 		fmt.Fprintln(out, "Group members can @ the bot. Private access follows the app’s Feishu/Lark availability.")
 	case config.IsFeishuOwner(allowFrom):
 		fmt.Fprintf(out, "🔒 Private chat access is limited to %s.\n", allowFrom)
 	}
 	fmt.Fprintln(out)
-	if rebound {
+	if added {
+		fmt.Fprintln(out, "Next steps (existing bots keep running unchanged; private chat link will be provided once this bot is verified online):")
+		if allowFrom == config.PlaceholderFeishuAllowFrom {
+			fmt.Fprintf(out, "   1. Set allow_from for this bot in %s, then restart after active tasks finish: cc-connect-next daemon restart\n", configPath)
+			fmt.Fprintf(out, "      Or run in the foreground: cc-connect-next --config %q\n", configPath)
+		} else {
+			fmt.Fprintln(out, "   1. Restart your service after active tasks finish: cc-connect-next daemon restart")
+			fmt.Fprintf(out, "      Or run in the foreground: cc-connect-next --config %q\n", configPath)
+			fmt.Fprintf(out, "   2. Verify this newly added bot is online and get its DM link: %s\n", verifyCmd)
+		}
+	} else if rebound {
 		fmt.Fprintln(out, "Next steps (private chat link will be provided once the target bot is verified online):")
 		fmt.Fprintf(out, "   1. Restart your service after active tasks finish: cc-connect-next daemon restart\n")
 		fmt.Fprintf(out, "      Or run in the foreground: cc-connect-next --config %q\n", configPath)
-		fmt.Fprintf(out, "   2. Verify online and get the DM link: cc-connect-next feishu setup --project %s\n", project)
+		fmt.Fprintf(out, "   2. Verify online and get the DM link: %s\n", verifyCmd)
 	} else if savedNotice == "" {
 		fmt.Fprintln(out, "Next steps (private chat link will be provided once the target bot is verified online):")
 		fmt.Fprintf(out, "   1. Start foreground test: cc-connect-next --config %q\n", configPath)
 		fmt.Fprintf(out, "      Or install background service: cc-connect-next daemon install --config %q\n", configPath)
 		if allowFrom != config.PlaceholderFeishuAllowFrom {
-			fmt.Fprintf(out, "   2. Verify online and get the DM link: cc-connect-next feishu setup --project %s\n", project)
+			fmt.Fprintf(out, "   2. Verify online and get the DM link: %s\n", verifyCmd)
 		}
 	} else {
 		fmt.Fprintln(out, "Next steps (keep this saved bot; no need to scan again):")
 		fmt.Fprintln(out, "   1. Check background service status: cc-connect-next daemon status")
 		fmt.Fprintf(out, "   2. Start or restart the service: cc-connect-next daemon restart (or foreground: cc-connect-next --config %q)\n", configPath)
 		if allowFrom != config.PlaceholderFeishuAllowFrom {
-			fmt.Fprintf(out, "   3. Re-run to verify online and unlock the DM link: cc-connect-next feishu setup --project %s\n", project)
+			fmt.Fprintf(out, "   3. Re-run to verify online and unlock the DM link: %s\n", verifyCmd)
 		}
 	}
 	_, err := io.WriteString(dest, out.String())

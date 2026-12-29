@@ -16,13 +16,19 @@ cc-connect-next daemon status
 
 `--switch` repeats the full preflight, stops and disables official CC Connect, final-syncs against the quiet source, then installs and starts cc-connect-next with the migrated config and the official runtime's original working directory. It does not treat a service-manager `Running` flag as success: the local API and every configured platform must report Ready before completion is announced or privately messaged. If final sync or activation/readiness fails, official is restored only after the Next service is unregistered, its runtime socket no longer answers, and the migrated config lock is free; otherwise official remains disabled to prevent duplicate consumers. Official binaries and data remain intact.
 
-After success, an interactive terminal offers the official `lark-cli`
-companion. It reuses the migrated bot in an isolated profile, makes that profile
-the default with bot as its default identity, and preserves every old profile
-and user OAuth login. Scripts opt in with `--lark-cli`; when different bots are
-configured, add `--lark-cli-project <name>` (and
-`--lark-cli-platform-index` for multiple Feishu/Lark platforms in one project).
-`--dry-run --lark-cli` reports the plan and never installs or changes a profile.
+Before writing target files or stopping the official daemon, real migration
+preflights the required official `lark-cli` (with built-in Skills); if preflight
+fails, migration stops cleanly without writing files or touching running
+services. After writing the migrated config, it binds the selected migrated bot
+into an isolated per-platform profile (`[projects.platforms.options].lark_cli_profile`)
+while preserving every old profile, global default, and user OAuth login.
+Interactive terminals require explicit confirmation before installing or
+upgrading missing/outdated `lark-cli`; scripts pass `--lark-cli` to allow npm
+CLI-only install/upgrade without global Skills installers. When different bots
+are configured, add `--lark-cli-project <name>` (and `--lark-cli-platform-index`
+for multiple Feishu/Lark platforms in one project). `--dry-run` reports
+preflight readiness and never installs or changes any profile. `--no-lark-cli`
+is deprecated and rejected.
 
 Plain `cc-connect-next migrate` remains a copy-only advanced operation for backups or an intentionally configured parallel trial; it is not the default user journey.
 
@@ -108,8 +114,10 @@ Paste this into a coding agent:
 	two same-credential services in parallel. Verify the command reports official stopped
 	and disabled, a readable final manifest/backups, and cc-connect-next installed and
 	Running with exact config/work-dir and whether the private completion message was sent or skipped. If `CC_SESSION_KEY` is present, hand the command to an external terminal instead of running the cutover in that Agent session.
-	In an interactive terminal, confirm the official lark-cli companion; for a script use
-	`--lark-cli` and select multiple bots with `--lark-cli-project`. Verify the profile defaults
-	to bot, old profiles remain, and the secret used stdin only. Do not run auth login, a real
-	test message, or event consume.
+	In an interactive terminal, preflight and confirm the required official lark-cli
+	(with built-in Skills) before cutover; for a script use `--lark-cli` and select
+	multiple bots with `--lark-cli-project`. After migration, verify the isolated
+	per-bot profile passes `--as bot`, old profiles and personal defaults remain,
+	and the secret used stdin only. Do not run auth login, a real test message, or
+	event consume.
 ```

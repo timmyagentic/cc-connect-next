@@ -29,12 +29,13 @@ cc-connect-next feishu setup
 | 入口 / 命令 | 作用 | 何时用 |
 |------|------|--------|
 | `feishu setup` | 首次配置入口：未配置项目无凭证走扫码、带 `--app` 走绑定；已绑定的项目保留原机器人（不静默替换） | **默认就用这个** |
-| Web「项目详情 → 添加平台」（`v0.5.0-beta.1` 起） | 为已有项目安全追加第二个飞书 / Lark 机器人，不改动原有机器人、工作目录与差异化 `allow_from`（详情页对差异化多机器人 `allow_from` 保持只读保护） | **v0.5+ 给已有项目新增第二个机器人** |
+| `feishu add` | 为已有项目安全追加新的飞书 / Lark 机器人（支持扫码或 `--app`，拒绝 `--platform-index` 与重复应用）；不改动原有机器人、工作目录与各自 `allow_from`，新绑定独立核验访问权限，无可靠身份时保守关闭 | **命令行给已有项目新增第二个机器人** |
+| Web「项目详情 → 添加平台」（`v0.5.0-beta.1` 起） | 为已有项目安全追加第二个飞书 / Lark 机器人，不改动原有机器人、工作目录与差异化 `allow_from`（详情页对差异化多机器人 `allow_from` 保持只读保护） | **Web 管理台给已有项目新增第二个机器人** |
 | 手工新增 `[[projects.platforms]]` | 先备份 `config.toml`，在对应 `[[projects]]` 下新增独立平台块后重启服务 | **v0.4 稳定版新增第二个机器人（或脚本/版本控制管理）** |
-| `feishu new` | 强制二维码新建（不接受 `--app`，**已配置项目会替换目标槽位凭证**） | 明确要重走扫码并换绑已有机器人 |
-| `feishu bind` | 显式绑定或**替换**已有凭证（必须 `app_id/app_secret`，默认作用于第 1 个飞书/Lark 槽位，可用 `--platform-index` 指定） | 明确关联或换绑已有机器人 |
+| `feishu new` | 仅用于新建或未配置目标的二维码创建（不接受 `--app`；遇到已绑定目标直接拒绝覆盖，并引导改用 `feishu add` 或 `feishu bind`） | 明确为新项目或未配置槽位走二维码新建 |
+| `feishu bind` | 显式绑定或**替换**已有凭证（必须 `app_id/app_secret`，默认作用于第 1 个飞书/Lark 槽位，可用 `--platform-index` 指定） | 明确关联、轮换密钥或换绑已有机器人 |
 
-> ⚠️ **注意区分版本、追加与换绑**：Web「项目详情 → 添加平台」的防误覆写与同名项目保护仅自 `v0.5.0-beta.1` 起生效；**v0.4 稳定版的旧 Web 扫码不会区分新建与追加，可能覆盖第一个已有绑定**，因此 v0.4 用户请先备份 `config.toml` 再手工新增一块独立的 `[[projects.platforms]]` 后重启。CLI 的 `feishu new` / `feishu bind` 同样会替换已有项目的目标平台凭证，不会自动追加。详见[安装手册](../INSTALL.md#4-configure-feishu)。
+> ⚠️ **注意区分版本、追加与换绑**：CLI 的 `feishu add` 与 Web「项目详情 → 添加平台」均只追加新绑定、不覆盖已有机器人；`feishu new` 遇到已绑定目标会直接拒绝，换绑请显式使用 `feishu bind`（多机器人项目配合 `--platform-index`）。**v0.4 稳定版的旧 Web 扫码不会区分新建与追加，可能覆盖第一个已有绑定**，因此 v0.4 用户请先备份 `config.toml` 再手工新增一块独立的 `[[projects.platforms]]` 后重启。详见[安装手册](../INSTALL.md#4-configure-feishu)。
 
 新建 Codex 项目默认使用 **Full Access**（`yolo`），可直接运行命令、联网，并访问或修改项目目录之外的文件（受操作系统权限与既有的 macOS 个人目录保护约束）。群里需要有使用权限的人 @ 机器人，当前群或话题的近期讨论会随问题发送给模型。已有项目保留原执行模式和显式设置。
 
@@ -44,35 +45,30 @@ cc-connect-next feishu setup
 - 查询失败、结果不完整或范围更大时，保留扫码人的限制。无法确认人类身份时，CLI 写入拒绝所有真实用户的占位值 `your-feishu-open-id`。`group_only = true` 且没有有效使用者时拒绝保存。手动绑定、换绑和已有项目不会自动放宽范围。
 - 首次扫码时若暂时查不到机器人身份，安装程序会自动重查一次。仍未成功时，在原项目目录重跑 `feishu setup` 即可用原扫码记录继续核验。无需再扫码或编辑配置。若原扫码人缺失、与机器人相同或期间配置发生变化，系统不会据此放开访问。
 - 扫码保存后若首次启动中断，在原项目目录重跑 `feishu setup` 即可。只有本机记录的未完成安装、项目、工作目录、机器人和使用名单都匹配时才会尝试补启动。登录检查期间改动绑定会中止本次启动。后台已运行但缺少 `daemon.json` 时，会通过配置对应的进程锁和健康检查核对已运行的机器人，不会重装服务。已安装的服务保持原状，包括主动停止的服务。
-- 重跑不会重新扫码或覆盖凭证。换绑时使用 `feishu bind` 或 `feishu new`，多机器人项目可用 `--platform-index` 指定目标平台。
+- 重跑不会重新扫码或覆盖凭证。追加机器人请使用 `feishu add --project <项目名>`（或 Web「项目详情 → 添加平台」）；显式换绑请使用 `feishu bind`，多机器人项目可用 `--platform-index` 指定目标平台。`feishu new` 遇到已绑定目标会拒绝覆盖。
 - 未配置项目可通过 `setup --app ...` 绑定已有机器人。手动绑定和换绑不会自动安装或重启服务。已配置项目传入相同 App ID 时只读，替换凭证需要显式执行 `bind`。
 - 首次 `setup`（未提供凭证时）或 `new` 会在终端打印二维码和 URL，使用飞书/Lark 手机 App 扫码完成创建。
 - `--project` 不存在时会自动创建该项目；若项目存在但没有 `feishu/lark` 平台，也会自动补一个。
 - 写回配置时仅定点更新目标字段（`app_id`、`app_secret`、`allow_from` 等），尽量保留原有注释与排版。
 - 首次命令行扫码接入前会检查 Codex 登录状态。扫码成功后自动安装用户级后台服务，确认当前项目和飞书连接就绪后显示机器人私聊链接。第一条消息可以直接交代工作。已有服务不会被强制替换或重启。
 - 该流程会回填凭证；通过扫码新建时，飞书通常会同时预配权限与事件订阅。
-- 新建 Codex 项目扫码后，默认复用或安装官方 `lark-cli`，使用同一应用的配置，缺失时为机器人单独创建。仅给当前项目设置 `LARKSUITE_CLI_PROFILE`，不切换现有默认配置或用户登录。使用已有权限，工具准备失败时仍继续启动聊天。显式传入 `--no-lark-cli` 可跳过。
-- 换绑到其他应用时会解除项目自动关联的工具配置，保留本机已有的 CLI 登录、手填的环境变量和项目指令。重启时会再次核对当前 App ID。若手动指定过工具身份，请自行核对该身份是否适用于新机器人。
+- 官方 `lark-cli`（需具备内置 Skills 能力，即支持 `lark-cli skills list` 与 `lark-cli skills read`）现为 Codex on Lark 的必需依赖。首次扫码与接入前会先预检 `lark-cli`：已就绪直接复用；缺失或过旧时仅通过官方 npm 包（`npm install -g @larksuite/cli@latest`）协助安装/升级，不安装全局 Skills 副本，也不切换个人默认配置或用户登录。`--no-lark-cli` 已废弃并会被拒绝。
+- 每个飞书/Lark 机器人独立绑定并持久化自己的 `lark_cli_profile`（`[projects.platforms.options].lark_cli_profile`），运行时按实际接收任务的机器人注入对应 `LARKSUITE_CLI_PROFILE`，并通过 `whoami --as bot` 核验应用与 `bot` 身份；同时保留用户自定义的 `agent.options.env` 与 `append_system_prompt`。换绑其他应用会自动清理旧槽位的 `lark_cli_profile`；目标不明或不匹配时失败关闭，绝不串用个人默认或其他机器人配置。
+- 新建 Codex 会话（同时覆盖 `app_server` 与 `exec`）仅在首轮注入极简按需指引，让模型通过 `lark-cli skills list` 和 `lark-cli skills read <name>[/<path>]` 按需读取官方内置 Skills，不复制官方 Skills、不全量注入、不每条消息重复调用 CLI。
 - 仍建议在开放平台核验：应用已发布、权限状态正常、可用范围符合预期。
 
-### 可选：把同一个机器人设为 lark-cli 默认 profile
+### 诊断与修复官方 lark-cli 与机器人 profile
 
-在已有项目显式选择 `--lark-cli` 或单独运行下方命令时，cc-connect-next 会在缺失时运行官方安装器，为这个 App 创建或复用独立
-profile，并将它设为默认 profile、默认身份设为 `bot`。已有 profile 和用户 OAuth
-不会删除；同 App profile 直接复用，同名但属于其他 App 的 profile 不会被覆盖。
-companion 只通过 `--app-secret-stdin` 传递 App Secret，不放进 lark-cli 子进程
-argv、继承的环境值、cc-connect-next 输出或临时传递文件；后续由 lark-cli
-持久化到自己的 profile。
-
-也可以稍后独立执行：
+随时可运行只读诊断或修复绑定（不会重扫机器人、不改个人默认 profile、不执行 `auth login`、不安装全局 Skills 副本）：
 
 ```bash
+cc-connect-next lark-cli doctor
 cc-connect-next lark-cli setup --project my-project
 ```
 
+安装/绑定过程只通过 `--app-secret-stdin` 传递 App Secret，不放进子进程 argv、继承环境变量、CLI 输出或临时文件；同 App profile 直接复用，同名但属于其他 App 的 profile 不会被覆盖。
 如果有多个不同飞书机器人，必须用 `--project` 选一个；同一项目有多个 Feishu/Lark
-平台时再加 `--platform-index`。这个流程不会执行用户 `auth login`、扩张权限或发送
-测试消息。普通 `lark-cli` API 命令可以共用机器人，但 Next 运行时不要用该 profile
+平台时再加 `--platform-index`。仅在明确传入 `--set-default` 时才会切换全局默认 profile。普通 `lark-cli` API 命令可以共用机器人，但 Next 运行时不要用该 profile
 执行 `lark-cli event consume`，否则第二条事件连接会与 Next 争抢事件。
 
 ---

@@ -17,7 +17,7 @@ func feishuConfigOptions(defaultDomain string) []core.ConfigOption {
 		"allow_chat", "allow_from", "app_id", "app_secret", "callback_path", "cc_data_dir", "cc_project", "domain", "done_emoji",
 		"enable_feishu_card", "encrypt_key", "group_only", "group_reply_all", "group_reply_all_chats",
 		"group_context", "group_context_include_peer_bots", "group_context_max_messages", "group_context_window_minutes", "group_context_max_chars",
-		"image_batch_window_ms", "mention_map", "peer_bots", "port", "progress_style", "reaction_emoji",
+		"image_batch_window_ms", "lark_cli_profile", "mention_map", "peer_bots", "port", "progress_style", "reaction_emoji",
 		"reply_to_trigger", "require_mention", "resolve_mentions", "respond_to_at_everyone_and_here",
 		"share_session_in_channel", "thread_isolation", "completion_notify", "completion_notify_users", "unread_reminder", "unread_reminder_users", "unread_reminder_delay_mins",
 	})
@@ -149,6 +149,12 @@ func feishuConfigOptions(defaultDomain string) []core.ConfigOption {
 			option.Default = strconv.FormatInt(defaultImageBatchWindow.Milliseconds(), 10)
 			option.Description = "Batch consecutive images from one session after this quiet window in milliseconds. Zero uses the 500 ms fallback; negative values are rejected."
 			option.DescriptionZH = "同一会话的连续图片在该静默窗口（毫秒）后合并处理。0 仍使用 500 ms 回退值；负数会被拒绝。"
+		case "lark_cli_profile":
+			option.Default = "unset"
+			option.DefaultSource = core.ConfigDefaultUnset
+			option.Description = "Verified official lark-cli profile bound to this bot's app_id. Verified via `--as bot` whoami before use; unbound or mismatched profiles fail closed without falling back to personal or other bot profiles."
+			option.DescriptionZH = "绑定到当前机器人 app_id 的官方 lark-cli profile。使用前按 `--as bot` whoami 核验；未绑定或不匹配时明确拒绝，不串用个人默认或其他机器人配置。"
+			option.Keywords = []string{"lark-cli", "Lark CLI", "bot profile", "official skills", "飞书工具", "官方 Skills"}
 		case "mention_map":
 			option.Type = "table"
 			option.Default = "empty"
@@ -212,6 +218,7 @@ func feishuConfigOptions(defaultDomain string) []core.ConfigOption {
 		}
 	}
 	options = core.ConfigureOptionExample(options, "group_reply_all_chats", `group_reply_all_chats = "oc_chat_a,oc_chat_b"`)
+	options = core.ConfigureOptionExample(options, "lark_cli_profile", `lark_cli_profile = "cc-connect-next-shop"`)
 	options = core.ConfigureOptionExample(options, "completion_notify", "completion_notify = true")
 	options = core.ConfigureOptionExample(options, "completion_notify_users", `completion_notify_users = ["ou_your_open_id"]`)
 	options = core.ConfigureOptionExample(options, "unread_reminder", "unread_reminder = true")

@@ -131,11 +131,17 @@ export default function ProjectList() {
                     'Project "{{project}}" was saved with access closed (unverified scanner identity). Bind allow_from in config.toml before using this bot.',
                     { project: pendingSaved.project },
                   )
-                : t(
-                    'setup.pendingRestartBanner',
-                    'Project "{{project}}" is saved in config.toml and waiting for a service restart to go online (no need to scan again).',
-                    { project: pendingSaved.project },
-                  )}
+                : pendingSaved.lark_cli_ready === false
+                  ? t(
+                      'setup.pendingLarkCliBanner',
+                      'Project "{{project}}" is saved, but required official lark-cli is not verified yet. Complete lark-cli setup and resume verification (no need to scan again).',
+                      { project: pendingSaved.project },
+                    )
+                  : t(
+                      'setup.pendingRestartBanner',
+                      'Project "{{project}}" is saved in config.toml and waiting for a service restart to go online (no need to scan again).',
+                      { project: pendingSaved.project },
+                    )}
             </span>
           </div>
           <div className="flex items-center gap-1.5">

@@ -144,8 +144,9 @@ For a fresh install or untouched starter, setup checks Codex before showing the 
 
 If startup is interrupted after saving the bot, rerun `cc-connect-next feishu setup` in the same project directory to resume verification without scanning again. If a service already exists, setup leaves it in place. The Web console runs inside an existing service and retains its restart controls.
 
-New Codex QR projects prepare the official `lark-cli` automatically.
-See [section 4](#4-configure-feishu) for profile and identity handling.
+New Codex projects preflight the required official `lark-cli` (with built-in
+Skills) before QR scanning and bind an isolated bot profile per platform.
+See [section 4](#4-configure-feishu) for profile, Skills, and identity handling.
 
 ### Migrate official CC Connect
 
@@ -158,9 +159,12 @@ cc-connect-next migrate --dry-run
 cc-connect-next migrate --switch
 ```
 
-After a real migration, an interactive terminal also offers to install and bind
-the official `lark-cli` with the migrated bot. For unattended migration, make
-that write explicit:
+Before writing files or stopping existing services, real migration preflights
+the required official `lark-cli` (with built-in Skills); after writing the
+migrated config, it binds the selected migrated bot into an isolated per-platform
+profile (`[projects.platforms.options].lark_cli_profile`, preserving personal
+defaults). For unattended migration where `lark-cli` may need to be installed or
+upgraded during preflight, pass `--lark-cli`:
 
 ```bash
 cc-connect-next migrate --switch --lark-cli
@@ -168,8 +172,8 @@ cc-connect-next migrate --switch --lark-cli
 cc-connect-next migrate --switch --lark-cli --lark-cli-project my-project
 ```
 
-`--dry-run --lark-cli` only reports what a real migration would do; it never
-installs `lark-cli` or changes a profile.
+`--dry-run` only reports preflight status; it never installs `lark-cli` or
+changes a profile.
 
 `--switch` must run outside a connected CC Agent session and rejects an installed
 Next service before touching official. It stops and disables official CC Connect, performs the
@@ -238,9 +242,10 @@ cc-connect-next feishu setup --project my-project --app cli_xxx:sec_xxx
 ```
 
 **Adding a second bot vs rebinding an existing bot:**
+- **CLI `feishu add --project <name>`** (QR onboarding or `--app cli_xxx:sec_xxx`, supports `--platform-type feishu|lark`): appends an additional Feishu/Lark bot to an existing project without creating a new project or modifying existing bots, `work_dir`, or differing `allow_from` lists. Rejects `--platform-index` and duplicate apps; new bindings verify owner access independently and fail closed when no verified scanner identity is available. Restart the service after saving and verify the new slot with `cc-connect-next feishu setup --project <name> --platform-index <N>`.
 - **Web dashboard (`Project Detail → Add platform` / 「项目详情 → 添加平台」)**: safe non-overwriting append and duplicate-project / multi-bot `allow_from` safeguards apply **starting with `v0.5.0-beta.1`** (builds with `create`/`add` separation). On those versions, creating a project refuses to overwrite an existing project name, **Project Detail → Add platform** appends an additional Feishu/Lark bot without modifying existing bots, `work_dir`, or differing `allow_from` lists, and project settings keep differing multi-bot `allow_from` lists read-only.
 - **Stable `v0.4` users**: Web QR setup in `v0.4` does not separate create vs add and can update/overwrite an existing first platform binding. Back up `config.toml` first and manually append a separate `[[projects.platforms]]` block instead of using Web QR to add another bot on `v0.4`.
-- **CLI `feishu bind` / `feishu new`**: on an already configured project, replaces credentials on the targeted platform slot (`--platform-index`, default `1`). Use **Project Detail → Add platform** (`v0.5.0-beta.1`+) or add a separate `[[projects.platforms]]` block in `config.toml` when appending a second bot rather than rebinding the first one.
+- **CLI `feishu new` vs `feishu bind`**: `feishu new` is for creating a new or unconfigured target via QR onboarding and refuses to overwrite an already-configured binding. Use `feishu bind --project <name> --app cli_xxx:sec_xxx` (adding `--platform-index <N>` for a specific slot) to explicitly rebind or rotate credentials.
 
 New Codex projects use Full Access (`yolo`) and the recommended Feishu profile
 even in unattended setup. Full Access allows Codex to run commands, reach the
@@ -250,31 +255,28 @@ config still falls back to `suggest`. Use `--no-recommended` to skip the profile
 projects keep their execution mode. Applying `--recommended` fills missing
 settings and preserves explicit values.
 
-### Reuse the same bot in the official lark-cli
+### Required official lark-cli and built-in Skills
 
-New Codex QR projects automatically reuse an existing profile for the same app or create an isolated bot profile. When needed, setup attempts to install the official CLI using npm. This step is time-limited and cannot block basic chat indefinitely. The verified profile is scoped to the project's agent environment via `LARKSUITE_CLI_PROFILE`. Existing logins, the global profile and its default identity are preserved. Use `--no-lark-cli` to skip this step.
+Codex on Lark requires the official `lark-cli` with built-in Skills support (`lark-cli skills list` and `lark-cli skills read`).
 
-Binding a different app clears the automatic tool association on that project. Startup checks the current app ID before injecting the profile. Manually configured environment variables and project instructions stay intact. Check any custom tool identity when changing bots.
+- **Early preflight**: `cc-connect-next feishu setup` checks both Codex and official `lark-cli` (including built-in Skills) before issuing a QR code. If `lark-cli` is missing or outdated, setup offers to install or upgrade only the official npm CLI package (`npm install -g @larksuite/cli@latest`, never running global Skills installers). `--no-lark-cli` is deprecated and rejected.
+- **Per-bot identity isolation**: Each Feishu/Lark bot binds its own verified profile (`[projects.platforms.options].lark_cli_profile`) checked via `lark-cli --profile <name> whoami --as bot`. Multi-bot projects inject the exact receiving bot's `LARKSUITE_CLI_PROFILE` per session without mutating your global default profile, personal logins, or custom `agent.options.env` / `append_system_prompt`. Unbound or mismatched bots fail closed instead of falling back to personal or other bot profiles.
+- **On-demand official Skills**: New Codex sessions (`app_server` and `exec`) receive concise guidance to discover and read built-in official Skills on demand (`lark-cli skills list` / `lark-cli skills read <name>[/<path>]`) strictly under `--as bot`.
+- **Upgrade safety**: Both `cc-connect-next update` and in-chat `/upgrade` preflight `lark-cli` before draining or replacing a running service, preserving existing config, sessions, and running daemons when the dependency is missing or outdated.
 
-On an existing project, explicit `--lark-cli` or the standalone command below selects the bot as the global default. Existing profiles remain available.
+Setup passes the App Secret to `lark-cli profile add --app-secret-stdin`, never through child argv, inherited environment values, cc-connect-next output, or temporary files. It never runs `auth login`, grants scopes, installs global Skills copies, or sends a test message.
 
-The companion passes the App Secret to
-`lark-cli profile add --app-secret-stdin`, never through a child argv, inherited
-environment value, cc-connect-next output, or temporary handoff file. lark-cli
-then persists it in the profile it owns.
-The companion does not run `auth login`, grant scopes, or send a test message.
-Bot operations use the permissions already published for that Feishu App; user
-calendar, Drive, mail, and other personal resources still require a separate,
-explicit user OAuth flow.
-
-To deliberately switch the global default to this bot, run the following command.
+Use the commands below to diagnose or repair `lark-cli` and bot profile bindings at any time without rescanning your bot:
 
 ```bash
+cc-connect-next lark-cli doctor
 cc-connect-next lark-cli setup --project my-project
 ```
 
 If several different Feishu/Lark bots are configured, `--project` is required;
-use `--platform-index` when that project itself has more than one. Do not run
+use `--platform-index` when that project itself has more than one. Pass
+`--set-default` only if you deliberately want to switch the global default
+profile (by default, personal defaults are preserved). Do not run
 `lark-cli event consume` with this same profile while cc-connect-next is
 running: normal HTTP API commands can share the App, but a second event
 connection can compete for the bot's events.

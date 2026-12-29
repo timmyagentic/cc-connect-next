@@ -51,6 +51,29 @@ func TestResolveFeishuSetupInputs_RejectsMixedCredentialFlags(t *testing.T) {
 	}
 }
 
+func TestResolveFeishuSetupInputs_AddModeSupportsQRAndCredentials(t *testing.T) {
+	mode, appID, appSecret, err := resolveFeishuSetupInputs(feishuSetupModeAdd, "", "", "")
+	if err != nil {
+		t.Fatalf("add QR mode error: %v", err)
+	}
+	if mode != feishuSetupModeNew || appID != "" || appSecret != "" {
+		t.Fatalf("got (%q, %q, %q), want (%q, \"\", \"\")", mode, appID, appSecret, feishuSetupModeNew)
+	}
+
+	mode, appID, appSecret, err = resolveFeishuSetupInputs(feishuSetupModeAdd, "cli_add:sec_add", "", "")
+	if err != nil {
+		t.Fatalf("add credential mode error: %v", err)
+	}
+	if mode != feishuSetupModeBind || appID != "cli_add" || appSecret != "sec_add" {
+		t.Fatalf("got (%q, %q, %q), want (%q, %q, %q)", mode, appID, appSecret, feishuSetupModeBind, "cli_add", "sec_add")
+	}
+
+	_, _, _, err = resolveFeishuSetupInputs(feishuSetupModeNew, "cli_new:sec_new", "", "")
+	if err == nil || !strings.Contains(err.Error(), "feishu bind") || !strings.Contains(err.Error(), "feishu add") {
+		t.Fatalf("new mode with credentials error = %v, want hint to feishu bind and feishu add", err)
+	}
+}
+
 func TestParseAppPair_SecretCanContainColon(t *testing.T) {
 	appID, appSecret, err := parseAppPair("cli_xxx:sec:yyy")
 	if err != nil {

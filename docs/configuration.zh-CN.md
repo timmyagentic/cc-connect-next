@@ -2363,7 +2363,7 @@ enabled = true`
 
 ### `projects.lark_cli_app_id`
 
-扫码时核验的飞书工具应用 ID。换绑其他机器人后停用原配置。
+旧版项目级核验的飞书工具应用 ID。多机器人项目请改用各平台的 options.lark_cli_profile；换绑其他机器人后停用原配置。
 
 - 来源：`toml`
 - 配置位置：`[[projects]]`
@@ -2379,7 +2379,7 @@ enabled = true`
 
 ### `projects.lark_cli_profile`
 
-单个 Codex 飞书或 Lark 绑定核验过的工具配置名。仅对匹配的应用生效，优先保留手动设置的环境或追加指令。
+旧版项目级飞书/Lark 机器人工具配置名。各平台自身的 options.lark_cli_profile 优先且支持同项目多机器人。
 
 - 来源：`toml`
 - 配置位置：`[[projects]]`
@@ -2731,6 +2731,20 @@ Agent 会话首次参与时向前补读的分钟数。后续输入从上次已�
 - 生效方式：`restart`
 - 单位: `milliseconds`
 - 示例: `image_batch_window_ms = 500`
+
+### `projects.platforms.options.lark_cli_profile` — `feishu, lark`
+
+绑定到当前机器人 app_id 的官方 lark-cli profile。使用前按 `--as bot` whoami 核验；未绑定或不匹配时明确拒绝，不串用个人默认或其他机器人配置。
+
+- 来源：`toml`
+- 配置位置：`[projects.platforms.options] (inside one [[projects.platforms]])`
+- 作用域：`platform` (`feishu, lark`)
+- 类型：`string`
+- 要求：`可选`
+- 默认值：`unset`
+- 默认值来源：`unset`
+- 生效方式：`restart`
+- 示例: `lark_cli_profile = "cc-connect-next-shop"`
 
 ### `projects.platforms.options.mention_map` — `feishu, lark`
 

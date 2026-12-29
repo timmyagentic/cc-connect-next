@@ -47,7 +47,28 @@ export interface FeishuSetupSaveResponse {
   created?: boolean;
   config_saved: boolean;
   restart_required: boolean;
+  lark_cli_ready?: boolean;
+  lark_cli_status?: string;
+  lark_cli_reason?: string;
+  lark_cli_remediation?: string;
   message: string;
+}
+
+export interface FeishuSetupVerifyToolsRequest {
+  project: string;
+  platform_type: string;
+  binding_fingerprint: string;
+}
+
+export interface FeishuSetupVerifyToolsResponse {
+  project: string;
+  platform_type: string;
+  binding_fingerprint: string;
+  binding_matched: boolean;
+  lark_cli_ready: boolean;
+  lark_cli_status: string;
+  lark_cli_reason?: string;
+  lark_cli_remediation?: string;
 }
 
 export const setupFeishuSave = (
@@ -57,3 +78,8 @@ export const setupFeishuSave = (
   },
   options?: { signal?: AbortSignal },
 ) => api.post<FeishuSetupSaveResponse>('/setup/feishu/save', body, options);
+
+export const setupFeishuVerifyTools = (
+  body: FeishuSetupVerifyToolsRequest,
+  options?: { signal?: AbortSignal },
+) => api.post<FeishuSetupVerifyToolsResponse>('/setup/feishu/verify-tools', body, options);

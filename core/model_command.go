@@ -108,16 +108,28 @@ func (e *Engine) syncModelDefault(agent Agent) {
 
 // Called only between turns, after the previous Send has returned. The regular
 // startup path can resume a process-bound backend with its new default while
-// retaining this state and its queue. Per-turn backends need no reconnect.
+// retaining this state and its queue. Per-turn backends still reconnect when
+// platform tool identity or resolved tool state changed (for example, another
+// bot on the same conversation or a repaired CLI profile).
 func (e *Engine) ensureBackendForTurn(state *interactiveState, key string, session *Session, sessions *SessionManager, queued queuedMessage) error {
 	state.mu.Lock()
 	agent := state.agent
 	stopped := state.stopped
+	bindingChanged := e.platformTools != nil && !e.interactiveStateMatchesPlatformBindingLocked(state, queued.platform)
+	haveFingerprint := state.toolEnvFingerprint
 	state.mu.Unlock()
 	if stopped {
 		return context.Canceled
 	}
-	if agent == nil || supportsChatModel(agent) {
+	if agent == nil {
+		return nil
+	}
+	toolChanged := false
+	if !bindingChanged && e.platformTools != nil {
+		spec := e.resolvePlatformTools(queued.platform)
+		toolChanged = haveFingerprint != platformToolEnvFingerprint(spec)
+	}
+	if !bindingChanged && !toolChanged && supportsChatModel(agent) {
 		return nil
 	}
 	current, _ := e.getOrCreateInteractiveState(key, queued.platform, queued.replyCtx, session, sessions, agent, queued.msgSessionKey, state)

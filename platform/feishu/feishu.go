@@ -158,6 +158,15 @@ func validatePlatformOptions(name string) core.OptionsValidator {
 		if len(mentionMap) > 0 && !resolveMentions {
 			return fmt.Errorf("%s: mention_map requires resolve_mentions = true", name)
 		}
+		if rawProfile, exists := opts["lark_cli_profile"]; exists {
+			profile, ok := rawProfile.(string)
+			if !ok {
+				return fmt.Errorf("%s: invalid lark_cli_profile: must be a string", name)
+			}
+			if strings.TrimSpace(profile) == "" || strings.ContainsAny(profile, "\r\n\x00") || strings.Contains(profile, "${") {
+				return fmt.Errorf("%s: invalid lark_cli_profile %q", name, profile)
+			}
+		}
 		return nil
 	}
 }

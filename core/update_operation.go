@@ -248,6 +248,15 @@ func (e *Engine) installPreparedUpdate(p Platform, msg *Message, token string, p
 	if view == nil {
 		view = newUpdateView(e, p, msg)
 	}
+	if e.updatePreflight != nil {
+		preflightCtx, preflightCancel := context.WithTimeout(e.ctx, 15*time.Second)
+		preflightErr := e.updatePreflight(preflightCtx)
+		preflightCancel()
+		if preflightErr != nil {
+			view.show(e.updateStateCard("failed", plan.Release.TagName, appfeatures.RedactFeedbackText(preflightErr.Error()), time.Time{}, "", false), false)
+			return
+		}
+	}
 	restartPath, pathErr := os.Executable()
 	if target, ok := service.(interface{ UpdateExecutablePath() string }); ok {
 		restartPath = target.UpdateExecutablePath()

@@ -42,6 +42,7 @@ func TestFeishuQRGroupMentionsRequireSoleOwner(t *testing.T) {
 			defer srv.Close()
 			lookups := 0
 			deps := feishuSetupDeps{
+				tools:      newReadyFakeLarkCLI(),
 				checkCodex: func(string, bool) error { return nil },
 				start:      func(string, feishuSetupTarget) error { return nil },
 				register: func(registrationFlowOptions) (*registrationFlowResult, error) {
@@ -56,7 +57,7 @@ func TestFeishuQRGroupMentionsRequireSoleOwner(t *testing.T) {
 				},
 			}
 			var out bytes.Buffer
-			for _, args := range [][]string{nil, {"--recommended", "--no-lark-cli"}} {
+			for _, args := range [][]string{nil, {"--recommended"}} {
 				if err := executeFeishuSetup(args, feishuSetupModeAuto, &out, strings.NewReader(""), deps); err != nil {
 					t.Fatal(err)
 				}

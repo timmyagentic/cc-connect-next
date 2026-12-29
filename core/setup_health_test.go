@@ -1,6 +1,7 @@
 package core
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -260,5 +261,65 @@ func TestMgmt_SetupFeishuPollValidatesBaseURLAndPreservesLarkDomain(t *testing.T
 	}
 	if pollData.Status != "completed" || pollData.Platform != "lark" || pollData.AppID != "cli_lark_final" {
 		t.Fatalf("lark pollData = %+v, want completed + platform=lark", pollData)
+	}
+}
+
+func TestMgmt_SetupFeishuVerifyToolsEnforcesAuthValidationAndReadOnlyResult(t *testing.T) {
+	mgmt, ts := testRealManagementServer(t, "tok")
+
+	// Unauthorized request must be rejected by the same management auth boundary.
+	reqUnauth, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/v1/setup/feishu/verify-tools", strings.NewReader(`{"project":"alpha","platform_type":"feishu","binding_fingerprint":"fp1"}`))
+	respUnauth, err := http.DefaultClient.Do(reqUnauth)
+	if err != nil {
+		t.Fatalf("unauth request error: %v", err)
+	}
+	_ = respUnauth.Body.Close()
+	if respUnauth.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("unauth status = %d, want 401", respUnauth.StatusCode)
+	}
+
+	// Missing fields / invalid platform rejected with 400.
+	rBad := mgmtPost(t, ts.URL+"/api/v1/setup/feishu/verify-tools", "tok", map[string]any{
+		"project":             "alpha",
+		"platform_type":       "telegram",
+		"binding_fingerprint": "fp1",
+	})
+	if rBad.OK || !strings.Contains(rBad.Error, "platform_type") {
+		t.Fatalf("invalid verify-tools payload = %+v, want 400 validation error", rBad)
+	}
+
+	// Wired callback receives request context + normalized payload and returns structured result.
+	var gotReq FeishuSetupVerifyToolsRequest
+	var sawCtx bool
+	mgmt.SetSetupFeishuVerifyTools(func(ctx context.Context, req FeishuSetupVerifyToolsRequest) (*FeishuSetupVerifyToolsResult, error) {
+		sawCtx = ctx != nil
+		gotReq = req
+		return &FeishuSetupVerifyToolsResult{
+			ProjectName:        req.ProjectName,
+			PlatformType:       req.PlatformType,
+			BindingFingerprint: req.BindingFingerprint,
+			BindingMatched:     true,
+			LarkCLIReady:       true,
+			LarkCLIStatus:      "ready",
+		}, nil
+	})
+
+	rOK := mgmtPost(t, ts.URL+"/api/v1/setup/feishu/verify-tools", "tok", map[string]any{
+		"project":             "alpha",
+		"platform_type":       "Feishu",
+		"binding_fingerprint": "fp-bot-1",
+	})
+	if !rOK.OK || !sawCtx {
+		t.Fatalf("verify-tools ok=%v sawCtx=%v err=%q", rOK.OK, sawCtx, rOK.Error)
+	}
+	if gotReq.ProjectName != "alpha" || gotReq.PlatformType != "feishu" || gotReq.BindingFingerprint != "fp-bot-1" {
+		t.Fatalf("normalized req = %+v", gotReq)
+	}
+	var res FeishuSetupVerifyToolsResult
+	if err := json.Unmarshal(rOK.Data, &res); err != nil {
+		t.Fatalf("decode verify-tools result: %v", err)
+	}
+	if !res.BindingMatched || !res.LarkCLIReady || res.LarkCLIStatus != "ready" {
+		t.Fatalf("verify-tools result = %+v", res)
 	}
 }

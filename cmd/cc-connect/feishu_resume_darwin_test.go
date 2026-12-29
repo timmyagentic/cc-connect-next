@@ -92,7 +92,7 @@ func TestFeishuSetup_ResumeHealthyService(t *testing.T) {
 			starts := 0
 			deps.start = func(string, feishuSetupTarget) error { starts++; return os.ErrExist }
 			var out bytes.Buffer
-			err = executeFeishuSetup([]string{"--no-lark-cli"}, feishuSetupModeAuto, &out, strings.NewReader(""), deps)
+			err = executeFeishuSetup(nil, feishuSetupModeAuto, &out, strings.NewReader(""), deps)
 			ready := strings.Contains(out.String(), "后台已连接")
 			link := strings.Contains(out.String(), "/client/bot/open")
 			if scenario == "no metadata" {

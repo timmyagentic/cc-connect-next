@@ -550,20 +550,27 @@ Use the CLI to create or bind Feishu/Lark bot credentials and write them back to
 cc-connect-next feishu setup --project my-project
 cc-connect-next feishu setup --project my-project --app cli_xxx:sec_xxx
 
-# Explicit rebind / replace modes (overwrites targeted platform slot)
-cc-connect-next feishu new --project my-project
+# Explicitly append another bot to an existing project (QR or --app; Feishu or Lark)
+cc-connect-next feishu add --project my-project
+cc-connect-next feishu add --project my-project --platform-type lark --app cli_yyy:sec_yyy
+
+# QR onboarding for a new or unconfigured target (refuses already-configured bindings)
+cc-connect-next feishu new --project new-project
+
+# Explicit bind / replace mode (overwrites targeted platform slot)
 cc-connect-next feishu bind --project my-project --app cli_xxx:sec_xxx
 ```
 
 Differences:
 - `setup`: unified entry. On an unconfigured project, runs QR onboarding without `--app` or binds with `--app`. On an already configured project, keeps the existing bot intact instead of silently replacing it.
-- `new`: forces QR onboarding and rejects `--app`. **On an already configured project, replaces credentials on the targeted platform slot (`--platform-index`, default `1`).**
-- `bind`: forces credential binding or **replacement**; requires credentials.
+- `add`: explicitly appends another Feishu/Lark bot to an existing project (QR or `--app`). Rejects `--platform-index`, missing/ambiguous targets, and duplicate apps; never creates a project or overwrites existing bindings. New bindings verify owner access independently and fail closed (`your-feishu-open-id`) when no verified scanner identity is available.
+- `new`: QR onboarding for a new or unconfigured target; rejects `--app` and **refuses to overwrite an already-configured binding**.
+- `bind`: explicitly binds, rotates, or **replaces** credentials on a targeted slot (`--platform-index`, default `1`); requires credentials.
 
-> **Adding a second bot vs rebinding**: starting with `v0.5.0-beta.1`, use Web **Project Detail → Add platform** to append another Feishu/Lark bot safely without touching existing bots or differing `allow_from` lists. On the v0.4 stable line, back up `config.toml` first and append a separate `[[projects.platforms]]` block manually instead of using Web QR (older Web QR can overwrite the existing binding). CLI `feishu bind` / `feishu new` replaces credentials on the targeted slot instead. See [INSTALL.md](../INSTALL.md#4-configure-feishu).
+> **Adding a second bot vs rebinding**: use CLI `cc-connect-next feishu add --project <name>` or Web **Project Detail → Add platform** (safe Web append starting with `v0.5.0-beta.1`) to append another Feishu/Lark bot safely without touching existing bots, `work_dir`, or differing `allow_from` lists. On the v0.4 stable line, back up `config.toml` first and append a separate `[[projects.platforms]]` block manually instead of using Web QR (older Web QR can overwrite the existing binding). Use `feishu bind` when explicitly replacing credentials on an existing slot. See [INSTALL.md](../INSTALL.md#4-configure-feishu).
 
 Behavior:
-- If `--project` does not exist, it is created automatically. If the project exists without a `feishu`/`lark` platform, one is added.
+- `setup`, `new`, and `bind` create `--project` if it does not exist; `add` only appends to an existing project and never creates one.
 - Credentials (`app_id`, `app_secret`) are written to `config.toml`; QR onboarding usually pre-configures Feishu permissions and event subscriptions.
 - **Saving configuration does not verify that the bot is online or replying**: run `cc-connect-next daemon status` and `cc-connect-next doctor`, then send a real task in chat and confirm you receive a reply.
 - Runtime platform config supports `type = "lark"` (international) and an optional `domain` override for Feishu/Lark API endpoints; this does not change setup/onboarding URLs.
@@ -1264,9 +1271,9 @@ Saving `config.toml` or completing `feishu setup` does not by itself verify that
 
 ### Adding a second Feishu/Lark bot: Web UI vs CLI?
 
-- **Append a second bot on `v0.5.0-beta.1`+**: use Web **Project Detail → Add platform** (or append a separate `[[projects.platforms]]` block in `config.toml`). Existing bots, `work_dir`, and differing `allow_from` lists stay intact.
+- **Append a second bot**: use CLI `cc-connect-next feishu add --project <name>` (QR or `--app`, rejects `--platform-index`) or Web **Project Detail → Add platform** (starting with `v0.5.0-beta.1`), or append a separate `[[projects.platforms]]` block in `config.toml`. Existing bots, `work_dir`, and differing `allow_from` lists stay intact.
 - **Append a second bot on the v0.4 stable line**: back up `config.toml` first and manually append a separate `[[projects.platforms]]` block, then restart; do not use Web QR on v0.4, as it can overwrite the existing binding.
-- **Replace an existing bot's credentials**: use CLI `cc-connect-next feishu bind --project <name> --app cli_xxx:sec_xxx` (or `feishu new`), adding `--platform-index <N>` when a project has multiple bots. See [INSTALL.md](../INSTALL.md#4-configure-feishu).
+- **Replace an existing bot's credentials**: use CLI `cc-connect-next feishu bind --project <name> --app cli_xxx:sec_xxx`, adding `--platform-index <N>` when a project has multiple bots (`feishu new` refuses already-configured bindings). See [INSTALL.md](../INSTALL.md#4-configure-feishu).
 
 ### Choosing between `app_server` and `exec` backends
 

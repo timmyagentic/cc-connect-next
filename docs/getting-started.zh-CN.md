@@ -28,7 +28,7 @@ cc-connect-next feishu setup
 ```text
 请把当前项目的 Codex 接入飞书或 Lark。保留已有机器人、服务和登录。
 
-首次安装用 npm install -g cc-connect-next，在项目目录运行 cc-connect-next feishu setup。保留 Full Access 默认值，展示二维码等我扫码，别输出密钥。复用或安装 lark-cli，仅用已有权限，保留默认身份。工具不可用时继续接通聊天。
+首次安装用 npm install -g cc-connect-next，在项目目录运行 cc-connect-next feishu setup --lark-cli。保留 Full Access 默认值，展示二维码等我扫码，别输出密钥。预检并复用或安装官方 lark-cli（含内置 Skills，仅装 CLI 不装全局 Skills 副本），为当前机器人绑定独立 bot profile，仅用已有权限，保留个人默认身份。
 
 若旧版未自动启动且无冲突，请启动后台服务。核对项目和飞书连接，就绪后给我私聊链接，第一条消息我直接发任务。
 ```
@@ -45,7 +45,7 @@ cc-connect-next feishu setup
 
 - **首次启动中断恢复**：扫码保存后若安装中断，在原项目目录重跑 `cc-connect-next feishu setup` 即可继续核验与补启动，无需重新扫码。已有服务（含已主动停止的服务）不会被强制替换或重启。
 - **较早版本（如 `v0.3.8`）**：旧版只打印启动指引。确认绑定扫码人且无服务冲突后，可执行 `cc-connect-next daemon install --config <配置路径> --no-capture-secrets` 并用 `cc-connect-next daemon status` 检查。连接未就绪时保留配置并查日志，避免重复扫码或强制重装。
-- **新增机器人 vs 换绑**：在支持安全追加的版本（`v0.5.0-beta.1` 起）可通过 Web 管理台「**项目详情 → 添加平台**」给已有项目追加第二个飞书 / Lark 机器人；v0.4 稳定版用户请先备份 `config.toml` 再手工新增一块独立的 `[[projects.platforms]]`（不要在 v0.4 用扫码追加，以免覆写已有绑定）。CLI 的 `feishu bind` / `feishu new` 会替换目标平台槽位的凭证。详见[安装手册](../INSTALL.md#4-configure-feishu)。
+- **新增机器人 vs 换绑**：可通过 CLI `cc-connect-next feishu add --project <项目名>` 或 Web 管理台「**项目详情 → 添加平台**」（Web 安全追加自 `v0.5.0-beta.1` 起）给已有项目安全追加第二个飞书 / Lark 机器人；v0.4 稳定版用户请先备份 `config.toml` 再手工新增一块独立的 `[[projects.platforms]]`（不要在 v0.4 用扫码追加，以免覆写已有绑定）。`feishu new` 遇到已绑定目标会拒绝覆盖；显式换绑或轮换密钥请使用 `feishu bind`。详见[安装手册](../INSTALL.md#4-configure-feishu)。
 
 ## 4. 权限与群聊范围
 
