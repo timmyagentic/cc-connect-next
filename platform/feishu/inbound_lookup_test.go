@@ -62,6 +62,27 @@ func TestInboundOrder_CanceledNameLookupReleasesSession(t *testing.T) {
 	}
 }
 
+func TestResolveUserName_RetriesAfterNameBecomesVisible(t *testing.T) {
+	const id = "ou_sender"
+	responses := make(chan map[string]string, 4)
+	responses <- map[string]string{}
+	responses <- map[string]string{"name": ""}
+	responses <- map[string]string{"name": id}
+	responses <- map[string]string{"name": "Alice"}
+	close(responses)
+	p, calls := contextAPIPlatform(t, func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(t, w, map[string]any{"code": 0, "data": map[string]any{"user": <-responses}})
+	}, "/open-apis/contact/v3/users/"+id)
+	for i, want := range []string{id, id, id, "Alice", "Alice"} {
+		if got := p.resolveUserName(id); got != want {
+			t.Fatalf("lookup %d: got %q, want %q", i+1, got, want)
+		}
+	}
+	if calls.Load() != 4 {
+		t.Fatalf("only the resolved name should be cached, got %d requests", calls.Load())
+	}
+}
+
 // Metadata is optional: an unavailable API must fall back to IDs instead of
 // holding the session FIFO indefinitely, even without caller cancellation.
 func TestNameLookupsHaveFiniteTimeoutAndFallback(t *testing.T) {

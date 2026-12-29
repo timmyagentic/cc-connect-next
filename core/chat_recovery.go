@@ -230,10 +230,19 @@ func (e *Engine) sendRecoverableTurn(as AgentSession, input TurnRecoveryInput, r
 			return err
 		}
 	}
+
+	// Time only submission, not preview delivery, checkpointing or the event loop.
+	start := time.Now()
+	var err error
 	if input.UseOptions {
-		return as.(TurnOptionsSession).SendWithTurnOptions(input.Prompt, input.Images, input.Files, input.Options)
+		err = as.(TurnOptionsSession).SendWithTurnOptions(input.Prompt, input.Images, input.Files, input.Options)
+	} else {
+		err = as.Send(input.Prompt, input.Images, input.Files)
 	}
-	return as.Send(input.Prompt, input.Images, input.Files)
+	if elapsed := time.Since(start); elapsed >= slowAgentSend {
+		slog.Warn("slow agent send", "elapsed", elapsed, "agent_session", as.CurrentSessionID(), "prompt_len", len(input.Prompt))
+	}
+	return err
 }
 
 func (s *interactiveState) recoveryTurn() *chatRecovery {

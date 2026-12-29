@@ -15223,6 +15223,20 @@ func TestCmdWhoami_ShowsUserID(t *testing.T) {
 	}
 }
 
+func TestCmdWhoami_DoesNotLabelFallbackIDAsName(t *testing.T) {
+	e := newTestEngine()
+	defer e.cancel()
+	msg := &Message{SessionKey: "test:chat", UserID: "ou_sender", UserName: "ou_sender"}
+	for kind, reply := range map[string]string{
+		"text": e.formatWhoamiText(msg),
+		"card": e.renderWhoamiCard(msg).RenderText(),
+	} {
+		if !strings.Contains(reply, "User ID") || strings.Count(reply, msg.UserID) != 1 {
+			t.Errorf("%s should show the ID only in the ID field: %s", kind, reply)
+		}
+	}
+}
+
 func TestCmdWhoami_EmptyUserID(t *testing.T) {
 	e := newTestEngine()
 	p := &stubPlatformEngine{n: "test"}

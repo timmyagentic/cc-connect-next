@@ -243,12 +243,15 @@ Explicit replies are read independently of the background window and delivered p
 
 | 权限名称 | 权限标识 | 用途 |
 |---------|---------|------|
-| 获取与更新用户基本信息 | `contact:user.base:readonly` | 获取用户信息 |
 | 获取群组中用户@机器人消息 | `im:message.group_at_msg:readonly` | 接收群消息 |
 | 读取用户发给机器人的单聊消息 | `im:message.p2p_msg:readonly` | 接收私聊消息 |
 | 获取群组中所有消息（敏感权限） | `im:message.group_msg` | 读取群消息内容 |
 | 读取单聊消息 | `im:message.p2p_msg:readonly` | 读取私聊内容 |
 | 以应用身份发送群消息 | `im:message:send_as_bot` | 发送消息回复用户 |
+
+**可选：在 `/whoami` 中显示姓名。** 扫码创建页能填入你的名字，不代表机器人有权读取通讯录。查不到姓名时，`/whoami` 仍会显示 User ID，省略姓名。配置 `allow_from` 或 `admin_from` 只需要 User ID，不必为此扩大权限。
+
+如需显示姓名，请在该机器人的**应用身份**下核对[获取单个用户信息](https://open.feishu.cn/document/server-docs/contact-v3/user/get)的接口和字段权限。按最小权限配置时，`contact:contact.base:readonly` 允许调用接口，`contact:user.base:readonly` 允许读取姓名。通讯录数据范围还需覆盖目标用户。权限生效后重新发送 `/whoami` 即可。
 
 ### 4.3 发布权限申请
 

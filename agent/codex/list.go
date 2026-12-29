@@ -32,7 +32,8 @@ func resolveCodexHomeDir(explicit string) string {
 }
 
 // listCodexSessions scans the codex sessions directory for JSONL transcript
-// files whose cwd matches workDir.
+// files whose cwd matches workDir. Keep discovery read-only: only the exec
+// process that owns a rollout may patch its source after exiting.
 func listCodexSessions(workDir, codexHome string) ([]core.AgentSessionInfo, error) {
 	absWorkDir, err := filepath.Abs(workDir)
 	if err != nil {
@@ -67,7 +68,6 @@ func listCodexSessions(workDir, codexHome string) ([]core.AgentSessionInfo, erro
 				}
 				info.Summary = title
 			}
-			patchSessionSource(info.ID, codexHome)
 			sessions = append(sessions, *info)
 		}
 	}
