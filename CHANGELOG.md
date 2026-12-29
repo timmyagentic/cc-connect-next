@@ -7,6 +7,11 @@
 - Restore the original website and preserve language switching and keyboard navigation in the conversation demo.
 
 
+## v0.5.0-beta.9 (2026-12-30)
+
+- Find the right macOS permission switch with illustrated examples for Accessibility and Screen Recording. Show the drag card only when the program is missing from the list (#327).
+- Keep folder and app selections when going back, see each request's result and retry unresolved items. See the [release notes](changelogs/v0.5.0-beta.9.md).
+
 ## v0.5.0-beta.8 (2026-12-29)
 
 - Track live tasks and bot connections, run read-only diagnostics, and preview conversation history without switching the active session (#324).
