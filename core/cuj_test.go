@@ -1704,6 +1704,38 @@ func TestCUJ_C5_StopKeepsSameSession(t *testing.T) {
 	if env.activeSession(key).ID != oldID {
 		t.Fatalf("/stop changed active session %s → %s; should stay on same session", oldID, env.activeSession(key).ID)
 	}
+
+	t.Run("active rich card shows a user stop and the next turn succeeds", func(t *testing.T) {
+		env := newCUJEnv(t)
+		p := &stubRichCardSilentPlatform{stubPlatformEngine: stubPlatformEngine{n: "test"}}
+		first := newCUJAgentSession()
+		first.nextEventOverride = &Event{Type: EventText, Content: "Working"}
+		env.engine.agent = &controllableAgent{startSessionFn: func(context.Context, string) (AgentSession, error) {
+			if first.Alive() {
+				return first, nil
+			}
+			return newCUJAgentSession(), nil
+		}}
+		env.engine.SetDisplayConfig(DisplayCfg{CardMode: "rich"})
+		send := func(content string) {
+			env.engine.ReceiveMessage(p, &Message{SessionKey: key, Platform: p.Name(), UserID: "c5", MessageID: content, Content: content, ReplyCtx: key})
+		}
+		send("start")
+		env.waitFor("initial card", 2*time.Second, func() bool {
+			starts, _, _, _ := p.snapshot()
+			return len(starts) == 1
+		})
+		send("/stop")
+		env.waitFor("stopped card", 2*time.Second, func() bool {
+			_, _, updates, _ := p.snapshot()
+			return len(updates) > 0 && strings.Contains(updates[len(updates)-1], "status=stopped")
+		})
+		send("continue")
+		env.waitFor("completed reply after stop", 2*time.Second, func() bool {
+			_, _, updates, _ := p.snapshot()
+			return len(updates) > 0 && strings.Contains(updates[len(updates)-1], "status=done")
+		})
+	})
 }
 
 // CUJ-C6 · /mode switches permission mode; verified via i18n reply text.

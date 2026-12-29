@@ -128,6 +128,8 @@ type RichCardCopy struct {
 	AuthRequiredSummary  string
 	// Steer / presentation handoff copy (issue #27).
 	Steering            string // pending phase title while a steer is awaiting acceptance
+	Stopped             string
+	StoppedBody         string
 	Redirected          string // header title of a card frozen by a successful steer
 	RedirectedBody      string // static notice appended below retained partial output
 	RedirectedSummary   string // collapsed summary line for a redirected card
