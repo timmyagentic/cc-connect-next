@@ -16,15 +16,15 @@ body:
       description: Which part of cc-connect-next does this relate to?
       options:
         - Core / Engine
-        - Agent (Claude Code, Codex, Cursor, Gemini, etc.)
-        - Platform (Feishu, DingTalk, Telegram, Slack, etc.)
+        - Codex Integration (app_server / exec)
+        - Feishu / Lark Platform & Cards
         - Session Management
-        - API Provider Management
-        - Voice / Speech-to-Text
+        - API Provider & Model Management
+        - Voice / Speech-to-Text / TTS
         - Image / Multimodal
-        - CLI / Commands
-        - Configuration
-        - Documentation
+        - Web UI / Management API / Bridge
+        - CLI / Setup / Migration
+        - Configuration & Documentation
         - Other
     validations:
       required: true

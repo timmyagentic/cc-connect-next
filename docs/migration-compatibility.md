@@ -4,21 +4,21 @@
 
 | Official source | Persistent layout | Configuration behavior | Status |
 |---|---|---|---|
-| v1.4.1 | Covered | Covered | Supported |
-| v1.5.0-beta.1 | Same known layout | Covered when every configured plugin exists in the Next build | Supported with preflight |
-| v1.5.0-beta.2 | Same known layout | Covered when every configured plugin exists in the Next build | Supported with preflight |
-| v1.5.0-beta.3 | Same known layout | `hide_agent_footer`, Feishu `mention_map` and `peer_bots`, topic workspace isolation, quoted-file retrieval, topic bootstrap, relay visibility, Weixin `burst_limit`/`burst_window_secs`, pi `thinking`, and the `cmd` array form are supported. The known rejections below fail preflight until implemented. | Supported with preflight |
-| v1.5.0-beta.4 | Same known layout | Same strict configuration/plugin preflight; deferred settings below remain rejected. | Supported with preflight |
-| v1.5.0-beta.5 | Same known layout | Same strict configuration/plugin preflight; deferred settings below remain rejected. | Supported with preflight |
-| v1.5.0 | Same known layout | Full v1.4.1→v1.5.0 history was audited; configuration-specific gaps below fail before writes instead of silently changing behavior. | Supported with preflight |
+| v1.4.1 | Covered | Covered for Codex + Feishu/Lark projects | Supported |
+| v1.5.0-beta.1 | Same known layout | Covered when every configured plugin is compiled into the target build (`codex` + `feishu`/`lark` in v0.5+) | Supported with preflight |
+| v1.5.0-beta.2 | Same known layout | Covered when every configured plugin is compiled into the target build (`codex` + `feishu`/`lark` in v0.5+) | Supported with preflight |
+| v1.5.0-beta.3 | Same known layout | `hide_agent_footer`, Feishu `mention_map` and `peer_bots`, topic workspace isolation, quoted-file retrieval, topic bootstrap, relay visibility, and the `cmd` array form are supported. Non-Codex / non-Feishu/Lark plugins and the gated settings below fail preflight. | Supported with preflight |
+| v1.5.0-beta.4 | Same known layout | Same strict configuration/plugin preflight; unsupported adapters and deferred settings below remain rejected. | Supported with preflight |
+| v1.5.0-beta.5 | Same known layout | Same strict configuration/plugin preflight; unsupported adapters and deferred settings below remain rejected. | Supported with preflight |
+| v1.5.0 | Same known layout | Full v1.4.1→v1.5.0 history was audited; unsupported adapters and configuration-specific gaps below fail before writes instead of silently changing behavior. | Supported with preflight |
 
 Compatibility is deliberately configuration-specific. A release row does not mean an unavailable platform is silently removed or a new setting is ignored. If source TOML contains a field the current build cannot honor, fails normal startup validation (for example, an invalid display mode or a missing Agent/platform), or names a plugin unavailable in the current build, migration reports the exact incompatibility and writes nothing.
 
 ## Known rejections (fail preflight, nothing written)
 
-- **Plugin types this build does not provide**: platforms `yuanbao`, `googlechat`, `tuitui`, `cloud_web`, `wps-agentspace`; agent `reasonix`. A source project configured with any of them is rejected by the registry preflight with the exact project and plugin name.
-- **Gated settings implemented upstream but not here**: the `[[projects]]`-level `agent_session_idle_timeout_mins`, and the pi agent option `rpc` (official beta.x pi gained a persistent RPC transport; this build runs pi one-shot in json mode). An explicit `rpc = false` is behavior-neutral and passes.
-- **Dynamic option tables are validated, not waved through**: the agent options `env` table migrates only for agent types that actually consume it (`devin` and `tmux` ignore env, so an env table on them is rejected as dead configuration). Feishu `mention_map` and `peer_bots` tables migrate only on `feishu`/`lark` platforms; `mention_map` additionally requires `resolve_mentions = true` and mention names without a leading `@` in this build, and the Feishu validator reports the exact violation otherwise. (Official CC Connect leaves a `mention_map` dormant when `resolve_mentions` is off; this build treats that as dead configuration and fails preflight with the fix.)
+- **Plugin types this build does not provide**: v0.5+ builds compile only agent `codex` and platforms `feishu` / `lark`. Any source project configured with another agent (such as `claudecode`, `cursor`, `gemini`, `opencode`, `acp`, `devin`, `iflow`, `kimi`, `copilot`, `qoder`, `antigravity`, `reasonix`) or another platform (such as `telegram`, `slack`, `discord`, `dingtalk`, `wecom`, `weixin`, `qq`, `qqbot`, `line`, `matrix`, `weibo`, `wps-xiezuo`, `yuanbao`, `googlechat`, `tuitui`, `cloud_web`, `wps-agentspace`) is rejected by the registry preflight with the exact project and plugin name. Users who need those adapters should stay on the v0.4 stable line or remove those projects before migrating.
+- **Gated settings implemented upstream but not here**: the `[[projects]]`-level `agent_session_idle_timeout_mins`.
+- **Dynamic option tables are validated, not waved through**: Feishu `mention_map` and `peer_bots` tables migrate only on `feishu`/`lark` platforms; `mention_map` additionally requires `resolve_mentions = true` and mention names without a leading `@` in this build, and the Feishu validator reports the exact violation otherwise. (Official CC Connect leaves a `mention_map` dormant when `resolve_mentions` is off; this build treats that as dead configuration and fails preflight with the fix.)
 
 ## What the report names
 
@@ -44,7 +44,7 @@ To retain the previous omitted-config behavior, explicitly set `share_session_in
 
 The new defaults select group/topic session bindings; **old per-user histories are retained and are not automatically merged**. Ordinary non-topic private chats keep their existing keys when sharing is omitted. Explicit `share_session_in_channel = true` preserves its historical channel-wide key, including private chats. Starter/recommended profiles now write both sharing and topic isolation explicitly.
 
-Everything else — including Feishu `progress_style` (`legacy`), `reaction_emoji` (`OnIt`), the Weixin send quota (4 per 24h), and all timeout defaults — matches the official values.
+Everything else — including Feishu `progress_style` (`legacy`), `reaction_emoji` (`OnIt`), and all timeout defaults — matches the official values.
 
 The generated manifest is schema version 2 and records `source_version` as either the caller-supplied canonical release or `auto-layout-v1`, together with every copied file's source, target, size, and SHA-256.
 

@@ -34,7 +34,9 @@ Official CC Connect queues busy-time messages FIFO: they wait for the next turn.
 
 An explicit `/feedback <description>` command or Feedback card action submits the bounded, redacted Foundation Draft immediately through the anonymous author relay—there is no preview or second confirmation, and the visible result contains no Issue link. Automatic failed-turn offers make no request until the user clicks once, and no GitHub account is needed.
 
-Everything else (14 agents × 15 platforms, cron & webhooks, voice in/out, web admin, five-language i18n) is in the [main README](../README.en.md).
+Everything else (Codex `app_server` / `exec` backends, domestic Feishu and international Lark, multi-project and multi-bot setups, providers/models, cron & webhooks, voice in/out, web admin, five-language i18n) is in the [main README](../README.en.md).
+
+> **Adapter scope**: starting with v0.5, Codex on Lark compiles only **Codex + Feishu / Lark**. If your configuration still uses other agents or messaging platforms, stay on the v0.4 stable line (see [release channels and rollback](../INSTALL.md#2-install)).
 
 ## Migration needs no second Feishu app
 
@@ -92,5 +94,5 @@ cc-connect-next daemon status
 
 - **Will it delete my official install?** No. `--switch` stops and disables its service, but the binary, configuration, and data remain intact for automatic failure recovery or manual rollback.
 - **What about future upstream releases?** Each upstream change is audited individually — adopted when valuable, recorded as a deliberate divergence otherwise. No wholesale merges.
-- **I don't use Feishu — still relevant?** Steer, self-updates, `/feedback`, and `doctor` are platform-independent; the Feishu card contract is just the largest single difference.
+- **What if I don't use Codex or Feishu / Lark?** Starting with v0.5, Codex on Lark supports only Codex + Feishu / Lark and fails migration preflight if other adapters are configured. Stay on official CC Connect or the v0.4 stable line if you need other adapters.
 - **License?** MIT, same as upstream, with upstream attribution preserved. Thanks to [chenhg5](https://github.com/chenhg5) and all CC Connect contributors — this project exists because of that work.

@@ -27,7 +27,7 @@ Examples:
 cc-connect-next capabilities --search "existing Feishu topics"
 cc-connect-next capabilities --search "switch model"
 cc-connect-next capabilities --search "native audio" --format json
-cc-connect-next capabilities --all --search "Slack"
+cc-connect-next capabilities --all --search "lark"
 ```
 
 Default queries focus on adapters active in the current project. Use `--all` for a compiled but inactive Agent/Platform; the Manifest then includes every adapter's configuration contract and an explicit `compiled but not active` / `configure-and-restart` activation entry.

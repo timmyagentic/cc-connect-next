@@ -79,7 +79,7 @@ This change covers filesystem operations enforced by supported local Codex
 exec/app-server sessions, including Agent shell descendants and prompt-based
 scheduled jobs routed through those sessions. It does not claim to guard:
 
-- Claude Code or other Agent adapters.
+- Non-Codex external tools or adapters (starting with v0.5, only Codex is compiled in).
 - Standalone exec cron/timers, custom shell commands, hooks, or webhook exec.
 - Remote app-server, desktop bridges, tmux servers, or external MCP/services.
 - Host-native file operations such as attachment and configuration APIs.

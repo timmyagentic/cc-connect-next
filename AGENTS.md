@@ -1,8 +1,8 @@
-# CC-Connect Development Guide
+# Codex on Lark (`cc-connect-next`) Development Guide
 
 ## Project Overview
 
-CC-Connect is a bridge that connects AI coding agents (Claude Code, Codex, Gemini CLI, Cursor, etc.) with messaging platforms (Feishu/Lark, Telegram, Discord, Slack, DingTalk, WeChat Work, QQ, LINE). Users interact with their coding agent through their preferred messaging app.
+Codex on Lark (package and CLI `cc-connect-next`) connects local **Codex** (`app_server` and `exec` backends) with **Feishu / Lark** (domestic and international domains), with native Card 2.0 streaming, thread isolation, mid-task steering, interactive approvals, and an optional embedded Web dashboard. Starting with v0.5, only the `codex` agent adapter and `feishu`/`lark` platform adapter are compiled into the binary.
 
 ## Product knowledge (Tingjun Workspace only)
 
@@ -26,22 +26,14 @@ CC-Connect is a bridge that connects AI coding agents (Claude Code, Codex, Gemin
 ┌─────────────────────────────────────────────────┐
 │                   cmd/cc-connect                │  ← entry point, CLI, daemon
 ├─────────────────────────────────────────────────┤
-│                     config/                     │  ← TOML config parsing
+│                     config/                     │  ← TOML config parsing & contract
 ├─────────────────────────────────────────────────┤
 │                      core/                      │  ← engine, interfaces, i18n,
 │                                                 │     cards, sessions, registry
 ├──────────────────────┬──────────────────────────┤
 │     agent/           │      platform/           │
-│  ├── claudecode/     │  ├── feishu/             │
-│  ├── codex/          │  ├── telegram/           │
-│  ├── cursor/         │  ├── discord/            │
-│  ├── gemini/         │  ├── slack/              │
-│  ├── iflow/          │  ├── dingtalk/           │
-│  ├── opencode/       │  ├── wecom/              │
-│  ├── acp/            │  ├── qq/                 │
-│  └── qoder/          │  ├── qqbot/              │
-│                      │  ├── line/               │
-│                      │  └── weibo/              │
+│  └── codex/          │  └── feishu/             │
+│                      │      (feishu + lark)     │
 ├──────────────────────┴──────────────────────────┤
 │                     daemon/                     │  ← systemd/launchd service
 └─────────────────────────────────────────────────┘
@@ -79,7 +71,7 @@ Optional capability interfaces (implement only when needed):
 
 ### 1. No Hardcoding Platform or Agent Names in Core
 
-The `core/` package must remain agnostic. Never write `if p.Name() == "feishu"` or `CreateAgent("claudecode", ...)` in core. Use interfaces and capability checks instead:
+The `core/` package must remain agnostic. Never write `if p.Name() == "feishu"` or `CreateAgent("codex", ...)` in core. Use interfaces and capability checks instead:
 
 ```go
 // BAD — hardcodes platform knowledge in core
@@ -91,7 +83,7 @@ if supportsCards(p) {
 
 ```go
 // BAD — hardcodes agent type
-agent, _ := CreateAgent("claudecode", opts)
+agent, _ := CreateAgent("codex", opts)
 
 // GOOD — derives from current agent
 agent, _ := CreateAgent(e.agent.Name(), opts)
@@ -99,7 +91,7 @@ agent, _ := CreateAgent(e.agent.Name(), opts)
 
 ### 2. Prefer Interfaces Over Type Switches
 
-When behavior differs across platforms/agents, define an optional interface in core and let implementations opt in:
+When behavior differs across adapters, define an optional interface in core and let implementations opt in:
 
 ```go
 // In core/
@@ -108,9 +100,9 @@ type AgentDoctorInfo interface {
     CLIDisplayName() string
 }
 
-// In agent/claudecode/
-func (a *Agent) CLIBinaryName() string  { return "claude" }
-func (a *Agent) CLIDisplayName() string { return "Claude" }
+// In agent/codex/
+func (a *Agent) CLIBinaryName() string  { return "codex" }
+func (a *Agent) CLIDisplayName() string { return "Codex" }
 
 // In core/ — query via interface, fallback gracefully
 if info, ok := agent.(AgentDoctorInfo); ok {
@@ -276,66 +268,31 @@ Rules for adding/updating CUJ tests in `core/cuj_test.go`:
 When a user-reported bug maps to an existing CUJ, add a sub-case to that
 CUJ rather than creating a new one.
 
-## Selective Compilation
+## Build Tags
 
-Each agent and platform is imported via a separate `plugin_*.go` file with a
-build tag (e.g. `//go:build !no_feishu`). By default **all** agents and
-platforms are compiled in.
+Codex (`agent/codex`) and Feishu/Lark (`platform/feishu`, registering both `feishu` and `lark`) are always compiled in via `cmd/cc-connect/plugin_agent_codex.go` and `cmd/cc-connect/plugin_platform_feishu.go`.
 
-### Include only specific agents/platforms
+The embedded Web console is included by default and can be omitted with `no_web`:
 
 ```bash
-# Only Claude Code agent + Feishu and Telegram platforms
-make build AGENTS=claudecode PLATFORMS_INCLUDE=feishu,telegram
-
-# Multiple agents
-make build AGENTS=claudecode,codex PLATFORMS_INCLUDE=feishu,telegram,discord
+# Omit the embedded Web console
+make build-noweb
+# or
+make build NO_WEB=1
+# or directly
+go build -tags 'no_web' ./cmd/cc-connect
 ```
-
-### Exclude specific agents/platforms
-
-```bash
-# Exclude some platforms you don't need
-make build EXCLUDE=discord,dingtalk,qq,qqbot,line
-```
-
-### Direct build tag usage (without Make)
-
-```bash
-go build -tags 'no_discord no_dingtalk no_qq no_qqbot no_line' ./cmd/cc-connect
-```
-
-The authoritative agent and platform lists are `ALL_AGENTS` and
-`ALL_PLATFORMS` in the `Makefile`; each entry supports its matching `no_<name>`
-build tag. Do not duplicate that inventory in documentation.
 
 ## Pre-Commit Checklist
 
-1. **Build passes**: `go build ./...`
-2. **Tests pass**: `go test ./...`
+1. **Build passes**: `make web && go build ./... && make build-noweb`
+2. **Tests pass**: `go test ./... -count=1`
 3. **CUJ tests pass** (for any change in `core/engine.go`, `core/session.go`, `core/cron.go`, `core/timer.go`, or command handlers): `go test ./core/ -run TestCUJ`
 4. **Bug fix has a regression test**: a new test in this PR that fails on the pre-fix code and passes on the fix.
-5. **No new hardcoded platform/agent names in core**: grep for platform names in `core/*.go`.
+5. **No new hardcoded platform/agent names in core**: grep for platform/agent names in `core/*.go`.
 6. **i18n complete**: all new user-facing strings have translations for all languages.
 7. **No secrets in code**: no API keys, tokens, or credentials in source files.
 
-## Adding a New Platform
+## Adapter Scope Policy
 
-1. Create `platform/newplatform/newplatform.go`
-2. Implement `core.Platform` interface (and optional interfaces as needed)
-3. Register in `init()`: `core.RegisterPlatform("newplatform", factory)`
-4. Create `cmd/cc-connect/plugin_platform_newplatform.go` with `//go:build !no_newplatform` tag
-5. Add `newplatform` to `ALL_PLATFORMS` in `Makefile`
-6. Add config example in `config.example.toml`
-7. Add unit tests
-
-## Adding a New Agent
-
-1. Create `agent/newagent/newagent.go`
-2. Implement `core.Agent` and `core.AgentSession` interfaces
-3. Register in `init()`: `core.RegisterAgent("newagent", factory)`
-4. Create `cmd/cc-connect/plugin_agent_newagent.go` with `//go:build !no_newagent` tag
-5. Add `newagent` to `ALL_AGENTS` in `Makefile`
-6. Optionally implement `AgentDoctorInfo` for `cc-connect-next doctor` support
-7. Add config example in `config.example.toml`
-8. Add unit tests
+Codex on Lark (v0.5+) is intentionally specialized to **Codex** (`app_server` / `exec`) and **Feishu / Lark** (domestic and international). Do not reintroduce removed third-party agent or messaging-platform adapters into this repository; external integrations belong behind the [Bridge protocol](docs/bridge-protocol.md) or [Management API](docs/management-api.md).
