@@ -250,6 +250,11 @@ func prepareUpgrade(args []string) error {
 			}
 		}
 		switch args[0] {
+		case "lark-cli":
+			// Diagnostics can use identity.Home without migrating the store.
+			if len(args) < 2 || args[1] != "setup" {
+				return nil
+			}
 		case "config":
 			if len(args) < 2 || args[1] == "docs" || args[1] == "capabilities" {
 				return nil

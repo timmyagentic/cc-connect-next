@@ -46,10 +46,19 @@ func (p *recordingE2EPlatform) Send(_ context.Context, _ any, content string) er
 	return nil
 }
 func (p *recordingE2EPlatform) Stop() error { return nil }
-func (p *recordingE2EPlatform) count() int {
+
+// A queued turn can emit an acknowledgement before its backend runs.
+// Only the mock agent's final answer orders the next bot's capture.
+func (p *recordingE2EPlatform) completedTurns() int {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return len(p.sent)
+	completed := 0
+	for _, reply := range p.sent {
+		if strings.Contains(reply, "mock-ok") {
+			completed++
+		}
+	}
+	return completed
 }
 
 type codexCaptureRecord struct {
@@ -314,19 +323,19 @@ func TestE2E_CodexBackends_LarkCLIEnvSkillsBriefAndMultiBotIsolation(t *testing.
 
 			// Turn 1 on Bot A (shared chat key)
 			engine.ReceiveMessage(platA, &core.Message{SessionKey: "shared:group1", Platform: "feishu", UserID: "u1", Content: "first task on bot A"})
-			waitForCount(t, "botA turn 1", platA.count, 1)
+			waitForCount(t, "botA turn 1", platA.completedTurns, 1)
 
 			// Turn 2 on Bot A (same session): brief must NOT repeat!
 			engine.ReceiveMessage(platA, &core.Message{SessionKey: "shared:group1", Platform: "feishu", UserID: "u1", Content: "second task on bot A"})
-			waitForCount(t, "botA turn 2", platA.count, 2)
+			waitForCount(t, "botA turn 2", platA.completedTurns, 2)
 
 			// Turn 3 on Bot B (SAME shared chat key!): session MUST recycle and switch env/brief to prof-bot-b!
 			engine.ReceiveMessage(platB, &core.Message{SessionKey: "shared:group1", Platform: "lark", UserID: "u1", Content: "task on bot B"})
-			waitForCount(t, "botB turn 1", platB.count, 1)
+			waitForCount(t, "botB turn 1", platB.completedTurns, 1)
 
 			// Turn 4 on Unbound Bot U: MUST fail closed (sentinel profile -> whoami exit 3) and report truthful unavailability!
 			engine.ReceiveMessage(platU, &core.Message{SessionKey: "feishu:chatU", Platform: "feishu", UserID: "u1", Content: "task on unbound bot"})
-			waitForCount(t, "botU turn 1", platU.count, 1)
+			waitForCount(t, "botU turn 1", platU.completedTurns, 1)
 
 			captures := readCodexCaptures(t, captureLog)
 			if len(captures) != 4 {

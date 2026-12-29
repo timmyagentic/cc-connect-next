@@ -96,3 +96,28 @@ app_id = "cli_testfixture"
 		})
 	}
 }
+
+func TestLarkCLIDiagnosticsLeaveLegacyStoreInPlace(t *testing.T) {
+	for _, subcommand := range []string{"doctor", "status", "check", "help", ""} {
+		t.Run(subcommand, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			t.Chdir(home)
+			old := filepath.Join(home, ".cc-connect-next")
+			if err := os.Mkdir(old, 0700); err != nil {
+				t.Fatal(err)
+			}
+			args := []string{"lark-cli"}
+			if subcommand != "" {
+				args = append(args, subcommand)
+			}
+			if err := prepareUpgrade(args); err != nil {
+				t.Fatal(err)
+			}
+			entries, err := os.ReadDir(home)
+			if err != nil || len(entries) != 1 || resolveConfigPath("") != filepath.Join(old, "config.toml") {
+				t.Fatalf("read-only CLI migrated the legacy store: %v, %v", entries, err)
+			}
+		})
+	}
+}
