@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -201,5 +203,45 @@ func TestPrintRecommendedFeishuProfileShowsEverySetting(t *testing.T) {
 	// visible before the user says yes.
 	if !strings.Contains(text, "allow_from") {
 		t.Fatalf("group_reply_all is shown without its allow_from caveat:\n%s", text)
+	}
+}
+
+func TestRegistrationQRUsesA7OnlyForCreation(t *testing.T) {
+	original := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = original })
+	http.DefaultTransport = capabilityRoundTripFunc(func(req *http.Request) (*http.Response, error) {
+		var body string
+		switch req.FormValue("action") {
+		case "init":
+			body = "{}"
+		case "begin":
+			body = `{"device_code":"sample","verification_uri_complete":"https://open.feishu.cn/scan?user_code=a%2Bb","interval":1}`
+		case "poll":
+			body = `{"error":"access_denied"}`
+		default:
+			t.Fatalf("unexpected registration action")
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})
+	dir := t.TempDir()
+	got, want := filepath.Join(dir, "new.png"), filepath.Join(dir, "expected.png")
+	_, err := runRegistrationFlow(registrationFlowOptions{QRImagePath: got})
+	if err == nil || !strings.Contains(err.Error(), "denied") {
+		t.Fatalf("expected mock denial, got %v", err)
+	}
+	const link = "https://open.feishu.cn/scan?avatar=https%3A%2F%2Fcodex-on-lark.timmyagentic.si%2Ficons%2Fa7.png&createOnly=true&user_code=a%2Bb"
+	if err := saveQRCodeImage(link, want); err != nil {
+		t.Fatal(err)
+	}
+	actual, err := os.ReadFile(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected, err := os.ReadFile(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(actual, expected) {
+		t.Fatal("saved QR does not encode the A7 creation link")
 	}
 }

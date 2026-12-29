@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/timmyagentic/codex-on-lark/internal/feishuqr"
 )
 
 const (
@@ -150,11 +152,17 @@ func (m *ManagementServer) handleSetupFeishuBegin(w http.ResponseWriter, r *http
 	}
 
 	deviceCode, _ := beginResp["device_code"].(string)
-	qrURL, _ := beginResp["verification_uri_complete"].(string)
+	verificationURL, _ := beginResp["verification_uri_complete"].(string)
 	interval, _ := beginResp["interval"].(float64)
 	expiresIn, _ := beginResp["expire_in"].(float64)
-	if deviceCode == "" || qrURL == "" {
+	if deviceCode == "" || verificationURL == "" {
 		mgmtError(w, http.StatusBadGateway, "feishu begin: incomplete response")
+		return
+	}
+
+	qrURL, err := feishuqr.NewAppURL(verificationURL)
+	if err != nil {
+		mgmtError(w, http.StatusBadGateway, "feishu begin: "+err.Error())
 		return
 	}
 
