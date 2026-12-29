@@ -7,6 +7,11 @@
 - Restore the original website and preserve language switching and keyboard navigation in the conversation demo.
 
 
+## v0.5.0-beta.8 (2026-12-29)
+
+- Track live tasks and bot connections, run read-only diagnostics, and preview conversation history without switching the active session (#324).
+- Manage access per bot, verify updates and restarts, and distinguish scheduled execution from message delivery. See [release notes](changelogs/v0.5.0-beta.8.md) for history opt-in and Management API changes.
+
 ## v0.5.0-beta.7 (2026-12-29)
 
 - Use the scanning user's display name to prefill new Feishu and Lark bot names in the CLI and web dashboard. Existing bots keep their names and avatars (#322). See [release notes](changelogs/v0.5.0-beta.7.md).
