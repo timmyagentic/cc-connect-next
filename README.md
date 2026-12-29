@@ -34,7 +34,11 @@
 
 **从 CC Connect Next 升级**　稳定通道用 `cc-connect-next update`，Beta 通道用 `cc-connect-next update beta`。等任务结束后运行 `cc-connect-next daemon restart`。无需重复扫码或迁移机器人。Mac 首次运行会集中介绍可选权限，普通聊天可以跳过。[查看升级和授权说明](docs/getting-started.zh-CN.md#macos-权限与旧版升级)
 
-飞书 / Lark 通过长连接接入，无需公网 IP 或反向代理。先在本机安装 Node.js/npm，并安装、登录 Codex CLI。支持 macOS、Linux 和 Windows。
+在 Mac 上，先打开 **Codex 客户端或 ChatGPT 中的 Codex** 并登录。兼容的客户端自带 Codex，**无需另装 Codex CLI**。Linux 和 Windows 用户请安装并登录 Codex CLI。
+
+本源码版在 Mac 上默认优先使用客户端。v0.4.0 和 v0.5.0-beta.1 至 beta.4 仍会先查找 `PATH` 中的 `codex`，找不到时再检查 `/Applications` 下的客户端。
+
+以下安装方式需要 Node.js 和 npm。飞书 / Lark 通过长连接接入，无需公网 IP 或反向代理。
 
 在项目目录执行以下两条命令，用飞书或 Lark 扫码完成接入：
 
@@ -54,7 +58,7 @@ codex-on-lark feishu setup
 <summary><strong>交给编程 Agent 执行</strong> · 展开复制提示词</summary>
 
 ```text
-请把当前项目的 Codex 接入飞书或 Lark。保留已有机器人、服务和登录。
+请把当前项目的 Codex 接入飞书或 Lark。保留已有机器人、服务和登录。macOS 优先复用桌面客户端，不要另装 Codex CLI。
 
 首次安装用 npm install -g codex-on-lark，在项目目录运行 codex-on-lark feishu setup --lark-cli。保留 Full Access 默认值，展示二维码等我扫码，别输出密钥。预检并复用或安装官方 lark-cli（含内置 Skills，仅装 CLI 不装全局 Skills 副本），为当前机器人绑定独立 bot profile，仅用已有权限，保留个人默认身份。
 

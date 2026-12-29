@@ -16,7 +16,7 @@ import (
 	"github.com/timmyagentic/codex-on-lark/core"
 )
 
-const legacyCodexLayout = "Contents/Resources/codex"
+func acceptDesktopFixture(string) error { return nil }
 
 func desktopExecutableFixture(t *testing.T, path string) string {
 	t.Helper()
@@ -50,18 +50,18 @@ func TestFindCodexExecutable_DesktopLayoutsAndBrokenPATH(t *testing.T) {
 							t.Fatal(err)
 						}
 					}
-					got, err := findCodexExecutable("", "darwin", apps)
+					got, err := findCodexExecutable("", "darwin", apps, acceptDesktopFixture)
 					if err != nil || got != want {
 						t.Fatalf("broken=%v: got %q, %v; want %q", broken, got, err, want)
 					}
 				}
 				for _, explicit := range []string{"codex", "missing-command", filepath.Join(root, "missing-cli")} {
-					if _, err := findCodexExecutable(explicit, "darwin", apps); err == nil {
+					if _, err := findCodexExecutable(explicit, "darwin", apps, acceptDesktopFixture); err == nil {
 						t.Fatalf("invalid explicit command %q fell back", explicit)
 					}
 				}
 				for _, goos := range []string{"linux", "windows"} {
-					if _, err := findCodexExecutable("", goos, apps); err == nil {
+					if _, err := findCodexExecutable("", goos, apps, acceptDesktopFixture); err == nil {
 						t.Fatalf("desktop discovery enabled on %s", goos)
 					}
 				}
@@ -83,7 +83,7 @@ func TestFindCodexExecutable_PrecedenceAndExecutableValidation(t *testing.T) {
 	t.Setenv("PATH", bin)
 	check := func(want string) {
 		t.Helper()
-		got, err := findCodexExecutable("", "darwin", apps)
+		got, err := findCodexExecutable("", "darwin", apps, acceptDesktopFixture)
 		if err != nil || got != want {
 			t.Fatalf("got %q, %v; want %q", got, err, want)
 		}
@@ -101,9 +101,18 @@ func TestFindCodexExecutable_PrecedenceAndExecutableValidation(t *testing.T) {
 	}
 	check(legacy)
 	pathCLI := desktopExecutableFixture(t, filepath.Join(bin, "codex"))
-	check(pathCLI)
+	check(legacy)
+	if got, err := findCodexExecutable("codex", "darwin", apps, acceptDesktopFixture); err != nil || got != pathCLI {
+		t.Fatalf("explicit codex: %q, %v", got, err)
+	}
+	if got, err := findCodexExecutable("", "linux", apps, acceptDesktopFixture); err != nil || got != pathCLI {
+		t.Fatalf("linux: %q, %v", got, err)
+	}
+	if got, err := findCodexExecutable("", "darwin", nil, acceptDesktopFixture); err != nil || got != pathCLI {
+		t.Fatalf("without desktop apps: %q, %v", got, err)
+	}
 	explicit := desktopExecutableFixture(t, filepath.Join(root, "custom path", "cli"))
-	got, err := findCodexExecutable(explicit, "darwin", apps)
+	got, err := findCodexExecutable(explicit, "darwin", apps, acceptDesktopFixture)
 	if err != nil || got != explicit {
 		t.Fatalf("explicit command: %q, %v", got, err)
 	}
@@ -307,7 +316,7 @@ func TestFindCodexExecutable_DesktopLauncherResolvesToEmbeddedCLI(t *testing.T) 
 	}
 	t.Setenv("PATH", root)
 	for _, command := range []string{"", launcher, want} {
-		got, err := findCodexExecutable(command, "darwin", []string{app})
+		got, err := findCodexExecutable(command, "darwin", []string{app}, acceptDesktopFixture)
 		if err != nil || got != want {
 			t.Fatalf("command %q: got %q, %v; want %q", command, got, err, want)
 		}
@@ -322,21 +331,66 @@ func TestFirstUse_RejectsUnsignedAndUnrecognizedDesktopBuilds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	apps := desktopApplications
-	desktopApplications = []string{filepath.Join(root, "ChatGPT.app")}
-	t.Cleanup(func() { desktopApplications = apps })
-	embedded := desktopExecutableFixture(t, filepath.Join(desktopApplications[0], modernCodexLayout))
+	t.Setenv("HOME", root)
+	embedded := desktopExecutableFixture(t, filepath.Join(root, "Applications", "ChatGPT.app", modernCodexLayout))
 	for _, tc := range []struct{ path, version, want string }{
 		{embedded, "0.180.0-alpha.5.1", "signature"},
-		{embedded, "0.180.0-alpha.5.2", "unsupported"},
+		{embedded, "0.180.0-alpha.5.2", "signature"},
+		{embedded, "0.180.0", "signature"},
 		{filepath.Join(root, "codex"), "0.180.0-alpha.5.1", "unsupported"},
 	} {
 		if err := os.WriteFile(tc.path, []byte("#!/bin/sh\necho codex-cli "+tc.version+"\n"), 0700); err != nil {
 			t.Fatal(err)
 		}
 		a := &Agent{cmd: tc.path, workDir: root}
+		if tc.path == embedded && a.CLIBinaryName() != "" {
+			t.Fatal("doctor would execute an unsigned desktop binary")
+		}
 		if err := a.CheckFirstUse(t.Context(), true); err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s %s: expected %q, got %v", tc.path, tc.version, tc.want, err)
 		}
+	}
+}
+
+func TestFindCodexExecutable_OnlyFallsBackAfterDesktopValidation(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("macOS fixture")
+	}
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	apps := []string{filepath.Join(root, "Codex.app"), filepath.Join(root, "ChatGPT.app")}
+	first := desktopExecutableFixture(t, filepath.Join(apps[0], modernCodexLayout))
+	second := desktopExecutableFixture(t, filepath.Join(apps[1], modernCodexLayout))
+	rejected := fmt.Errorf("unsupported desktop runtime")
+	deny := func(string) error { return rejected }
+	t.Setenv("PATH", root)
+	if _, err := findCodexExecutable("", "darwin", apps, deny); err != rejected {
+		t.Fatalf("lost verification error: %v", err)
+	}
+	cli := desktopExecutableFixture(t, filepath.Join(root, "codex"))
+	if got, err := findCodexExecutable("", "darwin", apps, func(path string) error {
+		if path == first {
+			return rejected
+		}
+		return nil
+	}); err != nil || got != second {
+		t.Fatalf("second application: %q, %v", got, err)
+	}
+	if got, err := findCodexExecutable("", "darwin", apps, deny); err != nil || got != cli {
+		t.Fatalf("standalone fallback: %q, %v", got, err)
+	}
+	if _, err := findCodexExecutable(first, "darwin", apps, deny); err != rejected {
+		t.Fatalf("explicit desktop overrode rejection: %v", err)
+	}
+	if err := os.Remove(cli); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(first, cli); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := findCodexExecutable("", "darwin", apps, deny); err != rejected {
+		t.Fatalf("PATH symlink bypassed desktop verification: %v", err)
 	}
 }

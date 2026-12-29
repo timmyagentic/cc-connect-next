@@ -34,7 +34,11 @@
 
 **Upgrading from CC Connect Next?** Update in place with `cc-connect-next update` (stable) or `cc-connect-next update beta` (beta). Wait for tasks to finish before restarting the existing service. No new QR scan is needed. [Upgrade and macOS permissions](docs/getting-started.md#macos-permissions-and-upgrades)
 
-Feishu and Lark connect outbound over WebSocket with no public IP or reverse proxy required. Install Node.js/npm and install and sign in to Codex CLI on the host machine. Supported on macOS, Linux, and Windows.
+On macOS, sign in to **the Codex app or Codex in ChatGPT**. With a compatible desktop app, **no separate Codex CLI installation is needed**. On Linux and Windows, install and sign in to Codex CLI.
+
+This source version prefers the Mac app. v0.4.0 and v0.5.0-beta.1 through beta.4 check `PATH` first, then look in `/Applications`.
+
+The commands below require Node.js and npm. Feishu and Lark connect over an outbound WebSocket without a public IP or reverse proxy.
 
 Run these two commands in your project directory and scan the QR code with Feishu or Lark:
 
@@ -54,7 +58,7 @@ Trace the sign-in flow in this project and show me the relevant code.
 <summary><strong>Let a coding agent set it up</strong> · Expand to copy the prompt</summary>
 
 ```text
-Connect this Codex project to Lark or Feishu. Keep existing bots, services and logins.
+Connect this Codex project to Lark or Feishu. Keep existing bots, services and logins. On macOS, use the desktop app first and skip installing a separate Codex CLI.
 
 For a fresh install, run npm install -g codex-on-lark, then codex-on-lark feishu setup --lark-cli in this project. Keep Full Access, show me the QR code and keep secrets private. Preflight and reuse or install the required official lark-cli (with built-in Skills, CLI only without global Skills installers) and bind an isolated bot profile with existing permissions while preserving personal defaults.
 

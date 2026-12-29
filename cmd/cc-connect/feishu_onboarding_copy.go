@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"runtime"
 	"strings"
 
 	"github.com/timmyagentic/codex-on-lark/core"
@@ -31,6 +33,13 @@ func setupStepCodexCheck(lang core.Language, project, workDir string) string {
 }
 
 func setupCodexNextStep(lang core.Language) string {
+	if runtime.GOOS == "darwin" && strings.TrimSpace(os.Getenv("CODEX_CLI_PATH")) == "" {
+		return core.NewI18n(lang).Tf(core.MsgSetupDesktopCodex, identity.Command())
+	}
+	return core.NewI18n(lang).T(core.MsgSetupCheckCodex) + " " + setupCLISignIn(lang)
+}
+
+func setupCLISignIn(lang core.Language) string {
 	switch lang {
 	case core.LangChinese:
 		return fmt.Sprintf("下一步：在终端运行 `codex` 或 `codex login` 完成登录后，回到当前项目目录重新运行 `%s feishu setup`（当前未修改任何配置）。", identity.Command())

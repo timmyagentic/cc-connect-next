@@ -1284,8 +1284,8 @@ allow_from = "your-feishu-open-id"
 ### Codex 提示需要重新登录
 
 如果 Codex 在退出、切换账号或 refresh token 过期/重复使用后提示 access token
-无法刷新，请先恢复 CLI 登录，再重试消息。用运行 codex-on-lark 的**同一系统用户**执行
-`codex login`，并确保使用该项目相同的 `CODEX_HOME` / `codex_home` 配置目录。
+无法刷新，请用运行 codex-on-lark 的**同一系统用户**在 Mac 客户端重新登录 Codex，
+再重试消息。使用独立 CLI 时运行 `codex login`。请确保使用该项目相同的 `CODEX_HOME` / `codex_home` 配置目录。
 在另一个用户或配置目录下登录，不能修复当前服务的登录状态。参见
 [Codex 认证文档](https://developers.openai.com/codex/auth/)。
 

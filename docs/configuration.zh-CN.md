@@ -319,14 +319,14 @@
 
 ### `CODEX_CLI_PATH` — `codex`
 
-cmd 未设置时选择显式 Codex 可执行文件。cmd 优先；显式错误路径会失败。省略时先搜索 PATH，再搜索 macOS ChatGPT/Codex 当前及旧版桌面布局。
+cmd 未设置时选择显式 Codex 可执行文件。cmd 优先；显式错误路径会失败。默认在 macOS 上先查找 Codex.app 或 ChatGPT.app，再搜索 PATH。客户端兼容时无需另装 Codex CLI。
 
 - 来源：`environment`
 - 配置位置：`process environment`
 - 作用域：`agent` (`codex`)
 - 类型：`string`
 - 要求：`可选`
-- 默认值：`PATH, then macOS ChatGPT/Codex desktop CLI`
+- 默认值：`macOS desktop app, then PATH`
 - 默认值来源：`runtime`
 - 生效方式：`restart`
 - 示例: `export CODEX_CLI_PATH=/path/to/codex`
@@ -1092,7 +1092,7 @@ allow_directories = ["Documents"]`
 
 ### `macos_privacy.enabled`
 
-macOS 下向本地 Codex exec/app-server 会话应用原生文件系统拒绝规则，包括 YOLO。需要受支持的 Codex CLI；不覆盖其他 Agent、远程服务、外部工具及独立 Shell 任务。false 恢复旧版 Codex 权限选择。
+macOS 下向本地 Codex exec/app-server 会话应用原生文件系统拒绝规则，包括 YOLO。需要受支持的桌面客户端内置运行时或独立 CLI。不覆盖其他 Agent、远程服务、外部工具及独立 Shell 任务。false 恢复旧版 Codex 权限选择。
 
 - 来源：`toml`
 - 配置位置：`[macos_privacy]`
@@ -1417,14 +1417,14 @@ enabled = true`
 
 ### `projects.agent.options.cmd` — `codex`
 
-选择 Codex 可执行文件及可选全局参数。显式 cmd 优先于 CODEX_CLI_PATH；省略时先搜索 PATH，再搜索 macOS ChatGPT/Codex 当前或旧版内置 CLI。
+选择 Codex 可执行文件及可选全局参数。显式 cmd 优先于 CODEX_CLI_PATH；两者都未设置时，macOS 优先使用 Codex.app 或 ChatGPT.app 内通过签名验证的运行时，再搜索 PATH。其他系统搜索 PATH。
 
 - 来源：`toml`
 - 配置位置：`[projects.agent.options] (inside one [[projects]])`
 - 作用域：`agent` (`codex`)
 - 类型：`string`
 - 要求：`可选`
-- 默认值：`CODEX_CLI_PATH, then PATH, then macOS desktop CLI`
+- 默认值：`CODEX_CLI_PATH, then macOS desktop app, then PATH`
 - 默认值来源：`runtime`
 - 生效方式：`restart`
 - 示例: `cmd = "value"`

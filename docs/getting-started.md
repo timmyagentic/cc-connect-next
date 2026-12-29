@@ -6,7 +6,11 @@ For new users without official CC Connect, an existing configuration, or a bot. 
 
 ## 1. Shortest install path
 
-New installations use `codex-on-lark` for both the npm package and CLI. Run these two commands inside your project directory:
+On macOS, sign in to **the Codex app or Codex in ChatGPT**. With a compatible desktop app, **no separate Codex CLI installation is needed**. On Linux and Windows, install and sign in to Codex CLI.
+
+This source version prefers the Mac app. v0.4.0 and v0.5.0-beta.1 through beta.4 check `PATH` first, then look in `/Applications`.
+
+With Node.js and npm installed, run the commands below in your project directory. Setup checks the separate Feishu tool `lark-cli` and prompts before installing or updating it.
 
 ```bash
 npm install -g codex-on-lark
@@ -26,7 +30,7 @@ Trace the sign-in flow in this project and show me the relevant code.
 Paste this prompt into a coding agent with local terminal access. Scan when prompted, then wait for the verified bot chat link:
 
 ```text
-Connect this Codex project to Lark or Feishu. Keep existing bots, services and logins.
+Connect this Codex project to Lark or Feishu. Keep existing bots, services and logins. On macOS, use the desktop app first and skip installing a separate Codex CLI.
 
 For a fresh install, run npm install -g codex-on-lark, then codex-on-lark feishu setup --lark-cli in this project. Keep Full Access, show me the QR code and keep secrets private. Preflight and reuse or install the required official lark-cli (with built-in Skills, CLI only without global Skills installers) and bind an isolated bot profile with existing permissions while preserving personal defaults.
 
@@ -35,7 +39,7 @@ If an older version skips automatic startup and no service conflicts, start the 
 
 ## 2. What to expect
 
-1. Run `codex-on-lark feishu setup` in the project directory. A fresh install or untouched starter checks the local Codex binary and sign-in before registration; run `codex login` first if sign-in has expired.
+1. Run `codex-on-lark feishu setup` in the project directory. Before registration, setup checks the local runtime and sign-in. On Mac, open the desktop app as the same system user, sign in to Codex and retry setup if needed. For a standalone CLI, use `codex login`.
 2. Setup saves the bot credentials before starting a user-level background service, preserving existing `lark-cli` profiles and logins.
 3. Setup verifies that both the saved configuration and the running service match the bot you scanned before printing the chat link. **Saving configuration does not prove the bot is online or replying**: verify with `codex-on-lark daemon status` and `codex-on-lark doctor`, then open the chat link and send your first real task. Only an actual reply verifies end-to-end delivery; do not let an installing agent send test messages on your behalf.
 

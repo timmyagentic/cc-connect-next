@@ -364,6 +364,7 @@ func TestWriteConfigCapabilities_CommonNaturalLanguageIntentsReachExactOptions(t
 		{query: "日志文件最大多大", path: "CC_LOG_MAX_SIZE"},
 		{query: "daemon 安装时不要保存环境密钥", path: "CC_DAEMON_NO_CAPTURE_SECRETS"},
 		{query: "Codex home 放在哪里", path: "CODEX_HOME"},
+		{query: "不安装 Codex CLI", path: "CODEX_CLI_PATH"},
 		{query: "飞书只允许我使用", path: "projects.platforms.options.allow_from"},
 		{query: "完成通知私聊", path: "projects.platforms.options.completion_notify"},
 		{query: "completion notification users", path: "projects.platforms.options.completion_notify_users"},

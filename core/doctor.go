@@ -114,8 +114,7 @@ func agentCLIInfo(agent Agent) (bin, label string) {
 	if info, ok := agent.(AgentDoctorInfo); ok {
 		bin = info.CLIBinaryName()
 		label = info.CLIDisplayName()
-	}
-	if bin == "" {
+	} else {
 		bin = agent.Name()
 	}
 	if label == "" {
@@ -125,7 +124,10 @@ func agentCLIInfo(agent Agent) (bin, label string) {
 }
 
 func checkAgentBinary(ctx context.Context, agent Agent) []DoctorCheckResult {
-	bin, _ := agentCLIInfo(agent)
+	bin, label := agentCLIInfo(agent)
+	if bin == "" {
+		return []DoctorCheckResult{{Name: label, Status: DoctorFail, Detail: "Agent executable unavailable"}}
+	}
 
 	path, err := exec.LookPath(bin)
 	if err != nil {
@@ -155,6 +157,9 @@ func checkAgentBinary(ctx context.Context, agent Agent) []DoctorCheckResult {
 
 func checkAgentAuth(ctx context.Context, agent Agent) []DoctorCheckResult {
 	bin, label := agentCLIInfo(agent)
+	if bin == "" {
+		return nil // Binary check already reports failed discovery.
+	}
 	return checkCLIAuth(ctx, bin, []string{"--version"}, label)
 }
 

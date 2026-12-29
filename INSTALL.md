@@ -33,6 +33,20 @@ If both directories already exist independently, startup stops without merging o
 
 ## 2. Install
 
+On macOS, sign in to **the Codex app or Codex in ChatGPT**. With a compatible desktop app, **no separate Codex CLI installation is needed**. On Linux and Windows, install and sign in to Codex CLI.
+
+This source version prefers the Mac app. v0.4.0 and v0.5.0-beta.1 through beta.4 check `PATH` first, then look in `/Applications`.
+
+On macOS, leave `cmd` and `CODEX_CLI_PATH` unset for automatic discovery.
+Setup, diagnostics and local tasks look for a compatible signed runtime in
+`Codex.app` or `ChatGPT.app` in `/Applications`, then `~/Applications`, before
+checking `PATH`. A missing `codex` shell command is normal for a desktop-only
+install. Open the client and sign in to Codex as the user who runs the service.
+If the runtime fails [native privacy checks](docs/macos-privacy.md), update
+the app and retry setup. An explicit `cmd` takes priority over `CODEX_CLI_PATH`
+and an invalid override stops setup or startup. The separate `lark-cli`
+requirement still applies.
+
 ### Published release
 
 Choose the channel that matches your environment (see [GitHub Releases](https://github.com/timmyagentic/codex-on-lark/releases) for exact current tags):

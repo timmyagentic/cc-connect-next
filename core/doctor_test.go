@@ -45,3 +45,16 @@ func TestCheckAgentBinary_PreservesExecutablePathWithVersion(t *testing.T) {
 		t.Fatalf("doctor must retain executable identity and version: %+v", results)
 	}
 }
+
+func TestDoctorDoesNotRetryRejectedExecutableByAgentName(t *testing.T) {
+	agent := &doctorPathAgent{}
+	if bin, _ := agentCLIInfo(agent); bin != "" {
+		t.Fatalf("rejected executable replaced by %q", bin)
+	}
+	if got := checkAgentBinary(t.Context(), agent); len(got) != 1 || got[0].Status != DoctorFail {
+		t.Fatalf("expected failed executable check: %+v", got)
+	}
+	if got := checkAgentAuth(t.Context(), agent); len(got) != 0 {
+		t.Fatal("auth probe ran despite failed discovery")
+	}
+}

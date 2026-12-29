@@ -455,7 +455,7 @@ func TestPrivacySandbox_SyntheticNativeEnforcement(t *testing.T) {
 	if runtime.GOOS != "darwin" || os.Getenv("CC_CODEX_PRIVACY_SANDBOX_TEST") != "1" {
 		t.Skip("set CC_CODEX_PRIVACY_SANDBOX_TEST=1 on macOS")
 	}
-	bin, err := exec.LookPath("codex")
+	bin, err := resolveCodexExecutable("")
 	if err != nil {
 		t.Fatal(err)
 	}

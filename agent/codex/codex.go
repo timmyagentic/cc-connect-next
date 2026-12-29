@@ -87,7 +87,7 @@ func New(opts map[string]any) (core.Agent, error) {
 		cmd = strings.TrimSpace(os.Getenv("CODEX_CLI_PATH"))
 	}
 	if _, err := resolveCodexExecutable(cmd); err != nil {
-		return nil, fmt.Errorf("codex: CLI lookup failed (set cmd or install npm package @openai/codex): %w", err)
+		return nil, fmt.Errorf("codex: cannot find a usable runtime (check the desktop app on macOS, cmd or CODEX_CLI_PATH): %w", err)
 	}
 
 	// Parse project-level env from opts["env"] (set via [projects.agent.options.env] in config.toml).

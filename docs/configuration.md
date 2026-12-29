@@ -319,14 +319,14 @@ Provide the default session context for send, relay, cron, timer, and session he
 
 ### `CODEX_CLI_PATH` — `codex`
 
-Select an explicit Codex executable when cmd is unset. Explicit cmd takes precedence; invalid explicit paths fail. Omission searches PATH then current and legacy macOS desktop layouts.
+Select an explicit Codex executable when cmd is unset. Explicit cmd takes precedence; invalid explicit paths fail. By default, macOS prefers Codex.app or ChatGPT.app over PATH. A compatible desktop app needs no separate CLI.
 
 - Source: `environment`
 - Placement: `process environment`
 - Scope: `agent` (`codex`)
 - Type: `string`
 - Requirement: `optional`
-- Default: `PATH, then macOS ChatGPT/Codex desktop CLI`
+- Default: `macOS desktop app, then PATH`
 - Default source: `runtime`
 - Takes effect: `restart`
 - Example: `export CODEX_CLI_PATH=/path/to/codex`
@@ -1092,7 +1092,7 @@ allow_directories = ["Documents"]`
 
 ### `macos_privacy.enabled`
 
-On macOS, apply native filesystem deny rules to local Codex exec/app-server sessions, including YOLO. Requires a supported Codex CLI; other Agents, remote servers, external tools, and standalone shell jobs are not covered. False restores legacy Codex permission selection.
+On macOS, apply native filesystem deny rules to local Codex exec/app-server sessions, including YOLO. Requires a supported desktop runtime or standalone CLI. Other Agents, remote servers, external tools, and standalone shell jobs are not covered. False restores legacy Codex permission selection.
 
 - Source: `toml`
 - Placement: `[macos_privacy]`
@@ -1417,14 +1417,14 @@ Override the Agent CLI executable path.
 
 ### `projects.agent.options.cmd` — `codex`
 
-Select the Codex executable and optional global arguments. Explicit cmd takes precedence over CODEX_CLI_PATH. Omission discovers PATH then the current/legacy macOS ChatGPT or Codex desktop CLI.
+Select the Codex executable and optional global arguments. Explicit cmd takes precedence over CODEX_CLI_PATH. With neither set, macOS prefers the signed runtime in Codex.app or ChatGPT.app before searching PATH. Other systems search PATH.
 
 - Source: `toml`
 - Placement: `[projects.agent.options] (inside one [[projects]])`
 - Scope: `agent` (`codex`)
 - Type: `string`
 - Requirement: `optional`
-- Default: `CODEX_CLI_PATH, then PATH, then macOS desktop CLI`
+- Default: `CODEX_CLI_PATH, then macOS desktop app, then PATH`
 - Default source: `runtime`
 - Takes effect: `restart`
 - Example: `cmd = "value"`
