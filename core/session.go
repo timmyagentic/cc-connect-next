@@ -532,6 +532,40 @@ func (sm *SessionManager) ActiveSessionID(userKey string) string {
 	return sm.activeSession[userKey]
 }
 
+// HasPriorConversation reports whether userKey already has recorded
+// conversation activity (history, tracked agent session ID, or user activity)
+// without creating a new session or mutating store state.
+func (sm *SessionManager) HasPriorConversation(userKey string) bool {
+	if sm == nil || userKey == "" {
+		return false
+	}
+	sm.mu.RLock()
+	ids := append([]string(nil), sm.userSessions[userKey]...)
+	if activeID := sm.activeSession[userKey]; activeID != "" {
+		ids = append(ids, activeID)
+	}
+	sessions := make([]*Session, 0, len(ids))
+	for _, sid := range ids {
+		if s := sm.sessions[sid]; s != nil {
+			sessions = append(sessions, s)
+		}
+	}
+	sm.mu.RUnlock()
+
+	for _, s := range sessions {
+		s.mu.Lock()
+		hasPrior := len(s.History) > 0 ||
+			(s.AgentSessionID != "" && s.AgentSessionID != ContinueSession) ||
+			len(s.PastAgentSessionIDs) > 0 ||
+			!s.LastUserActivity.IsZero()
+		s.mu.Unlock()
+		if hasPrior {
+			return true
+		}
+	}
+	return false
+}
+
 // SetSessionName sets a custom display name for an agent session.
 func (sm *SessionManager) SetSessionName(agentSessionID, name string) {
 	sm.mu.Lock()

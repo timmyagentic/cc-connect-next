@@ -333,6 +333,14 @@ func parseThreadIsolationMode(raw any) (threadIsolationMode, error) {
 
 type Platform struct {
 	completionNotifications    *completionNotifications
+	firstDM                    *firstDMStore
+	firstDMCallbacks           core.DirectWelcomeCallbacks
+	firstDMEventDedup          *core.MessageDedup
+	firstDMSingleMu            sync.Mutex
+	firstDMRunMu               sync.Mutex
+	firstDMWG                  sync.WaitGroup
+	stopped                    bool
+	dataDir                    string
 	groupContext               groupContextConfig
 	mu                         sync.RWMutex
 	platformName               string
@@ -652,9 +660,13 @@ func newPlatform(name, domain string, opts map[string]any) (core.Platform, error
 		clientOpts = append(clientOpts, lark.WithOpenBaseUrl(domain))
 	}
 
+	dataDir, _ := opts["cc_data_dir"].(string)
+	configuredProject, _ := opts["cc_project"].(string)
 	base := &Platform{
 		groupContext:               groupContext,
 		platformName:               name,
+		projectName:                strings.TrimSpace(configuredProject),
+		dataDir:                    strings.TrimSpace(dataDir),
 		domain:                     domain,
 		appID:                      appID,
 		appSecret:                  appSecret,
@@ -676,6 +688,8 @@ func newPlatform(name, domain string, opts map[string]any) (core.Platform, error
 		client:                     lark.NewClient(appID, appSecret, clientOpts...),
 		replayClient:               newFeishuReplayClient(appID, appSecret, domain),
 		dedup:                      &core.MessageDedup{},
+		firstDMEventDedup:          &core.MessageDedup{},
+		firstDM:                    newFirstDMStore(),
 		port:                       port,
 		callbackPath:               callbackPath,
 		encryptKey:                 encryptKey,
@@ -943,12 +957,10 @@ func (p *Platform) Start(handler core.MessageHandler) (startErr error) {
 			return nil // ignore read receipts
 		}).
 		OnP2ChatAccessEventBotP2pChatEnteredV1(func(ctx context.Context, event *larkim.P2ChatAccessEventBotP2pChatEnteredV1) error {
-			slog.Debug(p.platformName+": user opened bot chat", "app_id", p.appID)
-			return nil
+			return p.onSharedP2PChatEntered(ctx, event)
 		}).
 		OnP1P2PChatCreatedV1(func(ctx context.Context, event *larkim.P1P2PChatCreatedV1) error {
-			slog.Debug(p.platformName+": p2p chat created", "app_id", p.appID)
-			return nil
+			return p.onSharedP1P2PChatCreated(ctx, event)
 		}).
 		OnP2MessageReactionCreatedV1(func(ctx context.Context, event *larkim.P2MessageReactionCreatedV1) error {
 			return nil // ignore reaction events (triggered by our own addReaction)
@@ -2097,6 +2109,7 @@ func (p *Platform) onMessage(ctx context.Context, event *larkim.P2MessageReceive
 	}
 	if chatType == "p2p" {
 		rctx.directUserID = userID
+		p.markFirstDMEngaged(userID)
 	}
 	slog.Debug(p.tag()+": routed inbound message",
 		"message_id", messageID,
@@ -4963,14 +4976,21 @@ func (p *Platform) createMessageToReceiveIDWithUUID(ctx context.Context, receive
 	return *resp.Data.MessageId, nil
 }
 
+type apiRejectionError struct {
+	err error
+}
+
+func (e *apiRejectionError) Error() string { return e.err.Error() }
+func (e *apiRejectionError) Unwrap() error { return e.err }
+
 // messageDeliveryError preserves API diagnostics and marks only definitively
 // rejected destinations. Other API failures retain existing retry behavior.
 func (p *Platform) messageDeliveryError(operation string, code int, message string) error {
 	err := fmt.Errorf("%s: %s failed code=%d msg=%s", p.tag(), operation, code, message)
 	if code == 230002 { // Bot is not in the destination chat.
-		return fmt.Errorf("%w: %w", core.ErrDeliveryPermanent, err)
+		err = fmt.Errorf("%w: %w", core.ErrDeliveryPermanent, err)
 	}
-	return err
+	return &apiRejectionError{err: err}
 }
 
 func (p *Platform) withFreshTenantAccessTokenRetry(ctx context.Context, operation string, fn feishuRequestFunc) error {
@@ -6208,6 +6228,10 @@ func (p *Platform) updateCardEntity(ctx context.Context, h *feishuPreviewHandle,
 }
 
 func (p *Platform) Stop() error {
+	p.firstDMRunMu.Lock()
+	p.stopped = true
+	p.firstDMRunMu.Unlock()
+	p.cancelAllFirstDMWelcomes()
 	p.stopCompletionNotifications()
 	p.stopBotIdentityRecovery()
 	if p.isWSPrimary {
@@ -6233,6 +6257,7 @@ func (p *Platform) Stop() error {
 	}
 	// Flush any pending image batches so buffered images aren't lost on shutdown.
 	p.flushImageBatches()
+	p.firstDMWG.Wait()
 	return nil
 }
 

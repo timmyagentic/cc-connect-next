@@ -12,6 +12,7 @@ import (
 // receives every message and can apply its own allow_chat / allow_from filters.
 type sharedWSGroup struct {
 	mu        sync.RWMutex
+	firstDMMu sync.Mutex
 	platforms []*Platform
 	ready     bool
 	err       error

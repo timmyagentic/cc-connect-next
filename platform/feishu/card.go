@@ -3,6 +3,7 @@ package feishu
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -62,9 +63,9 @@ func (p *interactivePlatform) ReplyCard(ctx context.Context, rctx any, card *cor
 		if rc.chatID == "" {
 			return fmt.Errorf("%s: chatID is empty, cannot send card", p.tag())
 		}
-		return p.createMessage(ctx, rc.chatID, larkim.MsgTypeInteractive, cardJSON, "send card")
+		return wrapCardSendError(p.createMessage(ctx, rc.chatID, larkim.MsgTypeInteractive, cardJSON, "send card"))
 	}
-	return p.replyMessage(ctx, rc, larkim.MsgTypeInteractive, cardJSON)
+	return wrapCardSendError(p.replyMessage(ctx, rc, larkim.MsgTypeInteractive, cardJSON))
 }
 
 // SendCard sends a structured card as a new message to the chat.
@@ -82,7 +83,18 @@ func (p *interactivePlatform) SendCard(ctx context.Context, rctx any, card *core
 	}
 
 	cardJSON := p.renderBoundCard(card, rc.sessionKey, rc.directUserID)
-	return p.createMessage(ctx, rc.chatID, larkim.MsgTypeInteractive, cardJSON, "send card")
+	return wrapCardSendError(p.createMessage(ctx, rc.chatID, larkim.MsgTypeInteractive, cardJSON, "send card"))
+}
+
+func wrapCardSendError(err error) error {
+	if err == nil {
+		return nil
+	}
+	var rejected *apiRejectionError
+	if errors.As(err, &rejected) {
+		return fmt.Errorf("%w: %w", core.ErrCardRejected, err)
+	}
+	return err
 }
 
 // SendDirectUserCard sends an actionable card to one app-scoped open_id
