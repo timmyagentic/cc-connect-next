@@ -625,8 +625,6 @@ func agentOption(key string) ConfigOption {
 		"model_context_window": {typeName: "integer", minimum: configFloat64(1), description: "Declare the Codex model context window used for usage reporting and compaction decisions.", zh: "声明 Codex 模型上下文窗口，用于用量展示和压缩决策。", keywords: []string{"context", "上下文窗口"}},
 		"provider":             {description: "Select the active configured provider for this project.", zh: "选择当前项目使用的已配置 Provider。", apply: ConfigApplyReload, keywords: []string{"服务商", "provider switch"}, example: `provider = "provider-name"`},
 		"reasoning_effort":     {description: "Set the default reasoning-effort level for new turns.", zh: "设置新回合默认推理强度。", keywords: []string{"effort", "推理强度", "max"}},
-		"run_as_env":           {typeName: "string[]", description: "Extend the environment allowlist passed across OS-user isolation.", zh: "扩展跨 OS 用户隔离传递的环境变量白名单。"},
-		"run_as_user":          {description: "Run the project's Agent under another non-root OS user.", zh: "以另一个非 root 操作系统用户运行项目 Agent。", keywords: []string{"用户隔离", "sudo"}},
 		"service_tier":         {description: "Select the model-catalog service tier; common Codex values include default and fast.", zh: "选择模型目录声明的服务档位；Codex 常见取值包括 default 和 fast。", values: []string{"model-catalog-driven (for example: default, fast)"}, keywords: []string{"fast", "服务档位"}},
 		"session_title_model":  {description: "Optionally use an isolated local Codex model to generate concise Codex App titles.", zh: "可选使用隔离的本地 Codex 模型生成简洁的 Codex App 标题。", keywords: []string{"标题模型", "title"}},
 		"session_title_prefix": {defaultValue: "[飞书]", description: "Prefix Codex App session titles with a configurable source label.", zh: "为 Codex App 会话标题添加可配置的来源前缀。", keywords: []string{"标题前缀", "source label"}},

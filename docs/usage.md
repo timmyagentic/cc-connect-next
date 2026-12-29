@@ -25,7 +25,7 @@ Daily usage and operational reference for Codex on Lark (`codex-on-lark`). Start
 - [Feedback Channel (`/feedback`)](#feedback-channel-feedback)
 
 **Advanced & reference**
-- [Running agents as a different Unix user (`run_as_user`)](#running-agents-as-a-different-unix-user-run_as_user)
+- [OS user isolation (`run_as_user` retired)](#os-user-isolation-run_as_user-retired)
 - [Shell Configuration](#shell-configuration)
 - [Multi-Bot Relay](#multi-bot-relay)
 - [Multi-Workspace Mode](#multi-workspace-mode)
@@ -527,17 +527,12 @@ Examples:
 
 ---
 
-## Running agents as a different Unix user (`run_as_user`)
+## OS user isolation (`run_as_user` retired)
 
-> **Platform support**: Linux and macOS. Not supported on Windows.
-> **Verified Codex behavior**: on Linux/macOS, `config.toml` validation (`config/config.go`), startup preflight/audit (`runRunAsUserStartupChecks`), and `codex-on-lark doctor user-isolation` check configured `run_as_user` values, and the supervisor injects `run_as_user` / `run_as_env` into project agent options. However, `agent/codex` does not consume `run_as_user` or spawn via `sudo -n -iu`: Codex sessions run as the supervisor OS user and do **not** receive `run_as_user` OS-user isolation.
+Per-project `run_as_user` and `run_as_env` (and `codex-on-lark doctor user-isolation`) are retired in Codex on Lark because Codex adapters do not perform `sudo -n -iu` user switching.
 
-### What is verified today
-
-- `config.toml` rejects `run_as_user` on Windows, rejects `root`, and validates the Unix username format.
-- When `run_as_user` is configured on a project, startup runs preflight and isolation-audit probes for that account and refuses to start on fatal probe errors.
-- `codex-on-lark doctor user-isolation` runs the same audit probe and writes JSON reports to `~/.codex-on-lark/audits/<timestamp>-<project>.json`.
-- Because `agent/codex` ignores `run_as_user`, setting it does not isolate Codex child processes from the supervisor user. Leave `run_as_user` unset on Codex projects unless you are explicitly exercising the preflight/doctor checks.
+- Any config containing a non-empty `run_as_user` or `run_as_env` (at `[[projects]]` or `[projects.agent.options]`) fails closed before startup, diagnostics, or migration instead of silently running without isolation, and the file is never rewritten automatically.
+- To isolate a project at the OS user boundary, run a dedicated `codex-on-lark` service instance under that dedicated OS user account and remove `run_as_user` / `run_as_env` from `config.toml`.
 
 ---
 

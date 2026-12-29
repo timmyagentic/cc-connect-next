@@ -573,7 +573,7 @@ GET /api/v1/status?token=mgmt-secret
 
 ### 5.4 提供商
 
-提供商是 API 后端（如 Anthropic、OpenAI、自定义端点），为项目的 Agent 提供 AI 模型。
+提供商是 API 后端（如 OpenAI 或兼容 OpenAI 协议的自定义端点），为项目的 Codex Agent 提供 AI 模型。
 
 #### GET /api/v1/projects/{name}/providers
 
@@ -587,19 +587,19 @@ GET /api/v1/status?token=mgmt-secret
   "data": {
     "providers": [
       {
-        "name": "anthropic",
+        "name": "openai",
         "active": true,
-        "model": "claude-sonnet-4-20250514",
+        "model": "gpt-5.4",
         "base_url": ""
       },
       {
         "name": "relay",
         "active": false,
-        "model": "claude-sonnet-4-20250514",
-        "base_url": "https://api.relay.example.com"
+        "model": "gpt-5.3-codex",
+        "base_url": "https://api.relay.example.com/v1"
       }
     ],
-    "active_provider": "anthropic"
+    "active_provider": "openai"
   }
 }
 ```
@@ -616,12 +616,10 @@ GET /api/v1/status?token=mgmt-secret
 {
   "name": "relay",
   "api_key": "sk-xxx",
-  "base_url": "https://api.relay.example.com",
-  "model": "claude-sonnet-4-20250514",
-  "thinking": "disabled",
+  "base_url": "https://api.relay.example.com/v1",
+  "model": "gpt-5.4",
   "env": {
-    "CLAUDE_CODE_USE_BEDROCK": "1",
-    "AWS_PROFILE": "bedrock"
+    "OPENAI_ORG_ID": "org-example"
   }
 }
 ```
@@ -632,7 +630,6 @@ GET /api/v1/status?token=mgmt-secret
 | `api_key`   | string         | 否*  | API 密钥（*未提供 `env` 时为必填）            |
 | `base_url`  | string         | 否   | 自定义 API 端点                               |
 | `model`     | string         | 否   | 模型覆盖                                      |
-| `thinking`  | string         | 否   | `"disabled"` 表示提供商不支持自适应思考      |
 | `env`       | object (k/v)   | 否   | 额外环境变量                                  |
 
 **响应：**
@@ -704,11 +701,11 @@ GET /api/v1/status?token=mgmt-secret
   "ok": true,
   "data": {
     "models": [
-      "claude-sonnet-4-20250514",
-      "claude-3-5-sonnet-20241022",
-      "claude-3-opus-20240229"
+      "gpt-5.4",
+      "gpt-5.3-codex",
+      "gpt-5.3-codex-spark"
     ],
-    "current": "claude-sonnet-4-20250514"
+    "current": "gpt-5.4"
   }
 }
 ```
@@ -723,7 +720,7 @@ GET /api/v1/status?token=mgmt-secret
 
 ```json
 {
-  "model": "claude-3-5-sonnet-20241022"
+  "model": "gpt-5.3-codex"
 }
 ```
 
@@ -733,7 +730,7 @@ GET /api/v1/status?token=mgmt-secret
 {
   "ok": true,
   "data": {
-    "model": "claude-3-5-sonnet-20241022",
+    "model": "gpt-5.3-codex",
     "message": "model updated"
   }
 }

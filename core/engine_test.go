@@ -200,12 +200,10 @@ func (s *resultAgentSession) Close() error                                      
 
 type stubLifecyclePlatform struct {
 	stubPlatformEngine
-	handler            PlatformLifecycleHandler
-	registerCalls      int
-	registeredCommands []BotCommandInfo
-	cardNavSetCalls    int
-	startCalls         int
-	stopCalls          int
+	handler         PlatformLifecycleHandler
+	cardNavSetCalls int
+	startCalls      int
+	stopCalls       int
 }
 
 func (p *stubLifecyclePlatform) Start(MessageHandler) error {
@@ -222,46 +220,39 @@ func (p *stubLifecyclePlatform) SetLifecycleHandler(h PlatformLifecycleHandler) 
 	p.handler = h
 }
 
-func (p *stubLifecyclePlatform) RegisterCommands(commands []BotCommandInfo) error {
-	p.registerCalls++
-	p.registeredCommands = append([]BotCommandInfo(nil), commands...)
-	return nil
-}
-
 func (p *stubLifecyclePlatform) SetCardNavigationHandler(CardNavigationHandler) {
 	p.cardNavSetCalls++
 }
 
-type blockingRegisterPlatform struct {
+type blockingCapabilityInitPlatform struct {
 	stubLifecyclePlatform
-	registerStarted chan struct{}
-	allowRegister   chan struct{}
-	stopCalled      chan struct{}
-	registerOnce    sync.Once
-	stopOnce        sync.Once
+	initStarted chan struct{}
+	allowInit   chan struct{}
+	stopCalled  chan struct{}
+	initOnce    sync.Once
+	stopOnce    sync.Once
 }
 
-func newBlockingRegisterPlatform(name string) *blockingRegisterPlatform {
-	return &blockingRegisterPlatform{
+func newBlockingCapabilityInitPlatform(name string) *blockingCapabilityInitPlatform {
+	return &blockingCapabilityInitPlatform{
 		stubLifecyclePlatform: stubLifecyclePlatform{
 			stubPlatformEngine: stubPlatformEngine{n: name},
 		},
-		registerStarted: make(chan struct{}),
-		allowRegister:   make(chan struct{}),
-		stopCalled:      make(chan struct{}),
+		initStarted: make(chan struct{}),
+		allowInit:   make(chan struct{}),
+		stopCalled:  make(chan struct{}),
 	}
 }
 
-func (p *blockingRegisterPlatform) RegisterCommands([]BotCommandInfo) error {
-	p.registerOnce.Do(func() {
-		close(p.registerStarted)
+func (p *blockingCapabilityInitPlatform) SetCardNavigationHandler(CardNavigationHandler) {
+	p.initOnce.Do(func() {
+		close(p.initStarted)
 	})
-	<-p.allowRegister
-	p.registerCalls++
-	return nil
+	<-p.allowInit
+	p.cardNavSetCalls++
 }
 
-func (p *blockingRegisterPlatform) Stop() error {
+func (p *blockingCapabilityInitPlatform) Stop() error {
 	p.stopCalls++
 	p.stopOnce.Do(func() {
 		close(p.stopCalled)
@@ -562,9 +553,7 @@ func (a *namedStubModelModeAgent) Name() string {
 
 type namedStubWorkspaceOptionAgent struct {
 	namedStubModelModeAgent
-	opts      map[string]any
-	runAsUser string
-	runAsEnv  []string
+	opts map[string]any
 }
 
 func (a *namedStubWorkspaceOptionAgent) WorkspaceAgentOptions() map[string]any {
@@ -572,17 +561,6 @@ func (a *namedStubWorkspaceOptionAgent) WorkspaceAgentOptions() map[string]any {
 	for k, v := range a.opts {
 		out[k] = v
 	}
-	return out
-}
-
-func (a *namedStubWorkspaceOptionAgent) GetRunAsUser() string { return a.runAsUser }
-
-func (a *namedStubWorkspaceOptionAgent) GetRunAsEnv() []string {
-	if len(a.runAsEnv) == 0 {
-		return nil
-	}
-	out := make([]string, len(a.runAsEnv))
-	copy(out, a.runAsEnv)
 	return out
 }
 
@@ -892,7 +870,7 @@ func TestEngineSendToSessionWithAttachments_SessionKeyMatcher(t *testing.T) {
 }
 
 func TestEngineStart_DefersAsyncPlatformReadyInitialization(t *testing.T) {
-	p := &stubLifecyclePlatform{stubPlatformEngine: stubPlatformEngine{n: "telegram"}}
+	p := &stubLifecyclePlatform{stubPlatformEngine: stubPlatformEngine{n: "feishu"}}
 	e := NewEngine("test", &stubAgent{}, []Platform{p}, "", LangEnglish)
 	e.AddCommand("help", "help", "", "", "", "test")
 
@@ -902,16 +880,13 @@ func TestEngineStart_DefersAsyncPlatformReadyInitialization(t *testing.T) {
 	if p.handler == nil {
 		t.Fatal("lifecycle handler not installed")
 	}
-	if p.registerCalls != 0 {
-		t.Fatalf("registerCalls = %d, want 0 before ready", p.registerCalls)
-	}
 	if p.cardNavSetCalls != 0 {
 		t.Fatalf("cardNavSetCalls = %d, want 0 before ready", p.cardNavSetCalls)
 	}
 }
 
 func TestEngine_OnPlatformReady_IsIdempotentUntilUnavailable(t *testing.T) {
-	p := &stubLifecyclePlatform{stubPlatformEngine: stubPlatformEngine{n: "telegram"}}
+	p := &stubLifecyclePlatform{stubPlatformEngine: stubPlatformEngine{n: "feishu"}}
 	e := NewEngine("test", &stubAgent{}, []Platform{p}, "", LangEnglish)
 	e.AddCommand("help", "help", "", "", "", "test")
 
@@ -922,9 +897,6 @@ func TestEngine_OnPlatformReady_IsIdempotentUntilUnavailable(t *testing.T) {
 	e.OnPlatformReady(p)
 	e.OnPlatformReady(p)
 
-	if p.registerCalls != 1 {
-		t.Fatalf("registerCalls = %d, want 1", p.registerCalls)
-	}
 	if p.cardNavSetCalls != 1 {
 		t.Fatalf("cardNavSetCalls = %d, want 1", p.cardNavSetCalls)
 	}
@@ -932,13 +904,13 @@ func TestEngine_OnPlatformReady_IsIdempotentUntilUnavailable(t *testing.T) {
 	e.OnPlatformUnavailable(p, errors.New("lost"))
 	e.OnPlatformReady(p)
 
-	if p.registerCalls != 2 {
-		t.Fatalf("registerCalls after recover = %d, want 2", p.registerCalls)
+	if p.cardNavSetCalls != 2 {
+		t.Fatalf("cardNavSetCalls after recover = %d, want 2", p.cardNavSetCalls)
 	}
 }
 
 func TestEngine_OnPlatformUnavailable_IsIdempotent(t *testing.T) {
-	p := &stubLifecyclePlatform{stubPlatformEngine: stubPlatformEngine{n: "telegram"}}
+	p := &stubLifecyclePlatform{stubPlatformEngine: stubPlatformEngine{n: "feishu"}}
 	e := NewEngine("test", &stubAgent{}, []Platform{p}, "", LangEnglish)
 	e.AddCommand("help", "help", "", "", "", "test")
 
@@ -951,13 +923,13 @@ func TestEngine_OnPlatformUnavailable_IsIdempotent(t *testing.T) {
 	e.OnPlatformUnavailable(p, errors.New("lost-again"))
 	e.OnPlatformReady(p)
 
-	if p.registerCalls != 2 {
-		t.Fatalf("registerCalls after duplicate unavailable = %d, want 2", p.registerCalls)
+	if p.cardNavSetCalls != 2 {
+		t.Fatalf("cardNavSetCalls after duplicate unavailable = %d, want 2", p.cardNavSetCalls)
 	}
 }
 
 func TestEngine_LifecycleCallbacksIgnoredAfterStopBegins(t *testing.T) {
-	p := &stubLifecyclePlatform{stubPlatformEngine: stubPlatformEngine{n: "telegram"}}
+	p := &stubLifecyclePlatform{stubPlatformEngine: stubPlatformEngine{n: "feishu"}}
 	e := NewEngine("test", &stubAgent{}, []Platform{p}, "", LangEnglish)
 	e.AddCommand("help", "help", "", "", "", "test")
 
@@ -971,13 +943,13 @@ func TestEngine_LifecycleCallbacksIgnoredAfterStopBegins(t *testing.T) {
 	e.OnPlatformReady(p)
 	e.OnPlatformUnavailable(p, errors.New("late"))
 
-	if p.registerCalls != 0 {
-		t.Fatalf("registerCalls = %d, want 0 after stop", p.registerCalls)
+	if p.cardNavSetCalls != 0 {
+		t.Fatalf("cardNavSetCalls = %d, want 0 after stop", p.cardNavSetCalls)
 	}
 }
 
 func TestEngine_StopDoesNotWaitForBlockedPlatformCapabilityInit(t *testing.T) {
-	p := newBlockingRegisterPlatform("telegram")
+	p := newBlockingCapabilityInitPlatform("feishu")
 	e := NewEngine("test", &stubAgent{}, []Platform{p}, "", LangEnglish)
 	e.AddCommand("help", "help", "", "", "", "test")
 
@@ -992,9 +964,9 @@ func TestEngine_StopDoesNotWaitForBlockedPlatformCapabilityInit(t *testing.T) {
 	}()
 
 	select {
-	case <-p.registerStarted:
+	case <-p.initStarted:
 	case <-time.After(200 * time.Millisecond):
-		t.Fatal("RegisterCommands was not called")
+		t.Fatal("SetCardNavigationHandler was not called")
 	}
 
 	stopDone := make(chan error, 1)
@@ -1014,15 +986,15 @@ func TestEngine_StopDoesNotWaitForBlockedPlatformCapabilityInit(t *testing.T) {
 	select {
 	case <-p.stopCalled:
 	case <-time.After(200 * time.Millisecond):
-		t.Fatal("platform Stop was not called while RegisterCommands was blocked")
+		t.Fatal("platform Stop was not called while SetCardNavigationHandler was blocked")
 	}
 
-	close(p.allowRegister)
+	close(p.allowInit)
 
 	select {
 	case <-readyDone:
 	case <-time.After(200 * time.Millisecond):
-		t.Fatal("OnPlatformReady did not finish after RegisterCommands was released")
+		t.Fatal("OnPlatformReady did not finish after SetCardNavigationHandler was released")
 	}
 }
 
@@ -7491,11 +7463,7 @@ func TestGetOrCreateWorkspaceAgent_InheritsSnapshotOptions(t *testing.T) {
 			"reasoning_effort": "high",
 			"mode":             "yolo",
 			"model":            "gpt-5.4",
-			"run_as_user":      "workspace-snapshot-user",
-			"run_as_env":       []string{"SNAPSHOT_ONLY"},
 		},
-		runAsUser: "fallback-user",
-		runAsEnv:  []string{"FALLBACK_ONLY"},
 	}
 	e := NewEngine("test", globalAgent, []Platform{&stubPlatformEngine{n: "plain"}}, "", LangEnglish)
 	e.SetMultiWorkspace(t.TempDir(), filepath.Join(t.TempDir(), "bindings.json"))
@@ -7524,13 +7492,6 @@ func TestGetOrCreateWorkspaceAgent_InheritsSnapshotOptions(t *testing.T) {
 	}
 	if got := wsAgent.opts["work_dir"]; got != workspace {
 		t.Fatalf("workspace work_dir = %#v, want %q", got, workspace)
-	}
-	if got := wsAgent.opts["run_as_user"]; got != "workspace-snapshot-user" {
-		t.Fatalf("workspace run_as_user = %#v, want snapshot value", got)
-	}
-	gotRunAsEnv, _ := wsAgent.opts["run_as_env"].([]string)
-	if len(gotRunAsEnv) != 1 || gotRunAsEnv[0] != "SNAPSHOT_ONLY" {
-		t.Fatalf("workspace run_as_env = %#v, want snapshot value", wsAgent.opts["run_as_env"])
 	}
 }
 

@@ -22,7 +22,6 @@ export interface GlobalProvider {
   api_key?: string;
   base_url?: string;
   model?: string;
-  thinking?: string;
   env?: Record<string, string>;
   agent_types?: string[];
   models?: ProviderModel[];
@@ -47,7 +46,6 @@ export interface ProviderPreset {
   description?: string;
   description_zh?: string;
   features?: string[];
-  thinking?: string;
   tier: number;
   featured?: boolean;
   website?: string;

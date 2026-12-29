@@ -54,29 +54,9 @@ func TestInitialCodexThreadTitle(t *testing.T) {
 			want:   "New conversation",
 		},
 		{
-			name:   "dingtalk quote uses actual request",
-			prompt: `引用: "另一位用户的敏感内容"` + "\n\n继续检查失败原因",
+			name:   "reply chain uses actual request",
+			prompt: "--- Reply chain (2 messages) ---\n[1] user:\n第一条\n\n[2] assistant:\n第二条\n\n\n继续检查失败原因",
 			want:   "继续检查失败原因",
-		},
-		{
-			name:   "qqbot quote uses actual request",
-			prompt: "[引用消息]\n另一位用户的敏感内容\n\n继续检查失败原因",
-			want:   "继续检查失败原因",
-		},
-		{
-			name:   "discord quote uses actual request",
-			prompt: "[replying to Alice: another user's content]\ncontinue checking",
-			want:   "continue checking",
-		},
-		{
-			name:   "weixin quote uses actual request",
-			prompt: "[引用: Alice | 另一位用户的敏感内容]\n继续检查失败原因",
-			want:   "继续检查失败原因",
-		},
-		{
-			name:   "telegram quote falls back conservatively",
-			prompt: "[Reply to Alice]: another user's content\ncontinue checking",
-			want:   "New conversation",
 		},
 		{
 			name:   "sensitive fragments",

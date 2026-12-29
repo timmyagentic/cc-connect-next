@@ -2864,15 +2864,6 @@ func (e *Engine) markPlatformUnavailable(p Platform) bool {
 }
 
 func (e *Engine) initPlatformCapabilities(p Platform) {
-	if registrar, ok := p.(CommandRegistrar); ok {
-		commands := e.GetAllCommands()
-		if err := registrar.RegisterCommands(commands); err != nil {
-			slog.Error("platform command registration failed", "project", e.name, "platform", p.Name(), "error", err)
-		} else {
-			slog.Debug("platform commands registered", "project", e.name, "platform", p.Name(), "count", len(commands))
-		}
-	}
-
 	if nav, ok := p.(CardNavigable); ok {
 		nav.SetCardNavigationHandler(e.handleCardNav)
 	}
@@ -5007,24 +4998,6 @@ func (e *Engine) getOrCreateWorkspaceAgent(workspace string) (Agent, *SessionMan
 		if ma, ok := e.agent.(interface{ GetMode() string }); ok {
 			if m := ma.GetMode(); m != "" {
 				opts["mode"] = m
-			}
-		}
-	}
-	// Copy run_as_user (and run_as_env) for OS-level isolation. Without
-	// this, per-workspace agents silently bypass the project-level
-	// run_as_user config because their opts map is freshly constructed
-	// above, not inherited from the project-level opts that main.go
-	// already decorated. See upstream cc-connect#496 and core/runas.go
-	// preamble for why run_as_user has to survive this copy.
-	if _, ok := opts["run_as_user"]; !ok {
-		if u := e.runAsUser(); u != "" {
-			opts["run_as_user"] = u
-		}
-	}
-	if _, ok := opts["run_as_env"]; !ok {
-		if ma, ok := e.agent.(interface{ GetRunAsEnv() []string }); ok {
-			if env := ma.GetRunAsEnv(); len(env) > 0 {
-				opts["run_as_env"] = env
 			}
 		}
 	}
@@ -12529,35 +12502,6 @@ func (e *Engine) renderHelpGroupCard(groupKey string) *Card {
 	return cb.Build()
 }
 
-// GetAllCommands returns all available commands for bot menu registration.
-// It projects the unified Manifest's built-in/custom command and Skill entries
-// into the compact platform menu shape.
-func (e *Engine) GetAllCommands() []BotCommandInfo {
-	var commands []BotCommandInfo
-	for _, capability := range e.agentCommandCapabilities(capabilitySnapshot{}) {
-		if capability.Availability.State == CapabilityUnavailable {
-			continue
-		}
-		description := capability.Description
-		if e.i18n.IsZhLike() && capability.DescriptionZH != "" {
-			description = capability.DescriptionZH
-		}
-		name := strings.TrimPrefix(strings.Fields(capability.Invocation)[0], "/")
-		commands = append(commands, BotCommandInfo{Command: name, Description: description})
-	}
-	for _, skill := range e.agentSkillCapabilities("") {
-		if skill.Availability.State == CapabilityUnavailable {
-			continue
-		}
-		description := skill.Description
-		if description == "" {
-			description = "Skill"
-		}
-		commands = append(commands, BotCommandInfo{Command: skill.Name, Description: description, IsSkill: true})
-	}
-	return commands
-}
-
 // resolveModelAlias resolves a user-supplied string to a model name.
 // It first checks for an exact alias match, then falls back to the original value
 // (which may be a direct model name).
@@ -14603,16 +14547,7 @@ func (e *Engine) sendWithError(p Platform, replyCtx any, content string) error {
 func (e *Engine) sendAlreadyRenderedWithError(p Platform, replyCtx any, content string) error {
 	start := time.Now()
 	if err := p.Send(e.ctx, replyCtx, content); err != nil {
-		// Check for context_token missing error (common for Weixin platform)
-		if strings.Contains(err.Error(), "missing context_token") {
-			slog.Error("platform send failed: context_token missing",
-				"platform", p.Name(),
-				"error", err,
-				"content_len", len(content),
-				"hint", "user needs to send a new message to refresh context_token")
-		} else {
-			slog.Error("platform send failed", "platform", p.Name(), "error", err, "content_len", len(content))
-		}
+		slog.Error("platform send failed", "platform", p.Name(), "error", err, "content_len", len(content))
 		return err
 	}
 	if elapsed := time.Since(start); elapsed >= slowPlatformSend {
@@ -19352,18 +19287,6 @@ func (e *Engine) lookupEffectiveWorkspaceBinding(channelKey string) (*WorkspaceB
 		return nil, "", false
 	}
 
-	// When run_as_user isolation is active, the workspace lives in the target
-	// user's space (typically under their HOME, set to mode 0700 by `sudo -i`).
-	// The supervisor process runs as a different user, so os.Stat here would
-	// hit EACCES on the target user's private path and we'd wrongly conclude
-	// the directory is "missing" — then Unbind() it, permanently dropping a
-	// perfectly valid binding. The agent that actually uses the workspace runs
-	// as the target user and can access it fine, so skip the supervisor-side
-	// existence check entirely under isolation and trust the binding.
-	if e.runAsUser() != "" {
-		return b, bindingKey, true
-	}
-
 	if _, err := os.Stat(b.Workspace); err != nil {
 		// Only a genuine "does not exist" justifies dropping the binding. A
 		// permission error (or any other transient stat failure) must NOT
@@ -19383,16 +19306,6 @@ func (e *Engine) lookupEffectiveWorkspaceBinding(channelKey string) (*WorkspaceB
 	}
 
 	return b, bindingKey, true
-}
-
-// runAsUser returns the configured run_as_user for the engine's agent, or ""
-// if OS-level user isolation is not active. Mirrors the capability probe used
-// when copying isolation settings to per-workspace agents (getOrCreateWorkspaceAgent).
-func (e *Engine) runAsUser() string {
-	if ma, ok := e.agent.(interface{ GetRunAsUser() string }); ok {
-		return ma.GetRunAsUser()
-	}
-	return ""
 }
 
 // resolveWorkspace resolves a channel to a workspace directory.

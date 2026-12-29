@@ -1216,13 +1216,13 @@ func TestCUJ_C3_DefaultModeDenyStopsToolExecution(t *testing.T) {
 
 // ===========================================================================
 // CUJ-G3 · After a platform reports its WS connection went down and then
-// came back, the engine re-initializes platform capabilities (command
-// menu re-registration) AND user messages continue to be processed.
+// came back, the engine re-initializes platform capabilities (card
+// navigation handler re-wiring) AND user messages continue to be processed.
 //
 // SPOTLIGHT: 🟡 Reconnect logic is platform-specific and historically
 // fragile. This CUJ locks down the engine-side contract: every
 // ready→unavailable→ready cycle MUST re-run initPlatformCapabilities so
-// stale state (e.g. commands registered against an old WS) gets refreshed.
+// stale platform capability bindings get refreshed.
 // ===========================================================================
 
 func TestCUJ_G3_PlatformReconnectReinitializesAndDelivers(t *testing.T) {
@@ -1253,8 +1253,8 @@ func TestCUJ_G3_PlatformReconnectReinitializesAndDelivers(t *testing.T) {
 
 	// 1. Initial connect.
 	e.OnPlatformReady(plat)
-	if got := plat.registerCalls; got != 1 {
-		t.Fatalf("after first ready, registerCalls = %d, want 1", got)
+	if got := plat.cardNavSetCalls; got != 1 {
+		t.Fatalf("after first ready, cardNavSetCalls = %d, want 1", got)
 	}
 
 	// 2. User sends a message; engine handles it normally.
@@ -1272,8 +1272,8 @@ func TestCUJ_G3_PlatformReconnectReinitializesAndDelivers(t *testing.T) {
 
 	// 4. Simulate reconnect.
 	e.OnPlatformReady(plat)
-	if got := plat.registerCalls; got != 2 {
-		t.Fatalf("after reconnect, registerCalls = %d, want 2 (commands must be re-registered to refresh stale WS state)", got)
+	if got := plat.cardNavSetCalls; got != 2 {
+		t.Fatalf("after reconnect, cardNavSetCalls = %d, want 2 (capabilities must be re-initialized on reconnect)", got)
 	}
 
 	// 5. After reconnect, user message must still process end-to-end.

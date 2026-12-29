@@ -69,7 +69,6 @@ export default function ProviderList() {
       name: preset.name,
       base_url: codexAc?.base_url || '',
       model: codexAc?.model || '',
-      thinking: preset.thinking || '',
       models: codexAc?.models?.map(m => ({ model: m })),
       agent_types: ['codex'],
       codex,
@@ -227,9 +226,6 @@ function ProviderGrid({
                     <Badge key={a} variant="info" className="text-xs">{a}</Badge>
                   ))}
                 </div>
-              )}
-              {p.thinking && (
-                <p className="mt-1.5 text-xs text-amber-600 dark:text-amber-400">thinking: {p.thinking}</p>
               )}
             </div>
             <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -580,27 +576,6 @@ function ProviderFormModal({
               <option value="chat">chat</option>
             </select>
           </div>
-
-          {/* Thinking */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Thinking
-            </label>
-            <select
-              value={form.thinking || ''}
-              onChange={e => set('thinking', e.target.value)}
-              className={cn(
-                'w-full rounded-xl border px-3 py-2 text-sm outline-none transition-colors',
-                'border-gray-200 bg-white text-gray-900',
-                'dark:border-white/10 dark:bg-white/[0.04] dark:text-white',
-                'focus:border-accent focus:ring-1 focus:ring-accent/30',
-              )}
-            >
-              <option value="">{t('globalProviders.form.thinkingDefault')}</option>
-              <option value="enabled">enabled</option>
-              <option value="disabled">disabled</option>
-            </select>
-          </div>
         </div>
 
         <div className="flex justify-end gap-2 pt-2">
@@ -724,7 +699,7 @@ function CCSwitchImportModal({
                         <span className="text-sm font-medium text-gray-900 dark:text-white truncate">
                           {p.name}
                         </span>
-                        <Badge variant={p.app_type === 'claude' ? 'default' : 'info'}>
+                        <Badge variant="info">
                           {p.app_type}
                         </Badge>
                         {p.is_current && <Badge variant="success">{t('globalProviders.ccSwitch.active')}</Badge>}

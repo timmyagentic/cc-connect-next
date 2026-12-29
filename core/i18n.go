@@ -1857,8 +1857,8 @@ var messages = map[MsgKey]map[Language]string{
 			"Tip: Commands support prefix matching, e.g. `/pro l` = `/provider list`, `/sw 2` = `/switch 2`.\n\n" +
 			"Custom commands: define via `/commands add` or `[[commands]]` in config.toml.\n\n" +
 			"Command aliases: use `/alias add <trigger> <command>` or `[[aliases]]` in config.toml.\n\n" +
-			"Agent skills: auto-discovered from .claude/skills/<name>/SKILL.md etc.\n\n" +
-			"Permission modes: default / edit / plan / yolo",
+			"Agent skills: auto-discovered from .codex/skills/<name>/SKILL.md and .agents/skills/<name>/SKILL.md.\n\n" +
+			"Permission modes: suggest / auto-edit / full-auto / yolo (use /mode to view or switch)",
 		LangChinese: "📖 可用命令\n\n" +
 			"/new [问题]\n  创建新会话，并可立即处理首个问题\n\n" +
 			"/list\n  列出 Agent 会话列表\n\n" +
@@ -1903,8 +1903,8 @@ var messages = map[MsgKey]map[Language]string{
 			"提示：命令支持前缀匹配，如 `/pro l` = `/provider list`，`/sw 2` = `/switch 2`。\n\n" +
 			"自定义命令：通过 `/commands add` 添加，或在 config.toml 中配置 `[[commands]]`。\n\n" +
 			"命令别名：使用 `/alias add <触发词> <命令>` 或在 config.toml 中配置 `[[aliases]]`。\n\n" +
-			"Agent Skills：自动发现自 .claude/skills/<name>/SKILL.md 等目录。\n\n" +
-			"权限模式：default / edit / plan / yolo",
+			"Agent Skills：自动发现自 .codex/skills/<name>/SKILL.md 和 .agents/skills/<name>/SKILL.md 等目录。\n\n" +
+			"权限模式：suggest / auto-edit / full-auto / yolo（用 /mode 查看或切换）",
 		LangTraditionalChinese: "📖 可用命令\n\n" +
 			"/new [問題]\n  建立新會話，並可立即處理第一個問題\n\n" +
 			"/list\n  列出 Agent 會話列表\n\n" +
@@ -1948,8 +1948,8 @@ var messages = map[MsgKey]map[Language]string{
 			"提示：命令支持前綴匹配，如 `/pro l` = `/provider list`，`/sw 2` = `/switch 2`。\n\n" +
 			"自訂命令：透過 `/commands add` 新增，或在 config.toml 中配置 `[[commands]]`。\n\n" +
 			"命令別名：使用 `/alias add <觸發詞> <命令>` 或在 config.toml 中配置 `[[aliases]]`。\n\n" +
-			"Agent Skills：自動發現自 .claude/skills/<name>/SKILL.md 等目錄。\n\n" +
-			"權限模式：default / edit / plan / yolo",
+			"Agent Skills：自動發現自 .codex/skills/<name>/SKILL.md 和 .agents/skills/<name>/SKILL.md 等目錄。\n\n" +
+			"權限模式：suggest / auto-edit / full-auto / yolo（用 /mode 查看或切換）",
 		LangJapanese: "📖 利用可能なコマンド\n\n" +
 			"/new [プロンプト]\n  新しいセッションを開始し、最初のプロンプトを任意で処理\n\n" +
 			"/list\n  エージェントセッション一覧\n\n" +
@@ -1992,8 +1992,8 @@ var messages = map[MsgKey]map[Language]string{
 			"ヒント：コマンドはプレフィックスマッチに対応しています。例: `/pro l` = `/provider list`、`/sw 2` = `/switch 2`。\n\n" +
 			"カスタムコマンド: `/commands add` または config.toml の `[[commands]]` で定義。\n\n" +
 			"コマンドエイリアス: `/alias add <トリガー> <コマンド>` または config.toml の `[[aliases]]` で定義。\n\n" +
-			"エージェントスキル: .claude/skills/<name>/SKILL.md などから自動検出。\n\n" +
-			"権限モード: default / edit / plan / yolo",
+			"エージェントスキル: .codex/skills/<name>/SKILL.md や .agents/skills/<name>/SKILL.md から自動検出。\n\n" +
+			"権限モード: suggest / auto-edit / full-auto / yolo（/mode で確認・切替）",
 		LangSpanish: "📖 Comandos disponibles\n\n" +
 			"/new [mensaje]\n  Iniciar una sesión y procesar opcionalmente su primer mensaje\n\n" +
 			"/list\n  Listar sesiones del agente\n\n" +
@@ -2036,8 +2036,8 @@ var messages = map[MsgKey]map[Language]string{
 			"Consejo: Los comandos admiten coincidencia por prefijo, ej. `/pro l` = `/provider list`, `/sw 2` = `/switch 2`.\n\n" +
 			"Comandos personalizados: use `/commands add` o defina `[[commands]]` en config.toml.\n\n" +
 			"Alias de comandos: use `/alias add <trigger> <comando>` o `[[aliases]]` en config.toml.\n\n" +
-			"Skills del agente: descubiertos de .claude/skills/<name>/SKILL.md etc.\n\n" +
-			"Modos de permisos: default / edit / plan / yolo",
+			"Skills del agente: descubiertos de .codex/skills/<name>/SKILL.md y .agents/skills/<name>/SKILL.md.\n\n" +
+			"Modos de permisos: suggest / auto-edit / full-auto / yolo (usa /mode para ver o cambiar)",
 	},
 	MsgHelpTitle: {
 		LangEnglish:            "codex-on-lark Help",
@@ -4187,11 +4187,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "📋 Skills disponibles (%s) — %d skill(s)\n\n",
 	},
 	MsgSkillsEmpty: {
-		LangEnglish:            "No skills found.\nSkills are discovered from agent directories (e.g. .claude/skills/<name>/SKILL.md).",
-		LangChinese:            "未发现任何 Skill。\nSkill 从 Agent 目录自动发现（如 .claude/skills/<name>/SKILL.md）。",
-		LangTraditionalChinese: "未發現任何 Skill。\nSkill 從 Agent 目錄自動發現（如 .claude/skills/<name>/SKILL.md）。",
-		LangJapanese:           "スキルが見つかりません。\nスキルはエージェントのディレクトリから自動検出されます（例: .claude/skills/<name>/SKILL.md）。",
-		LangSpanish:            "No se encontraron skills.\nLos skills se descubren de los directorios del agente (ej. .claude/skills/<name>/SKILL.md).",
+		LangEnglish:            "No skills found.\nSkills are discovered from Codex directories (e.g. .codex/skills/<name>/SKILL.md and .agents/skills/<name>/SKILL.md).",
+		LangChinese:            "未发现任何 Skill。\nSkill 从 Codex 目录自动发现（如 .codex/skills/<name>/SKILL.md 和 .agents/skills/<name>/SKILL.md）。",
+		LangTraditionalChinese: "未發現任何 Skill。\nSkill 從 Codex 目錄自動發現（如 .codex/skills/<name>/SKILL.md 和 .agents/skills/<name>/SKILL.md）。",
+		LangJapanese:           "スキルが見つかりません。\nスキルは Codex のディレクトリから自動検出されます（例: .codex/skills/<name>/SKILL.md、.agents/skills/<name>/SKILL.md）。",
+		LangSpanish:            "No se encontraron skills.\nLos skills se descubren de los directorios de Codex (ej. .codex/skills/<name>/SKILL.md y .agents/skills/<name>/SKILL.md).",
 	},
 	MsgSkillsHint: {
 		LangEnglish:            "Usage: /<skill-name> [args...] to invoke a skill.",

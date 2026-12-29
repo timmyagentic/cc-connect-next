@@ -25,63 +25,15 @@ import (
 	"github.com/timmyagentic/codex-on-lark/internal/identity"
 )
 
-// validRunAsUserName is the portable-username character set plus digits.
-// POSIX does not require a specific pattern, but every mainstream Linux and
-// macOS system accepts these characters for login names. Rejecting anything
-// outside this set removes an injection vector into the sudo argv.
-func isValidRunAsUserName(name string) bool {
-	if name == "" || len(name) > 32 {
-		return false
+func validateRetiredRunAsConfig(prefix string, proj ProjectConfig) error {
+	if core.HasNonEmptyRunAsValue(proj.RunAsUser) {
+		return core.RetiredRunAsOptionError("config: " + prefix + ".run_as_user")
 	}
-	for i, r := range name {
-		switch {
-		case r >= 'a' && r <= 'z':
-		case r >= 'A' && r <= 'Z':
-		case r == '_':
-		case r >= '0' && r <= '9' && i > 0:
-		case (r == '-' || r == '.') && i > 0:
-		default:
-			return false
-		}
+	if core.HasNonEmptyRunAsValue(proj.RunAsEnv) {
+		return core.RetiredRunAsOptionError("config: " + prefix + ".run_as_env")
 	}
-	return true
-}
-
-var dangerousEnvVars = map[string]bool{
-	"LD_PRELOAD":            true,
-	"LD_LIBRARY_PATH":       true,
-	"DYLD_INSERT_LIBRARIES": true,
-	"DYLD_LIBRARY_PATH":     true,
-	"PATH":                  true,
-	"HOME":                  true,
-	"USER":                  true,
-	"SHELL":                 true,
-	"SUDO_USER":             true,
-	"SUDO_COMMAND":          true,
-}
-
-func validateRunAsEnv(prefix string, envVars []string) error {
-	for _, v := range envVars {
-		name := strings.TrimSpace(v)
-		if dangerousEnvVars[strings.ToUpper(name)] {
-			return fmt.Errorf("config: %s.run_as_env must not include dangerous variable %q", prefix, name)
-		}
-	}
-	return nil
-}
-
-func validateRunAsUser(prefix, name string) error {
-	if name == "" {
-		return nil
-	}
-	if runtime.GOOS == "windows" {
-		return fmt.Errorf("config: %s.run_as_user is only supported on Linux/macOS", prefix)
-	}
-	if name == "root" || name == "0" {
-		return fmt.Errorf("config: %s.run_as_user must not be root", prefix)
-	}
-	if !isValidRunAsUserName(name) {
-		return fmt.Errorf("config: %s.run_as_user %q contains invalid characters (allowed: a-z, A-Z, 0-9, -, _, .; must start with a letter or underscore)", prefix, name)
+	if err := core.ValidateRetiredRunAsOptions("config: "+prefix+".agent.options", proj.Agent.Options); err != nil {
+		return err
 	}
 	return nil
 }
@@ -633,20 +585,11 @@ type ProjectConfig struct {
 	// the current session has been inactive for the specified number of minutes.
 	// 0 or nil disables the behavior.
 	ResetOnIdleMins *int `toml:"reset_on_idle_mins,omitempty"`
-	// RunAsUser, when set, causes the agent command for this project to be
-	// spawned under a different Unix user via `sudo -n -iu <user> --`. This
-	// provides OS-level file-system isolation from the supervisor user who
-	// runs codex-on-lark itself. Requires passwordless sudo to the target user
-	// and is POSIX-only. See docs/usage.md "Running agents as a different
-	// Unix user" for setup and migration.
-	RunAsUser string `toml:"run_as_user,omitempty"`
-	// RunAsEnv optionally extends the minimal environment variable allowlist
-	// that crosses the sudo boundary when RunAsUser is set. The default
-	// allowlist (LANG, LC_*, TERM) is always included; PATH is NOT preserved
-	// by default — the target user's login PATH is used. Dangerous variables
-	// (LD_PRELOAD, PATH, HOME, etc.) are rejected at config validation.
-	// Use this only for variables the target user cannot set in their profile.
-	RunAsEnv []string `toml:"run_as_env,omitempty"`
+	// RunAsUser and RunAsEnv are retired fields decoded solely so explicit
+	// non-empty isolation requests fail closed instead of silently running
+	// without OS-user isolation. They are omitted from the capability catalog.
+	RunAsUser string   `toml:"run_as_user,omitempty"`
+	RunAsEnv  []string `toml:"run_as_env,omitempty"`
 	// ShowContextIndicator: DEPRECATED no-op, kept so existing configs parse.
 	// The footer no longer renders token usage or context %.
 	ShowContextIndicator *bool `toml:"show_context_indicator,omitempty"`
@@ -729,14 +672,17 @@ type ProviderModelConfig struct {
 }
 
 type ProviderConfig struct {
-	Name            string                           `toml:"name"`
-	APIKey          string                           `toml:"api_key"`
-	BaseURL         string                           `toml:"base_url,omitempty"`
-	Model           string                           `toml:"model,omitempty"`
-	Models          []ProviderModelConfig            `toml:"models,omitempty"`
-	Thinking        string                           `toml:"thinking,omitempty"`
+	Name    string                `toml:"name"`
+	APIKey  string                `toml:"api_key"`
+	BaseURL string                `toml:"base_url,omitempty"`
+	Model   string                `toml:"model,omitempty"`
+	Models  []ProviderModelConfig `toml:"models,omitempty"`
+	// LegacyThinking preserves retired Claude-proxy thinking values across TOML
+	// round-trips and migration without exposing or activating the setting in
+	// runtime code, APIs, Web UI, or the configuration contract.
+	LegacyThinking  string                           `toml:"thinking,omitempty" json:"-"`
 	Env             map[string]string                `toml:"env,omitempty"`
-	AgentTypes      []string                         `toml:"agent_types,omitempty"`       // optional: restrict to specific agent types (e.g. ["claudecode", "codex"])
+	AgentTypes      []string                         `toml:"agent_types,omitempty"`       // optional: restrict to specific agent types (e.g. ["codex"])
 	Endpoints       map[string]string                `toml:"endpoints,omitempty"`         // per-agent-type base URL overrides (e.g. codex = "https://x/v1")
 	AgentModels     map[string]string                `toml:"agent_models,omitempty"`      // per-agent-type default model (e.g. codex = "openai/gpt-5.3-codex")
 	AgentModelLists map[string][]ProviderModelConfig `toml:"agent_model_lists,omitempty"` // per-agent-type model lists (overrides Models when matched)
@@ -799,6 +745,12 @@ func load(path string) (*Config, error) {
 		}
 		cfg.UnknownConfigKeys = append(cfg.UnknownConfigKeys, key.String())
 	}
+	// Check raw decoded run_as_user/run_as_env BEFORE env expansion so unset or
+	// empty ${VAR} placeholders cannot collapse to empty strings and bypass
+	// fail-closed rejection.
+	if err := cfg.ValidateRetiredRunAs(); err != nil {
+		return nil, err
+	}
 	resolveEnvInConfig(cfg)
 	if cfg.DataDir == "" {
 		if home, err := os.UserHomeDir(); err == nil {
@@ -855,6 +807,21 @@ func Load(path string) (*Config, error) {
 }
 
 var envPlaceholderPattern = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)\}`)
+
+// ValidateRetiredRunAs checks raw (pre-env-expansion) project configs for
+// explicit non-empty run_as_user/run_as_env requests at [[projects]] or
+// [projects.agent.options] and fails closed without echoing raw values.
+func (c *Config) ValidateRetiredRunAs() error {
+	if c == nil {
+		return nil
+	}
+	for i, proj := range c.Projects {
+		if err := validateRetiredRunAsConfig(fmt.Sprintf("projects[%d]", i), proj); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 func resolveEnvInConfig(cfg *Config) {
 	resolveEnvValue(reflect.ValueOf(cfg))
@@ -1466,10 +1433,7 @@ func (c *Config) validateInternal(permissive bool) error {
 		if _, ok := NormalizeBusyMessageMode(proj.BusyMessageMode); !ok {
 			return fmt.Errorf("config: %s.busy_message_mode must be \"queue\" or \"steer\"", prefix)
 		}
-		if err := validateRunAsUser(prefix, proj.RunAsUser); err != nil {
-			return err
-		}
-		if err := validateRunAsEnv(prefix, proj.RunAsEnv); err != nil {
+		if err := validateRetiredRunAsConfig(prefix, proj); err != nil {
 			return err
 		}
 		if err := validateReferenceConfig(prefix, proj.References); err != nil {
@@ -1990,6 +1954,9 @@ func UpdateGlobalProvider(name string, provider ProviderConfig) error {
 	for i := range cfg.Providers {
 		if cfg.Providers[i].Name == name {
 			provider.Name = name // name is immutable in update
+			if provider.LegacyThinking == "" {
+				provider.LegacyThinking = cfg.Providers[i].LegacyThinking
+			}
 			cfg.Providers[i] = provider
 			return saveConfig(cfg)
 		}
