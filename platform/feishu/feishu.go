@@ -1132,23 +1132,26 @@ func (p *Platform) ConnectionError() error {
 	return errors.Join(p.connErr, p.botIdentityErr)
 }
 
-// startWebhookMode starts the HTTP webhook server mode (for Lark international version)
 func (p *Platform) startWebhookMode() error {
+	// The SDK passes this context to queued messages. They must survive the
+	// HTTP acknowledgement, but Stop must still cancel pending dispatches.
+	ctx, cancel := context.WithCancel(context.Background())
 	mux := http.NewServeMux()
-	mux.HandleFunc(p.callbackPath, p.webhookHandler)
+	mux.HandleFunc(p.callbackPath, func(w http.ResponseWriter, r *http.Request) {
+		p.webhookHandler(ctx, w, r)
+	})
 
 	p.mu.Lock()
 	p.server = &http.Server{
 		Addr:    ":" + p.port,
 		Handler: mux,
 	}
-
-	_, cancel := context.WithCancel(context.Background())
 	p.cancel = cancel
 	p.mu.Unlock()
 
 	listener, err := net.Listen("tcp", p.server.Addr)
 	if err != nil {
+		cancel()
 		return fmt.Errorf("%s: listen webhook %s: %w", p.tag(), p.server.Addr, err)
 	}
 	p.recordConnectionError(nil)
@@ -1164,8 +1167,7 @@ func (p *Platform) startWebhookMode() error {
 	return nil
 }
 
-// webhookHandler handles HTTP webhook requests from Lark international version
-func (p *Platform) webhookHandler(w http.ResponseWriter, r *http.Request) {
+func (p *Platform) webhookHandler(ctx context.Context, w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
 		slog.Error(p.tag()+": read webhook body failed", "error", err)
@@ -1180,8 +1182,7 @@ func (p *Platform) webhookHandler(w http.ResponseWriter, r *http.Request) {
 		RequestURI: r.RequestURI,
 	}
 
-	// Use the SDK's event dispatcher to handle the request
-	resp := p.eventHandler.Handle(r.Context(), req)
+	resp := p.eventHandler.Handle(ctx, req)
 
 	// Write response
 	for k, v := range resp.Header {
@@ -2527,7 +2528,11 @@ func (p *Platform) resolveUserNameContext(ctx context.Context, openID string) st
 		slog.Debug(p.tag()+": resolve user name: no data", "open_id", openID, "code", resp.Code)
 		return openID
 	}
-	name := *resp.Data.User.Name
+	name := strings.TrimSpace(*resp.Data.User.Name)
+	if name == "" || name == openID {
+		// Retry on the next message if directory visibility changes.
+		return openID
+	}
 	p.userNameCache.Store(openID, name)
 	return name
 }

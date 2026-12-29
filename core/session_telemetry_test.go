@@ -6,8 +6,53 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 )
+
+func TestSlowAgentSend_ExcludesWaitingForResult(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		slowSend bool
+	}{
+		{"fast send, slow result", false},
+		{"slow send, fast result", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				logs, restore := captureSlog(t)
+				defer restore()
+				p := &stubPlatformEngine{n: "test"}
+				as := newBlockingSendSession("agent-session")
+				e := NewEngine("test", &resultAgent{session: as}, []Platform{p}, "", LangEnglish)
+				defer e.cancel()
+				msg := &Message{SessionKey: "test:sender", Content: "task", ReplyCtx: "ctx"}
+				s := e.sessions.GetOrCreateActive(msg.SessionKey)
+				if !s.TryLock() {
+					t.Fatal("session already busy")
+				}
+				go func() {
+					<-as.sendStarted
+					if tc.slowSend {
+						time.Sleep(slowAgentSend + time.Second)
+					}
+					close(as.unblock)
+					if !tc.slowSend {
+						time.Sleep(slowAgentSend + time.Second)
+					}
+					as.events <- Event{Type: EventResult, Content: "done", Done: true}
+				}()
+				e.processInteractiveMessage(p, msg, s)
+				if got := p.getSent(); len(got) != 1 || got[0] != "done" {
+					t.Fatalf("unexpected reply: %v", got)
+				}
+				if strings.Contains(logs.String(), `"msg":"slow agent send"`) != tc.slowSend {
+					t.Errorf("unexpected send diagnostics: %s", logs)
+				}
+			})
+		})
+	}
+}
 
 func TestProcessInteractiveEvents_OmitsRemovedTokenTelemetry(t *testing.T) {
 	var logs bytes.Buffer

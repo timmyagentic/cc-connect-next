@@ -4872,7 +4872,6 @@ func (e *Engine) processInteractiveMessageWith(p Platform, msg *Message, session
 	}
 	promptContent := e.buildCapabilityPrompt(state, e.buildSenderPrompt(historyContext.Text, msg.UserID, msg.UserName, msg.Platform, msg.SessionKey, msg.ChannelKey))
 
-	sendStart := time.Now()
 	state.steerMu.Lock()
 	state.mu.Lock()
 	state.currentMessageID = msg.MessageID
@@ -4920,9 +4919,6 @@ func (e *Engine) processInteractiveMessageWith(p Platform, msg *Message, session
 	}()
 
 	e.processInteractiveEvents(state, session, sessions, interactiveKey, msg.MessageID, turnStart, stopTyping, sendDone, msg.ReplyCtx, msg.scheduledResult)
-	if elapsed := time.Since(sendStart); elapsed >= slowAgentSend {
-		slog.Warn("slow agent send", "elapsed", elapsed, "session", msg.SessionKey, "content_len", len(msg.Content))
-	}
 	stopTyping = nil // ownership transferred; prevent defer from double-stopping
 
 	// Guard against a narrow race: a message may have been queued between
@@ -17615,6 +17611,15 @@ func (e *Engine) cmdWhoami(p Platform, msg *Message) {
 	e.reply(p, msg.ReplyCtx, e.formatWhoamiText(msg))
 }
 
+// A failed directory lookup can leave the sender ID in the name field.
+func whoamiDisplayName(msg *Message) string {
+	name := strings.TrimSpace(msg.UserName)
+	if name == msg.UserID {
+		return ""
+	}
+	return name
+}
+
 func (e *Engine) formatWhoamiText(msg *Message) string {
 	var sb strings.Builder
 	sb.WriteString(e.i18n.T(MsgWhoamiTitle))
@@ -17625,8 +17630,8 @@ func (e *Engine) formatWhoamiText(msg *Message) string {
 	} else {
 		sb.WriteString("User ID: (unknown)\n")
 	}
-	if msg.UserName != "" {
-		fmt.Fprintf(&sb, "Name: %s\n", msg.UserName)
+	if name := whoamiDisplayName(msg); name != "" {
+		fmt.Fprintf(&sb, "Name: %s\n", name)
 	}
 	if msg.Platform != "" {
 		fmt.Fprintf(&sb, "Platform: %s\n", msg.Platform)
@@ -17651,8 +17656,8 @@ func (e *Engine) renderWhoamiCard(msg *Message) *Card {
 
 	var body strings.Builder
 	fmt.Fprintf(&body, "**User ID:**  `%s`\n", userID)
-	if msg.UserName != "" {
-		fmt.Fprintf(&body, "**%s:**  %s\n", e.i18n.T(MsgWhoamiName), msg.UserName)
+	if name := whoamiDisplayName(msg); name != "" {
+		fmt.Fprintf(&body, "**%s:**  %s\n", e.i18n.T(MsgWhoamiName), name)
 	}
 	if msg.Platform != "" {
 		fmt.Fprintf(&body, "**%s:**  %s\n", e.i18n.T(MsgWhoamiPlatform), msg.Platform)

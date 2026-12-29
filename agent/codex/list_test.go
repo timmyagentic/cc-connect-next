@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func writeCodexRollout(t *testing.T, dir, name, sessionID, workDirJSON, source string, withPrompt bool) {
@@ -17,6 +18,47 @@ func writeCodexRollout(t *testing.T, dir, name, sessionID, workDirJSON, source s
 	}
 	if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
 		t.Fatalf("write rollout %s: %v", name, err)
+	}
+}
+
+func TestAgentListSessions_LeavesExecRolloutUnchanged(t *testing.T) {
+	a := &Agent{workDir: t.TempDir(), codexHome: t.TempDir()}
+	dir := filepath.Join(a.codexHome, "sessions")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cwd, err := json.Marshal(a.workDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeCodexRollout(t, dir, "rollout-old.jsonl", "old", string(cwd), `"exec"`, true)
+	writeCodexRollout(t, dir, "rollout-recent.jsonl", "recent", string(cwd), `"cli"`, true)
+	path := filepath.Join(dir, "rollout-old.jsonl")
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := time.Unix(1700000000, 0)
+	if err := os.Chtimes(path, old, old); err != nil {
+		t.Fatal(err)
+	}
+
+	// The first scan may have read the original mtime before modifying the file.
+	for i := 1; i <= 2; i++ {
+		sessions, err := a.ListSessions(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(sessions) != 2 || sessions[0].ID != "recent" || sessions[1].ID != "old" || !sessions[1].ModifiedAt.Equal(old) {
+			t.Errorf("scan %d: order or modification time changed: %+v", i, sessions)
+		}
+	}
+	after, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(after) != string(before) {
+		t.Error("listing sessions rewrote the exec transcript")
 	}
 }
 
