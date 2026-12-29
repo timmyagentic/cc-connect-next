@@ -21,6 +21,7 @@ export default function ProjectList() {
   const [draftErrorKey, setDraftErrorKey] = useState('');
   const [pendingSaved, setPendingSaved] = useState<FeishuSetupSaveResponse | null>(null);
   const [resumeSaved, setResumeSaved] = useState<FeishuSetupSaveResponse | null>(null);
+  const [savingSetup, setSavingSetup] = useState(false);
 
   const fetch = useCallback(async () => {
     try {
@@ -72,7 +73,14 @@ export default function ProjectList() {
     setWizStep('qr');
   };
 
+  const closeWizard = useCallback(() => {
+    if (savingSetup) return;
+    setShowWizard(false);
+    setResumeSaved(null);
+  }, [savingSetup]);
+
   const handleQRComplete = (result?: PlatformSetupCompletion) => {
+    setSavingSetup(false);
     setShowWizard(false);
     setResumeSaved(null);
     if (result && !result.ready && result.saved?.project) {
@@ -180,7 +188,8 @@ export default function ProjectList() {
       {/* Add Project Wizard Modal */}
       <Modal
         open={showWizard}
-        onClose={() => setShowWizard(false)}
+        onClose={closeWizard}
+        disableClose={savingSetup}
         title={t('setup.addProject', 'Add project')}
       >
         {wizStep === 'name' && (
@@ -255,11 +264,12 @@ export default function ProjectList() {
             agentType="codex"
             agentMode="yolo"
             initialSaved={resumeSaved}
+            onSaved={(saved) => setPendingSaved(saved)}
+            onSavingChange={setSavingSetup}
             onComplete={handleQRComplete}
             onCancel={() => {
               if (resumeSaved) {
-                setShowWizard(false);
-                setResumeSaved(null);
+                closeWizard();
               } else {
                 setWizStep('name');
               }

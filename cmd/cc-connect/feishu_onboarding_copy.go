@@ -163,28 +163,69 @@ func setupReadyFirstTaskCue(lang core.Language, project, platform, allowFrom str
 	switch lang {
 	case core.LangChinese:
 		if allowFrom != "*" && allowFrom != "" {
-			accessLine = fmt.Sprintf("   访问范围：仅限你的已验证账号（%s）私聊。\n", allowFrom)
+			accessLine = fmt.Sprintf("   访问范围：私聊仅限配置的 allow_from（%s）。\n", allowFrom)
 		}
 		return fmt.Sprintf("   项目：%s（%s）· 执行权限：Codex Full Access (yolo)\n%s   提示：本工具不会代你发送测试消息；请在上方打开机器人私聊并亲自发送第一条真实任务，收到回复即代表完整链路已跑通。", project, domain, accessLine)
 	case core.LangTraditionalChinese:
 		if allowFrom != "*" && allowFrom != "" {
-			accessLine = fmt.Sprintf("   存取範圍：僅限你的已驗證帳號（%s）私訊。\n", allowFrom)
+			accessLine = fmt.Sprintf("   存取範圍：私訊僅限設定的 allow_from（%s）。\n", allowFrom)
 		}
 		return fmt.Sprintf("   專案：%s（%s）· 執行權限：Codex Full Access (yolo)\n%s   提示：本工具不會代你發送測試訊息；請在上方開啟機器人私訊並親自發送第一個真實任務，收到回覆即代表完整鏈路已跑通。", project, domain, accessLine)
 	case core.LangJapanese:
 		if allowFrom != "*" && allowFrom != "" {
-			accessLine = fmt.Sprintf("   アクセス範囲: 確認済みアカウント（%s）の個別チャットのみ。\n", allowFrom)
+			accessLine = fmt.Sprintf("   アクセス範囲: 個別チャットは設定済み allow_from（%s）のみ。\n", allowFrom)
 		}
 		return fmt.Sprintf("   プロジェクト: %s（%s）・実行権限: Codex Full Access (yolo)\n%s   メモ: テストメッセージは自動送信しません。上のリンクからボットとの個別チャットを開き、最初の実際の依頼を送って返信を確認してください。", project, domain, accessLine)
 	case core.LangSpanish:
 		if allowFrom != "*" && allowFrom != "" {
-			accessLine = fmt.Sprintf("   Acceso: chat privado limitado a tu cuenta verificada (%s).\n", allowFrom)
+			accessLine = fmt.Sprintf("   Acceso: chat privado limitado al allow_from configurado (%s).\n", allowFrom)
 		}
 		return fmt.Sprintf("   Proyecto: %s (%s) · Ejecución: Codex Full Access (yolo)\n%s   Nota: no enviamos tareas en tu nombre; abre el chat privado arriba y envía tu primera tarea real para confirmar la respuesta.", project, domain, accessLine)
 	default:
 		if allowFrom != "*" && allowFrom != "" {
-			accessLine = fmt.Sprintf("   Access: private chat limited to your verified account (%s).\n", allowFrom)
+			accessLine = fmt.Sprintf("   Access: private chat limited to configured allow_from (%s).\n", allowFrom)
 		}
 		return fmt.Sprintf("   Project: %s (%s) · Execution: Codex Full Access (yolo)\n%s   Note: we do not send a test task on your behalf — open the bot DM above and send your first real task to confirm a live reply.", project, domain, accessLine)
+	}
+}
+
+func setupReadyGroupOnlyCue(lang core.Language, project, platform, botName, allowFrom string) string {
+	domain := setupDomainDisplayName(platform)
+	switch lang {
+	case core.LangChinese:
+		return fmt.Sprintf(
+			"后台已连接（仅允许群聊，group_only = true）。机器人「%s」已就绪，但当前配置禁用了私聊，因此不提供私聊入口。\n"+
+				"   项目：%s（%s）· allow_from：%s\n"+
+				"   提示：请在允许的群聊中 @ 该机器人亲自发送第一条真实任务（如需开启私聊，请在 config.toml 中关闭 group_only 后重启服务）。",
+			botName, project, domain, allowFrom,
+		)
+	case core.LangTraditionalChinese:
+		return fmt.Sprintf(
+			"背景服務已連接（僅允許群組，group_only = true）。機器人「%s」已就緒，但目前設定停用了私訊，因此不提供私訊入口。\n"+
+				"   專案：%s（%s）· allow_from：%s\n"+
+				"   提示：請在允許的群組中 @ 該機器人親自發送第一個真實任務（如需開啟私訊，請於 config.toml 關閉 group_only 後重啟服務）。",
+			botName, project, domain, allowFrom,
+		)
+	case core.LangJapanese:
+		return fmt.Sprintf(
+			"バックグラウンド接続完了（グループ専用: group_only = true）。ボット「%s」は稼働中ですが、個別チャットは無効のため DM リンクは表示しません。\n"+
+				"   プロジェクト: %s（%s）・allow_from: %s\n"+
+				"   メモ: 許可されたグループで @ メンションして最初の依頼を送ってください（個別チャットを使う場合は config.toml で group_only を無効にして再起動してください）。",
+			botName, project, domain, allowFrom,
+		)
+	case core.LangSpanish:
+		return fmt.Sprintf(
+			"Conectado en segundo plano (solo grupos, group_only = true). El bot %s está en línea, pero los mensajes privados están deshabilitados, por lo que no se muestra enlace de chat privado.\n"+
+				"   Proyecto: %s (%s) · allow_from: %s\n"+
+				"   Nota: menciona al bot en un grupo permitido para enviar tu primera tarea real (o desactiva group_only en config.toml y reinicia).",
+			botName, project, domain, allowFrom,
+		)
+	default:
+		return fmt.Sprintf(
+			"Connected in the background (group-only mode, group_only = true). Bot %s is online, but private chats are disabled so no DM link is shown.\n"+
+				"   Project: %s (%s) · allow_from: %s\n"+
+				"   Note: mention the bot in an allowed group to send your first real task (or disable group_only in config.toml and restart for DM access).",
+			botName, project, domain, allowFrom,
+		)
 	}
 }

@@ -111,6 +111,24 @@ func TestSaveWebFeishuSetupDetailed_MetadataAndFailClosedProtection(t *testing.T
 	if resBeta.BotOpenURL != "https://applink.feishu.cn/client/bot/open?appId=cli_beta456" {
 		t.Fatalf("beta DM URL = %q", resBeta.BotOpenURL)
 	}
+
+	// 4. When bot lookup returns no bot open_id, owner_verified must stay false (format check alone is not verification).
+	resUnchecked, _, err := saveWebFeishuSetupDetailed(core.FeishuSetupSaveRequest{
+		ProjectName:  "beta",
+		AppID:        "cli_beta789",
+		AppSecret:    "sec_beta789",
+		PlatformType: "feishu",
+		OwnerOpenID:  "ou_format_only",
+		Mode:         core.FeishuSetupModeAdd,
+	}, func(appID, appSecret, platformType string, checkVisibility bool) setupBot {
+		return setupBot{}
+	})
+	if err != nil {
+		t.Fatalf("add unchecked bot failed: %v", err)
+	}
+	if resUnchecked.OwnerVerified {
+		t.Fatalf("format-checked open_id without bot lookup must not set owner_verified=true: %+v", resUnchecked)
+	}
 }
 
 func TestVerifyTargetFeishuRuntime_MultiProjectAndDualDomainMatching(t *testing.T) {

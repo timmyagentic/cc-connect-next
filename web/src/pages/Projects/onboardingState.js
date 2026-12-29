@@ -167,25 +167,35 @@ export async function verifyTargetBotOnline({
   const start = now();
   let lastStatus = 'not_loaded';
   let lastReason = '';
+  let attempts = 0;
 
   while (true) {
     if (signal?.aborted) {
       return { outcome: 'cancelled', lastStatus, lastReason };
     }
 
-    const remainingBefore = timeoutMs - (now() - start);
-    if (remainingBefore <= 0 && lastStatus !== 'not_loaded') {
+    const elapsedBefore = now() - start;
+    const remainingBefore = timeoutMs - elapsedBefore;
+    if (attempts > 0 && remainingBefore <= 0) {
       return { outcome: 'timeout', lastStatus, lastReason };
     }
+    if (timeoutMs <= 0 && attempts > 0) {
+      return { outcome: 'timeout', lastStatus, lastReason };
+    }
+    attempts += 1;
+
     const perAttemptBudget = Math.max(
       1,
-      Math.min(requestTimeoutMs, remainingBefore > 0 ? remainingBefore : timeoutMs),
+      Math.min(requestTimeoutMs, remainingBefore > 0 ? remainingBefore : 1),
     );
 
     try {
       const health = await raceWithAbortAndDeadline(fetchHealth, perAttemptBudget, signal);
       if (signal?.aborted) {
         return { outcome: 'cancelled', lastStatus, lastReason };
+      }
+      if (timeoutMs > 0 && now() - start > timeoutMs) {
+        return { outcome: 'timeout', lastStatus, lastReason };
       }
       const evaluation = evaluateTargetBotHealth(health, target);
       lastStatus = evaluation.status;

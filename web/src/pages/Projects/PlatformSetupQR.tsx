@@ -57,6 +57,8 @@ interface Props {
   agentType?: string;
   agentMode?: string;
   initialSaved?: FeishuSetupSaveResponse | null;
+  onSaved?: (saved: FeishuSetupSaveResponse) => void;
+  onSavingChange?: (saving: boolean) => void;
   onComplete: (result?: PlatformSetupCompletion) => void;
   onCancel: () => void;
 }
@@ -91,6 +93,8 @@ export default function PlatformSetupQR({
   agentType,
   agentMode,
   initialSaved,
+  onSaved,
+  onSavingChange,
   onComplete,
   onCancel,
 }: Props) {
@@ -113,7 +117,9 @@ export default function PlatformSetupQR({
   const restartAbortRef = useRef<AbortController | null>(null);
   const feishuRef = useRef({ deviceCode: '', baseUrl: '', interval: 5 });
 
+  // Reset cancelledRef on mount/remount (including React StrictMode double-mount).
   useEffect(() => {
+    cancelledRef.current = false;
     return () => {
       cancelledRef.current = true;
       flowGenRef.current += 1;
@@ -121,6 +127,13 @@ export default function PlatformSetupQR({
       restartAbortRef.current?.abort();
     };
   }, []);
+
+  useEffect(() => {
+    onSavingChange?.(phase === 'saving');
+    return () => {
+      onSavingChange?.(false);
+    };
+  }, [phase, onSavingChange]);
 
   const stopPendingOps = useCallback(() => {
     verifyAbortRef.current?.abort();
@@ -163,6 +176,7 @@ export default function PlatformSetupQR({
                 return;
               }
               setSavedResult(saved);
+              onSaved?.(saved);
               setRestartError('');
               setVerifyFailure(null);
               setPhase('saved');
@@ -195,7 +209,7 @@ export default function PlatformSetupQR({
       pollingRef.current = false;
     };
     poll();
-  }, [projectName, mode, workDir, agentType]);
+  }, [projectName, mode, workDir, agentType, onSaved]);
 
   const startFeishuFlow = useCallback(async () => {
     stopPendingOps();
@@ -483,7 +497,7 @@ export default function PlatformSetupQR({
           <p className="text-gray-500 dark:text-gray-400">
             {t(
               'setup.accessScopeNotice',
-              'Access defaults to your verified scanner identity (or trusted group @mentions if the app is visible only to you).',
+              'Access defaults to the scanner open_id returned by QR onboarding (or trusted group @mentions if the app is visible only to you); access stays closed if no distinct user open_id is returned.',
             )}
           </p>
         )}
@@ -844,7 +858,8 @@ export default function PlatformSetupQR({
         </div>
       )}
 
-      {phase !== 'saved' &&
+      {phase !== 'saving' &&
+        phase !== 'saved' &&
         phase !== 'verifying' &&
         phase !== 'verify_failed' &&
         phase !== 'ready' && (

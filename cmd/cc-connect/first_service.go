@@ -162,7 +162,8 @@ func (t feishuSetupTarget) verifyConfiguredBinding(path string) error {
 		}
 		for _, platform := range project.Platforms {
 			access, _ := platform.Options["allow_from"].(string)
-			if platform.Type == t.platform && t.appID != "" && platform.Options["app_id"] == t.appID && access == t.allowFrom {
+			groupOnly, _ := platform.Options["group_only"].(bool)
+			if platform.Type == t.platform && t.appID != "" && platform.Options["app_id"] == t.appID && access == t.allowFrom && groupOnly == t.groupOnly {
 				return nil
 			}
 		}

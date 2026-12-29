@@ -26,6 +26,7 @@ type feishuSetupTarget struct {
 	appID      string
 	allowFrom  string
 	platform   string
+	groupOnly  bool
 	configured bool
 	newProject bool
 	first      bool
@@ -173,6 +174,7 @@ func planFeishuSetup(path, project, workDir string, index int) (feishuSetupTarge
 			t.platform = p.Type
 			t.appID, _ = p.Options["app_id"].(string)
 			t.allowFrom, _ = p.Options["allow_from"].(string)
+			t.groupOnly, _ = p.Options["group_only"].(bool)
 			t.configured = t.appID != "" && t.appID != config.PlaceholderFeishuAppID
 		}
 		// Only a saved directory can match an interrupted installation.
@@ -253,16 +255,6 @@ func saveWebFeishuSetup(req core.FeishuSetupSaveRequest, qrSoleUser string) (*co
 	})
 }
 
-func webQRSoleUser(req core.FeishuSetupSaveRequest, platform string) string {
-	if mode, _ := core.NormalizeFeishuSetupMode(req.Mode); mode != core.FeishuSetupModeCreate {
-		return ""
-	}
-	if req.AgentType != config.StarterAgentType || !config.IsFeishuOwner(req.OwnerOpenID) {
-		return ""
-	}
-	return fetchSetupBot(req.AppID, req.AppSecret, platform, true).soleVisibleUser
-}
-
 func classifyFeishuAllowFromScope(allowFrom string) (scope string, closed bool) {
 	trimmed := strings.TrimSpace(allowFrom)
 	switch {
@@ -322,7 +314,9 @@ func saveWebFeishuSetupDetailed(req core.FeishuSetupSaveRequest, lookup setupBot
 	}
 
 	scope, closed := classifyFeishuAllowFromScope(saved.AllowFrom)
-	ownerVerified := !closed && config.IsFeishuOwner(req.OwnerOpenID)
+	// Only mark ownerVerified true when the bot's own open_id was fetched and
+	// confirmed distinct from the scanner open_id, never on format check alone.
+	ownerVerified := !closed && verifiedRegistrationOwner(req.OwnerOpenID, bot) != ""
 
 	workDir := strings.TrimSpace(req.WorkDir)
 	effectiveAgentType := agentType
@@ -463,13 +457,21 @@ func (t feishuSetupTarget) chatReady(out io.Writer, path, name string) error {
 	if name == "" {
 		name = t.appID
 	}
+	wasPending := t.first || t.hasPendingStart(path)
+	if wasPending {
+		t.clearPendingStart(path)
+	}
+	if t.groupOnly {
+		receipt := setupReadyGroupOnlyCue(t.lang, t.project, t.platform, name, t.allowFrom)
+		if _, err := fmt.Fprintln(out, receipt); err != nil {
+			return fmt.Errorf("write Feishu setup receipt: %w", err)
+		}
+		return nil
+	}
 	i18n := core.NewI18n(t.lang)
 	receipt := i18n.Tf(core.MsgSetupChatReady, name, botAppLink(t.appID, t.platform))
-	if t.first || t.hasPendingStart(path) {
-		t.clearPendingStart(path)
-		if t.allowFrom == "*" {
-			receipt += "\n" + i18n.T(core.MsgSetupGroupAccess)
-		}
+	if wasPending && t.allowFrom == "*" {
+		receipt += "\n" + i18n.T(core.MsgSetupGroupAccess)
 	}
 	receipt += "\n" + setupReadyFirstTaskCue(t.lang, t.project, t.platform, t.allowFrom)
 	if _, err := fmt.Fprintln(out, receipt); err != nil {

@@ -61,6 +61,7 @@ export default function ProjectDetail() {
   const [showRestartModal, setShowRestartModal] = useState(false);
   const [pendingPlatformSaved, setPendingPlatformSaved] = useState<FeishuSetupSaveResponse | null>(null);
   const [resumePlatformSaved, setResumePlatformSaved] = useState<FeishuSetupSaveResponse | null>(null);
+  const [savingPlatformSetup, setSavingPlatformSetup] = useState(false);
 
   // Delete project
   const navigate = useNavigate();
@@ -641,7 +642,12 @@ export default function ProjectDetail() {
       {/* Add Platform Modal */}
       <Modal
         open={showAddPlatform}
-        onClose={() => { setShowAddPlatform(false); setResumePlatformSaved(null); }}
+        onClose={() => {
+          if (savingPlatformSetup) return;
+          setShowAddPlatform(false);
+          setResumePlatformSaved(null);
+        }}
+        disableClose={savingPlatformSetup}
         title={t('setup.addPlatform', 'Add platform')}
       >
         <PlatformSetupQR
@@ -652,7 +658,10 @@ export default function ProjectDetail() {
           agentType={project?.agent_type}
           agentMode={project?.agent_mode}
           initialSaved={resumePlatformSaved}
+          onSaved={(saved) => setPendingPlatformSaved(saved)}
+          onSavingChange={setSavingPlatformSetup}
           onComplete={(res?: PlatformSetupCompletion) => {
+            setSavingPlatformSetup(false);
             setShowAddPlatform(false);
             setResumePlatformSaved(null);
             if (res && !res.ready && res.saved) {
@@ -662,7 +671,11 @@ export default function ProjectDetail() {
             }
             fetchAll();
           }}
-          onCancel={() => { setShowAddPlatform(false); setResumePlatformSaved(null); }}
+          onCancel={() => {
+            if (savingPlatformSetup) return;
+            setShowAddPlatform(false);
+            setResumePlatformSaved(null);
+          }}
         />
       </Modal>
 

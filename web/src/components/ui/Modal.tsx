@@ -9,26 +9,27 @@ interface ModalProps {
   title: string;
   children: ReactNode;
   className?: string;
+  disableClose?: boolean;
 }
 
-export function Modal({ open, onClose, title, children, className }: ModalProps) {
+export function Modal({ open, onClose, title, children, className, disableClose = false }: ModalProps) {
   const titleId = useId();
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || disableClose) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [open, disableClose, onClose]);
 
   if (!open) return null;
   return createPortal(
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4">
       <div
         className="absolute inset-0 bg-black/50 backdrop-blur-sm transition-opacity"
-        onClick={onClose}
+        onClick={disableClose ? undefined : onClose}
         role="presentation"
       />
       <div
@@ -47,8 +48,9 @@ export function Modal({ open, onClose, title, children, className }: ModalProps)
           <button
             type="button"
             onClick={onClose}
+            disabled={disableClose}
             className={cn(
-              'p-1.5 rounded-lg transition-colors duration-200 shrink-0',
+              'p-1.5 rounded-lg transition-colors duration-200 shrink-0 disabled:opacity-40 disabled:pointer-events-none',
               'text-gray-400 hover:bg-gray-100/90 dark:hover:bg-white/[0.08]'
             )}
             aria-label="Close"

@@ -181,3 +181,101 @@ allow_from = "ou_owner_b"
 		})
 	}
 }
+
+func TestFeishuSetup_GroupOnlyAuthorizedOwnerRetryReportsReadyWithoutDMLink(t *testing.T) {
+	path, dir := firstSetupTestDir(t)
+	dataDir, err := os.MkdirTemp("/tmp", "ccn-go-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dataDir) })
+
+	cfgBody := `data_dir = "` + dataDir + `"
+
+[[projects]]
+name = "grp"
+[projects.agent]
+type = "codex"
+[projects.agent.options]
+work_dir = "` + dir + `"
+[[projects.platforms]]
+type = "feishu"
+[projects.platforms.options]
+app_id = "cli_grouponly01"
+app_secret = "sec_grp"
+allow_from = "ou_authorized_owner"
+group_only = true
+`
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(cfgBody), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := daemon.SaveMeta(&daemon.Meta{
+		ConfigPath: path,
+		WorkDir:    filepath.Dir(path),
+		DataDir:    dataDir,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	fakeBin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(fakeBin, "launchctl"), []byte("#!/bin/sh\n[ \"$1\" = print ] || exit 2\necho 'state = running\npid = 6161'\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", fakeBin)
+	if err := os.WriteFile(filepath.Join(filepath.Dir(path), ".config.toml.lock"), []byte("6161"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	socket := resolveSocketPath(dataDir)
+	if err := os.MkdirAll(filepath.Dir(socket), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	listener, err := net.Listen("unix", socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(core.RuntimeHealth{
+			Ready: true,
+			Projects: []core.RuntimeProjectHealth{{
+				Name:  "grp",
+				Ready: true,
+				Platforms: []core.RuntimePlatformHealth{{
+					Name:               "feishu",
+					State:              core.RuntimePlatformReady,
+					BindingFingerprint: core.BindingFingerprint("cli_grouponly01"),
+				}},
+			}},
+		})
+	})}
+	go func() { _ = server.Serve(listener) }()
+	t.Cleanup(func() { _ = server.Close() })
+
+	deps := feishuSetupDeps{
+		register: func(registrationFlowOptions) (*registrationFlowResult, error) {
+			t.Fatal("must not re-register an already-running group_only bot")
+			return nil, nil
+		},
+		start: func(string, feishuSetupTarget) error {
+			t.Fatal("must not reinstall or restart an already-running group_only service")
+			return nil
+		},
+	}
+
+	var out bytes.Buffer
+	if err := executeFeishuSetup(nil, feishuSetupModeAuto, &out, strings.NewReader(""), deps); err != nil {
+		t.Fatalf("executeFeishuSetup failed: %v", err)
+	}
+	got := out.String()
+	if !strings.Contains(got, "group_only = true") {
+		t.Fatalf("expected group_only notice in ready receipt, got:\n%s", got)
+	}
+	if strings.Contains(got, "/client/bot/open") {
+		t.Fatalf("group_only=true bot must never offer a DM open link:\n%s", got)
+	}
+	if strings.Contains(got, "暂时无法确认后台连接") || strings.Contains(got, "Could not confirm the background connection") {
+		t.Fatalf("healthy group_only service must not be misreported as offline:\n%s", got)
+	}
+}

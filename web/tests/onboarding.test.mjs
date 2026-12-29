@@ -227,6 +227,48 @@ test('verifyTargetBotOnline transitions through restart downtime and stops clean
   assert.equal(resCancelInFlight.outcome, 'cancelled');
   assert.ok(inFlightSignal && inFlightSignal.aborted, 'external abort must propagate to in-flight fetchHealth');
   assert.equal(lateProgress.length, 0, 'late response after cancel must never emit progress');
+
+  // 7. Regression: unconditional total deadline stops even when lastStatus === 'not_loaded' (timeout=1000, poll=1000).
+  let fakeNow = 0;
+  let calls = 0;
+  const resBoundary = await verifyTargetBotOnline({
+    fetchHealth: async () => {
+      calls += 1;
+      if (calls === 1) {
+        return { ready: false, projects: [] };
+      }
+      return {
+        ready: true,
+        projects: [{ name: 'shop', ready: true, platforms: [{ name: 'lark', state: 'ready', binding_fingerprint: 'fp_shop_lark' }] }],
+      };
+    },
+    target,
+    pollIntervalMs: 1000,
+    timeoutMs: 1000,
+    now: () => fakeNow,
+    sleep: async (ms) => { fakeNow += ms; },
+  });
+  assert.equal(calls, 1, 'must not issue a second request once total deadline is reached');
+  assert.equal(resBoundary.outcome, 'timeout');
+  assert.equal(resBoundary.lastStatus, 'not_loaded');
+
+  // 8. Regression: a response arriving after total deadline must never succeed as ready.
+  let lateClock = 0;
+  const resLateReady = await verifyTargetBotOnline({
+    fetchHealth: async () => {
+      lateClock = 1200;
+      return {
+        ready: true,
+        projects: [{ name: 'shop', ready: true, platforms: [{ name: 'lark', state: 'ready', binding_fingerprint: 'fp_shop_lark' }] }],
+      };
+    },
+    target,
+    pollIntervalMs: 500,
+    timeoutMs: 1000,
+    now: () => lateClock,
+    sleep: async () => {},
+  });
+  assert.equal(resLateReady.outcome, 'timeout');
 });
 
 test('validateNewProjectDraft catches duplicates and invalid inputs before QR scan', async () => {
@@ -260,10 +302,18 @@ test('Web onboarding components never blind-wait 3s, thread AbortSignal, support
   // Uses real health verification helper with AbortSignal propagation.
   assert.match(setupQR, /verifyTargetBotOnline/);
   assert.match(setupQR, /getHealth\(\{\s*signal\s*\}\)/);
-  // Both ProjectList and ProjectDetail support resuming saved bot without re-scanning and distinguish allow_from_closed.
+  // Both ProjectList and ProjectDetail support resuming saved bot without re-scanning,
+  // persist savedResult across any close path (X/Esc/backdrop) via onSaved,
+  // disable modal close while saving, and reset cancelledRef on StrictMode remount.
+  assert.match(setupQR, /useEffect\(\(\) => \{\s*cancelledRef\.current = false;/);
+  assert.match(setupQR, /onSaved\?\.\(saved\)/);
   assert.match(projectList, /initialSaved=\{resumeSaved\}/);
+  assert.match(projectList, /onSaved=/);
+  assert.match(projectList, /disableClose=\{savingSetup\}/);
   assert.match(projectList, /allow_from_closed/);
   assert.match(projectDetail, /initialSaved=\{resumePlatformSaved\}/);
+  assert.match(projectDetail, /onSaved=/);
+  assert.match(projectDetail, /disableClose=\{savingPlatformSetup\}/);
   assert.match(projectDetail, /allow_from_closed/);
 });
 
