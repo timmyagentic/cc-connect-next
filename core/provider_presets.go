@@ -14,7 +14,6 @@ type ProviderPreset struct {
 	Description   string                       `json:"description,omitempty"`
 	DescriptionZh string                       `json:"description_zh,omitempty"`
 	Features      []string                     `json:"features,omitempty"`
-	Thinking      string                       `json:"thinking,omitempty"`
 	Tier          int                          `json:"tier"`
 	Featured      bool                         `json:"featured,omitempty"`
 	Website       string                       `json:"website,omitempty"`

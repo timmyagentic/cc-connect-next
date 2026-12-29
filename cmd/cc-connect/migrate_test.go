@@ -1766,7 +1766,6 @@ func TestMigrateLegacyDataPreservesProjectDataAccess(t *testing.T) {
 	projectFile := filepath.Join(projectSubdir, "context.txt")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), `[[projects]]
 name = "isolated"
-run_as_user = "agent-user"
 [projects.agent]
 type = "codex"
 [projects.agent.options]
@@ -1839,7 +1838,6 @@ func TestMigrateLegacyDataPreservesGlobalRunAsTraversalAccess(t *testing.T) {
 	promptFile := filepath.Join(promptDir, "cc-connect-system.md")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), `[[projects]]
 name = "isolated"
-run_as_user = "agent-user"
 [projects.agent]
 type = "codex"
 `)
@@ -1905,7 +1903,6 @@ func TestMigrateLegacyDataPreservesRunAsTraversalOnCreatedTargetParents(t *testi
 	target := filepath.Join(targetParent, ".codex-on-lark")
 	writeMigrationFixture(t, filepath.Join(source, "config.toml"), `[[projects]]
 name = "isolated"
-run_as_user = "agent-user"
 [projects.agent]
 type = "codex"
 `)

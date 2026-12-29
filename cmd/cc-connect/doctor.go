@@ -20,15 +20,9 @@ import (
 // `/doctor` command cannot be reached.
 func runDoctor(args []string) {
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
-		switch args[0] {
-		case "user-isolation":
-			runDoctorUserIsolation(args[1:])
-			return
-		default:
-			fmt.Fprintf(os.Stderr, "unknown doctor subcommand %q\n\n", args[0])
-			printDoctorUsage(os.Stderr)
-			os.Exit(2)
-		}
+		fmt.Fprintf(os.Stderr, "unknown doctor subcommand %q\n\n", args[0])
+		printDoctorUsage(os.Stderr)
+		os.Exit(2)
 	}
 	for _, arg := range args {
 		if arg == "-h" || arg == "--help" {
@@ -40,7 +34,6 @@ func runDoctor(args []string) {
 }
 
 const doctorUsage = `usage: codex-on-lark doctor [flags]
-       codex-on-lark doctor user-isolation [flags]
 
 Checks the configured agent, platforms, dependencies, and network without
 connecting to any platform. Exits 1 when a check fails.
@@ -48,9 +41,6 @@ connecting to any platform. Exits 1 when a check fails.
 Flags:
   --config <path>    Path to config file (default: auto-discover)
   --project <name>   Check a single project
-
-Subcommands:
-  user-isolation     Audit run_as_user projects and emit an isolation report
 `
 
 func printDoctorUsage(w io.Writer) {

@@ -357,15 +357,15 @@ Send a structured card to the user. Only sent if the adapter declared `"card"` c
             "value": "cmd:/model reset"
           },
           {
-            "text": "GPT-4",
-            "value": "cmd:/model gpt-4"
+            "text": "GPT-5.4",
+            "value": "cmd:/model gpt-5.4"
           },
           {
-            "text": "Claude",
-            "value": "cmd:/model claude"
+            "text": "GPT-5.3 Codex",
+            "value": "cmd:/model gpt-5.3-codex"
           }
         ],
-        "init_value": "cmd:/model gpt-4"
+        "init_value": "cmd:/model gpt-5.4"
       },
       {
         "type": "actions",
@@ -642,10 +642,10 @@ A card consists of an optional header and a list of elements:
   "type": "select",
   "placeholder": "Choose a model",
   "options": [
-    {"text": "GPT-4", "value": "cmd:/model gpt-4"},
-    {"text": "Claude", "value": "cmd:/model claude"}
+    {"text": "GPT-5.4", "value": "cmd:/model gpt-5.4"},
+    {"text": "GPT-5.3 Codex", "value": "cmd:/model gpt-5.3-codex"}
   ],
-  "init_value": "cmd:/model gpt-4"
+  "init_value": "cmd:/model gpt-5.4"
 }
 ```
 

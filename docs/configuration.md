@@ -86,9 +86,9 @@ Related configuration: `macos_privacy.enabled`, `macos_privacy.allow_directories
 
 ### Projects and workspaces (`multi-project`)
 
-Run multiple named projects, dynamically bind workspaces, isolate OS users, and reap idle workspaces.
+Run multiple named projects, dynamically bind workspaces, and reap idle workspaces.
 
-Related configuration: `projects.name`, `projects.mode`, `projects.base_dir`, `projects.workspace_init_allow_local_paths`, `projects.run_as_user`, `workspace_idle_timeout_mins`
+Related configuration: `projects.name`, `projects.mode`, `projects.base_dir`, `projects.workspace_init_allow_local_paths`, `workspace_idle_timeout_mins`
 
 ### Continue a peer bot conversation (`peer-bot-conversation-context`)
 
@@ -1845,20 +1845,6 @@ Name a project-local model provider for switching.
 - Takes effect: `reload`
 - Example: `name = "value"`
 
-### `projects.agent.providers.thinking`
-
-Choose the provider thinking mode used by projects agent providers.
-
-- Source: `toml`
-- Placement: `[[projects.agent.providers]] (inside one [[projects]])`
-- Scope: `agent`
-- Type: `string`
-- Requirement: `optional`
-- Default: `unset`
-- Default source: `runtime`
-- Takes effect: `reload`
-- Example: `thinking = "value"`
-
 ### `projects.agent.type`
 
 Select the Agent adapter used by this project.
@@ -3092,34 +3078,6 @@ Rotate to a fresh session when the user returns after this idle period; zero dis
 - Range: `0` to `+∞` `minutes`
 - Example: `reset_on_idle_mins = 0`
 
-### `projects.run_as_env`
-
-Allow the listed environment-variable names across projects user isolation.
-
-- Source: `toml`
-- Placement: `[[projects]]`
-- Scope: `project`
-- Type: `string[]`
-- Requirement: `optional`
-- Default: `unset`
-- Default source: `runtime`
-- Takes effect: `restart`
-- Example: `run_as_env = ["value"]`
-
-### `projects.run_as_user`
-
-Run this project's Agent as another non-root OS user.
-
-- Source: `toml`
-- Placement: `[[projects]]`
-- Scope: `project`
-- Type: `string`
-- Requirement: `optional`
-- Default: `unset`
-- Default source: `runtime`
-- Takes effect: `restart`
-- Example: `run_as_user = "value"`
-
 ### `projects.shell`
 
 Choose the shell used by projects.
@@ -3535,20 +3493,6 @@ Name a shared model provider for references and switching.
 - Default source: `none`
 - Takes effect: `reload`
 - Example: `name = "value"`
-
-### `providers.thinking`
-
-Choose the provider thinking mode used by providers.
-
-- Source: `toml`
-- Placement: `[[providers]]`
-- Scope: `global`
-- Type: `string`
-- Requirement: `optional`
-- Default: `unset`
-- Default source: `runtime`
-- Takes effect: `reload`
-- Example: `thinking = "value"`
 
 ### `queue.busy_message_mode`
 

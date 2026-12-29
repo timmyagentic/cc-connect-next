@@ -86,9 +86,9 @@
 
 ### 项目与工作区 (`multi-project`)
 
-运行多个命名项目、动态绑定工作区、隔离 OS 用户并回收空闲工作区。
+运行多个命名项目、动态绑定工作区并回收空闲工作区。
 
-相关配置： `projects.name`, `projects.mode`, `projects.base_dir`, `projects.workspace_init_allow_local_paths`, `projects.run_as_user`, `workspace_idle_timeout_mins`
+相关配置： `projects.name`, `projects.mode`, `projects.base_dir`, `projects.workspace_init_allow_local_paths`, `workspace_idle_timeout_mins`
 
 ### 同群同话题机器人上下文互通 (`peer-bot-conversation-context`)
 
@@ -1845,20 +1845,6 @@ enabled = true`
 - 生效方式：`reload`
 - 示例: `name = "value"`
 
-### `projects.agent.providers.thinking`
-
-选择 projects.agent.providers 使用的 Provider 思考模式。
-
-- 来源：`toml`
-- 配置位置：`[[projects.agent.providers]] (inside one [[projects]])`
-- 作用域：`agent`
-- 类型：`string`
-- 要求：`可选`
-- 默认值：`unset`
-- 默认值来源：`runtime`
-- 生效方式：`reload`
-- 示例: `thinking = "value"`
-
 ### `projects.agent.type`
 
 选择当前项目使用的 Agent 适配器。
@@ -3092,34 +3078,6 @@ completion_notify_users 的废弃兼容别名，仅在新选项未设置时生�
 - 范围: `0` 到 `+∞` `minutes`
 - 示例: `reset_on_idle_mins = 0`
 
-### `projects.run_as_env`
-
-允许列出的环境变量名通过 projects 用户隔离边界。
-
-- 来源：`toml`
-- 配置位置：`[[projects]]`
-- 作用域：`project`
-- 类型：`string[]`
-- 要求：`可选`
-- 默认值：`unset`
-- 默认值来源：`runtime`
-- 生效方式：`restart`
-- 示例: `run_as_env = ["value"]`
-
-### `projects.run_as_user`
-
-以另一个非 root 操作系统用户运行当前项目 Agent。
-
-- 来源：`toml`
-- 配置位置：`[[projects]]`
-- 作用域：`project`
-- 类型：`string`
-- 要求：`可选`
-- 默认值：`unset`
-- 默认值来源：`runtime`
-- 生效方式：`restart`
-- 示例: `run_as_user = "value"`
-
 ### `projects.shell`
 
 选择 projects 使用的 Shell。
@@ -3535,20 +3493,6 @@ completion_notify_users 的废弃兼容别名，仅在新选项未设置时生�
 - 默认值来源：`none`
 - 生效方式：`reload`
 - 示例: `name = "value"`
-
-### `providers.thinking`
-
-选择 providers 使用的 Provider 思考模式。
-
-- 来源：`toml`
-- 配置位置：`[[providers]]`
-- 作用域：`global`
-- 类型：`string`
-- 要求：`可选`
-- 默认值：`unset`
-- 默认值来源：`runtime`
-- 生效方式：`reload`
-- 示例: `thinking = "value"`
 
 ### `queue.busy_message_mode`
 

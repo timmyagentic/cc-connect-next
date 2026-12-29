@@ -643,7 +643,6 @@ func runGlobalProviderAdd(args []string) {
 	apiKey := fs.String("api-key", "", "API key")
 	baseURL := fs.String("base-url", "", "API base URL")
 	model := fs.String("model", "", "default model")
-	thinking := fs.String("thinking", "", "thinking override: enabled/disabled")
 	envStr := fs.String("env", "", "extra env vars as KEY=VAL,KEY2=VAL2")
 	_ = fs.Parse(args)
 
@@ -656,11 +655,10 @@ func runGlobalProviderAdd(args []string) {
 	initConfigPath(*configFile)
 
 	p := config.ProviderConfig{
-		Name:     *name,
-		APIKey:   *apiKey,
-		BaseURL:  *baseURL,
-		Model:    *model,
-		Thinking: *thinking,
+		Name:    *name,
+		APIKey:  *apiKey,
+		BaseURL: *baseURL,
+		Model:   *model,
 	}
 	if *envStr != "" {
 		p.Env = parseEnvStr(*envStr)

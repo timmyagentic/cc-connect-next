@@ -1747,9 +1747,10 @@ func prepareMigrationStage(destination *migrationDestination) error {
 }
 
 // ensureMigrationDestinationParent creates only missing target ancestors. New
-// ancestors inherit the source data root's traversal mode and ownership so a
-// run_as_user process can reach the migrated tree. Existing ancestors are
-// intentionally left untouched because they may be shared with unrelated data.
+// ancestors inherit the source data root's traversal mode and ownership so
+// preserved permissions remain consistent across the migrated tree. Existing
+// ancestors are intentionally left untouched because they may be shared with
+// unrelated data.
 func ensureMigrationDestinationParent(destination *migrationDestination) error {
 	parent := filepath.Dir(destination.Target)
 	missing := make([]string, 0)

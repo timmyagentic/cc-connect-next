@@ -117,6 +117,9 @@ func walkConfigType(t reflect.Type, prefix string, options *[]core.ConfigOption)
 		if prefix != "" {
 			path = prefix + "." + tag
 		}
+		if isRetiredConfigPath(path) {
+			continue
+		}
 		ft := field.Type
 		for ft.Kind() == reflect.Pointer || ft.Kind() == reflect.Slice || ft.Kind() == reflect.Array {
 			ft = ft.Elem()
@@ -143,6 +146,15 @@ func walkConfigType(t reflect.Type, prefix string, options *[]core.ConfigOption)
 			continue
 		}
 		*options = append(*options, builtinConfigOption(path, field.Type))
+	}
+}
+
+func isRetiredConfigPath(path string) bool {
+	switch path {
+	case "projects.run_as_user", "projects.run_as_env":
+		return true
+	default:
+		return false
 	}
 }
 
@@ -348,7 +360,6 @@ func builtinMetadata(path string) builtinOptionMeta {
 		"projects.workspace_init_allow_local_paths":               {description: "Allow /workspace init to bind local directories in addition to Git URLs.", zh: "允许 /workspace init 除 Git URL 外绑定本地目录。", defaultValue: "false"},
 		"projects.busy_message_mode":                              {description: "Override the process-wide busy-message policy for one project.", zh: "为单个项目覆盖进程级忙时消息策略。", defaultValue: "inherit", values: []string{"steer", "queue"}},
 		"projects.reset_on_idle_mins":                             {description: "Rotate to a fresh session when the user returns after this idle period; zero disables it.", zh: "用户空闲指定时间后回来时切换到新会话；0 表示禁用。", defaultValue: "0", minimum: &zero, unit: "minutes"},
-		"projects.run_as_user":                                    {description: "Run this project's Agent as another non-root OS user.", zh: "以另一个非 root 操作系统用户运行当前项目 Agent。"},
 		"projects.reply_footer":                                   {description: "Override the reply footer for one project.", zh: "为单个项目覆盖回复底部状态栏。", defaultValue: "inherit", apply: core.ConfigApplyReload},
 		"projects.show_context_indicator":                         {description: "Deprecated no-op retained only for old project config compatibility.", zh: "已废弃的无效果项目配置，仅保留旧配置兼容。", defaultValue: "false", deprecated: true},
 		"projects.show_workdir_indicator":                         {description: "Deprecated no-op retained only for old project config compatibility.", zh: "已废弃的无效果项目配置，仅保留旧配置兼容。", defaultValue: "false", deprecated: true},
@@ -550,8 +561,6 @@ func genericBuiltinDescription(path string) (string, string) {
 		return fmt.Sprintf("Override reasoning effort for %s.", parent), fmt.Sprintf("为 %s 覆盖推理强度。", parentZH)
 	case "render_platforms":
 		return fmt.Sprintf("Render %s only on the listed messaging platforms.", parent), fmt.Sprintf("仅在列出的消息平台渲染 %s。", parentZH)
-	case "run_as_env":
-		return fmt.Sprintf("Allow the listed environment-variable names across %s user isolation.", parent), fmt.Sprintf("允许列出的环境变量名通过 %s 用户隔离边界。", parentZH)
 	case "service_tier":
 		return fmt.Sprintf("Override the model service tier for %s.", parent), fmt.Sprintf("为 %s 覆盖模型服务档位。", parentZH)
 	case "shell":
@@ -562,8 +571,6 @@ func genericBuiltinDescription(path string) (string, string) {
 		return fmt.Sprintf("Suppress user-visible start notifications from %s.", parent), fmt.Sprintf("禁止 %s 的用户可见启动提示。", parentZH)
 	case "speed":
 		return fmt.Sprintf("Set the speech-speed multiplier used by %s.", parent), fmt.Sprintf("设置 %s 使用的语速倍率。", parentZH)
-	case "thinking":
-		return fmt.Sprintf("Choose the provider thinking mode used by %s.", parent), fmt.Sprintf("选择 %s 使用的 Provider 思考模式。", parentZH)
 	case "timeout":
 		return fmt.Sprintf("Set the execution timeout in seconds for %s.", parent), fmt.Sprintf("设置 %s 的执行超时秒数。", parentZH)
 	case "timeout_mins":
@@ -601,7 +608,7 @@ func builtinCapabilities() []core.ConfigCapability {
 		{ID: "external-interfaces", Title: "Webhook, Bridge, and management API", TitleZH: "Webhook、Bridge 与管理 API", Description: "Expose authenticated endpoints for automation, external adapters, and the Web management console.", DescriptionZH: "为自动化、外部适配器和 Web 管理台开放带认证的端点。", Keywords: []string{"webhook", "bridge", "管理 API", "web console", "cors"}, Paths: []string{"webhook.enabled", "bridge.enabled", "management.enabled", "hooks.event"}},
 		{ID: "environment-overrides", Title: "Environment and operational overrides", TitleZH: "环境变量与运维覆盖", Description: "Override log rotation, attachment limits, daemon secret capture, command context, and adapter state without changing TOML.", DescriptionZH: "无需修改 TOML 即可覆盖日志滚动、附件限制、daemon 凭据捕获、命令上下文和适配器状态。", Keywords: []string{"环境变量", "env", "日志大小", "CODEX_HOME", "CC_PROJECT", "启动参数"}, Paths: []string{"CC_LOG_FILE", "CC_LOG_MAX_SIZE", "CC_LOG_MAX_BACKUPS", "CC_MAX_ATTACHMENT_SIZE_MB", "CC_DAEMON_NO_CAPTURE_SECRETS", "CC_PROJECT", "CC_SESSION_KEY", "--config", "--log-max-size", "--log-max-backups", "daemon install --config", "daemon install --work-dir", "daemon install --log-max-size", "daemon install --log-file", "daemon install --no-capture-secrets"}},
 		{ID: "feedback-updates", Title: "Feedback and updates", TitleZH: "反馈与更新", Description: "Control anonymous feedback availability, release-channel selection, and update reminder delivery.", DescriptionZH: "控制匿名反馈能力、发布通道选择和升级提醒投递。", Keywords: []string{"feedback", "反馈", "升级提醒", "beta update"}, Paths: []string{"feedback.enabled", "feedback.endpoint", "update_channel", "update_notice", "projects.update_notice_binding"}},
-		{ID: "multi-project", Title: "Projects and workspaces", TitleZH: "项目与工作区", Description: "Run multiple named projects, dynamically bind workspaces, isolate OS users, and reap idle workspaces.", DescriptionZH: "运行多个命名项目、动态绑定工作区、隔离 OS 用户并回收空闲工作区。", Keywords: []string{"多项目", "多工作区", "workspace", "用户隔离"}, Paths: []string{"projects.name", "projects.mode", "projects.base_dir", "projects.workspace_init_allow_local_paths", "projects.run_as_user", "workspace_idle_timeout_mins"}},
+		{ID: "multi-project", Title: "Projects and workspaces", TitleZH: "项目与工作区", Description: "Run multiple named projects, dynamically bind workspaces, and reap idle workspaces.", DescriptionZH: "运行多个命名项目、动态绑定工作区并回收空闲工作区。", Keywords: []string{"多项目", "多工作区", "workspace"}, Paths: []string{"projects.name", "projects.mode", "projects.base_dir", "projects.workspace_init_allow_local_paths", "workspace_idle_timeout_mins"}},
 		{ID: "platform-connections", Title: "Feishu and Lark connections", TitleZH: "飞书与 Lark 连接", Description: "Connect and tune Feishu and Lark bots, access control, domains, and group behavior.", DescriptionZH: "连接并调整飞书与 Lark 机器人、访问控制、域名和群聊行为。", Keywords: []string{"飞书", "lark", "feishu", "群聊"}, Paths: []string{"projects.platforms.type", "projects.platforms.options.allow_from", "projects.platforms.options.domain", "projects.platforms.options.group_reply_all", "projects.platforms.options.share_session_in_channel"}},
 		{ID: "group-conversation-context", Title: "Catch up on recent group discussion", TitleZH: "补读近期群聊讨论", Description: "Read bounded recent messages before an accepted group turn, including configured mention-free replies, with topic isolation, attribution and per-conversation deduplication.", DescriptionZH: "符合群聊回复规则时补读有界近期消息，兼容无需 @ 回复，隔离话题、保留归因并按会话去重。", Keywords: []string{"recent discussion", "group context", "catch up", "补读近期讨论", "群聊上下文", "未@讨论", "群聊补读"}, Paths: []string{"projects.platforms.options.group_context", "projects.platforms.options.group_context_max_messages", "projects.platforms.options.group_context_window_minutes", "projects.platforms.options.group_context_max_chars"}},
 		{ID: "platform-session-routing", Title: "Group replies and session boundaries", TitleZH: "群聊回复与会话边界", Description: "Control mention-free group replies and choose whether users, channels, or platform topics share or isolate Agent sessions.", DescriptionZH: "控制群聊免 @ 回复，并选择用户、频道或平台话题是共享还是隔离 Agent 会话。", Keywords: []string{"多个话题", "同一个群多个话题", "话题隔离", "话题独立", "共享会话", "无需@", "topic isolation"}, Paths: []string{"projects.platforms.options.group_reply_all", "projects.platforms.options.share_session_in_channel", "projects.platforms.options.thread_isolation"}},

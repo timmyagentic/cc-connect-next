@@ -353,21 +353,62 @@ func checkDependencies() []DoctorCheckResult {
 	return results
 }
 
-func checkNetwork(ctx context.Context) []DoctorCheckResult {
-	endpoints := []struct {
-		label string
-		host  string
-		url   string
-	}{
-		{"API (Anthropic)", "api.anthropic.com:443", "https://api.anthropic.com"},
-		{"API (OpenAI)", "api.openai.com:443", "https://api.openai.com"},
-	}
+type doctorNetworkEndpoint struct {
+	label string
+	host  string
+	url   string
+}
 
+var doctorNetworkEndpoints = []doctorNetworkEndpoint{
+	{label: "API (OpenAI)", host: "api.openai.com:443", url: "https://api.openai.com"},
+}
+
+const (
+	doctorHTTPSCheckName = "HTTPS (OpenAI)"
+	doctorHTTPSCheckURL  = "https://api.openai.com"
+)
+
+func checkNetwork(ctx context.Context) []DoctorCheckResult {
+	return checkNetworkWith(
+		ctx,
+		func(ctx context.Context, addr string) error {
+			conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", addr)
+			if err != nil {
+				return err
+			}
+			if closeErr := conn.Close(); closeErr != nil {
+				slog.Debug("doctor: close network probe failed", "endpoint", addr, "error", closeErr)
+			}
+			return nil
+		},
+		func(ctx context.Context, url string) (int, error) {
+			client := &http.Client{Timeout: 8 * time.Second}
+			req, err := http.NewRequestWithContext(ctx, http.MethodHead, url, nil)
+			if err != nil {
+				return 0, err
+			}
+			resp, err := client.Do(req)
+			if err != nil {
+				return 0, err
+			}
+			if closeErr := resp.Body.Close(); closeErr != nil {
+				slog.Debug("doctor: close HTTPS probe response failed", "error", closeErr)
+			}
+			return resp.StatusCode, nil
+		},
+	)
+}
+
+func checkNetworkWith(
+	ctx context.Context,
+	dialTCP func(ctx context.Context, addr string) error,
+	headHTTPS func(ctx context.Context, url string) (int, error),
+) []DoctorCheckResult {
 	var results []DoctorCheckResult
-	for _, ep := range endpoints {
+	for _, ep := range doctorNetworkEndpoints {
 		tctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 		start := time.Now()
-		conn, err := (&net.Dialer{}).DialContext(tctx, "tcp", ep.host)
+		err := dialTCP(tctx, ep.host)
 		latency := time.Since(start)
 		cancel()
 
@@ -379,9 +420,6 @@ func checkNetwork(ctx context.Context) []DoctorCheckResult {
 				Latency: latency,
 			})
 			continue
-		}
-		if err := conn.Close(); err != nil {
-			slog.Debug("doctor: close network probe failed", "endpoint", ep.host, "error", err)
 		}
 
 		status := DoctorPass
@@ -400,29 +438,24 @@ func checkNetwork(ctx context.Context) []DoctorCheckResult {
 	tctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
 	start := time.Now()
-	client := &http.Client{Timeout: 8 * time.Second}
-	req, _ := http.NewRequestWithContext(tctx, "HEAD", "https://api.anthropic.com", nil)
-	resp, err := client.Do(req)
+	statusCode, err := headHTTPS(tctx, doctorHTTPSCheckURL)
 	latency := time.Since(start)
 	if err != nil {
 		results = append(results, DoctorCheckResult{
-			Name:    "HTTPS (Anthropic)",
+			Name:    doctorHTTPSCheckName,
 			Status:  DoctorWarn,
 			Detail:  "HTTPS request failed: " + err.Error(),
 			Latency: latency,
 		})
 	} else {
-		if err := resp.Body.Close(); err != nil {
-			slog.Debug("doctor: close HTTPS probe response failed", "error", err)
-		}
 		status := DoctorPass
 		if latency > 5*time.Second {
 			status = DoctorWarn
 		}
 		results = append(results, DoctorCheckResult{
-			Name:    "HTTPS (Anthropic)",
+			Name:    doctorHTTPSCheckName,
 			Status:  status,
-			Detail:  fmt.Sprintf("HTTP %d", resp.StatusCode),
+			Detail:  fmt.Sprintf("HTTP %d", statusCode),
 			Latency: latency,
 		})
 	}
@@ -474,7 +507,7 @@ var checkNameZh = map[string]string{
 	"Git":                 "Git",
 	"SQLite3":             "SQLite3",
 	"FFmpeg (voice)":      "FFmpeg (语音)",
-	"HTTPS (Anthropic)":   "HTTPS (Anthropic)",
+	"HTTPS (OpenAI)":      "HTTPS (OpenAI)",
 	"Data Directory":      "数据目录",
 	"Work Directory":      "工作目录",
 	"Config File":         "配置文件",

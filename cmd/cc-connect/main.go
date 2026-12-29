@@ -225,11 +225,6 @@ func normalizeLeadingConfigDoctorArgs(args []string) []string {
 		return normalized
 	}
 
-	if len(rest) > 0 && rest[0] == "user-isolation" {
-		out := []string{"doctor", "user-isolation"}
-		out = append(out, configArg...)
-		return append(out, rest[1:]...)
-	}
 	out := []string{"doctor"}
 	out = append(out, configArg...)
 	return append(out, rest...)
@@ -523,33 +518,12 @@ func main() {
 		slog.Warn("configured work_dir is unusable", "project", problem.Project, "work_dir", problem.Path, "reason", problem.Reason)
 	}
 
-	// run_as_user preflight + isolation audit. MUST run before any engine
-	// or agent is constructed. If any project fails, abort startup
-	// entirely — never half-spawn. See core/runas_check.go and
-	// core/runas_audit.go for the checks themselves.
-	if err := runRunAsUserStartupChecks(context.Background(), cfg); err != nil {
-		slog.Error("run_as_user: startup checks failed, refusing to start", "error", err)
-		os.Exit(1)
-	}
-
 	engines := make([]*core.Engine, 0, len(cfg.Projects))
 	updateCoordinator := core.NewUpdateCoordinator()
 	effectiveWorkDirs := make([]string, 0, len(cfg.Projects))
 	configCatalog := config.CapabilityCatalog(core.CurrentVersion)
 
 	for _, proj := range cfg.Projects {
-		// Inject project-level run_as_user / run_as_env into the agent's
-		// opts map so agents that support isolation can pick them up
-		// without needing their own top-level config plumbing.
-		if proj.RunAsUser != "" {
-			if proj.Agent.Options == nil {
-				proj.Agent.Options = map[string]any{}
-			}
-			proj.Agent.Options["run_as_user"] = proj.RunAsUser
-			if len(proj.RunAsEnv) > 0 {
-				proj.Agent.Options["run_as_env"] = proj.RunAsEnv
-			}
-		}
 		agent, err := core.CreateAgent(proj.Agent.Type, buildAgentOptions(cfg.DataDir, proj))
 		if err != nil {
 			slog.Error("failed to create agent", "project", proj.Name, "error", err)
@@ -1068,7 +1042,7 @@ func main() {
 		engine.SetProviderAddSaveFunc(func(p core.ProviderConfig) error {
 			cp := config.ProviderConfig{
 				Name: p.Name, APIKey: p.APIKey, BaseURL: p.BaseURL,
-				Model: p.Model, Models: convertCoreModels(p.Models), Thinking: p.Thinking, Env: p.Env,
+				Model: p.Model, Models: convertCoreModels(p.Models), Env: p.Env,
 			}
 			if p.CodexWireAPI != "" || len(p.CodexHTTPHeaders) > 0 {
 				cp.Codex = &config.CodexProviderConfig{
@@ -1796,7 +1770,6 @@ Commands:
 
   doctor             Check config, agent CLI, platforms, dependencies and network
                      (--config <path>, --project <name>)
-    user-isolation   Audit run_as_user projects and emit an isolation report
 
   update             Update the current install on the stable or beta channel
   permissions        Review macOS access locally [setup|check]
@@ -2062,7 +2035,7 @@ func configProviderToCore(p config.ProviderConfig) core.ProviderConfig {
 	c := core.ProviderConfig{
 		Name: p.Name, APIKey: p.APIKey, BaseURL: p.BaseURL,
 		Model: p.Model, Models: convertProviderModels(p.Models),
-		Thinking: p.Thinking, Env: p.Env,
+		Env: p.Env,
 	}
 	if p.Codex != nil {
 		c.CodexWireAPI = p.Codex.WireAPI
@@ -2146,7 +2119,6 @@ func configProviderToGlobal(p config.ProviderConfig) core.GlobalProviderInfo {
 		APIKey:      p.APIKey,
 		BaseURL:     p.BaseURL,
 		Model:       p.Model,
-		Thinking:    p.Thinking,
 		Env:         p.Env,
 		AgentTypes:  p.AgentTypes,
 		Endpoints:   p.Endpoints,
@@ -2183,7 +2155,6 @@ func globalProviderToConfig(info core.GlobalProviderInfo) config.ProviderConfig 
 		APIKey:      info.APIKey,
 		BaseURL:     info.BaseURL,
 		Model:       info.Model,
-		Thinking:    info.Thinking,
 		Env:         info.Env,
 		AgentTypes:  info.AgentTypes,
 		Endpoints:   info.Endpoints,

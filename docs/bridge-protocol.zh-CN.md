@@ -353,15 +353,15 @@ token = "your-secret"     # 认证密钥，必填
             "value": "cmd:/model reset"
           },
           {
-            "text": "GPT-4",
-            "value": "cmd:/model gpt-4"
+            "text": "GPT-5.4",
+            "value": "cmd:/model gpt-5.4"
           },
           {
-            "text": "Claude",
-            "value": "cmd:/model claude"
+            "text": "GPT-5.3 Codex",
+            "value": "cmd:/model gpt-5.3-codex"
           }
         ],
-        "init_value": "cmd:/model gpt-4"
+        "init_value": "cmd:/model gpt-5.4"
       },
       {
         "type": "actions",
@@ -637,10 +637,10 @@ token = "your-secret"     # 认证密钥，必填
   "type": "select",
   "placeholder": "选择一个模型",
   "options": [
-    {"text": "GPT-4", "value": "cmd:/model gpt-4"},
-    {"text": "Claude", "value": "cmd:/model claude"}
+    {"text": "GPT-5.4", "value": "cmd:/model gpt-5.4"},
+    {"text": "GPT-5.3 Codex", "value": "cmd:/model gpt-5.3-codex"}
   ],
-  "init_value": "cmd:/model gpt-4"
+  "init_value": "cmd:/model gpt-5.4"
 }
 ```
 

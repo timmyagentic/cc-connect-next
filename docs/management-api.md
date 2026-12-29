@@ -601,7 +601,7 @@ Sends a message to a session. The message is delivered to the agent as if the us
 
 ### 5.4 Providers
 
-Providers are API backends (e.g. Anthropic, OpenAI, custom endpoints) that supply the AI model for a project's agent.
+Providers are API backends (e.g. OpenAI or custom OpenAI-compatible endpoints) that supply the AI model for a project's Codex agent.
 
 #### GET /api/v1/projects/{name}/providers
 
@@ -615,19 +615,19 @@ Lists providers with active indicator.
   "data": {
     "providers": [
       {
-        "name": "anthropic",
+        "name": "openai",
         "active": true,
-        "model": "claude-sonnet-4-20250514",
+        "model": "gpt-5.4",
         "base_url": ""
       },
       {
         "name": "relay",
         "active": false,
-        "model": "claude-sonnet-4-20250514",
-        "base_url": "https://api.relay.example.com"
+        "model": "gpt-5.3-codex",
+        "base_url": "https://api.relay.example.com/v1"
       }
     ],
-    "active_provider": "anthropic"
+    "active_provider": "openai"
   }
 }
 ```
@@ -644,12 +644,10 @@ Adds a new provider.
 {
   "name": "relay",
   "api_key": "sk-xxx",
-  "base_url": "https://api.relay.example.com",
-  "model": "claude-sonnet-4-20250514",
-  "thinking": "disabled",
+  "base_url": "https://api.relay.example.com/v1",
+  "model": "gpt-5.4",
   "env": {
-    "CLAUDE_CODE_USE_BEDROCK": "1",
-    "AWS_PROFILE": "bedrock"
+    "OPENAI_ORG_ID": "org-example"
   }
 }
 ```
@@ -660,7 +658,6 @@ Adds a new provider.
 | `api_key` | string          | no*      | API key (*required if no `env`)          |
 | `base_url`| string          | no       | Custom API endpoint                      |
 | `model`   | string          | no       | Model override                           |
-| `thinking`| string          | no       | `"disabled"` for providers without adaptive thinking |
 | `env`     | object (k/v)    | no       | Extra environment variables              |
 
 **Response:**
@@ -732,11 +729,11 @@ Lists available models for the project's agent type.
   "ok": true,
   "data": {
     "models": [
-      "claude-sonnet-4-20250514",
-      "claude-3-5-sonnet-20241022",
-      "claude-3-opus-20240229"
+      "gpt-5.4",
+      "gpt-5.3-codex",
+      "gpt-5.3-codex-spark"
     ],
-    "current": "claude-sonnet-4-20250514"
+    "current": "gpt-5.4"
   }
 }
 ```
@@ -751,7 +748,7 @@ Sets the model for the project.
 
 ```json
 {
-  "model": "claude-3-5-sonnet-20241022"
+  "model": "gpt-5.3-codex"
 }
 ```
 
@@ -761,7 +758,7 @@ Sets the model for the project.
 {
   "ok": true,
   "data": {
-    "model": "claude-3-5-sonnet-20241022",
+    "model": "gpt-5.3-codex",
     "message": "model updated"
   }
 }

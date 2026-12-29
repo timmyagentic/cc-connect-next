@@ -151,7 +151,6 @@ type GlobalProviderInfo struct {
 	APIKey     string            `json:"api_key,omitempty"`
 	BaseURL    string            `json:"base_url,omitempty"`
 	Model      string            `json:"model,omitempty"`
-	Thinking   string            `json:"thinking,omitempty"`
 	Env        map[string]string `json:"env,omitempty"`
 	AgentTypes []string          `json:"agent_types,omitempty"`
 	Models     []struct {
@@ -1384,12 +1383,11 @@ func (m *ManagementServer) handleProjectProviders(w http.ResponseWriter, r *http
 
 	case http.MethodPost:
 		var body struct {
-			Name     string            `json:"name"`
-			APIKey   string            `json:"api_key"`
-			BaseURL  string            `json:"base_url"`
-			Model    string            `json:"model"`
-			Thinking string            `json:"thinking"`
-			Env      map[string]string `json:"env"`
+			Name    string            `json:"name"`
+			APIKey  string            `json:"api_key"`
+			BaseURL string            `json:"base_url"`
+			Model   string            `json:"model"`
+			Env     map[string]string `json:"env"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			mgmtError(w, http.StatusBadRequest, "invalid JSON: "+err.Error())
@@ -1400,12 +1398,11 @@ func (m *ManagementServer) handleProjectProviders(w http.ResponseWriter, r *http
 			return
 		}
 		prov := ProviderConfig{
-			Name:     body.Name,
-			APIKey:   body.APIKey,
-			BaseURL:  body.BaseURL,
-			Model:    body.Model,
-			Thinking: body.Thinking,
-			Env:      body.Env,
+			Name:    body.Name,
+			APIKey:  body.APIKey,
+			BaseURL: body.BaseURL,
+			Model:   body.Model,
+			Env:     body.Env,
 		}
 		providers := ps.ListProviders()
 		providers = append(providers, prov)

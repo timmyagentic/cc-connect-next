@@ -66,23 +66,8 @@ func initialCodexThreadTitle(prompt string) string {
 	}
 	text = strings.TrimSpace(text)
 
-	quoteBoundary := ""
-	switch {
-	case strings.HasPrefix(text, "[Quoted message from "),
-		strings.HasPrefix(text, "--- Reply chain ("):
-		quoteBoundary = "\n\n\n"
-	case strings.HasPrefix(text, `引用: "`),
-		strings.HasPrefix(text, "[引用消息]\n"):
-		quoteBoundary = "\n\n"
-	case strings.HasPrefix(text, "[replying to "),
-		strings.HasPrefix(text, "[引用: "):
-		quoteBoundary = "]\n"
-	case strings.HasPrefix(text, "[Reply to "):
-		// Telegram reply context has no unambiguous closing delimiter. Prefer a
-		// generic title over persisting somebody else's message.
-		return untitledCodexThread
-	}
-	if quoteBoundary != "" {
+	if strings.HasPrefix(text, "[Quoted message from ") || strings.HasPrefix(text, "--- Reply chain (") {
+		const quoteBoundary = "\n\n\n"
 		boundary := strings.LastIndex(text, quoteBoundary)
 		if boundary < 0 {
 			return untitledCodexThread

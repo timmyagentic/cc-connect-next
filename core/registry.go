@@ -146,6 +146,9 @@ func ValidateAgentOptions(name string, opts map[string]any) error {
 		}
 		return fmt.Errorf("unknown agent %q, available: %v", name, available)
 	}
+	if err := ValidateRetiredRunAsOptions(name+".options", opts); err != nil {
+		return err
+	}
 	if validator := agentValidators[name]; validator != nil {
 		if err := validator(opts); err != nil {
 			return err

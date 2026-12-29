@@ -237,7 +237,7 @@ When sending an audio (mp3/wav/m4a/ogg/opus) or video (mp4/mov/webm) clip that s
   codex-on-lark send --audio /absolute/path/to/clip.mp3
   codex-on-lark send --video /absolute/path/to/demo.mp4
 
-These render as native media on platforms that support it (e.g. Feishu voice bubbles, Telegram voice messages). codex-on-lark transparently transcodes audio to the platform's preferred codec (e.g. opus for Feishu). On platforms without dedicated audio/video support codex-on-lark automatically falls back to the file-attachment path so delivery is preserved. Do NOT downgrade the user's request to --file when they explicitly asked for audio or video.
+These render as native media on platforms that support it (e.g. Feishu/Lark voice bubbles). codex-on-lark transparently transcodes audio to the platform's preferred codec (e.g. opus for Feishu). On platforms without dedicated audio/video support codex-on-lark automatically falls back to the file-attachment path so delivery is preserved. Do NOT downgrade the user's request to --file when they explicitly asked for audio or video.
 
 When the user explicitly asks you to synthesize speech from text, use:
 
@@ -343,7 +343,7 @@ When you need to communicate with another bot (e.g. ask another AI agent a quest
   codex-on-lark relay send --to <target_project> "<message>"
 
 IMPORTANT: <target_project> must be the EXACT project name from the /bind command output.
-Do NOT guess or modify the name — use it exactly as shown (e.g. "gemini", not "gemini-bot").
+Do NOT guess or modify the name — use it exactly as shown (e.g. "backend", not "backend-bot").
 
 This sends a message to the target bot and waits for its response (printed to stdout).
 The conversation is visible in the group chat and each bot maintains its own relay session.
@@ -724,13 +724,12 @@ type HistoryProvider interface {
 
 // ProviderConfig holds API provider settings for an agent.
 type ProviderConfig struct {
-	Name     string
-	APIKey   string
-	BaseURL  string
-	Model    string
-	Models   []ModelOption     // pre-configured list of available models for this provider
-	Thinking string            // override thinking type sent to this provider ("disabled", "enabled", or "" for no rewrite)
-	Env      map[string]string // arbitrary extra env vars (e.g. CLAUDE_CODE_USE_BEDROCK=1)
+	Name    string
+	APIKey  string
+	BaseURL string
+	Model   string
+	Models  []ModelOption     // pre-configured list of available models for this provider
+	Env     map[string]string // arbitrary extra env vars (e.g. OPENAI_ORG_ID=...)
 	// Codex-specific provider config (maps to Codex model_providers.<name>)
 	CodexWireAPI     string            // wire API format (e.g. "responses")
 	CodexHTTPHeaders map[string]string // custom HTTP headers
@@ -745,11 +744,11 @@ type ProviderSwitcher interface {
 }
 
 // MemoryFileProvider is an optional interface for agents that support
-// persistent instruction files (CLAUDE.md, AGENTS.md, GEMINI.md, etc.).
+// persistent instruction files (e.g., AGENTS.md).
 // The engine uses these paths for the /memory command.
 type MemoryFileProvider interface {
-	ProjectMemoryFile() string // project-level instruction file (e.g., <work_dir>/CLAUDE.md)
-	GlobalMemoryFile() string  // user-level instruction file (e.g., ~/.claude/CLAUDE.md)
+	ProjectMemoryFile() string // project-level instruction file (e.g., <work_dir>/AGENTS.md)
+	GlobalMemoryFile() string  // user-level instruction file (e.g., ~/.codex/AGENTS.md)
 }
 
 // ModelSwitcher is an optional interface for agents that support runtime model switching.
@@ -840,19 +839,18 @@ type AgentSessionStopCloser interface {
 }
 
 // CommandProvider is an optional interface for agents that expose custom slash
-// commands via local files (e.g. .claude/commands/*.md). The engine scans the
+// commands via local files (e.g. *.md command files). The engine scans the
 // returned directories for *.md files and registers them as slash commands.
 type CommandProvider interface {
 	CommandDirs() []string
 }
 
 // SkillProvider is an optional interface for agents that expose skills via
-// local directories (e.g. .claude/skills/<name>/SKILL.md). Only the depth-1
-// layout is recognised: each immediate subdirectory of the returned dirs
-// that contains a SKILL.md is registered as a skill. Nested SKILL.md files
-// (e.g. inside `<name>/references/...`) are treated as skill assets and
-// ignored — they match the Claude Code CLI convention (issue #1304) and
-// prevent phantom slash commands from leaking into platform command menus.
+// local directories (e.g. .codex/skills/<name>/SKILL.md or .agents/skills/<name>/SKILL.md).
+// Only the depth-1 layout is recognised: each immediate subdirectory of the
+// returned dirs that contains a SKILL.md is registered as a skill. Nested
+// SKILL.md files (e.g. inside `<name>/references/...`) are treated as skill
+// assets and ignored so phantom slash commands do not leak into command lists.
 // Skills are project-level and agent-specific — they are NOT shared across
 // different agent types.
 type SkillProvider interface {
@@ -902,8 +900,8 @@ type ModeSwitcher interface {
 // WorkspaceAgentOptionSnapshotter is an optional interface for agents that can
 // export reusable constructor options needed to recreate an equivalent agent in
 // a different workspace. Snapshot values should omit work_dir; the caller is
-// responsible for setting the target workspace explicitly. Provider wiring and
-// run_as propagation may still be handled separately by the engine.
+// responsible for setting the target workspace explicitly. Provider wiring may
+// still be handled separately by the engine.
 type WorkspaceAgentOptionSnapshotter interface {
 	WorkspaceAgentOptions() map[string]any
 }
@@ -932,17 +930,11 @@ type PermissionModeInfo struct {
 	DescZh string
 }
 
-// BotCommandInfo represents a command for bot menu registration (e.g. Telegram setMyCommands).
+// BotCommandInfo represents a projected command or skill entry from the engine manifest.
 type BotCommandInfo struct {
 	Command     string // command name without leading "/"
-	Description string // short description for the menu
+	Description string // short description for the command
 	IsSkill     bool   // whether this entry comes from a skill
-}
-
-// CommandRegistrar is an optional interface for platforms that support
-// registering commands to the platform's native menu (e.g. Telegram's setMyCommands).
-type CommandRegistrar interface {
-	RegisterCommands(commands []BotCommandInfo) error
 }
 
 // ChannelNameResolver is an optional interface for platforms that can resolve
