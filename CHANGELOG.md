@@ -7,6 +7,10 @@
 - Restore the original website and preserve language switching and keyboard navigation in the conversation demo.
 
 
+## v0.5.0-beta.7 (2026-12-29)
+
+- Use the scanning user's display name to prefill new Feishu and Lark bot names in the CLI and web dashboard. Existing bots keep their names and avatars (#322). See [release notes](changelogs/v0.5.0-beta.7.md).
+
 ## v0.5.0-beta.6 (2026-12-29)
 
 - Preselect the A7 avatar when creating a Feishu or Lark bot by QR code in the CLI or dashboard. Existing bots keep their avatars (#320).
