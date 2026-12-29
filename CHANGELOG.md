@@ -7,6 +7,12 @@
 - Restore the original website and preserve language switching and keyboard navigation in the conversation demo.
 
 
+## v0.5.0-beta.4 (2026-12-29)
+
+- Rename CC Connect Next to Codex on Lark. Keep the existing command, bot profiles and conversation store during in-place updates (#306).
+- Offer optional macOS permissions on first setup or upgrade. The guide shows the installed executable and checks access after the user enables it (#306).
+- See [release notes](changelogs/v0.5.0-beta.4.md).
+
 ## v0.5.0-beta.3 (2026-12-29)
 
 - **Breaking:** Setup now requires the official Lark CLI with built-in Skills. Codex discovers Skills on demand using the receiving bot's verified profile. Web setup can recheck tools without another QR scan (#313).
