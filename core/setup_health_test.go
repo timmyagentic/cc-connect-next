@@ -355,7 +355,9 @@ func TestMgmt_SetupFeishuBeginNewAppAvatar(t *testing.T) {
 		t.Fatal(err)
 	}
 	q := u.Query()
-	if q.Get("avatar") != "https://codex-on-lark.timmyagentic.si/icons/a7.png" || q.Get("createOnly") != "true" || q.Get("user_code") != "a+b" || strings.Join(q["state"], ",") != "one,two" || len(q) != 4 || u.Fragment != "scan" {
+	if q.Get("avatar") != "https://codex-on-lark.timmyagentic.si/icons/a7.png" ||
+		q.Get("name") != "{user}的 Codex on Lark" || q.Get("createOnly") != "true" ||
+		q.Get("user_code") != "a+b" || strings.Join(q["state"], ",") != "one,two" || len(q) != 5 || u.Fragment != "scan" {
 		t.Fatalf("unexpected new app link: %s", data.URL)
 	}
 }

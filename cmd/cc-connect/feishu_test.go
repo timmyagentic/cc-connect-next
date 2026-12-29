@@ -229,7 +229,7 @@ func TestRegistrationQRUsesA7OnlyForCreation(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "denied") {
 		t.Fatalf("expected mock denial, got %v", err)
 	}
-	const link = "https://open.feishu.cn/scan?avatar=https%3A%2F%2Fcodex-on-lark.timmyagentic.si%2Ficons%2Fa7.png&createOnly=true&user_code=a%2Bb"
+	const link = "https://open.feishu.cn/scan?avatar=https%3A%2F%2Fcodex-on-lark.timmyagentic.si%2Ficons%2Fa7.png&createOnly=true&name=%7Buser%7D%E7%9A%84+Codex+on+Lark&user_code=a%2Bb"
 	if err := saveQRCodeImage(link, want); err != nil {
 		t.Fatal(err)
 	}
