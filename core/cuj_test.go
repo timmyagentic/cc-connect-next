@@ -4089,3 +4089,69 @@ func TestCUJ_H7_PlatformToolRuntimeMultiBotIsolationAndUpgradePreflight(t *testi
 		t.Fatalf("bot B prompt did not switch cleanly: %v", promptsB)
 	}
 }
+
+// The admin follows the same real turn that the participants see, including
+// a new turn on a second bot with the same platform name and conversation.
+func TestCUJ_H11_ActivityFollowsApprovalAndQueuedBot(t *testing.T) {
+	env := newCUJEnv(t)
+	e := env.engine
+	a := newCUJToolPlatform("test", "private-first-bot")
+	b := newCUJToolPlatform("test", "private-second-bot")
+	s := &activitySession{events: make(chan Event, 8)}
+	e.agent = &controllableAgent{nextSession: s}
+	e.SetBusyMessageMode(BusyMessageModeQueue)
+	read := activityReader(t, e)
+	waitTask := func(state string, queued int) activityTask {
+		t.Helper()
+		var result activityTask
+		env.waitFor(state, 2*time.Second, func() bool {
+			d := read()
+			if len(d.Tasks) != 1 {
+				return false
+			}
+			result = d.Tasks[0]
+			return result.State == state && result.Queued == queued && d.QueuedTotal == queued
+		})
+		return result
+	}
+	e.ReceiveMessage(a, activityMessage("first", "private-prompt"))
+	first := waitTask("running", 0)
+	if first.Project != "demo" || first.Scoped || first.SessionID == "" || first.BindingFingerprint != BindingFingerprint(a.bindingID) || first.StartedAt.IsZero() {
+		t.Fatalf("wrong first task: %+v", first)
+	}
+	e.ReceiveMessage(b, activityMessage("second", "private-followup"))
+	waitTask("running", 1)
+	e.ReceiveMessage(a, activityMessage("recalled", "private-discard"))
+	waitTask("running", 2)
+	e.ReceiveMessage(a, &Message{Recalled: true, MessageID: "private-recalled"})
+	waitTask("running", 1)
+	s.events <- Event{Type: EventPermissionRequest, RequestID: "private-r1", ToolName: "private-tool", ToolInput: "private-args"}
+	waitTask("approval", 1)
+	e.ReceiveMessage(a, activityMessage("decision", "allow"))
+	s.events <- Event{Type: EventPermissionRequest, RequestID: "private-r2", ToolName: "AskUserQuestion", Questions: []UserQuestion{{Question: "private-question"}}}
+	waitTask("input", 1)
+	e.ReceiveMessage(a, activityMessage("answer", "private-option"))
+	s.events <- Event{Type: EventSessionRecovery}
+	if recovery := waitTask("recovering", 1); !recovery.StartedAt.Equal(first.StartedAt) || !recovery.UpdatedAt.After(first.UpdatedAt) {
+		t.Fatalf("recovery lost the original turn: %+v", recovery)
+	}
+	s.events <- Event{Type: EventResult, Done: true, Content: "private-answer"}
+	second := waitTask("running", 0)
+	if !second.StartedAt.After(first.StartedAt) || second.BindingFingerprint != BindingFingerprint(b.bindingID) || second.SessionID != first.SessionID {
+		t.Fatalf("wrong successor: %+v", second)
+	}
+	if !strings.Contains(strings.Join(a.getSent(), "\n"), "private-answer") || strings.Contains(strings.Join(b.getSent(), "\n"), "private-answer") {
+		t.Fatal("the first answer did not stay on its originating bot")
+	}
+	e.ReceiveMessage(b, activityMessage("stop", "/stop"))
+	env.waitFor("stopped", 2*time.Second, func() bool { return e.updates().activeCount() == 0 })
+	d := read()
+	if len(d.Tasks) != 0 || len(d.Bots) != 2 || len(d.Recent) != 2 || d.Recent[0].State != "stopped" || d.Recent[1].State != "completed" || !strings.Contains(strings.Join(b.getSent(), "\n"), e.i18n.T(MsgExecutionStopped)) {
+		t.Fatalf("unexpected result after stop: %+v", d)
+	}
+	for _, bot := range d.Bots {
+		if bot.SubmittedAt.IsZero() || bot.RepliedAt.IsZero() != (bot.BindingFingerprint == second.BindingFingerprint) || !bot.FailedAt.IsZero() {
+			t.Fatalf("wrong or unconfirmed bot milestones: %+v", bot)
+		}
+	}
+}

@@ -660,6 +660,8 @@ type ProjectConfig struct {
 	DisabledCommands []string     `toml:"disabled_commands,omitempty"` // commands to disable for this project (e.g. ["restart", "upgrade"])
 	AdminFrom        string       `toml:"admin_from,omitempty"`        // comma-separated user IDs allowed to run privileged commands; "*" = all allowed users
 	Users            *UsersConfig `toml:"users,omitempty"`             // per-user role config; nil = legacy behavior
+	// UpdateNoticeBinding selects a single direct sender by application fingerprint.
+	UpdateNoticeBinding string `toml:"update_notice_binding,omitempty"`
 	// WorkspaceIdleTimeoutMinsLegacy is the deprecated per-project form of
 	// the workspace idle reaper timeout. New configs should set the top-level
 	// Config.WorkspaceIdleTimeoutMins instead. When the top-level field is
@@ -1404,6 +1406,9 @@ func (c *Config) validateInternal(permissive bool) error {
 		}
 		if proj.Agent.Type == "" {
 			return fmt.Errorf("config: %s.agent.type is required", prefix)
+		}
+		if !validUpdateNoticeBinding(proj.UpdateNoticeBinding) {
+			return fmt.Errorf("config: %s.update_notice_binding must be a lowercase SHA-256 binding fingerprint", prefix)
 		}
 		if proj.LarkCLIAppID != "" || proj.LarkCLIProfile != "" {
 			if strings.TrimSpace(proj.LarkCLIAppID) == "" || !validLarkCLIProfile(proj.LarkCLIProfile) {
@@ -3525,6 +3530,7 @@ func extractLineComment(line string) string {
 
 // ProjectSettingsUpdate carries optional field updates for SaveProjectSettings.
 type ProjectSettingsUpdate struct {
+	Revision             string
 	Language             *string
 	AdminFrom            *string
 	DisabledCommands     []string
@@ -3554,6 +3560,9 @@ func SaveProjectSettings(projectName string, update ProjectSettingsUpdate) error
 		return fmt.Errorf("parse config: %w", err)
 	}
 
+	if update.Revision != "" && update.Revision != core.BindingFingerprint(string(data)) {
+		return core.ErrSettingsChanged
+	}
 	if update.Language != nil {
 		cfg.Language = *update.Language
 	}
@@ -3674,6 +3683,9 @@ func SaveProjectSettings(projectName string, update ProjectSettingsUpdate) error
 				proj.Platforms[j].Options["allow_from"] = strings.TrimSpace(af)
 			}
 		}
+		if update.Revision != "" {
+			return saveSettingsPatch(data, cfg, i, update, GlobalSettingsUpdate{})
+		}
 		return saveConfig(cfg)
 	}
 	return fmt.Errorf("project %q not found", projectName)
@@ -3716,7 +3728,7 @@ func GetProjectConfigDetails(projectName string) map[string]any {
 		if p.Name != projectName {
 			continue
 		}
-		result := map[string]any{}
+		result := map[string]any{"revision": core.BindingFingerprint(string(data))}
 		if p.Agent.Options != nil {
 			if wd, ok := p.Agent.Options["work_dir"].(string); ok && strings.TrimSpace(wd) != "" {
 				result["work_dir"] = wd
@@ -3966,6 +3978,8 @@ func GetGlobalSettings() map[string]any {
 		logLevel = "info"
 	}
 	result := map[string]any{
+		"revision":        core.BindingFingerprint(string(data)),
+		"history_enabled": cfg.History.Enabled,
 		"language":        language,
 		"attachment_send": attachmentSend,
 		"log_level":       logLevel,
@@ -4033,6 +4047,8 @@ func GetGlobalSettings() map[string]any {
 
 // GlobalSettingsUpdate holds fields to update in global config.
 type GlobalSettingsUpdate struct {
+	HistoryEnabled     *bool `json:"history_enabled"`
+	Revision           string
 	Language           *string `json:"language"`
 	AttachmentSend     *string `json:"attachment_send"`
 	LogLevel           *string `json:"log_level"`
@@ -4062,6 +4078,12 @@ func SaveGlobalSettings(u GlobalSettingsUpdate) error {
 	cfg := &Config{}
 	if err := toml.Unmarshal(data, cfg); err != nil {
 		return fmt.Errorf("parse config: %w", err)
+	}
+	if u.Revision != "" && u.Revision != core.BindingFingerprint(string(data)) {
+		return core.ErrSettingsChanged
+	}
+	if u.HistoryEnabled != nil {
+		cfg.History.Enabled = *u.HistoryEnabled
 	}
 	if u.Language != nil {
 		cfg.Language = *u.Language
@@ -4101,6 +4123,9 @@ func SaveGlobalSettings(u GlobalSettingsUpdate) error {
 	}
 	if u.QueueMaxDepth != nil {
 		cfg.Queue.MaxDepth = u.QueueMaxDepth
+	}
+	if u.Revision != "" {
+		return saveSettingsPatch(data, cfg, -1, ProjectSettingsUpdate{}, u)
 	}
 	return saveConfig(cfg)
 }

@@ -14,6 +14,7 @@ export interface PlatformConfigInfo {
 }
 
 export interface ProjectDetail {
+  revision?: string;
   name: string;
   agent_type: string;
   work_dir?: string;
@@ -41,17 +42,10 @@ export interface ProjectDetail {
 }
 
 export interface ProjectSettingsUpdate {
-  language?: string;
-  admin_from?: string;
-  disabled_commands?: string[];
+  revision?: string;
   work_dir?: string;
-  mode?: string;
-  agent_type?: string;
-  show_context_indicator?: boolean;
-  show_workdir_indicator?: boolean;
   reply_footer?: boolean;
   inject_sender?: boolean;
-  platform_allow_from?: Record<string, string>;
 }
 
 export interface CapabilityAvailability {

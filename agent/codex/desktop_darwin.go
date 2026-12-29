@@ -90,7 +90,7 @@ func probeDesktopPrivacy(ctx context.Context, bin string) error {
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(root)
+	defer func(tmp string) { _ = os.RemoveAll(tmp) }(root)
 	root, err = filepath.EvalSymlinks(root)
 	if err != nil {
 		return err

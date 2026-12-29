@@ -1,24 +1,19 @@
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams, Link } from 'react-router-dom';
+import { useLocation, useParams, useSearchParams, Link } from 'react-router-dom';
+import { Button } from '@/components/ui';
 import {
   ArrowLeft, Send, User, Bot, Circle, WifiOff,
   Copy, Check, FileText, Loader2,
   Slash, ChevronDown,
 } from 'lucide-react';
-import {
-  listSessions, getSession, switchSession as activateSession,
-  type Session, type SessionDetail,
-} from '@/api/sessions';
 import { getProjectCapabilities } from '@/api/projects';
-import {
-  useBridgeSocket, fetchBridgeConfig,
-  type BridgeConfig, type BridgeIncoming, type BridgeStatus,
-} from '@/hooks/useBridgeSocket';
+import { useBridgeSocket, type BridgeIncoming, type BridgeStatus, type SessionSelected } from '@/hooks/useBridgeSocket';
+import { useChatSession } from './useChatSession';
+import { readSessionId } from './sessionSelection.js';
 import CommandPalette, { manifestToSlashCommands, type SlashCommand, slashCommands } from './CommandPalette';
 import SessionDrawer from './SessionDrawer';
 import CommandResultPanel, { type CommandResult } from './CommandResultPanel';
-import { loadSelectedSession, selectDefaultWebSession } from './sessionSelection.js';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeHighlight from 'rehype-highlight';
@@ -71,10 +66,10 @@ function InlineCode({ children, className, ...props }: React.HTMLAttributes<HTML
   );
 }
 
-function RenderMarkdown({ content }: { content: string }) {
+function RenderMarkdown({ content, preview = false }: { content: string; preview?: boolean }) {
   return (
     <div className={cn(
-      'prose max-w-none dark:prose-invert',
+      'prose max-w-none overflow-x-auto dark:prose-invert',
       'prose-headings:font-semibold prose-headings:tracking-tight',
       'prose-h1:text-xl prose-h1:mt-5 prose-h1:mb-3 prose-h1:pb-1.5 prose-h1:border-b prose-h1:border-gray-200 dark:prose-h1:border-gray-700',
       'prose-h2:text-lg prose-h2:mt-5 prose-h2:mb-2',
@@ -88,7 +83,11 @@ function RenderMarkdown({ content }: { content: string }) {
       'prose-table:text-sm prose-th:bg-gray-50 dark:prose-th:bg-gray-800 prose-th:px-3 prose-th:py-2 prose-td:px-3 prose-td:py-2',
       'prose-img:rounded-lg prose-img:shadow-sm',
     )}>
-      <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeHighlight]} components={{ pre: PreBlock as any, code: InlineCode as any }}>
+      <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeHighlight]} components={{
+        pre: PreBlock as any, code: InlineCode as any,
+        // Opening untrusted history must not fetch remote images or run old links.
+        ...(preview && { img: ({ alt }) => <span>{alt}</span>, a: ({ children }) => <span>{children}</span> }),
+      }}>
         {content}
       </Markdown>
     </div>
@@ -294,21 +293,38 @@ function MsgCopyButton({ text }: { text: string }) {
 // ── Main component ───────────────────────────────────────────
 
 export default function ChatView() {
-  const { t } = useTranslation();
-  const { name: projectName } = useParams<{ name: string }>();
+  const { name = '' } = useParams<{ name: string }>();
+  const location = useLocation();
+  // Write access, drafts, command results and callbacks belong to this visit,
+  // never to a URL. Back/Forward and opening the same link start read-only.
+  return <ChatPage key={location.key} projectName={name} requestedId={readSessionId(location.search)} />;
+}
 
-  // Session state
-  const [sessions, setSessions] = useState<Session[]>([]);
-  const [currentSession, setCurrentSession] = useState<SessionDetail | null>(null);
-  const [messages, setMessages] = useState<ChatMsg[]>([]);
+function ChatPage({ projectName, requestedId }: { projectName: string; requestedId: string | null }) {
+  const { t } = useTranslation();
+  const [search, setSearch] = useSearchParams();
+  const {
+    phase, sessions, detail: currentSession, bridgeCfg, busy, issue, sending, sendIfCurrent, continueSession,
+    sessionChanged, sessionSelected, confirming,
+  } = useChatSession(projectName, requestedId);
+  const live = phase === 'live';
+  const switching = phase === 'switching';
+  const preview = phase === 'preview' || switching;
+  const viewingTarget = requestedId !== null;
+  const sessionKey = live ? currentSession?.session_key ?? `bridge:web-admin:${projectName}` : '';
+  const [updates, setUpdates] = useState<ChatMsg[]>([]);
+  const messages = useMemo(() => {
+    if (!preview && !live) return [];
+    if (confirming) return updates;
+    const history = currentSession?.history?.map<ChatMsg>((h, i) => ({
+      id: `hist-${i}`, role: h.role as ChatMsg['role'], content: h.content,
+      format: 'markdown', timestamp: h.timestamp,
+    })) ?? [];
+    return live ? [...history, ...updates] : history;
+  }, [currentSession, live, preview, updates, confirming]);
   const [input, setInput] = useState('');
-  const [sending, setSending] = useState(false);
-  const [loading, setLoading] = useState(true);
   const [typing, setTyping] = useState(false);
-  const [bridgeCfg, setBridgeCfg] = useState<BridgeConfig | null>(null);
   const [capabilityCommands, setCapabilityCommands] = useState<SlashCommand[]>(slashCommands);
-  // Whether the user explicitly picked a session from the drawer
-  const [userPickedSession, setUserPickedSession] = useState(false);
 
   // UI state
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -318,67 +334,30 @@ export default function ChatView() {
   const messagesEnd = useRef<HTMLDivElement>(null);
   const previewHandleCounter = useRef(0);
   const cmdBtnRef = useRef<HTMLButtonElement>(null);
-  const sessionKeyRef = useRef('');
-  // Track pending slash command so the next reply can be routed to the panel
   const pendingCmdRef = useRef<string | null>(null);
-  // Mirrors cmdResult.command so card-action callbacks can route follow-ups back to the panel
-  const cmdPanelRef = useRef<string | null>(null);
 
-  // Web platform uses its own per-project session key by default.
-  // Only use the original session's key when the user explicitly switches via the drawer.
-  const webSessionKey = projectName ? `bridge:web-admin:${projectName}` : '';
-  const sessionKey = userPickedSession && currentSession?.session_key
-    ? currentSession.session_key
-    : webSessionKey;
-  sessionKeyRef.current = sessionKey;
+  function showSession(id: string | null) {
+    const next = new URLSearchParams(search);
+    if (id === null) next.delete('session');
+    else next.set('session', id);
+    setDrawerOpen(false);
+    setSearch(next);
+  }
 
-  // Load the Web transport's own session. Other platform sessions remain in
-  // the drawer and become active only after the user explicitly selects one.
-  const fetchData = useCallback(async () => {
-    if (!projectName) return;
-    setLoading(true);
-    try {
-      const [{ sessions: allSessions }, cfg] = await Promise.all([
-        listSessions(projectName),
-        fetchBridgeConfig(),
-      ]);
-      setBridgeCfg(cfg);
-      const sorted = (allSessions || []).sort(
-        (a, b) => (b.updated_at || b.created_at || '').localeCompare(a.updated_at || a.created_at || ''),
-      );
-      setSessions(sorted);
-
-      const webSession = selectDefaultWebSession(sorted, webSessionKey);
-      if (webSession) {
-        const detail = await getSession(projectName, webSession.id, 200);
-        setCurrentSession(detail);
-        if (detail.history) {
-          setMessages(detail.history.map((h, i) => ({
-            id: `hist-${i}`,
-            role: h.role as 'user' | 'assistant',
-            content: h.content,
-            format: 'markdown',
-            timestamp: h.timestamp,
-          })));
-        }
-      } else {
-        setCurrentSession(null);
-        setMessages([]);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, [projectName, webSessionKey]);
-
-  useEffect(() => { fetchData(); }, [fetchData]);
+  const reload = useCallback(() => setSearch(search, { replace: true }), [search, setSearch]);
+  useEffect(() => {
+    if (phase !== 'preview' && phase !== 'failed') return;
+    window.addEventListener('cc:refresh', reload);
+    return () => window.removeEventListener('cc:refresh', reload);
+  }, [phase, reload]);
 
   // The running Engine's Manifest is the command/Skill source of truth. Keep a
   // static fallback so an older daemon or a transient API failure never makes
   // the Web chat unusable.
   useEffect(() => {
     let cancelled = false;
-    if (!projectName) return undefined;
-    getProjectCapabilities(projectName, sessionKey)
+    if (!sessionKey) return;
+    getProjectCapabilities(encodeURIComponent(projectName), sessionKey)
       .then((manifest) => {
         if (!cancelled) setCapabilityCommands(manifestToSlashCommands(manifest));
       })
@@ -390,40 +369,23 @@ export default function ChatView() {
 
   const knownCommands = useMemo(() => new Set(capabilityCommands.map((command) => command.cmd)), [capabilityCommands]);
 
-  // Keep ref in sync with cmdResult so callbacks avoid stale closures
-  useEffect(() => {
-    cmdPanelRef.current = cmdResult?.command ?? null;
-  }, [cmdResult]);
-
-  // Switch to a different session (user explicitly chose from drawer)
-  const switchToSession = useCallback(async (s: Session) => {
-    if (!projectName) return;
-    setDrawerOpen(false);
-    setLoading(true);
-    try {
-      const detail = await loadSelectedSession(projectName, s, activateSession, getSession);
-      setUserPickedSession(true);
-      setCurrentSession(detail);
-      if (detail.history) {
-        setMessages(detail.history.map((h, i) => ({
-          id: `hist-${i}`,
-          role: h.role as 'user' | 'assistant',
-          content: h.content,
-          format: 'markdown',
-          timestamp: h.timestamp,
-        })));
-      } else {
-        setMessages([]);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, [projectName]);
-
-  // Handle bridge incoming messages — only process messages for the current session
   const handleBridgeMessage = useCallback((msg: BridgeIncoming) => {
-    const msgKey = (msg as any).session_key;
-    if (msgKey && sessionKeyRef.current && msgKey !== sessionKeyRef.current) {
+    if (!sessionKey || !('session_key' in msg) || msg.session_key !== sessionKey) return;
+    if (msg.type === 'error' && msg.code === 'session_changed') {
+      sessionChanged();
+      return;
+    }
+
+    if (msg.type === 'session_selected') {
+      if (msg.reason !== 'created') {
+        setInput('');
+        setUpdates([]);
+        setTyping(false);
+        setCmdOpen(false);
+        setCmdResult(null);
+        pendingCmdRef.current = null;
+      }
+      void sessionSelected(msg as SessionSelected);
       return;
     }
 
@@ -446,7 +408,7 @@ export default function ChatView() {
     }
 
     if (msg.type === 'reply') {
-      setMessages(prev => {
+      setUpdates(prev => {
         const streamIdx = prev.findIndex(m => m.streaming && m.role === 'assistant');
         if (streamIdx >= 0) {
           const updated = [...prev];
@@ -459,7 +421,7 @@ export default function ChatView() {
     } else if (msg.type === 'reply_stream') {
       const stream = msg as Extract<BridgeIncoming, { type: 'reply_stream' }>;
       if (stream.done) {
-        setMessages(prev => {
+        setUpdates(prev => {
           const idx = prev.findIndex(m => m.streaming);
           if (idx >= 0) {
             const updated = [...prev];
@@ -470,7 +432,7 @@ export default function ChatView() {
         });
         setTyping(false);
       } else {
-        setMessages(prev => {
+        setUpdates(prev => {
           const idx = prev.findIndex(m => m.streaming);
           if (idx >= 0) {
             const updated = [...prev];
@@ -482,11 +444,11 @@ export default function ChatView() {
       }
     } else if (msg.type === 'card') {
       const card = msg as Extract<BridgeIncoming, { type: 'card' }>;
-      setMessages(prev => [...prev, { id: `card-${Date.now()}`, role: 'assistant', content: '', format: 'card', card: card.card }]);
+      setUpdates(prev => [...prev, { id: `card-${Date.now()}`, role: 'assistant', content: '', format: 'card', card: card.card }]);
       setTyping(false);
     } else if (msg.type === 'buttons') {
       const btns = msg as Extract<BridgeIncoming, { type: 'buttons' }>;
-      setMessages(prev => [...prev, { id: `btn-${Date.now()}`, role: 'assistant', content: btns.content, format: 'buttons', buttons: btns.buttons }]);
+      setUpdates(prev => [...prev, { id: `btn-${Date.now()}`, role: 'assistant', content: btns.content, format: 'buttons', buttons: btns.buttons }]);
       setTyping(false);
     } else if (msg.type === 'typing_start') {
       setTyping(true);
@@ -496,10 +458,10 @@ export default function ChatView() {
       const ps = msg as Extract<BridgeIncoming, { type: 'preview_start' }>;
       const handle = `web-preview-${++previewHandleCounter.current}`;
       sendPreviewAck(ps.ref_id, handle);
-      setMessages(prev => [...prev, { id: `stream-${handle}`, role: 'assistant', content: ps.content, format: 'markdown', streaming: true }]);
+      setUpdates(prev => [...prev, { id: `stream-${handle}`, role: 'assistant', content: ps.content, format: 'markdown', streaming: true }]);
     } else if (msg.type === 'update_message') {
       const um = msg as Extract<BridgeIncoming, { type: 'update_message' }>;
-      setMessages(prev => {
+      setUpdates(prev => {
         const idx = prev.findIndex(m => m.streaming);
         if (idx >= 0) {
           const updated = [...prev];
@@ -509,126 +471,118 @@ export default function ChatView() {
         return prev;
       });
     } else if (msg.type === 'delete_message') {
-      setMessages(prev => {
+      setUpdates(prev => {
         const idx = prev.findIndex(m => m.streaming);
         if (idx >= 0) return prev.filter((_, i) => i !== idx);
         return prev;
       });
     }
-  }, []);
+  }, [sessionKey, sessionChanged, sessionSelected]);
 
   const { status: bridgeStatus, sendMessage: bridgeSend, sendCardAction, sendPreviewAck } = useBridgeSocket({
     bridgeCfg,
     sessionKey,
-    projectName: projectName || '',
+    expectedSessionId: currentSession?.id,
+    projectName,
     onMessage: handleBridgeMessage,
   });
 
-  // Scroll to bottom on new messages
   useEffect(() => {
-    messagesEnd.current?.scrollIntoView({ behavior: 'smooth' });
+    messagesEnd.current?.scrollIntoView({ block: 'nearest' });
   }, [messages, typing]);
 
-  // Send message
-  const handleSend = useCallback(() => {
-    if (!input.trim() || bridgeStatus !== 'connected') return;
-    const content = input.trim();
-    setInput('');
-    setSending(true);
+  const canSend = live && !confirming && bridgeStatus === 'connected';
+  const connected = useRef(canSend);
+  connected.current = canSend;
 
-    const cmdToken = content.split(' ')[0];
-    const isKnownCmd = knownCommands.has(cmdToken);
-    if (isKnownCmd && !chatCommandNames.has(cmdToken)) {
-      pendingCmdRef.current = cmdToken;
-    } else {
-      setMessages(prev => [...prev, { id: `user-${Date.now()}`, role: 'user', content }]);
-    }
-    bridgeSend(content);
-    setTimeout(() => setSending(false), 300);
-  }, [input, bridgeStatus, bridgeSend, knownCommands]);
+  function sendText(content: string, fromInput = false) {
+    if (!canSend || !content) return;
+    void sendIfCurrent(() => {
+      if (!connected.current) return;
+      if (fromInput) setInput('');
+      const token = content.split(' ')[0];
+      if (knownCommands.has(token) && !chatCommandNames.has(token)) {
+        pendingCmdRef.current = token;
+      } else {
+        setUpdates(prev => [...prev, { id: `user-${Date.now()}`, role: 'user', content }]);
+      }
+      bridgeSend(content);
+    });
+  }
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
+  function handleKeyDown(e: React.KeyboardEvent) {
+    if (e.nativeEvent.isComposing) return;
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      handleSend();
+      sendText(input.trim(), true);
     }
     if (e.key === '/' && !input) {
       e.preventDefault();
       setCmdOpen(true);
     }
-  };
-
-  const handleCmdSelect = useCallback((cmd: SlashCommand) => {
-    setCmdOpen(false);
-    if (bridgeStatus !== 'connected') return;
-
-    if (chatCommandNames.has(cmd.cmd)) {
-      setMessages(prev => [...prev, { id: `user-${Date.now()}`, role: 'user', content: cmd.cmd }]);
-    } else {
-      pendingCmdRef.current = cmd.cmd;
-    }
-    bridgeSend(cmd.cmd);
-  }, [bridgeStatus, bridgeSend]);
-
-  const handleCardAction = useCallback((value: string) => {
-    if (bridgeStatus !== 'connected') return;
-    // If the command panel is showing, route the follow-up response back to it
-    if (cmdPanelRef.current) {
-      pendingCmdRef.current = cmdPanelRef.current;
-    }
-    sendCardAction(value);
-  }, [bridgeStatus, sendCardAction]);
-
-  const handleNewSession = useCallback(() => {
-    if (bridgeStatus !== 'connected') return;
-    setUserPickedSession(false);
-    setMessages(prev => [...prev, { id: `user-${Date.now()}`, role: 'user', content: '/new' }]);
-    bridgeSend('/new');
-    setDrawerOpen(false);
-  }, [bridgeStatus, bridgeSend]);
-
-  const canSend = bridgeStatus === 'connected';
-
-  if (loading && !currentSession && sessions.length === 0) {
-    return <div className="flex items-center justify-center h-64 text-gray-400 animate-pulse">Loading...</div>;
   }
 
+  function handleCardAction(value: string) {
+    if (!canSend) return;
+    void sendIfCurrent(() => {
+      if (!connected.current) return;
+      if (cmdResult) pendingCmdRef.current = cmdResult.command;
+      sendCardAction(value);
+    });
+  }
+
+  const sessionTitle = viewingTarget
+    ? [currentSession?.platform, currentSession?.id, currentSession?.name].filter(Boolean).join(' · ') || t('chat.sessions')
+    : t('chat.defaultSession');
+  const canContinue = currentSession?.session_key && currentSession.can_continue !== false;
+  const notice = issue || (!currentSession?.session_key ? 'noKey' : !canContinue ? 'workspaceOnly' : busy ? 'busy' : 'previewHint');
+
   return (
-    <div className="flex flex-col h-[calc(100vh-8rem)] animate-fade-in">
-      {/* Header */}
-      <div className="flex items-center justify-between pb-3 border-b border-gray-200 dark:border-gray-800 shrink-0">
-        <div className="flex items-center gap-3">
-          <Link to="/chat" className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
-            <ArrowLeft size={18} className="text-gray-400" />
-          </Link>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{projectName}</h2>
-              <StatusBadge status={bridgeStatus} />
-            </div>
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(true)}
-              className="flex items-center gap-1 text-xs text-gray-500 hover:text-accent transition-colors mt-0.5"
-            >
-              <span>{userPickedSession && currentSession
-                ? (currentSession.name || currentSession.id.slice(0, 8))
-                : t('chat.defaultSession')}</span>
-              <ChevronDown size={12} />
-            </button>
+    <div className="flex min-w-0 flex-col h-[calc(100dvh-8rem)]">
+      <header className="flex items-center gap-2 pb-3 border-b border-gray-200 dark:border-gray-800 shrink-0">
+        <Link to="/chat" aria-label={t('nav.chat')} className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 focus-visible:ring-2 focus-visible:ring-accent">
+          <ArrowLeft size={18} className="text-gray-600 dark:text-gray-300" />
+        </Link>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2">
+            <h2 title={projectName} className="truncate text-lg font-semibold text-gray-900 dark:text-white">{projectName}</h2>
+            {live && <StatusBadge status={bridgeStatus} />}
+            {viewingTarget && !live && (
+              <span className="shrink-0 text-xs font-medium text-gray-600 dark:text-gray-300">{t('admin.chat.title')}</span>
+            )}
           </div>
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            disabled={switching || phase === 'loading'}
+            aria-haspopup="dialog"
+            aria-expanded={drawerOpen}
+            title={sessionTitle}
+            className="flex items-center max-w-full gap-1 py-1 rounded text-sm text-gray-600 dark:text-gray-300 hover:underline focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <span className="sr-only">{t('chat.sessions')}: </span>
+            <span className="truncate">{sessionTitle}</span>
+            <ChevronDown size={14} className="shrink-0" />
+          </button>
         </div>
-      </div>
+        {viewingTarget && live && (
+          <Button variant="secondary" onClick={() => showSession(null)}>{t('admin.chat.back')}</Button>
+        )}
+      </header>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto py-6 space-y-5">
-        {messages.length === 0 && !loading && (
+      <div className="flex-1 min-h-0 overflow-y-auto py-6 space-y-5">
+        {phase === 'loading' ? (
+          <p role="status" className="text-sm text-center text-gray-600 dark:text-gray-300">{t('common.loading')}</p>
+        ) : phase === 'failed' ? (
+          <p role="alert" className="text-sm text-center text-red-700 dark:text-red-300">{t(`admin.chat.${issue}`)}</p>
+        ) : messages.length === 0 && (
           <div className="flex flex-col items-center justify-center h-full text-center py-12">
             <div className="w-16 h-16 rounded-2xl bg-accent/10 flex items-center justify-center mb-4">
               <Bot size={32} className="text-accent" />
             </div>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mb-1">{t('chat.emptyHint')}</p>
-            <p className="text-xs text-gray-400 dark:text-gray-500">{t('chat.slashHint')}</p>
+            <p className="text-sm text-gray-600 dark:text-gray-300 mb-1">{t(preview ? 'chat.noMessages' : 'chat.emptyHint')}</p>
+            {live && <p className="text-xs text-gray-500 dark:text-gray-400">{t('chat.slashHint')}</p>}
           </div>
         )}
         {messages.map((msg) => {
@@ -642,7 +596,7 @@ export default function ChatView() {
                 </div>
               )}
               <div className={cn(
-                'group/msg relative rounded-2xl px-5 py-3.5 text-sm',
+                'group/msg relative min-w-0 rounded-2xl px-3 sm:px-5 py-3.5 text-sm [overflow-wrap:anywhere]',
                 isUser
                   ? 'max-w-[70%] bg-accent text-black rounded-br-md'
                   : 'max-w-[85%] bg-white dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700/60 text-gray-900 dark:text-gray-100 rounded-bl-md shadow-sm',
@@ -661,7 +615,7 @@ export default function ChatView() {
                 ) : isUser ? (
                   <div className="whitespace-pre-wrap">{msg.content}</div>
                 ) : (
-                  <RenderMarkdown content={msg.content} />
+                  <RenderMarkdown content={msg.content} preview={preview} />
                 )}
                 {msg.streaming && (
                   <span className="inline-block w-1.5 h-4 bg-accent/60 rounded-sm ml-0.5 animate-pulse" />
@@ -678,7 +632,7 @@ export default function ChatView() {
             </div>
           );
         })}
-        {typing && !messages.some(m => m.streaming) && (
+        {live && typing && !messages.some(m => m.streaming) && (
           <div className="flex gap-3 justify-start">
             <div className="w-8 h-8 rounded-lg bg-accent/10 flex items-center justify-center shrink-0 mt-1">
               <Bot size={16} className="text-accent" />
@@ -697,7 +651,25 @@ export default function ChatView() {
 
       {/* Input area */}
       <div className="border-t border-gray-200 dark:border-gray-800 pt-3 shrink-0">
-        {canSend ? (
+        {!live ? (
+          <div className="flex flex-wrap items-center gap-3">
+            {preview && (
+              <p role={issue ? 'alert' : 'status'} className={cn('flex-1 basis-64 text-sm',
+                notice !== 'previewHint' ? 'text-amber-800 dark:text-amber-300' : 'text-gray-600 dark:text-gray-300',
+              )}>
+                {t(`admin.chat.${notice}`)}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2 ms-auto">
+              {viewingTarget && <Button variant="secondary" disabled={switching} onClick={() => showSession(null)}>{t('admin.chat.back')}</Button>}
+              {phase === 'failed' || (canContinue && busy) || issue === 'switchFailed' ? (
+                <Button type="button" onClick={reload}>{t('common.refresh')}</Button>
+              ) : preview && canContinue && (
+                <Button type="button" loading={switching} onClick={continueSession}>{t('admin.chat.continue')}</Button>
+              )}
+            </div>
+          </div>
+        ) : canSend ? (
           <div className="relative flex items-end gap-2">
             {/* Command palette trigger */}
             <div className="relative">
@@ -718,28 +690,30 @@ export default function ChatView() {
               <CommandPalette
                 open={cmdOpen}
                 onClose={() => setCmdOpen(false)}
-                onSelect={handleCmdSelect}
+                onSelect={(cmd) => { setCmdOpen(false); sendText(cmd.cmd); }}
                 anchorRef={cmdBtnRef}
                 commands={capabilityCommands}
               />
             </div>
 
             {/* Text input */}
-            <div className="flex-1 relative">
+            <div className="flex-1 min-w-0 relative">
               <input
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
+                aria-label={t('sessions.messageInput')}
                 placeholder={t('chat.inputPlaceholder')}
-                className="w-full px-4 py-3 text-sm rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent transition-colors placeholder:text-gray-400"
-                disabled={sending}
+                className="w-full px-4 py-3 text-base sm:text-sm rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent transition-colors placeholder:text-gray-400"
+                readOnly={sending}
               />
             </div>
 
             {/* Send button */}
             <button
               type="button"
-              onClick={handleSend}
+              aria-label={t('sessions.send')}
+              onClick={() => sendText(input.trim(), true)}
               disabled={sending || !input.trim()}
               className="p-3 rounded-xl bg-accent text-black hover:bg-accent-dim transition-colors disabled:opacity-50 flex items-center"
             >
@@ -770,13 +744,13 @@ export default function ChatView() {
         onClose={() => setDrawerOpen(false)}
         sessions={sessions}
         currentSessionId={currentSession?.id || ''}
-        onSelect={switchToSession}
-        onNewSession={handleNewSession}
+        onSelect={(s) => showSession(s.id)}
+        onNewSession={canSend && !viewingTarget ? () => { setDrawerOpen(false); sendText('/new'); } : undefined}
       />
 
       {/* Command result panel */}
       <CommandResultPanel
-        result={cmdResult}
+        result={canSend ? cmdResult : null}
         onClose={() => setCmdResult(null)}
         onCardAction={handleCardAction}
       />

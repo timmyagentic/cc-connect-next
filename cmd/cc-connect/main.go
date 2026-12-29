@@ -862,6 +862,7 @@ func main() {
 		// Wire busy-message policy (queue | steer), project override first
 		engine.SetBusyMessageMode(cfg.ResolveBusyMessageMode(&proj))
 		engine.SetUpdateChannel(cfg.ResolveUpdateChannel())
+		engine.SetUpdateNoticeBinding(proj.UpdateNoticeBinding)
 
 		// Wire auto-compress settings
 		if proj.AutoCompress.Enabled != nil && *proj.AutoCompress.Enabled {
@@ -1163,8 +1164,8 @@ func main() {
 		if cfg.Cron.SessionMode != "" {
 			cronSched.SetDefaultSessionMode(cfg.Cron.SessionMode)
 		}
-		for i, e := range engines {
-			cronSched.RegisterEngine(cfg.Projects[i].Name, e)
+		for _, e := range engines {
+			cronSched.RegisterEngine(e.ProjectName(), e)
 			e.SetCronScheduler(cronSched)
 		}
 	}
@@ -1184,21 +1185,15 @@ func main() {
 		if cfg.Cron.SessionMode != "" {
 			timerSched.SetDefaultSessionMode(cfg.Cron.SessionMode)
 		}
-		for i, e := range engines {
-			timerSched.RegisterEngine(cfg.Projects[i].Name, e)
+		for _, e := range engines {
+			timerSched.RegisterEngine(e.ProjectName(), e)
 			e.SetTimerScheduler(timerSched)
 		}
 	}
 
 	// Start heartbeat scheduler
 	heartbeatSched := core.NewHeartbeatScheduler(cfg.DataDir)
-	for i, proj := range cfg.Projects {
-		hbCfg := buildHeartbeatConfig(proj.Heartbeat)
-		if hbCfg.Enabled {
-			heartbeatSched.Register(proj.Name, hbCfg, engines[i], effectiveWorkDirs[i])
-		}
-		engines[i].SetHeartbeatScheduler(heartbeatSched)
-	}
+	registerHeartbeats(heartbeatSched, cfg.Projects, engines, effectiveWorkDirs)
 
 	var startErrors []error
 	for _, e := range engines {
@@ -1249,9 +1244,9 @@ func main() {
 			slog.Error("bridge: failed to create server - token is required (or set insecure=true for local dev)")
 			os.Exit(1)
 		}
-		for i, e := range engines {
-			bp := bridgeSrv.NewPlatform(cfg.Projects[i].Name)
-			bridgeSrv.RegisterEngine(cfg.Projects[i].Name, e, bp)
+		for _, e := range engines {
+			bp := bridgeSrv.NewPlatform(e.ProjectName())
+			bridgeSrv.RegisterEngine(e.ProjectName(), e, bp)
 			e.AddPlatform(bp)
 		}
 		bridgeSrv.Start()
@@ -1269,8 +1264,8 @@ func main() {
 			path = "/hook"
 		}
 		webhookSrv = core.NewWebhookServer(port, cfg.Webhook.Token, path)
-		for i, e := range engines {
-			webhookSrv.RegisterEngine(cfg.Projects[i].Name, e)
+		for _, e := range engines {
+			webhookSrv.RegisterEngine(e.ProjectName(), e)
 		}
 		webhookSrv.Start()
 	}
@@ -1282,8 +1277,8 @@ func main() {
 	var updateNotifier *core.UpdateNotifier
 	if cfg.UpdateNotice == nil || *cfg.UpdateNotice {
 		updateNotifier = core.NewUpdateNotifier(cfg.DataDir, cfg.ResolveUpdateChannel())
-		for i, e := range engines {
-			updateNotifier.RegisterEngine(cfg.Projects[i].Name, e)
+		for _, e := range engines {
+			updateNotifier.RegisterEngine(e.ProjectName(), e)
 		}
 		updateNotifier.Start()
 	}
@@ -1294,8 +1289,8 @@ func main() {
 	var feedbackNotifier *core.FeedbackNotifier
 	if cfg.FeedbackEnabled() && len(cfg.UnknownConfigKeys) > 0 {
 		feedbackNotifier = core.NewFeedbackNotifier(cfg.DataDir)
-		for i, e := range engines {
-			feedbackNotifier.RegisterEngine(cfg.Projects[i].Name, e)
+		for _, e := range engines {
+			feedbackNotifier.RegisterEngine(e.ProjectName(), e)
 		}
 		feedbackNotifier.Start()
 	}
@@ -1308,8 +1303,11 @@ func main() {
 			port = 9820
 		}
 		mgmtSrv = core.NewManagementServer(port, cfg.Management.Token, cfg.Management.CORSOrigins)
-		for i, e := range engines {
-			mgmtSrv.RegisterEngine(cfg.Projects[i].Name, e)
+		mgmtSrv.SetMaintenance(cfg.ResolveUpdateChannel(), cfg.UpdateNotice == nil || *cfg.UpdateNotice, config.SaveUpdateNoticeBinding)
+		configureManagementBots(mgmtSrv)
+		configureManagementAccess(mgmtSrv)
+		for _, e := range engines {
+			mgmtSrv.RegisterEngine(e.ProjectName(), e)
 		}
 		if cronSched != nil {
 			mgmtSrv.SetCronScheduler(cronSched)
@@ -1340,6 +1338,7 @@ func main() {
 		mgmtSrv.SetRemoveProject(config.RemoveProject)
 		mgmtSrv.SetSaveProjectSettings(func(name string, u core.ProjectSettingsUpdate) error {
 			return config.SaveProjectSettings(name, config.ProjectSettingsUpdate{
+				Revision:             u.Revision,
 				Language:             u.Language,
 				AdminFrom:            u.AdminFrom,
 				DisabledCommands:     u.DisabledCommands,
@@ -1358,7 +1357,11 @@ func main() {
 		mgmtSrv.SetConfigFilePath(configPath)
 		mgmtSrv.SetGetGlobalSettings(config.GetGlobalSettings)
 		mgmtSrv.SetSaveGlobalSettings(func(updates map[string]any) error {
-			u := config.GlobalSettingsUpdate{}
+			revision, _ := updates["revision"].(string)
+			u := config.GlobalSettingsUpdate{Revision: revision}
+			if v, ok := updates["history_enabled"].(bool); ok {
+				u.HistoryEnabled = &v
+			}
 			if v, ok := updates["language"].(string); ok {
 				u.Language = &v
 			}
@@ -1456,14 +1459,14 @@ func main() {
 		dirHistory := core.NewDirHistory(cfg.DataDir)
 
 		for i, e := range engines {
-			apiSrv.RegisterEngine(cfg.Projects[i].Name, e)
+			apiSrv.RegisterEngine(e.ProjectName(), e)
 			e.SetRelayManager(relayMgr)
 			e.SetDirHistory(dirHistory)
 
 			// Ensure initial work_dir is in history
 			if initWorkDir := effectiveWorkDirs[i]; initWorkDir != "" {
-				if !dirHistory.Contains(cfg.Projects[i].Name, initWorkDir) {
-					dirHistory.Add(cfg.Projects[i].Name, initWorkDir)
+				if !dirHistory.Contains(e.ProjectName(), initWorkDir) {
+					dirHistory.Add(e.ProjectName(), initWorkDir)
 				}
 			}
 		}
@@ -1870,17 +1873,14 @@ func setupLogger(level string, w io.Writer) {
 // reloadConfig re-reads config.toml and applies hot-reloadable settings
 // (display, providers, commands) to the given engine.
 func reloadConfig(configPath, projName string, engine *core.Engine) (*core.ConfigReloadResult, error) {
+	managementAccessReloadMu.Lock()
+	defer managementAccessReloadMu.Unlock()
 	cfg, err := config.Load(configPath)
 	if err != nil {
 		return nil, fmt.Errorf("reload config: %w", err)
 	}
 
 	result := &core.ConfigReloadResult{}
-
-	// Re-apply process-global hot-reloadable settings.
-	if globalAPIServer != nil {
-		globalAPIServer.SetMaxAttachmentSize(resolveMaxAttachmentSize(cfg))
-	}
 
 	// Find the matching project
 	var proj *config.ProjectConfig
@@ -1892,6 +1892,14 @@ func reloadConfig(configPath, projName string, engine *core.Engine) (*core.Confi
 	}
 	if proj == nil {
 		return nil, fmt.Errorf("project %q not found in config", projName)
+	}
+
+	// Do not combine newly loaded administrators with a stale access policy.
+	if err := checkAccessReload(*proj, engine); err != nil {
+		return nil, err
+	}
+	if globalAPIServer != nil {
+		globalAPIServer.SetMaxAttachmentSize(resolveMaxAttachmentSize(cfg))
 	}
 
 	// Re-read under the model-store lock, shared with command persistence. Do
@@ -1988,12 +1996,24 @@ func reloadConfig(configPath, projName string, engine *core.Engine) (*core.Confi
 	// Reload banned words
 	engine.SetBannedWords(cfg.BannedWords)
 
-	// Reload disabled commands
+	// A Web edit may have committed since the initial read. Re-check the
+	// latest local access policy under the notice binding lock, then use
+	// that same snapshot for all permission and notification settings.
+	if err := engine.ReloadUpdateNotice(func() (string, string, error) {
+		latest, err := config.ReadUpdateNoticeProject(configPath, projName)
+		if err != nil {
+			return "", "", err
+		}
+		if err := checkAccessReload(*latest, engine); err != nil {
+			return "", "", err
+		}
+		proj = latest
+		return proj.AdminFrom, proj.UpdateNoticeBinding, nil
+	}); err != nil {
+		return nil, fmt.Errorf("reload update notice: %w", err)
+	}
+
 	engine.SetDisabledCommands(proj.DisabledCommands)
-
-	// Reload admin allowlist
-	engine.SetAdminFrom(proj.AdminFrom)
-
 	// Reload per-user role-based policies
 	if proj.Users != nil {
 		engine.SetUserRoles(buildUserRoleManager(proj.Users))
@@ -2200,6 +2220,21 @@ func convertCoreModels(ms []core.ModelOption) []config.ProviderModelConfig {
 		out[i] = config.ProviderModelConfig{Model: m.Name, Alias: m.Alias}
 	}
 	return out
+}
+
+// An unavailable workspace can skip an engine during startup. Only successful
+// engines have a matching work directory; never zip them with all config rows.
+func registerHeartbeats(scheduler *core.HeartbeatScheduler, projects []config.ProjectConfig, engines []*core.Engine, workDirs []string) {
+	byName := make(map[string]config.HeartbeatConfig, len(projects))
+	for _, p := range projects {
+		byName[p.Name] = p.Heartbeat
+	}
+	for i, e := range engines {
+		if hb := buildHeartbeatConfig(byName[e.ProjectName()]); hb.Enabled {
+			scheduler.Register(e.ProjectName(), hb, e, workDirs[i])
+		}
+		e.SetHeartbeatScheduler(scheduler)
+	}
 }
 
 func buildHeartbeatConfig(hc config.HeartbeatConfig) core.HeartbeatConfig {

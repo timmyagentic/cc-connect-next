@@ -115,25 +115,27 @@ type bridgeRegister struct {
 }
 
 type bridgeMessage struct {
-	Type       string            `json:"type"`
-	MsgID      string            `json:"msg_id"`
-	SessionKey string            `json:"session_key"`
-	UserID     string            `json:"user_id"`
-	UserName   string            `json:"user_name,omitempty"`
-	Content    string            `json:"content"`
-	ReplyCtx   string            `json:"reply_ctx"`
-	Project    string            `json:"project,omitempty"`
-	Images     []bridgeImageData `json:"images,omitempty"`
-	Files      []bridgeFileData  `json:"files,omitempty"`
-	Audio      *bridgeAudioData  `json:"audio,omitempty"`
+	Type              string            `json:"type"`
+	MsgID             string            `json:"msg_id"`
+	SessionKey        string            `json:"session_key"`
+	ExpectedSessionID json.RawMessage   `json:"expected_session_id,omitempty"`
+	UserID            string            `json:"user_id"`
+	UserName          string            `json:"user_name,omitempty"`
+	Content           string            `json:"content"`
+	ReplyCtx          string            `json:"reply_ctx"`
+	Project           string            `json:"project,omitempty"`
+	Images            []bridgeImageData `json:"images,omitempty"`
+	Files             []bridgeFileData  `json:"files,omitempty"`
+	Audio             *bridgeAudioData  `json:"audio,omitempty"`
 }
 
 type bridgeCardAction struct {
-	Type       string `json:"type"`
-	SessionKey string `json:"session_key"`
-	Action     string `json:"action"`
-	ReplyCtx   string `json:"reply_ctx"`
-	Project    string `json:"project,omitempty"`
+	Type              string          `json:"type"`
+	SessionKey        string          `json:"session_key"`
+	ExpectedSessionID json.RawMessage `json:"expected_session_id,omitempty"`
+	Action            string          `json:"action"`
+	ReplyCtx          string          `json:"reply_ctx"`
+	Project           string          `json:"project,omitempty"`
 }
 
 type bridgePreviewAck struct {
@@ -1030,6 +1032,69 @@ func (bs *BridgeServer) handleConnection(conn *websocket.Conn) {
 // Adapter message handlers
 // ---------------------------------------------------------------------------
 
+// Legacy clients use key-based routing. A client tracking session changes must
+// name its project when ambiguous, including on the first unbound message.
+func (a *bridgeAdapter) incomingSession(key, project string, expected json.RawMessage) (*bridgeEngineRef, *messageSessionGuard) {
+	tracking := a.metadata["session_selection"] == true
+	if expected == nil && !tracking {
+		return a.server.resolveEngine(key, project), nil
+	}
+	bs := a.server
+	bs.enginesMu.RLock()
+	ref := bs.engines[project]
+	if project == "" && len(bs.engines) == 1 {
+		for _, only := range bs.engines {
+			ref = only
+		}
+	}
+	bs.enginesMu.RUnlock()
+
+	// Reply only on the originating connection, never on a newer adapter that
+	// happened to register under the same platform while the request was queued.
+	reject := func() {
+		if err := writeJSON(a.conn, &a.writeMu, map[string]any{
+			"type": "error", "code": "session_changed", "session_key": key,
+			"message": "Active session changed. Refresh before sending again.",
+		}); err != nil {
+			slog.Debug("bridge: could not report session change", "error", err)
+		}
+	}
+	if ref == nil || key == "" {
+		reject()
+		return nil, nil
+	}
+	if !ref.engine.managementSessionRoutable(key) {
+		if expected == nil {
+			// A workspace has its own store; never bind its local IDs as root IDs.
+			return ref, nil
+		}
+		reject()
+		return nil, nil
+	}
+	guard := &messageSessionGuard{reject: reject}
+	if expected != nil {
+		var id string
+		if json.Unmarshal(expected, &id) == nil && id != "" {
+			guard.target = ref.engine.sessions.FindByID(id)
+		}
+		if guard.target == nil || !guard.current(ref.engine.sessions, key) {
+			reject()
+			return nil, nil
+		}
+	}
+	if tracking {
+		guard.confirm = func(previous, selected, reason string) {
+			if err := writeJSON(a.conn, &a.writeMu, map[string]any{
+				"type": "session_selected", "project": ref.platform.project, "session_key": key,
+				"previous_session_id": previous, "session_id": selected, "reason": reason,
+			}); err != nil {
+				slog.Debug("bridge: could not confirm session selection", "error", err)
+			}
+		}
+	}
+	return ref, guard
+}
+
 func (a *bridgeAdapter) handleMessage(raw json.RawMessage) {
 	var m bridgeMessage
 	if err := json.Unmarshal(raw, &m); err != nil {
@@ -1042,9 +1107,11 @@ func (a *bridgeAdapter) handleMessage(raw json.RawMessage) {
 		return
 	}
 
-	ref := a.server.resolveEngine(m.SessionKey, m.Project)
+	ref, guard := a.incomingSession(m.SessionKey, m.Project, m.ExpectedSessionID)
 	if ref == nil {
-		slog.Warn("bridge: no engine for session", "platform", a.platform, "session_key", m.SessionKey, "project", m.Project)
+		if m.ExpectedSessionID == nil {
+			slog.Warn("bridge: no engine for session", "platform", a.platform, "session_key", m.SessionKey, "project", m.Project)
+		}
 		return
 	}
 
@@ -1055,13 +1122,14 @@ func (a *bridgeAdapter) handleMessage(raw json.RawMessage) {
 	}
 
 	msg := &Message{
-		SessionKey: m.SessionKey,
-		Platform:   a.platform,
-		MessageID:  m.MsgID,
-		UserID:     m.UserID,
-		UserName:   m.UserName,
-		Content:    m.Content,
-		ReplyCtx:   newBridgeReplyCtx(a, m.SessionKey, m.ReplyCtx),
+		sessionGuard: guard,
+		SessionKey:   m.SessionKey,
+		Platform:     a.platform,
+		MessageID:    m.MsgID,
+		UserID:       m.UserID,
+		UserName:     m.UserName,
+		Content:      m.Content,
+		ReplyCtx:     newBridgeReplyCtx(a, m.SessionKey, m.ReplyCtx),
 	}
 
 	for _, img := range m.Images {
@@ -1121,8 +1189,14 @@ func (a *bridgeAdapter) handleCardAction(raw json.RawMessage) {
 
 	slog.Debug("bridge: card_action", "platform", a.platform, "action", ca.Action, "session_key", ca.SessionKey, "project", ca.Project)
 
-	ref := a.server.resolveEngine(ca.SessionKey, ca.Project)
+	ref, guard := a.incomingSession(ca.SessionKey, ca.Project, ca.ExpectedSessionID)
 	if ref == nil {
+		return
+	}
+
+	if guard != nil && guard.target == nil {
+		// A card action cannot establish first contact on a new chat.
+		guard.reject()
 		return
 	}
 
@@ -1139,20 +1213,20 @@ func (a *bridgeAdapter) handleCardAction(raw json.RawMessage) {
 		default:
 			return
 		}
-		a.dispatchAsPermissionResponse(ref, ca.SessionKey, ca.ReplyCtx, responseText)
+		a.dispatchAsPermissionResponse(ref, ca.SessionKey, ca.ReplyCtx, responseText, guard)
 		return
 	}
 
 	// askq: — AskUserQuestion answer; forward as a regular message
 	if strings.HasPrefix(ca.Action, "askq:") {
-		a.dispatchAsMessage(ref, ca.SessionKey, ca.ReplyCtx, ca.Action)
+		a.dispatchAsMessage(ref, ca.SessionKey, ca.ReplyCtx, ca.Action, guard)
 		return
 	}
 
 	// cmd: — command shortcut from a card button; forward as a message
 	if strings.HasPrefix(ca.Action, "cmd:") {
 		cmdText := strings.TrimPrefix(ca.Action, "cmd:")
-		a.dispatchAsMessage(ref, ca.SessionKey, ca.ReplyCtx, cmdText)
+		a.dispatchAsMessage(ref, ca.SessionKey, ca.ReplyCtx, cmdText, guard)
 		return
 	}
 
@@ -1161,7 +1235,12 @@ func (a *bridgeAdapter) handleCardAction(raw json.RawMessage) {
 		return
 	}
 
-	card := ref.platform.navHandler(ca.Action, ca.SessionKey)
+	var card *Card
+	if guard != nil {
+		card = ref.engine.handleSessionCard(ca.Action, ca.SessionKey, guard)
+	} else {
+		card = ref.platform.navHandler(ca.Action, ca.SessionKey)
+	}
 	if card == nil {
 		return
 	}
@@ -1181,17 +1260,18 @@ func (a *bridgeAdapter) handleCardAction(raw json.RawMessage) {
 
 // dispatchAsMessage converts a card action into a regular user message
 // and dispatches it to the engine's message handler.
-func (a *bridgeAdapter) dispatchAsMessage(ref *bridgeEngineRef, sessionKey, replyCtx, content string) {
+func (a *bridgeAdapter) dispatchAsMessage(ref *bridgeEngineRef, sessionKey, replyCtx, content string, guard *messageSessionGuard) {
 	if ref.platform.handler == nil {
 		return
 	}
 	msg := &Message{
-		SessionKey: sessionKey,
-		Platform:   a.platform,
-		UserID:     "web-admin",
-		UserName:   "Web Admin",
-		Content:    content,
-		ReplyCtx:   newBridgeReplyCtx(a, sessionKey, replyCtx),
+		sessionGuard: guard,
+		SessionKey:   sessionKey,
+		Platform:     a.platform,
+		UserID:       "web-admin",
+		UserName:     "Web Admin",
+		Content:      content,
+		ReplyCtx:     newBridgeReplyCtx(a, sessionKey, replyCtx),
 	}
 	go ref.platform.handler(ref.platform, msg)
 }
@@ -1202,11 +1282,12 @@ func (a *bridgeAdapter) dispatchAsMessage(ref *bridgeEngineRef, sessionKey, repl
 // (e.g. user tapped an old "Allow" card after the session was reset) —
 // preventing the literal "allow"/"deny" string from reaching the agent's
 // prompt stream (issue #826).
-func (a *bridgeAdapter) dispatchAsPermissionResponse(ref *bridgeEngineRef, sessionKey, replyCtx, content string) {
+func (a *bridgeAdapter) dispatchAsPermissionResponse(ref *bridgeEngineRef, sessionKey, replyCtx, content string, guard *messageSessionGuard) {
 	if ref.platform.handler == nil {
 		return
 	}
 	msg := &Message{
+		sessionGuard:         guard,
 		SessionKey:           sessionKey,
 		Platform:             a.platform,
 		UserID:               "web-admin",
@@ -1328,6 +1409,12 @@ func (bs *BridgeServer) handleSessions(w http.ResponseWriter, r *http.Request) {
 		if name == "" {
 			name = "default"
 		}
+		done, err := ref.engine.beginUpdateWork()
+		if err != nil {
+			bridgeError(w, http.StatusConflict, "session busy")
+			return
+		}
+		defer done()
 		s := ref.engine.sessions.NewSession(body.SessionKey, name)
 		bridgeJSON(w, http.StatusOK, map[string]any{
 			"id":      s.ID,
@@ -1395,6 +1482,12 @@ func (bs *BridgeServer) handleSessionRoutes(w http.ResponseWriter, r *http.Reque
 		})
 
 	case http.MethodDelete:
+		done, err := ref.engine.beginUpdateWork()
+		if err != nil {
+			bridgeError(w, http.StatusConflict, "session busy")
+			return
+		}
+		defer done()
 		if ref.engine.sessions.DeleteByID(sub) {
 			bridgeJSON(w, http.StatusOK, map[string]string{"message": "session deleted"})
 		} else {
@@ -1430,6 +1523,12 @@ func (bs *BridgeServer) handleSessionSwitch(w http.ResponseWriter, r *http.Reque
 		bridgeError(w, http.StatusNotFound, "no engine found for session key")
 		return
 	}
+	done, err := ref.engine.beginUpdateWork()
+	if err != nil {
+		bridgeError(w, http.StatusConflict, "session busy")
+		return
+	}
+	defer done()
 	s, err := ref.engine.sessions.SwitchSession(body.SessionKey, body.Target)
 	if err != nil {
 		bridgeError(w, http.StatusNotFound, err.Error())

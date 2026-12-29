@@ -1,4 +1,5 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Sparkles, Star, ExternalLink, FolderOpen, Puzzle, RefreshCw,
@@ -6,128 +7,66 @@ import {
 import { Card, Badge, Button } from '@/components/ui';
 import {
   listSkills, fetchSkillPresets,
-  type ProjectSkills, type SkillPreset,
+  type SkillPreset,
 } from '@/api/skills';
 import { cn } from '@/lib/utils';
+import { BotChooser, LoadError, LoadingRows, useSnapshot } from '@/pages/Bots/BotDirectory';
+import { BotTools } from '@/pages/Bots/BotTools';
 
-type Tab = 'local' | 'recommended';
+type Tab = 'official' | 'local' | 'recommended';
 
 export default function SkillList() {
-  const { t, i18n } = useTranslation();
-  const [tab, setTab] = useState<Tab>('local');
-  const [projects, setProjects] = useState<ProjectSkills[]>([]);
-  const [presets, setPresets] = useState<SkillPreset[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [presetsLoading, setPresetsLoading] = useState(false);
-  const [activeProject, setActiveProject] = useState('');
-
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await listSkills();
-      const ps = data.projects || [];
-      setProjects(ps);
-      if (ps.length > 0 && !activeProject) setActiveProject(ps[0].project);
-    } catch { /* empty */ }
-    setLoading(false);
-  }, [activeProject]);
-
-  const loadPresets = useCallback(async () => {
-    setPresetsLoading(true);
-    try {
-      const data = await fetchSkillPresets();
-      setPresets(data.skills || []);
-    } catch { /* empty */ }
-    setPresetsLoading(false);
-  }, []);
-
-  useEffect(() => { refresh(); }, []);
-  useEffect(() => {
-    if (tab === 'recommended' && presets.length === 0) loadPresets();
-  }, [tab, presets.length, loadPresets]);
-
-  const current = projects.find(p => p.project === activeProject);
-  const lang = i18n.language || 'en';
+  const { t } = useTranslation();
+  const [tab, setTab] = useState<Tab>('official');
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 text-gray-900 [overflow-wrap:anywhere] dark:text-white">
       <div>
         <h1 className="text-xl font-semibold text-gray-900 dark:text-white">
-          {t('skills.title')}
+          {t('admin.bots.viewSkills')}
         </h1>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          {t('skills.subtitle')}
+          {t('admin.bots.skillsHint')}
         </p>
       </div>
 
-      {/* Tabs + refresh on the same row */}
-      <div className="flex items-center justify-between">
-        <div className="flex gap-1 p-1 rounded-xl bg-gray-100 dark:bg-white/[0.06] w-fit">
-          {(['local', 'recommended'] as const).map(key => (
-            <button
-              key={key}
-              onClick={() => setTab(key)}
-              className={cn(
-                'px-4 py-1.5 rounded-lg text-sm font-medium transition-all',
-                tab === key
-                  ? 'bg-white dark:bg-white/10 text-gray-900 dark:text-white shadow-sm'
-                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
-              )}
-            >
-              {t(`skills.tab.${key}`)}
-            </button>
-          ))}
-        </div>
-        {tab === 'recommended' && (
-          <Button variant="ghost" size="sm" onClick={loadPresets}>
-            <RefreshCw size={14} className="mr-1.5" />
-            {t('common.refresh')}
-          </Button>
-        )}
+      <div role="group" aria-label={t('skills.title')} className="flex w-fit flex-wrap gap-1 rounded-xl bg-gray-100 p-1 dark:bg-white/[0.06]">
+        {(['official', 'local', 'recommended'] as const).map(key => (
+          <button
+            key={key}
+            aria-pressed={tab === key}
+            onClick={() => setTab(key)}
+            className={cn(
+              'min-h-10 px-3 py-2 rounded-lg text-sm font-medium focus-visible:outline-accent',
+              tab === key
+                ? 'bg-white dark:bg-white/10 text-gray-900 dark:text-white shadow-sm'
+                : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-300',
+            )}
+          >
+            {key === 'official' ? t('admin.bots.official') : t(`skills.tab.${key}`)}
+          </button>
+        ))}
       </div>
 
-      {tab === 'local' && (
-        <LocalSkills
-          projects={projects}
-          current={current}
-          activeProject={activeProject}
-          onSelectProject={setActiveProject}
-          loading={loading}
-          t={t}
-        />
-      )}
-      {tab === 'recommended' && (
-        <RecommendedSkills
-          presets={presets}
-          loading={presetsLoading}
-          onRefresh={loadPresets}
-          t={t}
-          lang={lang}
-        />
-      )}
+      {tab === 'official' && <BotChooser>{bot => <BotTools bot={bot} skillsPage />}</BotChooser>}
+      {tab === 'local' && <LocalSkills />}
+      {tab === 'recommended' && <RecommendedSkills />}
     </div>
   );
 }
 
 /* ── Local Skills ── */
 
-function LocalSkills({
-  projects, current, activeProject, onSelectProject, loading, t,
-}: {
-  projects: ProjectSkills[];
-  current?: ProjectSkills;
-  activeProject: string;
-  onSelectProject: (name: string) => void;
-  loading: boolean;
-  t: (k: string, opts?: any) => string;
-}) {
-  if (loading) {
-    return (
-      <div className="flex justify-center py-16">
-        <div className="animate-spin rounded-full h-6 w-6 border-2 border-accent border-t-transparent" />
-      </div>
-    );
-  }
+function LocalSkills() {
+  const { t } = useTranslation();
+  const [params] = useSearchParams();
+  const [selected, onSelectProject] = useState(params.get('project'));
+  const { data, refresh } = useSnapshot(listSkills);
+  if (data === undefined) return <LoadingRows />;
+  if (!data) return <LoadError message={t('admin.bots.skillsError')} retry={refresh} />;
+  const projects = data.projects || [];
+  const current = projects.find(p => p.project === selected) ?? projects[0];
+  const activeProject = current?.project;
 
   if (projects.length === 0) {
     return (
@@ -140,8 +79,8 @@ function LocalSkills({
   }
 
   return (
-    <div className="flex gap-6 items-start">
-      <div className="w-48 shrink-0 sticky top-4 max-h-[calc(100vh-8rem)] overflow-y-auto">
+    <div className="flex flex-col gap-6 items-start md:flex-row">
+      <div className="w-full shrink-0 max-h-48 overflow-y-auto md:sticky md:top-4 md:w-48 md:max-h-[calc(100vh-8rem)]">
         <p className="text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-2 px-2">
           {t('skills.projects')}
         </p>
@@ -149,6 +88,7 @@ function LocalSkills({
           {projects.map(p => (
             <button
               key={p.project}
+              aria-pressed={activeProject === p.project}
               onClick={() => onSelectProject(p.project)}
               className={cn(
                 'w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm transition-all text-left',
@@ -168,10 +108,10 @@ function LocalSkills({
         </div>
       </div>
 
-      <div className="flex-1 min-w-0">
+      <div className="w-full flex-1 min-w-0">
         {current && (
           <>
-            <div className="flex items-center gap-2 mb-4">
+            <div className="flex flex-wrap items-center gap-2 mb-4">
               <h2 className="text-sm font-medium text-gray-900 dark:text-white">
                 {current.project}
               </h2>
@@ -237,22 +177,13 @@ function LocalSkills({
 
 /* ── Recommended Skills ── */
 
-function RecommendedSkills({
-  presets, loading, onRefresh, t, lang,
-}: {
-  presets: SkillPreset[];
-  loading: boolean;
-  onRefresh: () => void;
-  t: (k: string, opts?: any) => string;
-  lang: string;
-}) {
-  if (loading) {
-    return (
-      <div className="flex justify-center py-16">
-        <div className="animate-spin rounded-full h-6 w-6 border-2 border-accent border-t-transparent" />
-      </div>
-    );
-  }
+function RecommendedSkills() {
+  const { t, i18n } = useTranslation();
+  const { data, refresh: onRefresh } = useSnapshot(fetchSkillPresets);
+  if (data === undefined) return <LoadingRows />;
+  if (!data) return <LoadError message={t('admin.bots.skillsError')} retry={onRefresh} />;
+  const presets = data.skills || [];
+  const lang = i18n.language || 'en';
 
   if (presets.length === 0) {
     return (
@@ -269,11 +200,16 @@ function RecommendedSkills({
   }
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {presets.map(s => (
-        <SkillPresetCard key={s.name} skill={s} t={t} lang={lang} />
-      ))}
-    </div>
+    <>
+      <Button variant="ghost" size="sm" onClick={onRefresh}>
+        <RefreshCw size={14} aria-hidden />{t('common.refresh')}
+      </Button>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {presets.map(s => (
+          <SkillPresetCard key={s.name} skill={s} t={t} lang={lang} />
+        ))}
+      </div>
+    </>
   );
 }
 

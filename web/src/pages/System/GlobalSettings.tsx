@@ -1,272 +1,169 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Save, Loader2 } from 'lucide-react';
+import { Save } from 'lucide-react';
 import { Card, Button } from '@/components/ui';
-import { getGlobalSettings, updateGlobalSettings } from '@/api/settings';
-import { cn } from '@/lib/utils';
-import { globalSettingsContract } from '@/generated/configContract';
+import { ApiError } from '@/api/client';
+import { getGlobalSettings, updateGlobalSettings, type SettingsSnapshot, type ApplyReport } from '@/api/settings';
+import { fields, groups, maxValue, modes, settingsPatch, validField, validSave, validSettings, type Field } from './settingsModel';
 
-const LOG_LEVELS = globalSettingsContract.logLevel.allowedValues;
-const ATTACHMENT_OPTS = ['', ...globalSettingsContract.attachmentSend.allowedValues];
-const LANGUAGES = globalSettingsContract.language.allowedValues;
+const control = 'min-h-10 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-base focus:ring-2 focus:ring-accent dark:border-gray-700 dark:bg-gray-800 sm:text-sm';
 
-function Toggle({ value, onChange, label, hint }: { value: boolean; onChange: (v: boolean) => void; label: string; hint?: string }) {
-  return (
-    <div className="flex items-center justify-between">
-      <div>
-        <label className="text-sm font-medium text-gray-700 dark:text-gray-300">{label}</label>
-        {hint && <p className="text-[11px] text-gray-400 mt-0.5">{hint}</p>}
-      </div>
-      <button
-        type="button"
-        onClick={() => onChange(!value)}
-        className={cn(
-          'w-10 h-6 rounded-full transition-colors shrink-0',
-          value ? 'bg-accent' : 'bg-gray-300 dark:bg-gray-700',
-        )}
-      >
-        <div className={cn('w-4 h-4 bg-white rounded-full transition-transform mx-1', value ? 'translate-x-4' : 'translate-x-0')} />
-      </button>
-    </div>
-  );
-}
+type FieldProps = {
+  field: Field;
+  value: string | number | boolean;
+  change: (value: string | number | boolean) => void;
+};
 
-function Select({ value, onChange, label, options, hint }: { value: string; onChange: (v: string) => void; label: string; options: { value: string; label: string }[]; hint?: string }) {
-  return (
-    <div>
-      <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">{label}</label>
-      {hint && <p className="text-[11px] text-gray-400 mb-1.5">{hint}</p>}
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-accent/50"
-      >
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>{o.label}</option>
-        ))}
-      </select>
-    </div>
-  );
-}
-
-function NumberInput({ value, onChange, label, hint, min, max }: { value: number; onChange: (v: number) => void; label: string; hint?: string; min?: number; max?: number }) {
-  return (
-    <div>
-      <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">{label}</label>
-      {hint && <p className="text-[11px] text-gray-400 mb-1.5">{hint}</p>}
-      <input
-        type="number"
-        value={value}
-        min={min}
-        max={max}
-        onChange={(e) => onChange(parseInt(e.target.value, 10) || 0)}
-        className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-accent/50"
-      />
-    </div>
-  );
-}
-
-export default function GlobalSettings() {
+function SettingField({ field, value, change }: FieldProps) {
   const { t } = useTranslation();
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [msg, setMsg] = useState('');
-
-  const [language, setLanguage] = useState<string>(globalSettingsContract.language.defaultValue);
-  const [attachmentSend, setAttachmentSend] = useState<string>(globalSettingsContract.attachmentSend.defaultValue);
-  const [logLevel, setLogLevel] = useState<string>(globalSettingsContract.logLevel.defaultValue);
-  const [idleTimeout, setIdleTimeout] = useState<number>(globalSettingsContract.idleTimeoutMins.defaultValue);
-  const [thinkingMessages, setThinkingMessages] = useState<boolean>(globalSettingsContract.thinkingMessages.defaultValue);
-  const [thinkingMaxLen, setThinkingMaxLen] = useState<number>(globalSettingsContract.thinkingMaxLen.defaultValue);
-  const [toolMessages, setToolMessages] = useState<boolean>(globalSettingsContract.toolMessages.defaultValue);
-  const [toolMaxLen, setToolMaxLen] = useState<number>(globalSettingsContract.toolMaxLen.defaultValue);
-  const [spEnabled, setSpEnabled] = useState<boolean>(globalSettingsContract.streamPreviewEnabled.defaultValue);
-  const [spInterval, setSpInterval] = useState<number>(globalSettingsContract.streamPreviewIntervalMs.defaultValue);
-  const [rlMax, setRlMax] = useState<number>(globalSettingsContract.rateLimitMaxMessages.defaultValue);
-  const [rlWindow, setRlWindow] = useState<number>(globalSettingsContract.rateLimitWindowSecs.defaultValue);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const s = await getGlobalSettings();
-      setLanguage(s.language || globalSettingsContract.language.defaultValue);
-      setAttachmentSend(s.attachment_send || globalSettingsContract.attachmentSend.defaultValue);
-      setLogLevel(s.log_level || globalSettingsContract.logLevel.defaultValue);
-      setIdleTimeout(s.idle_timeout_mins ?? globalSettingsContract.idleTimeoutMins.defaultValue);
-      setThinkingMessages(s.thinking_messages ?? globalSettingsContract.thinkingMessages.defaultValue);
-      setThinkingMaxLen(s.thinking_max_len ?? globalSettingsContract.thinkingMaxLen.defaultValue);
-      setToolMessages(s.tool_messages ?? globalSettingsContract.toolMessages.defaultValue);
-      setToolMaxLen(s.tool_max_len ?? globalSettingsContract.toolMaxLen.defaultValue);
-      setSpEnabled(s.stream_preview_enabled ?? globalSettingsContract.streamPreviewEnabled.defaultValue);
-      setSpInterval(s.stream_preview_interval_ms ?? globalSettingsContract.streamPreviewIntervalMs.defaultValue);
-      setRlMax(s.rate_limit_max_messages ?? globalSettingsContract.rateLimitMaxMessages.defaultValue);
-      setRlWindow(s.rate_limit_window_secs ?? globalSettingsContract.rateLimitWindowSecs.defaultValue);
-    } catch {
-      // ignore
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
-
-  const handleSave = async () => {
-    setSaving(true);
-    setMsg('');
-    try {
-      await updateGlobalSettings({
-        language,
-        attachment_send: attachmentSend,
-        log_level: logLevel,
-        idle_timeout_mins: idleTimeout,
-        thinking_messages: thinkingMessages,
-        thinking_max_len: thinkingMaxLen,
-        tool_messages: toolMessages,
-        tool_max_len: toolMaxLen,
-        stream_preview_enabled: spEnabled,
-        stream_preview_interval_ms: spInterval,
-        rate_limit_max_messages: rlMax,
-        rate_limit_window_secs: rlWindow,
-      });
-      setMsg(t('common.success'));
-      setTimeout(() => setMsg(''), 3000);
-    } catch (e: any) {
-      setMsg(e.message || 'Error');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  if (loading) {
-    return (
-      <Card>
-        <div className="flex items-center gap-2 text-gray-400 animate-pulse py-8 justify-center">
-          <Loader2 size={16} className="animate-spin" /> {t('common.loading', 'Loading...')}
+  const hintId = field.hint ? `${field.key}-hint` : undefined;
+  const input = { id: field.key, 'aria-describedby': hintId };
+  const invalid = !validField(field, value);
+  return (
+    <div className="grid min-w-0 items-center gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_12rem] sm:gap-6">
+      <div>
+        <label htmlFor={field.key} className="text-sm font-medium">{t(`settings.${field.label}`)}</label>
+        {field.hint && <p id={hintId} className="mt-1 text-sm text-gray-600 dark:text-gray-400">{t(`settings.${field.label}Hint`)}</p>}
+      </div>
+      {'toggle' in field ? (
+        <input {...input} type="checkbox" role="switch" className="h-6 w-6 accent-accent sm:justify-self-end"
+          checked={value === true} onChange={event => change(event.target.checked)} />
+      ) : 'options' in field ? (
+        <select {...input} className={control} value={String(value)} onChange={event => change(event.target.value)}>
+          {field.options.map(option => <option value={option} key={option}>{option || t('settings.default')}</option>)}
+        </select>
+      ) : (
+        <div>
+          <input {...input} className={control} type="number" required min={field.min} step={1} max={maxValue(field)}
+            aria-invalid={invalid} value={Number.isFinite(value) ? Number(value) : ''}
+            onChange={event => change(event.target.valueAsNumber)} />
+          {invalid && <p role="alert" className="mt-1 text-sm text-red-700 dark:text-red-300">
+            {t('admin.maintenance.integer', { min: field.min, max: maxValue(field) })}
+          </p>}
         </div>
-      </Card>
-    );
+      )}
+    </div>
+  );
+}
+
+function SavedChanges({ report }: { report: ApplyReport }) {
+  const { t } = useTranslation();
+  const action = report.restart.length ? 'restart' : report.reload.length ? 'reload' : null;
+  return (
+    <div role="status" className="space-y-1 text-sm">
+      <p className="font-semibold">{t('admin.maintenance.saved')}</p>
+      {modes.map(mode => report[mode].length > 0 && (
+        <p key={mode}>{t(`admin.maintenance.apply.${mode}`, {
+          fields: groups.flatMap(group => group.fields.filter(field => report[mode].includes(field.key)).map(field =>
+            `${t(`settings.${group.title}`)} · ${t(`settings.${field.label}`)}`)).join(', '),
+        })}</p>
+      ))}
+      {action && <Link className="inline-block py-2 underline underline-offset-4 hover:text-accent" to={`/maintenance?reason=${action}`}>
+        {t('admin.maintenance.title')}
+      </Link>}
+    </div>
+  );
+}
+
+type Phase = 'loading' | 'ready' | 'saving' | 'loadFailed' | 'conflict' | 'saveUnknown' | 'rejected';
+
+export default function GlobalSettings({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
+  const [phase, setPhase] = useState<Phase>('loading');
+  const [saved, setSaved] = useState<SettingsSnapshot | null>(null);
+  const [draft, setDraft] = useState<SettingsSnapshot | null>(null);
+  const [report, setReport] = useState<ApplyReport | null>(null);
+  const saving = useRef(false);
+  const dirty = fields.some(({ key }) => saved?.[key] !== draft?.[key]);
+  const editable = phase === 'ready' || phase === 'rejected';
+  const patch = settingsPatch(saved, draft);
+
+  useEffect(() => {
+    if (phase !== 'loading') return;
+    const request = new AbortController();
+    getGlobalSettings(request.signal).then(data => {
+      if (request.signal.aborted) return;
+      if (!validSettings(data)) { setPhase('loadFailed'); return; }
+      setSaved(data);
+      setDraft(data);
+      setReport(null);
+      setPhase('ready');
+    }, () => { if (!request.signal.aborted) setPhase('loadFailed'); });
+    return () => request.abort();
+  }, [phase]);
+
+  useEffect(() => {
+    if (dirty || phase === 'saving') return;
+    const refresh = () => setPhase('loading');
+    window.addEventListener('cc:refresh', refresh);
+    return () => window.removeEventListener('cc:refresh', refresh);
+  }, [phase, dirty]);
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (!editable || !patch || saving.current) return;
+    saving.current = true;
+    setPhase('saving');
+    try {
+      const result = await updateGlobalSettings(patch);
+      if (!validSave(result, patch)) { setPhase('saveUnknown'); return; }
+      setSaved(result);
+      setDraft(result);
+      setReport(result.apply);
+      setPhase('ready');
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) setPhase('conflict');
+      else if (err instanceof ApiError && err.status === 400) setPhase('rejected');
+      else setPhase('saveUnknown');
+    } finally {
+      saving.current = false;
+    }
   }
 
+  if (phase === 'loading') return <Card><p role="status" className="py-4 text-sm">{t('common.loading')}</p></Card>;
+  const reloadRequired = !editable && phase !== 'saving';
   return (
-    <div className="space-y-5">
-      {/* General */}
-      <Card>
-        <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">{t('settings.general', 'General')}</h3>
-        <div className="space-y-4 max-w-lg">
-          <Select
-            label={t('settings.language', 'Language')}
-            value={language}
-            onChange={setLanguage}
-            options={LANGUAGES.map((l) => ({ value: l, label: l }))}
-          />
-          <Select
-            label={t('settings.attachmentSend', 'Attachment send')}
-            value={attachmentSend}
-            onChange={setAttachmentSend}
-            hint={t('settings.attachmentSendHint', 'Send file/image attachments back to platform')}
-            options={ATTACHMENT_OPTS.map((v) => ({ value: v, label: v || t('settings.default', 'default') }))}
-          />
-          <NumberInput
-            label={t('settings.idleTimeout', 'Idle timeout (min)')}
-            value={idleTimeout}
-            onChange={setIdleTimeout}
-            min={0}
-            hint={t('settings.idleTimeoutHint', 'Auto-stop agent after N minutes of inactivity; 0 = disabled')}
-          />
+    <>
+      <form onSubmit={save} className="space-y-4">
+        {draft && <Card>
+          <fieldset disabled={!editable} className="min-w-0 divide-y divide-gray-200 dark:divide-gray-800">
+            {groups.map(group => (
+              <section key={group.title} className="grid gap-2 py-4 first:pt-0 last:pb-0 lg:grid-cols-[10rem_minmax(0,1fr)] lg:gap-6">
+                <h2 className="pt-2 text-base font-semibold">{t(`settings.${group.title}`)}</h2>
+                <div className="min-w-0">
+                  {group.fields.map(field => (
+                    <SettingField key={field.key} field={field} value={draft[field.key]} change={value => {
+                      setDraft({ ...draft, [field.key]: value });
+                      setPhase('ready');
+                      setReport(null);
+                    }} />
+                  ))}
+                </div>
+              </section>
+            ))}
+          </fieldset>
+        </Card>}
+        <div className="sticky bottom-0 flex max-h-[45vh] flex-wrap items-center gap-3 overflow-auto rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
+          {reloadRequired ? (
+            <>
+              <p className="text-sm text-red-700 dark:text-red-300" role="alert">{t(`admin.maintenance.${phase}`)}</p>
+              <Button type="button" variant="secondary" onClick={() => setPhase('loading')}>
+                {dirty ? t('admin.maintenance.discard') : t('common.refresh')}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button type="submit" disabled={!patch || !editable}>
+                <Save aria-hidden size={16} /> {t(phase === 'saving' ? 'common.saving' : 'common.save')}
+              </Button>
+              {phase === 'rejected' && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{t('admin.maintenance.rejected')}</p>}
+              {report && <SavedChanges report={report} />}
+            </>
+          )}
         </div>
-      </Card>
-
-      {/* Display */}
-      <Card>
-        <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">{t('settings.display', 'Display')}</h3>
-        <div className="space-y-4 max-w-lg">
-          <Toggle
-            label={t('settings.thinkingMessages', 'Thinking messages')}
-            value={thinkingMessages}
-            onChange={setThinkingMessages}
-            hint={t('settings.thinkingMessagesHint', 'Show or hide intermediate thinking messages')}
-          />
-          <NumberInput
-            label={t('settings.thinkingMaxLen', 'Thinking max length')}
-            value={thinkingMaxLen}
-            onChange={setThinkingMaxLen}
-            min={0}
-            hint={t('settings.thinkingMaxLenHint', 'Max characters for thinking messages; 0 = no truncation')}
-          />
-          <Toggle
-            label={t('settings.toolMessages', 'Tool progress')}
-            value={toolMessages}
-            onChange={setToolMessages}
-            hint={t('settings.toolMessagesHint', 'Show or hide tool progress messages')}
-          />
-          <NumberInput
-            label={t('settings.toolMaxLen', 'Tool max length')}
-            value={toolMaxLen}
-            onChange={setToolMaxLen}
-            min={0}
-            hint={t('settings.toolMaxLenHint', 'Max characters for tool use messages; 0 = no truncation')}
-          />
-        </div>
-      </Card>
-
-      {/* Stream preview */}
-      <Card>
-        <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">{t('settings.streamPreview', 'Stream preview')}</h3>
-        <div className="space-y-4 max-w-lg">
-          <Toggle label={t('settings.streamPreviewEnabled', 'Enable')} value={spEnabled} onChange={setSpEnabled} hint={t('settings.streamPreviewEnabledHint', 'Show real-time streaming updates in IM')} />
-          <NumberInput
-            label={t('settings.streamPreviewInterval', 'Interval (ms)')}
-            value={spInterval}
-            onChange={setSpInterval}
-            min={100}
-            hint={t('settings.streamPreviewIntervalHint', 'Minimum milliseconds between preview updates')}
-          />
-        </div>
-      </Card>
-
-      {/* Rate limit */}
-      <Card>
-        <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">{t('settings.rateLimit', 'Rate limit')}</h3>
-        <div className="space-y-4 max-w-lg">
-          <NumberInput
-            label={t('settings.rlMaxMessages', 'Max messages')}
-            value={rlMax}
-            onChange={setRlMax}
-            min={0}
-            hint={t('settings.rlMaxMessagesHint', 'Max messages per window; 0 = disabled')}
-          />
-          <NumberInput
-            label={t('settings.rlWindowSecs', 'Window (sec)')}
-            value={rlWindow}
-            onChange={setRlWindow}
-            min={1}
-            hint={t('settings.rlWindowSecsHint', 'Time window in seconds')}
-          />
-        </div>
-      </Card>
-
-      {/* Log */}
-      <Card>
-        <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">{t('settings.log', 'Log')}</h3>
-        <div className="space-y-4 max-w-lg">
-          <Select
-            label={t('settings.logLevel', 'Log level')}
-            value={logLevel}
-            onChange={setLogLevel}
-            options={LOG_LEVELS.map((l) => ({ value: l, label: l }))}
-          />
-        </div>
-      </Card>
-
-      {/* Save */}
-      <div className="max-w-lg">
-        <Button loading={saving} onClick={handleSave}>
-          <Save size={16} /> {t('common.save')}
-        </Button>
-        {msg && (
-          <p className={cn('text-sm mt-2', msg === t('common.success') ? 'text-accent' : 'text-red-500')}>{msg}</p>
-        )}
-      </div>
-    </div>
+      </form>
+      {editable && children}
+    </>
   );
 }

@@ -222,68 +222,15 @@ GET /api/v1/status?token=mgmt-secret
 
 #### POST /api/v1/reload
 
-从磁盘重新加载配置，无需重启进程。可添加新项目；已移除的项目将被停止。项目配置变更将生效。
+仅对已运行项目重载可热更新的配置，返回 `data.projects_updated`。不新增或移除机器人，也不会启停项目。项目级权限与机器人名单必须一起生效时会拒绝部分应用，返回 409 `access_restart_required`。重启与重载要求服务空闲；已受理重启不代表所有机器人已连接。使用 `/health` 验证新进程的 `started_at` 与目标绑定，不以 Bridge 在线代替机器人就绪。
 
-**响应：**
+#### GET /api/v1/config?redacted=1
 
-```json
-{
-  "ok": true,
-  "data": {
-    "message": "config reloaded",
-    "projects_added": ["new-project"],
-    "projects_removed": [],
-    "projects_updated": ["my-backend"]
-  }
-}
-```
+管理台只在管理员展开摘要时调用。返回 `data.redacted: true` 和 `data.content`（JSON 字符串），仅包含允许展示的全局选项。原有不带查询参数的 `/config` 是特权原始 TOML 读取接口，可能含敏感值；不要用于界面预览、反馈或日志。
 
----
+#### GET / PATCH /api/v1/settings
 
-#### GET /api/v1/config
-
-返回当前配置，敏感信息已脱敏。适用于调试和 UI 展示。
-
-**查询参数：** 无
-
-**响应：**
-
-```json
-{
-  "ok": true,
-  "data": {
-    "data_dir": "/home/user/.codex-on-lark",
-    "language": "en",
-    "projects": [
-      {
-        "name": "my-backend",
-        "agent": {
-          "type": "codex",
-          "providers": [
-            {
-              "name": "anthropic",
-              "api_key": "***",
-              "base_url": "",
-              "model": "claude-sonnet-4-20250514"
-            }
-          ]
-        },
-        "platforms": [
-          {
-            "type": "feishu",
-            "options": {
-              "app_id": "***",
-              "app_secret": "***"
-            }
-          }
-        ]
-      }
-    ]
-  }
-}
-```
-
-敏感信息（如 `api_key`、`token`、`app_secret`、`client_secret`）将被替换为 `"***"`。
+获取或局部保存全局设置。Web 使用读取时的 `revision`，只提交改动的字段。冲突返回 409，先刷新再确认。响应 `apply` 将改动分为 `live`、`reload`、`restart` 三组。更改定时执行历史必须单独提交 `{revision, history_enabled: boolean, confirm_history: true}`。`history_recording` 表示运行中的定时调度器已加载历史库，不代表所有记录均已成功写入。
 
 ---
 
@@ -421,42 +368,11 @@ GET /api/v1/status?token=mgmt-secret
 
 #### PATCH /api/v1/projects/{name}
 
-更新项目设置。仅更新提供的字段。
+管理台以读取时的 `revision` 和变更字段 `work_dir`、`reply_footer` 或 `inject_sender` 局部保存；变更工作目录后按 `restart_required` 重启。语言属于全局设置。服务已接入精确权限管理后，旧的按平台批量写权限和 `/users` 临时写入接口不会再绕过绑定或审批，改用 `/access`。
 
-**请求体：**
+#### 运行管理接口
 
-```json
-{
-  "quiet": true,
-  "admin_from": "user1,user2,user3",
-  "language": "zh",
-  "disabled_commands": ["restart", "upgrade", "cron"]
-}
-```
-
-| 字段                 | 类型     | 说明                                                      |
-|----------------------|----------|-----------------------------------------------------------|
-| `quiet`              | boolean  | 是否隐藏思考过程/工具进度消息                             |
-| `admin_from`         | string   | 特权命令用户 ID 列表（逗号分隔）；`"*"` 表示全部用户      |
-| `language`           | string   | 界面语言：`en`、`zh`、`zh-TW`、`ja`、`es`                 |
-| `disabled_commands`  | string[] | 要禁用的命令（如 `restart`、`upgrade`、`cron`）           |
-
-**响应：**
-
-```json
-{
-  "ok": true,
-  "data": {
-    "name": "my-backend",
-    "settings": {
-      "quiet": true,
-      "admin_from": "user1,user2,user3",
-      "language": "zh",
-      "disabled_commands": ["restart", "upgrade", "cron"]
-    }
-  }
-}
-```
+详见 [管理台操作与接口](management-center.md)、[机器人与诊断](management-bots.md)、[更新与维护](management-maintenance.md)。读取会话或打开预览不会切换会话；继续会话要求空闲、完整 ID 和对应的 `session_key`。`busy`、`can_continue` 和 `active` 分别表示正在处理、当前路由允许继续、当前选中。
 
 ---
 

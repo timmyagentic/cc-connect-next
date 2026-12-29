@@ -285,10 +285,16 @@ func (s *CronStore) ToggleMute(id string) (newState bool, ok bool) {
 }
 
 func (s *CronStore) MarkRun(id string, err error) {
+	s.markRun(id, "", err)
+}
+
+// A worker can finish after a project edit. Do not copy the former project's
+// timestamp or diagnostics into the destination project's job.
+func (s *CronStore) markRun(id, project string, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, j := range s.jobs {
-		if j.ID == id {
+		if j.ID == id && (project == "" || j.Project == project) {
 			j.LastRun = time.Now()
 			if err != nil {
 				j.LastError = err.Error()
@@ -410,6 +416,10 @@ func (s *CronStore) updateFields(id string, updates map[string]any, validate fun
 			if err := validate(candidate); err != nil {
 				return nil, err
 			}
+		}
+		if candidate.Project != job.Project {
+			candidate.LastRun = time.Time{}
+			candidate.LastError = ""
 		}
 		// Publish a new value instead of rewriting fields on pointers already
 		// handed to readers (including the immutable ID used by CLI callers).
@@ -680,6 +690,14 @@ func (cs *CronScheduler) EnableJob(id string) error {
 	return nil
 }
 
+// SetMute serializes delivery changes with the validated retry snapshot and
+// reservation, just like other edits. It does not reschedule the job.
+func (cs *CronScheduler) SetMute(id string, mute bool) bool {
+	cs.editMu.Lock()
+	defer cs.editMu.Unlock()
+	return cs.store.SetMute(id, mute)
+}
+
 func (cs *CronScheduler) DisableJob(id string) error {
 	cs.editMu.Lock()
 	defer cs.editMu.Unlock()
@@ -823,20 +841,24 @@ func (cs *CronScheduler) RunJobNow(id string) error {
 	if job == nil {
 		return fmt.Errorf("%w: %q", ErrCronJobNotFound, id)
 	}
+	if err := cs.validateManualJob(job); err != nil {
+		return err
+	}
+	go cs.runJob(job, true)
+	return nil
+}
+
+func (cs *CronScheduler) validateManualJob(job *CronJob) error {
 	cs.mu.RLock()
-	engine, ok := cs.engines[job.Project]
+	engine := cs.engines[job.Project]
 	cs.mu.RUnlock()
-	if !ok {
+	if engine == nil {
 		return fmt.Errorf("%w: %q", ErrCronProjectNotFound, job.Project)
 	}
 	if err := cs.validateOverrides(job); err != nil {
 		return err
 	}
-	if err := engine.ValidatePersistentProactiveTarget(job.SessionKey); err != nil {
-		return err
-	}
-	go cs.runJob(job, true)
-	return nil
+	return engine.ValidatePersistentProactiveTarget(job.SessionKey)
 }
 
 func (cs *CronScheduler) runJob(job *CronJob, manual bool) {
@@ -848,6 +870,10 @@ func (cs *CronScheduler) runJob(job *CronJob, manual bool) {
 	}
 
 	run := cs.store.history.begin("cron", job, job.SessionKey, manual)
+	cs.runJobAttempt(job, manual, run)
+}
+
+func (cs *CronScheduler) runJobAttempt(job *CronJob, manual bool, run *scheduledRun) {
 	status := "failed"
 	var result error
 	defer func() { run.finish(status, result) }()
@@ -858,21 +884,24 @@ func (cs *CronScheduler) runJob(job *CronJob, manual bool) {
 
 	if !ok {
 		slog.Error("cron: project not found", "job", job.ID, "project", job.Project, "manual", manual)
+		run.recordReceipt("project", "", "not_sent")
 		result = fmt.Errorf("project %q not found", job.Project)
-		cs.store.MarkRun(job.ID, result)
+		cs.store.markRun(job.ID, job.Project, result)
 		return
 	}
 	if err := cs.validateOverrides(job); err != nil {
+		run.recordReceipt("overrides", "", "not_sent")
 		result = err
-		cs.store.MarkRun(job.ID, err)
+		cs.store.markRun(job.ID, job.Project, err)
 		slog.Error("cron: invalid prompt overrides", "id", job.ID, "manual", manual, "run_id", run.runID(), "error", err)
 		return
 	}
 	job = cloneCronJob(job)
 	job.ReasoningEffort = strings.ToLower(strings.TrimSpace(job.ReasoningEffort))
 	if err := engine.ValidatePersistentProactiveTarget(job.SessionKey); err != nil {
+		run.recordReceipt("target", "", "not_sent")
 		result = err
-		cs.store.MarkRun(job.ID, err)
+		cs.store.markRun(job.ID, job.Project, err)
 		slog.Error("cron: unsupported persistent target", "id", job.ID, "manual", manual, "error", err)
 		return
 	}
@@ -904,7 +933,7 @@ func (cs *CronScheduler) runJob(job *CronJob, manual bool) {
 	if err == nil {
 		status = "succeeded"
 	}
-	cs.store.MarkRun(job.ID, err)
+	cs.store.markRun(job.ID, job.Project, err)
 
 	if err != nil {
 		slog.Error("cron: job failed", "id", job.ID, "manual", manual, "run_id", run.runID(), "error", err)

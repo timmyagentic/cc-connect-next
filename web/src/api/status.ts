@@ -28,11 +28,12 @@ export interface RuntimeHealthResponse {
   projects: RuntimeProjectHealth[];
 }
 
-export const getStatus = () => api.get<SystemStatus>('/status');
+export const getStatus = (signal?: AbortSignal) => api.get<SystemStatus>('/status', undefined, { signal });
 export const getHealth = (options?: { signal?: AbortSignal }) =>
   api.get<RuntimeHealthResponse>('/health', undefined, options);
 export const restartSystem = (
   body?: { session_key?: string; platform?: string },
   options?: { signal?: AbortSignal },
 ) => api.post('/restart', body, options);
-export const reloadConfig = () => api.post<{ message: string; projects_added: string[]; projects_removed: string[]; projects_updated: string[] }>('/reload');
+export const reloadConfig = (options?: { signal?: AbortSignal }) =>
+  api.post<{ message: string; projects_added?: string[]; projects_removed?: string[]; projects_updated: string[] }>('/reload', undefined, options);

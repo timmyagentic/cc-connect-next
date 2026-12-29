@@ -5,12 +5,12 @@
 @tailwind utilities;
 
 :root {
-  --color-accent: 22 163 74;
-  --color-accent-dim: 21 128 61;
+  --color-accent: 65 73 194;
+  --color-accent-dim: 50 58 166;
 }
 .dark {
-  --color-accent: 66 255 156;
-  --color-accent-dim: 43 200 122;
+  --color-accent: 167 181 255;
+  --color-accent-dim: 143 164 253;
 }
 
 body {
@@ -18,6 +18,22 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+@layer base {
+  :focus-visible { outline: 2px solid rgb(var(--color-accent)); outline-offset: 3px; }
+  :is(button, a, select, input, textarea) { touch-action: manipulation; }
+  :is(button, a) { overflow-wrap: anywhere; }
+  :is(button:not(:disabled), a):active { opacity: .84; }
+  main, main > div, main section, main article, main form { min-width: 0; }
+  :is(main, dialog) { overflow-wrap: anywhere; }
+  input, select, textarea { max-width: 100%; min-width: 0; }
+  ::selection { background: rgb(var(--color-accent) / .18); }
+  ::placeholder { color: #64748b; }
+  .dark ::placeholder { color: #9ca3af; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  }
 }
 
 pre code.hljs {
@@ -105,4 +121,11 @@ html {
 }
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(128, 128, 128, 0.5);
+}
+
+/* Both legacy chat controls and the new console share this solid surface. */
+.bg-accent.text-black { color: white; }
+.dark .bg-accent.text-black { color: #101114; }
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in, .animate-float-in, .animate-slide-up { animation: none; }
 }

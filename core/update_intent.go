@@ -99,6 +99,8 @@ func matchUpdateIntent(content string) updateIntent {
 // upgrade prompt was last shown. In-memory only: a daemon restart (which an
 // upgrade performs anyway) simply closes the consent windows.
 type updateIntentState struct {
+	deliveryMu  sync.Mutex // serialize changing the selected bot with a private delivery
+	delivering  bool
 	mu          sync.Mutex
 	noticeAt    map[string]time.Time
 	askAt       map[string]time.Time
@@ -183,7 +185,9 @@ func (e *Engine) maybeHandleUpdateIntent(p Platform, msg *Message, content strin
 		}
 		return e.handleCommand(p, msg, "/upgrade")
 	case updateIntentBare:
-		if !e.updateNoticeActiveForMessage(msg) && !e.updateIntents.askActive(msg.SessionKey) {
+		origin := *msg
+		origin.Platform = platformToolBindingKey(p)
+		if !e.updateNoticeActiveForMessage(&origin) && !e.updateIntents.askActive(msg.SessionKey) {
 			return false // ambiguous outside an update conversation → agent
 		}
 		if e.updateIntents.askActive(msg.SessionKey) {

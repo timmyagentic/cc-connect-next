@@ -308,9 +308,40 @@ type LocationAttachment struct {
 	ProximityAlertRadius int     // maximum distance for proximity alerts in meters (optional)
 }
 
+// messageSessionGuard binds a request to the exact session observed at receipt.
+// IDs are local to a manager, so compare the object as well as the active ID.
+type messageSessionGuard struct {
+	target  *Session
+	reject  func()
+	confirm func(previous, selected, reason string)
+}
+
+// Confirm only the session returned by this request, never a later lookup by key.
+func (g *messageSessionGuard) selected(s *Session, reason string) {
+	if g == nil || s == nil {
+		return
+	}
+	previous := ""
+	if g.target != nil {
+		previous = g.target.ID
+	}
+	g.target = s
+	if g.confirm != nil {
+		g.confirm(previous, s.ID, reason)
+	}
+}
+
+func (g *messageSessionGuard) current(sm *SessionManager, key string) bool {
+	sm.mu.RLock()
+	defer sm.mu.RUnlock()
+	return sm.activeSession[key] == g.target.ID && sm.sessions[g.target.ID] == g.target
+}
+
 // Message represents a unified incoming message from any platform.
 type Message struct {
+	sessionGuard     *messageSessionGuard // transient; never retained for queued or running work
 	chatRecovery     *chatRecovery
+	synthetic        bool   // internally injected heartbeat/webhook, not ordinary chat
 	steerWhenReady   bool   // ordinary supplement deferred until the active turn finishes starting
 	steerDispatching bool   // pending supplement passed to the backend; guarded by interactiveState.mu
 	feedbackText     string // captured before aliases, quotes and injected context

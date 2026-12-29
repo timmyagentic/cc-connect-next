@@ -24,6 +24,7 @@ type updateRecord struct {
 	ID                 string          `json:"id"`
 	Project            string          `json:"project"`
 	Platform           string          `json:"platform"`
+	BindingFingerprint string          `json:"binding_fingerprint,omitempty"`
 	SessionKey         string          `json:"session_key"`
 	UserID             string          `json:"user_id"`
 	FromVersion        string          `json:"from_version"`
@@ -31,6 +32,9 @@ type updateRecord struct {
 	Installation       string          `json:"installation,omitempty"`
 	Stage              string          `json:"stage"`
 	Detail             string          `json:"detail,omitempty"`
+	Management         bool            `json:"management,omitempty"`
+	Reason             string          `json:"reason,omitempty"`
+	Recovery           string          `json:"recovery,omitempty"`
 	Started            time.Time       `json:"started"`
 	Finished           time.Time       `json:"finished,omitempty"`
 	Updated            time.Time       `json:"updated"`
@@ -62,7 +66,9 @@ func (op *updateOperation) snapshot() updateRecord {
 func (op *updateOperation) stage(stage, detail string) {
 	op.mu.Lock()
 	op.record.Stage = stage
-	op.record.Detail = detail
+	if !op.record.Management {
+		op.record.Detail = detail
+	}
 	op.record.Updated = time.Now()
 	op.mu.Unlock()
 	select {
@@ -91,15 +97,20 @@ func (op *updateOperation) progress(event appfeatures.UpdateEvent) {
 }
 func (op *updateOperation) persist() error {
 	op.mu.Lock()
-	op.record.Card = op.view.savedReference()
-	op.view.mu.Lock()
-	op.record.ReplacementSent = op.view.fallback
-	op.view.mu.Unlock()
+	if op.view != nil {
+		op.record.Card = op.view.savedReference()
+		op.view.mu.Lock()
+		op.record.ReplacementSent = op.view.fallback
+		op.view.mu.Unlock()
+	}
 	r := op.record
 	op.mu.Unlock()
 	return writeUpdateRecord(op.engine.dataDir, r)
 }
 func (op *updateOperation) render() error {
+	if op.view == nil {
+		return nil // Management has no chat recipient.
+	}
 	r := op.snapshot()
 	op.mu.Lock()
 	cancellable, retry := op.cancellable, op.retry
@@ -244,31 +255,32 @@ func readUpdateRecord(dataDir string) (updateRecord, error) {
 	return records[0], nil
 }
 
+func updateBindingFingerprint(p Platform) string {
+	if b, ok := p.(PlatformBinding); ok {
+		return BindingFingerprint(b.RuntimeBindingID())
+	}
+	return ""
+}
+
+func (r updateRecord) matchesChat(e *Engine, p Platform, msg *Message) bool {
+	return !r.Management && r.Project == e.name && r.Platform == p.Name() &&
+		r.BindingFingerprint == updateBindingFingerprint(p) && r.SessionKey == msg.SessionKey && r.UserID == msg.UserID
+}
+
 func (e *Engine) installPreparedUpdate(p Platform, msg *Message, token string, plan PreparedUpdate, service UpdateService, view *updateView) {
+	if view != nil && view.platform != p {
+		// Same-name bots can share a session key. A review is not portable.
+		newUpdateView(e, p, msg).show(e.updateStateCard("expired", "", "", time.Time{}, "", false), false)
+		return
+	}
 	if view == nil {
 		view = newUpdateView(e, p, msg)
-	}
-	if e.updatePreflight != nil {
-		preflightCtx, preflightCancel := context.WithTimeout(e.ctx, 15*time.Second)
-		preflightErr := e.updatePreflight(preflightCtx)
-		preflightCancel()
-		if preflightErr != nil {
-			view.show(e.updateStateCard("failed", plan.Release.TagName, appfeatures.RedactFeedbackText(preflightErr.Error()), time.Time{}, "", false), false)
-			return
-		}
-	}
-	restartPath, pathErr := os.Executable()
-	if target, ok := service.(interface{ UpdateExecutablePath() string }); ok {
-		restartPath = target.UpdateExecutablePath()
-	}
-	if pathErr != nil || restartPath == "" {
-		view.show(e.updateStateCard("failed", "", e.i18n.T(MsgUpdateSafeFailure), time.Time{}, "", false), false)
-		return
 	}
 	waitCtx, cancel := context.WithTimeout(e.ctx, updateWaitLimit)
 	defer cancel()
 	op := &updateOperation{engine: e, view: view, cancel: cancel, cancellable: true, changed: make(chan struct{}, 1), record: updateRecord{
-		ID: token, Project: e.name, Platform: p.Name(), SessionKey: msg.SessionKey, UserID: msg.UserID,
+		ID: token, Project: e.name, Platform: p.Name(), BindingFingerprint: updateBindingFingerprint(p),
+		SessionKey: msg.SessionKey, UserID: msg.UserID,
 		FromVersion: CurrentVersion, TargetVersion: plan.Release.TagName, Stage: "waiting", Started: time.Now(), Updated: time.Now(),
 	}}
 	if info, ok := service.(interface{ UpdateInstallationKind() string }); ok {
@@ -281,7 +293,7 @@ func (e *Engine) installPreparedUpdate(p Platform, msg *Message, token string, p
 			return
 		}
 		r := existing.snapshot()
-		if r.Project == e.name && r.SessionKey == msg.SessionKey && r.UserID == msg.UserID {
+		if r.matchesChat(e, p, msg) {
 			if err := existing.render(); err != nil {
 				slog.Warn("update status delivery failed", "error", err)
 			}
@@ -290,20 +302,52 @@ func (e *Engine) installPreparedUpdate(p Platform, msg *Message, token string, p
 		}
 		return
 	}
+	op.run(waitCtx, plan, service)
+}
+
+// Both entry points reserve the process-wide coordinator before calling run.
+// The service and opaque plan always stay together, including across the wait.
+func (op *updateOperation) run(waitCtx context.Context, plan PreparedUpdate, service UpdateService) {
+	e := op.engine
+	coordinator := e.updates()
 	restarting := false
 	defer func() {
+		op.cancel()
 		if !restarting {
 			coordinator.release(op)
 		}
 	}()
-	if err := op.persist(); err != nil {
-		e.reply(p, msg.ReplyCtx, e.i18n.Tf(MsgError, err))
+	if err := op.preflight(waitCtx); err != nil {
+		if errors.Is(waitCtx.Err(), context.Canceled) {
+			op.clearChatPlan()
+			op.stage("cancelled", "")
+		} else {
+			op.fail("preflight_failed", "check_again", appfeatures.RedactFeedbackText(err.Error()))
+		}
+		e.finishUpdatePresentation(op)
 		return
 	}
-	stop, done := make(chan struct{}), make(chan struct{})
-	go op.present(stop, done)
-	stopPresentation := sync.OnceFunc(func() { close(stop); <-done })
-	defer stopPresentation()
+	restartPath, pathErr := os.Executable()
+	if target, ok := service.(interface{ UpdateExecutablePath() string }); ok {
+		restartPath = target.UpdateExecutablePath()
+	}
+	if pathErr != nil || !filepath.IsAbs(restartPath) {
+		op.fail("preflight_failed", "check_installation", e.i18n.T(MsgUpdateSafeFailure))
+		e.finishUpdatePresentation(op)
+		return
+	}
+	if err := op.persist(); err != nil {
+		op.fail("persistence_failed", "check_again", e.i18n.T(MsgUpdateSafeFailure))
+		e.finishUpdatePresentation(op)
+		return
+	}
+	stopPresentation := func() {}
+	if op.view != nil {
+		stop, done := make(chan struct{}), make(chan struct{})
+		go op.present(stop, done)
+		stopPresentation = sync.OnceFunc(func() { close(stop); <-done })
+		defer stopPresentation()
+	}
 	err := coordinator.waitIdle(waitCtx, func(n int) { op.stage("waiting", e.i18n.Tf(MsgUpdateActiveTasks, n)) })
 	op.mu.Lock()
 	op.cancellable = false
@@ -314,23 +358,61 @@ func (e *Engine) installPreparedUpdate(p Platform, msg *Message, token string, p
 	if err != nil {
 		stopPresentation()
 		if errors.Is(err, context.DeadlineExceeded) {
-			op.stage("failed", e.i18n.T(MsgUpdateWaitingExpired))
+			op.fail("wait_timeout", "check_again", e.i18n.T(MsgUpdateWaitingExpired))
 		} else {
 			op.stage("cancelled", "")
 		}
-		e.clearUpdatePlan(msg.SessionKey, msg.UserID, token)
+		op.clearChatPlan()
 		e.finishUpdatePresentation(op)
 		return
 	}
 	op.stage("installing", "")
 	if err := op.persist(); err != nil {
 		stopPresentation()
-		op.stage("failed", e.i18n.T(MsgUpdateSafeFailure))
+		op.fail("persistence_failed", "check_again", e.i18n.T(MsgUpdateSafeFailure))
 		e.finishUpdatePresentation(op)
 		return
 	}
+	restarting = op.apply(plan, service, restartPath, stopPresentation)
+}
+
+func (op *updateOperation) preflight(parent context.Context) error {
+	ctx, cancel := context.WithTimeout(parent, 15*time.Second)
+	defer cancel()
+	engines := []*Engine{op.engine}
+	if op.view == nil {
+		engines = op.engine.updates().engineSnapshot()
+	}
+	for _, e := range engines {
+		if e.updatePreflight != nil {
+			if err := e.updatePreflight(ctx); err != nil {
+				return err
+			}
+		}
+	}
+	return ctx.Err()
+}
+
+func (op *updateOperation) fail(reason, recovery, detail string) {
+	op.mu.Lock()
+	op.record.Reason, op.record.Recovery = reason, recovery
+	op.cancellable = false
+	op.mu.Unlock()
+	op.stage("failed", detail)
+}
+
+func (op *updateOperation) clearChatPlan() {
+	if op.view != nil {
+		r := op.snapshot()
+		op.engine.clearUpdatePlan(r.SessionKey, r.UserID, r.ID)
+	}
+}
+
+func (op *updateOperation) apply(plan PreparedUpdate, service UpdateService, restartPath string, stopPresentation func()) bool {
+	e := op.engine
 	applyCtx, applyCancel := context.WithTimeout(e.ctx, updateInstallLimit)
 	var result UpdateResult
+	var err error
 	if progress, ok := service.(UpdateProgressService); ok {
 		result, err = progress.ApplyWithProgress(applyCtx, plan, op.progress)
 	} else {
@@ -338,6 +420,9 @@ func (e *Engine) installPreparedUpdate(p Platform, msg *Message, token string, p
 		op.touched = true
 		op.mu.Unlock()
 		result, err = service.Apply(applyCtx, plan)
+	}
+	if err == nil {
+		err = applyCtx.Err()
 	}
 	applyCancel()
 	stopPresentation()
@@ -347,64 +432,88 @@ func (e *Engine) installPreparedUpdate(p Platform, msg *Message, token string, p
 		op.retry = !touched && !terminalUpdatePlanError(err)
 		op.mu.Unlock()
 		if touched || terminalUpdatePlanError(err) {
-			e.clearUpdatePlan(msg.SessionKey, msg.UserID, token)
+			op.clearChatPlan()
 		}
-		detail := e.i18n.T(MsgUpdateSafeFailure)
-		if touched {
-			detail = e.i18n.T(MsgUpdateUncertainFailure)
-		}
-		if errors.Is(err, appfeatures.ErrNPMPostinstallBlocked) {
-			detail = e.i18n.T(MsgUpdateNPMScripts)
-		}
-		if errors.Is(err, ErrUpdateInstalledUnverified) {
-			detail = e.i18n.Tf(MsgUpgradeInstalledUnverified, appfeatures.RedactFeedbackText(err.Error()))
-		}
-		slog.Warn("update apply failed", "error", appfeatures.RedactFeedbackText(err.Error()))
-		op.stage("failed", detail)
+		op.applyFailed(err, touched, result.BackupRetainedAt != "")
 		e.finishUpdatePresentation(op)
-		return
+		return false
 	}
-	e.clearUpdatePlan(msg.SessionKey, msg.UserID, token)
+	op.clearChatPlan()
 	if !result.Updated {
-		op.stage("completed", e.i18n.Tf(MsgUpgradeUpToDateChannel, plan.Release.Channel, CurrentVersion))
+		if op.view == nil && plan.Available {
+			op.fail("install_failed", "check_installation", "")
+		} else {
+			op.stage("completed", e.i18n.Tf(MsgUpgradeUpToDateChannel, plan.Release.Channel, CurrentVersion))
+		}
 		e.finishUpdatePresentation(op)
-		return
+		return false
 	}
-	if result.Release.TagName != plan.Release.TagName {
-		op.stage("failed", e.i18n.Tf(MsgUpdateMismatch, plan.Release.TagName, result.Release.TagName))
+	if result.Release.TagName != plan.Release.TagName || (op.view == nil && result.Release.Channel != plan.Release.Channel) {
+		op.fail("version_mismatch", "check_installation", e.i18n.Tf(MsgUpdateMismatch, plan.Release.TagName, result.Release.TagName))
 		e.finishUpdatePresentation(op)
-		return
+		return false
 	}
 	op.stage("restarting", "")
 	// Persist the exact expected version and card BEFORE replacing the process.
 	if err := op.persist(); err != nil {
-		op.stage("failed", e.i18n.T(MsgUpdateUncertainFailure))
+		op.fail("persistence_failed", "check_installation", e.i18n.T(MsgUpdateUncertainFailure))
 		e.finishUpdatePresentation(op)
-		return
+		return false
 	}
 	if err := op.render(); err != nil {
 		slog.Warn("update restart presentation failed", "error", err)
 	}
 	if err := op.persist(); err != nil {
-		op.stage("failed", e.i18n.T(MsgUpdateUncertainFailure))
+		op.fail("persistence_failed", "check_installation", e.i18n.T(MsgUpdateUncertainFailure))
 		e.finishUpdatePresentation(op)
-		return
+		return false
 	}
+	r := op.snapshot()
 	select {
-	case RestartCh <- RestartRequest{SessionKey: msg.SessionKey, Platform: p.Name(), UpdateID: token, ExecutablePath: restartPath}:
-		restarting = true
+	case RestartCh <- RestartRequest{SessionKey: r.SessionKey, Platform: r.Platform, UpdateID: r.ID, ExecutablePath: restartPath}:
+		return true
 	default:
-		op.stage("failed", e.i18n.T(MsgUpdateRecoveryHint))
+		op.fail("restart_failed", "restart_manually", e.i18n.T(MsgUpdateRecoveryHint))
 		e.finishUpdatePresentation(op)
+		return false
 	}
+}
+
+func (op *updateOperation) applyFailed(err error, touched, backup bool) {
+	e := op.engine
+	reason, recovery, detail := "install_failed", "check_again", e.i18n.T(MsgUpdateSafeFailure)
+	if touched {
+		recovery, detail = "check_installation", e.i18n.T(MsgUpdateUncertainFailure)
+	}
+	switch {
+	case errors.Is(err, appfeatures.ErrNPMPostinstallBlocked):
+		reason, recovery, detail = "npm_scripts_blocked", "check_installation", e.i18n.T(MsgUpdateNPMScripts)
+	case errors.Is(err, ErrUpdateInstalledUnverified):
+		reason, recovery = "verification_failed", "check_installation"
+		detail = e.i18n.Tf(MsgUpgradeInstalledUnverified, appfeatures.RedactFeedbackText(err.Error()))
+	case errors.Is(err, context.DeadlineExceeded):
+		reason = "timeout"
+	case terminalUpdatePlanError(err):
+		reason = "plan_mismatch"
+	}
+	if backup {
+		recovery = "restore_backup"
+	}
+	slog.Warn("update apply failed", "reason", reason, "recovery", recovery)
+	op.fail(reason, recovery, detail)
 }
 
 func (e *Engine) finishUpdatePresentation(op *updateOperation) {
 	op.mu.Lock()
 	op.record.Finished = time.Now()
+	op.cancellable = false
+	op.record.ReceiptDelivered = op.record.Management
 	op.mu.Unlock()
 	if err := op.persist(); err != nil {
 		slog.Error("update result persistence failed", "error", err)
+	}
+	if op.view == nil {
+		return
 	}
 	if err := op.render(); err != nil {
 		slog.Warn("update result presentation failed", "error", err)
@@ -428,7 +537,7 @@ func (e *Engine) cancelUpdate(p Platform, msg *Message, token string) {
 	c.mu.Unlock()
 	if op != nil {
 		op.mu.Lock()
-		own := op.record.Project == e.name && op.record.SessionKey == msg.SessionKey && op.record.UserID == msg.UserID && (token == "" || op.record.ID == token)
+		own := op.record.matchesChat(e, p, msg) && (token == "" || op.record.ID == token)
 		if own && op.cancellable {
 			op.cancel()
 			op.mu.Unlock()
@@ -450,6 +559,10 @@ func (e *Engine) cancelUpdate(p Platform, msg *Message, token string) {
 		}
 		view := e.updatePlans[key].View
 		e.updateServiceMu.Unlock()
+		if view != nil && view.platform != p {
+			e.showUpdateStatus(p, msg, token)
+			return
+		}
 		if view == nil {
 			view = newUpdateView(e, p, msg)
 		}
@@ -467,7 +580,7 @@ func (e *Engine) showUpdateStatus(p Platform, msg *Message, token string) {
 	c.mu.Unlock()
 	if op != nil {
 		r := op.snapshot()
-		if r.Project == e.name && r.SessionKey == msg.SessionKey && r.UserID == msg.UserID {
+		if r.matchesChat(e, p, msg) {
 			if err := op.render(); err != nil {
 				slog.Warn("update status delivery failed", "error", err)
 			}
@@ -478,7 +591,7 @@ func (e *Engine) showUpdateStatus(p Platform, msg *Message, token string) {
 	}
 	records, _ := readUpdateRecords(e.dataDir)
 	for _, r := range records {
-		if r.Project == e.name && r.SessionKey == msg.SessionKey && r.UserID == msg.UserID && (token == "" || r.ID == token) {
+		if r.matchesChat(e, p, msg) && (token == "" || r.ID == token) {
 			started := r.Started
 			if !r.Finished.IsZero() {
 				started = time.Now().Add(-r.Finished.Sub(r.Started))
@@ -516,8 +629,42 @@ func (e *Engine) RecoverUpdateResult() {
 	}
 }
 
+// Resolve among all configured applications before testing readiness. A
+// missing/offline bot or ambiguous legacy receipt must never cause a fallback
+// card to be created by the first other ready bot with the same name.
+func (e *Engine) updateReceiptPlatform(r updateRecord) Platform {
+	e.platformLifecycleMu.Lock()
+	defer e.platformLifecycleMu.Unlock()
+	var target Platform
+	for _, p := range e.platforms {
+		if p.Name() != r.Platform {
+			continue
+		}
+		if r.BindingFingerprint == "" {
+			// Legacy unbound transports are only safe when truly unique.
+			if _, bound := p.(PlatformBinding); bound {
+				return nil
+			}
+		} else if updateBindingFingerprint(p) != r.BindingFingerprint {
+			continue
+		}
+		if target != nil {
+			return nil
+		}
+		target = p
+	}
+	if target == nil || !e.platformReady[target] {
+		return nil
+	}
+	return target
+}
+
 func (e *Engine) recoverUpdateRecord(r updateRecord) {
-	p := e.lookupReadyPlatform(r.Platform)
+	if r.Management {
+		e.recoverMaintenanceRecord(r)
+		return
+	}
+	p := e.updateReceiptPlatform(r)
 	if p == nil {
 		return
 	}

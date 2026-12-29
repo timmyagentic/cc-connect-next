@@ -1,7 +1,17 @@
 import { useEffect, useRef, useCallback, useState } from 'react';
 import api from '@/api/client';
 
+export interface SessionSelected {
+  type: 'session_selected';
+  project: string;
+  session_key: string;
+  previous_session_id: string;
+  session_id: string;
+  reason: 'created' | 'new' | 'switch';
+}
+
 export type BridgeIncoming =
+  | SessionSelected
   | { type: 'register_ack'; ok: boolean; error?: string }
   | { type: 'reply'; session_key: string; reply_ctx: string; content: string; format?: string }
   | { type: 'reply_stream'; session_key: string; reply_ctx: string; delta: string; full_text: string; preview_handle?: string; done: boolean }
@@ -12,7 +22,7 @@ export type BridgeIncoming =
   | { type: 'preview_start'; ref_id: string; session_key: string; reply_ctx: string; content: string }
   | { type: 'update_message'; session_key: string; preview_handle: string; content: string }
   | { type: 'delete_message'; session_key: string; preview_handle: string }
-  | { type: 'error'; code: string; message: string }
+  | { type: 'error'; code: string; message: string; session_key?: string }
   | { type: 'pong'; ts: number }
   | { type: string; [key: string]: any };
 
@@ -28,11 +38,12 @@ export interface UseBridgeSocketOptions {
   bridgeCfg: BridgeConfig | null;
   platformName?: string;
   sessionKey: string;
+  expectedSessionId?: string;
   projectName?: string;
   onMessage: (msg: BridgeIncoming) => void;
 }
 
-export function useBridgeSocket({ bridgeCfg, platformName = 'web', sessionKey, projectName, onMessage }: UseBridgeSocketOptions) {
+export function useBridgeSocket({ bridgeCfg, platformName = 'web', sessionKey, expectedSessionId, projectName, onMessage }: UseBridgeSocketOptions) {
   const wsRef = useRef<WebSocket | null>(null);
   const onMessageRef = useRef(onMessage);
   onMessageRef.current = onMessage;
@@ -50,23 +61,25 @@ export function useBridgeSocket({ bridgeCfg, platformName = 'web', sessionKey, p
       type: 'message',
       msg_id: `web-${Date.now()}`,
       session_key: sessionKey,
+      expected_session_id: expectedSessionId,
       user_id: 'web-admin',
       user_name: 'Web Admin',
       content,
       reply_ctx: sessionKey,
       project: projectName || '',
     });
-  }, [send, sessionKey, projectName]);
+  }, [send, sessionKey, expectedSessionId, projectName]);
 
   const sendCardAction = useCallback((action: string) => {
     send({
       type: 'card_action',
       session_key: sessionKey,
+      expected_session_id: expectedSessionId,
       action,
       reply_ctx: sessionKey,
       project: projectName || '',
     });
-  }, [send, sessionKey, projectName]);
+  }, [send, sessionKey, expectedSessionId, projectName]);
 
   const sendPreviewAck = useCallback((refId: string, handle: string) => {
     send({ type: 'preview_ack', ref_id: refId, preview_handle: handle });
@@ -91,16 +104,18 @@ export function useBridgeSocket({ bridgeCfg, platformName = 'web', sessionKey, p
       wsRef.current = ws;
 
       ws.onopen = () => {
+        if (!alive) return;
         setStatus('registering');
         ws.send(JSON.stringify({
           type: 'register',
           platform: platformName,
           capabilities: ['text', 'card', 'buttons', 'typing', 'update_message', 'preview', 'reconstruct_reply'],
-          metadata: { version: '1.0.0', description: 'Web Admin Dashboard' },
+          metadata: { version: '1.0.0', description: 'Web Admin Dashboard', session_selection: true },
         }));
       };
 
       ws.onmessage = (evt) => {
+        if (!alive) return;
         try {
           const msg = JSON.parse(evt.data) as BridgeIncoming;
           if (msg.type === 'register_ack') {

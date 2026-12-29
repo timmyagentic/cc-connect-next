@@ -584,11 +584,11 @@ func (e *Engine) platformRuntimeCapabilities(platform Platform, status PlatformS
 
 	directAvailability := platformAvailability(directUser && directUserCard)
 	if directUser && directUserCard && state == CapabilityAvailable {
-		_, _, unique := e.directUserNoticePlatform()
+		selected, _, unique := e.directUserNoticePlatform()
 		disabled, _ := e.capabilityProjectPolicy()
 		switch {
-		case !unique || len(e.explicitAdminUserIDs()) == 0:
-			directAvailability = unavailable("Requires explicit administrators and exactly one private delivery platform.", "需要明确指定管理员，且只能有一个支持私聊投递的平台。")
+		case !unique || selected != platform || len(e.explicitAdminUserIDs()) == 0:
+			directAvailability = unavailable("Requires explicit administrators and this bot as the selected or only private sender.", "需要明确指定管理员，且该机器人须为指定或唯一的私聊发送方。")
 		case disabled["upgrade"]:
 			directAvailability = unavailable("The project disables /upgrade.", "项目已禁用 /upgrade。")
 		default:

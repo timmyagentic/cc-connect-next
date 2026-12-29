@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useState, useRef, useEffect } from 'react';
-import { RefreshCw, Sun, Moon, Monitor, LogOut, Languages } from 'lucide-react';
+import { Menu, RefreshCw, Sun, Moon, Monitor, LogOut, Languages } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useThemeStore } from '@/store/theme';
 import { useAuthStore } from '@/store/auth';
@@ -14,7 +14,7 @@ const languages = [
   { code: 'es', label: 'ES' },
 ];
 
-export default function Header() {
+export default function Header({ menuOpen, onMenu }: { menuOpen: boolean; onMenu: () => void }) {
   const { t, i18n } = useTranslation();
   const { theme, setTheme } = useThemeStore();
   const logout = useAuthStore((s) => s.logout);
@@ -26,8 +26,10 @@ export default function Header() {
     const handler = (e: MouseEvent) => {
       if (langRef.current && !langRef.current.contains(e.target as Node)) setLangOpen(false);
     };
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') setLangOpen(false); };
     document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
+    document.addEventListener('keydown', escape);
+    return () => { document.removeEventListener('mousedown', handler); document.removeEventListener('keydown', escape); };
   }, []);
 
   const handleRefresh = () => {
@@ -47,7 +49,7 @@ export default function Header() {
   };
 
   const btnCls = cn(
-    'p-2 rounded-lg transition-all duration-200',
+    'min-h-10 min-w-10 inline-flex items-center justify-center p-2 rounded-lg transition-colors duration-200',
     'text-gray-500 dark:text-gray-400',
     'hover:bg-gray-100/90 dark:hover:bg-white/[0.08] hover:text-gray-800 dark:hover:text-white',
   );
@@ -55,18 +57,22 @@ export default function Header() {
   return (
     <header
       className={cn(
-        'h-14 flex items-center justify-end gap-1 px-4 shrink-0 relative z-20',
+        'min-h-14 lg:h-16 flex items-center justify-end gap-1 px-2 sm:px-5 shrink-0 relative z-20',
         'border-b border-gray-200/80 dark:border-white/[0.08]',
         'bg-white/70 backdrop-blur-xl dark:bg-[rgba(0,0,0,0.72)]',
       )}
     >
+      <button type="button" className={cn(btnCls, 'lg:hidden')} onClick={onMenu} aria-label={t('admin.center.menu')} aria-controls="navigation" aria-expanded={menuOpen}>
+        <Menu size={20} />
+      </button>
+      <span className="mr-auto truncate text-sm font-semibold lg:hidden">Codex on Lark</span>
       <button type="button" onClick={handleRefresh} className={btnCls} aria-label={t('common.refresh')}>
         <RefreshCw size={16} className={spinning ? 'animate-spin' : ''} />
       </button>
 
       {/* Language */}
       <div className="relative" ref={langRef}>
-        <button type="button" onClick={() => setLangOpen(!langOpen)} className={cn(btnCls, 'flex items-center gap-1')}>
+        <button type="button" aria-label={t('projects.language')} aria-expanded={langOpen} onClick={() => setLangOpen(!langOpen)} className={cn(btnCls, 'flex items-center gap-1')}>
           <Languages size={16} />
           <span className="text-xs hidden sm:inline">{languages.find(l => l.code === i18n.language)?.label}</span>
         </button>
@@ -96,7 +102,7 @@ export default function Header() {
       </div>
 
       {/* Theme */}
-      <button type="button" onClick={() => setTheme(nextTheme[theme])} className={btnCls} aria-label="Theme">
+      <button type="button" onClick={() => setTheme(nextTheme[theme])} className={btnCls} aria-label={t('admin.center.theme')}>
         <ThemeIcon size={16} />
       </button>
 
@@ -105,7 +111,7 @@ export default function Header() {
         type="button"
         onClick={logout}
         className={cn(
-          'p-2 rounded-lg transition-all duration-200',
+          'min-h-10 min-w-10 inline-flex items-center justify-center p-2 rounded-lg transition-colors duration-200',
           'text-gray-400 hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400',
         )}
         aria-label={t('login.logout')}

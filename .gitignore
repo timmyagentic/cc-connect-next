@@ -91,9 +91,7 @@ scripts/*
 !scripts/verify-agent-app-features.sh
 !scripts/release-channel-policy.js
 !scripts/release-policy.test.js
-!scripts/web-cron-session-targets.test.js
-!scripts/web-cron-model.test.js
-!scripts/web-project-settings.test.js
+!scripts/web-*.test.js
 tmp/
 temp/
 *.tmp
