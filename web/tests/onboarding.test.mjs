@@ -271,8 +271,15 @@ test('verifyTargetBotOnline transitions through restart downtime and stops clean
   assert.equal(resLateReady.outcome, 'timeout');
 });
 
-test('saveFeishuWithTimeout distinguishes hanging timeout, disconnect, late response, cancel, definite rejection, and normal success', async () => {
-  const { saveFeishuWithTimeout, classifySaveError } = await loadOnboardingHelpers();
+test('saveFeishuWithTimeout distinguishes hanging timeout, disconnect, late response, cancel, 5xx uncertain, definite 4xx rejection, and normal success', async () => {
+  const { FEISHU_SAVE_TIMEOUT_MS, saveFeishuWithTimeout, classifySaveError } = await loadOnboardingHelpers();
+
+  // Default timeout covers server synchronous budget (fetchSetupBot 3x10s + prepareFirstLarkCLI 30s + headroom)
+  // while remaining strictly bounded.
+  assert.ok(
+    FEISHU_SAVE_TIMEOUT_MS >= 60_000 && FEISHU_SAVE_TIMEOUT_MS <= 90_000,
+    `FEISHU_SAVE_TIMEOUT_MS=${FEISHU_SAVE_TIMEOUT_MS} must cover server budget (60s..90s)`,
+  );
 
   // 1. Normal success path does not regress.
   let seenNormalSignal = null;
@@ -287,7 +294,7 @@ test('saveFeishuWithTimeout distinguishes hanging timeout, disconnect, late resp
   assert.equal(okRes.data.project, 'beta');
   assert.ok(seenNormalSignal && !seenNormalSignal.aborted);
 
-  // 2. Hanging save times out cleanly, aborts signal, and ignores late resolution.
+  // 2. Hanging save times out cleanly with small budget, aborts signal, and ignores late resolution.
   let hangSignal = null;
   let resolveLateSave;
   const hangRes = await saveFeishuWithTimeout({
@@ -310,21 +317,28 @@ test('saveFeishuWithTimeout distinguishes hanging timeout, disconnect, late resp
   });
   assert.equal(disconnectRes.outcome, 'uncertain');
 
-  // 4. Gateway 502/503/504 and 408 are classified as uncertain.
-  for (const status of [408, 502, 503, 504]) {
-    assert.equal(classifySaveError(Object.assign(new Error('gateway'), { status })), 'uncertain');
+  // 4. All 5xx and 408 cannot guarantee server did not persist; conservatively classified as uncertain.
+  for (const status of [408, 500, 502, 503, 504]) {
+    assert.equal(classifySaveError(Object.assign(new Error('server/gateway error'), { status })), 'uncertain');
+    const res5xx = await saveFeishuWithTimeout({
+      saveFn: async () => {
+        throw Object.assign(new Error('internal error'), { status });
+      },
+      timeoutMs: 1000,
+    });
+    assert.equal(res5xx.outcome, 'uncertain');
   }
 
-  // 5. Definite validation / server rejection (400/409/500 ApiError) is distinguished as rejected.
-  for (const status of [400, 403, 409, 500]) {
+  // 5. Definite 4xx client/validation rejections are distinguished as rejected.
+  for (const status of [400, 403, 409, 422]) {
     const rej = await saveFeishuWithTimeout({
       saveFn: async () => {
-        throw Object.assign(new Error('project already exists'), { status });
+        throw Object.assign(new Error('unsupported platform'), { status });
       },
       timeoutMs: 1000,
     });
     assert.equal(rej.outcome, 'rejected');
-    assert.equal(rej.error, 'project already exists');
+    assert.equal(rej.error, 'unsupported platform');
   }
 
   // 6. External cancel aborts in-flight save and isolates late resolution.
@@ -384,6 +398,7 @@ test('Web onboarding components never blind-wait 3s, thread AbortSignal, support
   assert.match(setupQR, /useEffect\(\(\) => \{\s*cancelledRef\.current = false;/);
   assert.match(setupQR, /onSaved\?\.\(saveOutcome\.data\)/);
   assert.match(setupQR, /saveFeishuWithTimeout/);
+  assert.doesNotMatch(setupQR, /timeoutMs:\s*20000/);
   // save_uncertain view must never offer a rescan/retry button.
   const uncertainStart = setupQR.indexOf("phase === 'save_uncertain'");
   const savedStart = setupQR.indexOf("phase === 'saved'");

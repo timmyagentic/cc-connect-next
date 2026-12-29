@@ -1,5 +1,9 @@
 const SAFE_BOT_APP_ID_RE = /^cli_[A-Za-z0-9]+$/;
 
+// Synchronous upper bound for POST /api/v1/setup/feishu/save:
+// fetchSetupBot (up to 3 x 10s HTTP calls) + prepareFirstLarkCLI (30s) + config write headroom.
+export const FEISHU_SAVE_TIMEOUT_MS = 75_000;
+
 /**
  * @typedef {'ready' | 'starting' | 'standby' | 'unavailable' | 'not_loaded' | 'mismatched_bot' | 'mismatched_domain' | 'service_unreachable'} TargetBotStatus
  */
@@ -235,10 +239,12 @@ export function classifySaveError(err) {
     return 'uncertain';
   }
   const status = typeof err.status === 'number' ? err.status : 0;
-  if (status === 0 || status === 408 || status === 502 || status === 503 || status === 504) {
+  // Any 5xx or 408/0 cannot guarantee the server did not persist before failing;
+  // conservatively treat them as uncertain so the UI never encourages a duplicate scan.
+  if (status === 0 || status === 408 || status >= 500) {
     return 'uncertain';
   }
-  if (status >= 400 && status < 600) {
+  if (status >= 400 && status < 500) {
     return 'rejected';
   }
   return 'uncertain';
@@ -246,12 +252,12 @@ export function classifySaveError(err) {
 
 /**
  * Run POST /api/v1/setup/feishu/save with a bounded deadline and AbortSignal.
- * Distinguishes definite server rejections from timeout/disconnect outcomes
- * where the server may have already persisted the bot.
+ * Distinguishes definite 4xx client rejections from timeout/disconnect/5xx
+ * outcomes where the server may have already persisted the bot.
  */
 export async function saveFeishuWithTimeout({
   saveFn,
-  timeoutMs = 20000,
+  timeoutMs = FEISHU_SAVE_TIMEOUT_MS,
   signal,
 }) {
   if (signal?.aborted) {

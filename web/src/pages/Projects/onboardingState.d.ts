@@ -51,6 +51,8 @@ export function verifyTargetBotOnline(options: {
   onProgress?: (progress: VerifyTargetBotProgress) => void;
 }): Promise<VerifyTargetBotOutcome>;
 
+export const FEISHU_SAVE_TIMEOUT_MS: number;
+
 export type SaveFeishuOutcome<T> =
   | { outcome: 'saved'; data: T }
   | { outcome: 'rejected'; error: string }

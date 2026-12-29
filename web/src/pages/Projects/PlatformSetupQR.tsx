@@ -181,7 +181,6 @@ export default function PlatformSetupQR({
                     agent_type: agentType,
                     mode,
                   }, { signal }),
-                timeoutMs: 20000,
                 signal: saveAc.signal,
               });
               saveAbortRef.current = null;
