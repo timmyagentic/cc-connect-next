@@ -271,11 +271,17 @@ export default function ProjectDetail() {
                           'Project "{{project}}" was saved with access closed (unverified scanner identity). Bind allow_from in config.toml before using this bot.',
                           { project: name },
                         )
-                      : t(
-                          'setup.pendingRestartBanner',
-                          'Project "{{project}}" is saved in config.toml and waiting for a service restart to go online (no need to scan again).',
-                          { project: name },
-                        )}
+                      : pendingPlatformSaved.lark_cli_ready === false
+                        ? t(
+                            'setup.pendingLarkCliBanner',
+                            'Project "{{project}}" is saved, but required official lark-cli is not verified yet. Complete lark-cli setup and resume verification (no need to scan again).',
+                            { project: name },
+                          )
+                        : t(
+                            'setup.pendingRestartBanner',
+                            'Project "{{project}}" is saved in config.toml and waiting for a service restart to go online (no need to scan again).',
+                            { project: name },
+                          )}
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5">

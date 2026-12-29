@@ -56,7 +56,33 @@ type FeishuSetupSaveResult struct {
 	Created            bool   `json:"created"`
 	ConfigSaved        bool   `json:"config_saved"`
 	RestartRequired    bool   `json:"restart_required"`
+	LarkCLIReady       *bool  `json:"lark_cli_ready,omitempty"`
+	LarkCLIStatus      string `json:"lark_cli_status,omitempty"`
+	LarkCLIReason      string `json:"lark_cli_reason,omitempty"`
+	LarkCLIRemediation string `json:"lark_cli_remediation,omitempty"`
 	Message            string `json:"message"`
+}
+
+// FeishuSetupVerifyToolsRequest identifies a previously saved Feishu/Lark bot
+// binding for read-only verification of required official lark-cli, built-in
+// Skills, and bot profile identity (no config write, no install, no re-scan).
+type FeishuSetupVerifyToolsRequest struct {
+	ProjectName        string `json:"project"`
+	PlatformType       string `json:"platform_type"`
+	BindingFingerprint string `json:"binding_fingerprint"`
+}
+
+// FeishuSetupVerifyToolsResult reports the sanitized, read-only verification
+// status for the exact target bot binding.
+type FeishuSetupVerifyToolsResult struct {
+	ProjectName        string `json:"project"`
+	PlatformType       string `json:"platform_type"`
+	BindingFingerprint string `json:"binding_fingerprint"`
+	BindingMatched     bool   `json:"binding_matched"`
+	LarkCLIReady       bool   `json:"lark_cli_ready"`
+	LarkCLIStatus      string `json:"lark_cli_status"`
+	LarkCLIReason      string `json:"lark_cli_reason,omitempty"`
+	LarkCLIRemediation string `json:"lark_cli_remediation,omitempty"`
 }
 
 func (m *ManagementServer) feishuAccountsURL() string {
@@ -329,6 +355,48 @@ func (m *ManagementServer) handleSetupFeishuSave(w http.ResponseWriter, r *http.
 		RestartRequired:    true,
 		Message:            fmt.Sprintf("feishu platform configured for project %q", req.ProjectName),
 	})
+}
+
+func (m *ManagementServer) handleSetupFeishuVerifyTools(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		mgmtError(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	var req FeishuSetupVerifyToolsRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		mgmtError(w, http.StatusBadRequest, "invalid JSON")
+		return
+	}
+	req.ProjectName = strings.TrimSpace(req.ProjectName)
+	req.PlatformType = strings.ToLower(strings.TrimSpace(req.PlatformType))
+	req.BindingFingerprint = strings.TrimSpace(req.BindingFingerprint)
+	if req.ProjectName == "" || req.BindingFingerprint == "" || (req.PlatformType != "feishu" && req.PlatformType != "lark") {
+		mgmtError(w, http.StatusBadRequest, "project, platform_type (feishu|lark), and binding_fingerprint are required")
+		return
+	}
+	if m.setupFeishuVerifyTools == nil {
+		mgmtError(w, http.StatusServiceUnavailable, "feishu tool verification not configured")
+		return
+	}
+	res, err := m.setupFeishuVerifyTools(r.Context(), req)
+	if err != nil {
+		mgmtError(w, http.StatusInternalServerError, "verify tools failed")
+		return
+	}
+	if res == nil {
+		mgmtError(w, http.StatusInternalServerError, "verify tools returned empty result")
+		return
+	}
+	if res.ProjectName == "" {
+		res.ProjectName = req.ProjectName
+	}
+	if res.PlatformType == "" {
+		res.PlatformType = req.PlatformType
+	}
+	if res.BindingFingerprint == "" {
+		res.BindingFingerprint = req.BindingFingerprint
+	}
+	mgmtJSON(w, http.StatusOK, res)
 }
 
 func feishuRegistrationCall(client *http.Client, baseURL, action string, params map[string]string) (map[string]any, error) {

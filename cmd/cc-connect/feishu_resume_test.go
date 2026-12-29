@@ -15,6 +15,7 @@ func interruptedQR(t *testing.T) (string, string, feishuSetupDeps) {
 	path, dir := firstSetupTestDir(t)
 	interrupted := errors.New("interrupted")
 	deps := feishuSetupDeps{
+		tools:      newReadyFakeLarkCLI(),
 		checkCodex: func(string, bool) error { return nil },
 		register: func(registrationFlowOptions) (*registrationFlowResult, error) {
 			return &registrationFlowResult{AppID: "cli_demo", AppSecret: "fixture", Platform: "lark", OwnerOpenID: "ou_owner"}, nil
@@ -23,7 +24,7 @@ func interruptedQR(t *testing.T) (string, string, feishuSetupDeps) {
 		start:   func(string, feishuSetupTarget) error { return interrupted },
 	}
 	var out bytes.Buffer
-	if err := executeFeishuSetup([]string{"--no-lark-cli"}, feishuSetupModeAuto, &out, strings.NewReader(""), deps); !errors.Is(err, interrupted) {
+	if err := executeFeishuSetup(nil, feishuSetupModeAuto, &out, strings.NewReader(""), deps); !errors.Is(err, interrupted) {
 		t.Fatalf("first run: %v", err)
 	}
 	deps.register = func(registrationFlowOptions) (*registrationFlowResult, error) {
@@ -78,7 +79,7 @@ func TestFeishuSetup_ResumeRequiresOriginalDirectoryAndAccess(t *testing.T) {
 				return nil
 			}
 			var out bytes.Buffer
-			_ = executeFeishuSetup([]string{"--no-lark-cli"}, feishuSetupModeAuto, &out, strings.NewReader(""), deps)
+			_ = executeFeishuSetup(nil, feishuSetupModeAuto, &out, strings.NewReader(""), deps)
 			if strings.Contains(out.String(), "后台已连接") {
 				t.Fatal("reported ready after the binding changed")
 			}

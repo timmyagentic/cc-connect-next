@@ -199,6 +199,7 @@ func TestFeishuSetup_CLIShowsProgressProjectRiskAndNextSteps(t *testing.T) {
 	t.Run("first QR shows project name, Full Access risk, progress, and own first task cue", func(t *testing.T) {
 		_, dir := firstSetupTestDir(t)
 		deps := feishuSetupDeps{
+			tools:      newReadyFakeLarkCLI(),
 			checkCodex: func(string, bool) error { return nil },
 			register: func(registrationFlowOptions) (*registrationFlowResult, error) {
 				return &registrationFlowResult{
@@ -215,7 +216,7 @@ func TestFeishuSetup_CLIShowsProgressProjectRiskAndNextSteps(t *testing.T) {
 		}
 
 		var out bytes.Buffer
-		if err := executeFeishuSetup([]string{"--no-lark-cli"}, feishuSetupModeAuto, &out, strings.NewReader(""), deps); err != nil {
+		if err := executeFeishuSetup(nil, feishuSetupModeAuto, &out, strings.NewReader(""), deps); err != nil {
 			t.Fatalf("executeFeishuSetup failed: %v", err)
 		}
 		got := out.String()
@@ -239,6 +240,7 @@ func TestFeishuSetup_CLIShowsProgressProjectRiskAndNextSteps(t *testing.T) {
 	t.Run("service failure includes concrete next step without DM link", func(t *testing.T) {
 		_, _ = firstSetupTestDir(t)
 		deps := feishuSetupDeps{
+			tools:      newReadyFakeLarkCLI(),
 			checkCodex: func(string, bool) error { return nil },
 			register: func(registrationFlowOptions) (*registrationFlowResult, error) {
 				return &registrationFlowResult{
@@ -255,7 +257,7 @@ func TestFeishuSetup_CLIShowsProgressProjectRiskAndNextSteps(t *testing.T) {
 		}
 
 		var out bytes.Buffer
-		err := executeFeishuSetup([]string{"--no-lark-cli"}, feishuSetupModeAuto, &out, strings.NewReader(""), deps)
+		err := executeFeishuSetup(nil, feishuSetupModeAuto, &out, strings.NewReader(""), deps)
 		if err == nil {
 			t.Fatal("expected start failure")
 		}

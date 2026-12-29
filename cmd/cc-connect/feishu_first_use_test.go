@@ -110,11 +110,12 @@ func TestFeishuSetup_FirstQRStartsOnceAfterBindingAndRetryIsReadOnly(t *testing.
 				botInfo: func(_, _, _ string, _ bool) setupBot {
 					return setupBot{openID: "ou_bot", name: "Shop Bot"}
 				},
+				tools:       newReadyFakeLarkCLI(),
 				interactive: func() bool { return tc.seedStarter },
 			}
 
 			var firstOut bytes.Buffer
-			err := executeFeishuSetup([]string{"--no-lark-cli"}, feishuSetupModeAuto, &firstOut, strings.NewReader(""), deps)
+			err := executeFeishuSetup(nil, feishuSetupModeAuto, &firstOut, strings.NewReader(""), deps)
 			if (err != nil) != tc.wantUnverified {
 				t.Fatalf("unexpected setup result: %v", err)
 			}
@@ -214,6 +215,7 @@ allow_from = "ou_old_owner"
 	}
 
 	deps := feishuSetupDeps{
+		tools: newReadyFakeLarkCLI(),
 		validateApp: func(appID, appSecret, platformType string) (string, error) {
 			return "feishu", nil
 		},
@@ -280,6 +282,7 @@ group_only = true
 	}
 
 	deps := feishuSetupDeps{
+		tools: newReadyFakeLarkCLI(),
 		register: func(registrationFlowOptions) (*registrationFlowResult, error) {
 			return &registrationFlowResult{AppID: "cli_grp", AppSecret: "sec_grp", Platform: "feishu"}, nil
 		},
@@ -324,6 +327,7 @@ app_secret = "your-feishu-app-secret"
 	}
 
 	deps := feishuSetupDeps{
+		tools: newReadyFakeLarkCLI(),
 		register: func(registrationFlowOptions) (*registrationFlowResult, error) {
 			return &registrationFlowResult{
 				AppID:       "cli_second",
@@ -395,6 +399,7 @@ allow_from = "ou_owner_a"
 	}
 
 	deps := feishuSetupDeps{
+		tools: newReadyFakeLarkCLI(),
 		register: func(registrationFlowOptions) (*registrationFlowResult, error) {
 			// Simulate unverified owner on the newly added second project.
 			return &registrationFlowResult{
@@ -566,6 +571,7 @@ app_secret = "fixture"
 		path, _ := newLegacyConfig(t)
 		var out bytes.Buffer
 		deps := feishuSetupDeps{
+			tools:       newReadyFakeLarkCLI(),
 			validateApp: func(appID, appSecret, platformType string) (string, error) { return "feishu", nil },
 			botInfo:     func(_, _, _ string, _ bool) setupBot { return setupBot{openID: "ou_bot", name: "Legacy Bot"} },
 			interactive: func() bool { return false },
@@ -588,6 +594,7 @@ func TestFirstQRDoesNotPromiseChatBeforeReady(t *testing.T) {
 	var out bytes.Buffer
 	failed := errors.New("not ready")
 	deps := feishuSetupDeps{
+		tools:      newReadyFakeLarkCLI(),
 		checkCodex: func(string, bool) error { return failed },
 		register: func(registrationFlowOptions) (*registrationFlowResult, error) {
 			return &registrationFlowResult{AppID: "cli_demo", AppSecret: "fixture", Platform: "lark", OwnerOpenID: "ou_user"}, nil
@@ -596,7 +603,7 @@ func TestFirstQRDoesNotPromiseChatBeforeReady(t *testing.T) {
 		start:   func(string, feishuSetupTarget) error { return failed },
 	}
 	run := func() {
-		err := executeFeishuSetup([]string{"--no-lark-cli"}, feishuSetupModeAuto, &out, strings.NewReader(""), deps)
+		err := executeFeishuSetup(nil, feishuSetupModeAuto, &out, strings.NewReader(""), deps)
 		if !errors.Is(err, failed) || strings.Contains(out.String(), "/client/bot/open") {
 			t.Fatalf("unexpected receipt %q, error %v", out.String(), err)
 		}
@@ -616,6 +623,7 @@ func TestFeishuSetup_ReportsReceiptWriteFailureWithoutRebinding(t *testing.T) {
 	path, _ := firstSetupTestDir(t)
 	scans := 0
 	deps := feishuSetupDeps{
+		tools:      newReadyFakeLarkCLI(),
 		checkCodex: func(string, bool) error { return nil },
 		start:      func(string, feishuSetupTarget) error { return nil },
 		botInfo:    func(_, _, _ string, _ bool) setupBot { return setupBot{openID: "ou_bot"} },
@@ -629,7 +637,7 @@ func TestFeishuSetup_ReportsReceiptWriteFailureWithoutRebinding(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, step := range []string{"first setup", "retry"} {
-		err := executeFeishuSetup([]string{"--no-lark-cli"}, feishuSetupModeAuto, out, strings.NewReader(""), deps)
+		err := executeFeishuSetup(nil, feishuSetupModeAuto, out, strings.NewReader(""), deps)
 		if !errors.Is(err, io.ErrClosedPipe) {
 			t.Fatalf("%s: expected receipt error, got %v", step, err)
 		}
@@ -640,7 +648,7 @@ func TestFeishuSetup_ReportsReceiptWriteFailureWithoutRebinding(t *testing.T) {
 }
 
 func TestFeishuSetup_ProjectLarkCLI(t *testing.T) {
-	for _, tc := range []string{"reuse", "unavailable", "skipped"} {
+	for _, tc := range []string{"reuse", "unavailable", "no-lark-cli-rejected"} {
 		t.Run(tc, func(t *testing.T) {
 			path, _ := firstSetupTestDir(t)
 			writeMigrationFixture(t, path, `[[projects]]
@@ -651,19 +659,16 @@ type = "codex"
 env.LARKSUITE_CLI_PROFILE = "personal"
 append_system_prompt = "Keep this."
 `)
-			proc := &fakeLarkCLIProcess{
-				lookPaths: []string{"lark-cli"}, lookErrs: []error{nil},
-				results: []fakeLarkCLIResult{
-					{stdout: `[{"name":"personal","appId":"cli_personal","active":true},{"name":"project","appId":"cli_alpha","user":"Test","tokenStatus":"valid"}]`},
-					{stdout: `{"profile":"project","appId":"cli_alpha","identity":"bot","available":true,"defaultAs":"user"}`},
-				},
-			}
+			proc := newReadyFakeLarkCLI(
+				larkCLIProfile{Name: "personal", AppID: "cli_personal", Active: true, Effective: true},
+				larkCLIProfile{Name: "project", AppID: "cli_alpha"},
+			)
 			args := []string{"--project", "alpha"}
 			switch tc {
-			case "skipped":
+			case "no-lark-cli-rejected":
 				args = append(args, "--no-lark-cli")
 			case "unavailable":
-				proc.results[1].err = errors.New("fixture-secret")
+				proc.whoamiErr = errors.New("fixture-secret")
 			}
 			t.Setenv("LANG", "en_US.UTF-8")
 			deps := feishuSetupDeps{
@@ -675,14 +680,28 @@ append_system_prompt = "Keep this."
 				botInfo: func(_, _, _ string, _ bool) setupBot { return setupBot{openID: "ou_bot"} },
 			}
 			var out bytes.Buffer
-			if err := executeFeishuSetup(args, feishuSetupModeAuto, &out, strings.NewReader(""), deps); err != nil {
+			err := executeFeishuSetup(args, feishuSetupModeAuto, &out, strings.NewReader(""), deps)
+			if tc == "no-lark-cli-rejected" {
+				if err == nil || !strings.Contains(err.Error(), "required dependency") {
+					t.Fatalf("--no-lark-cli must fail, got err=%v", err)
+				}
+				return
+			}
+			if tc == "unavailable" {
+				if err == nil || strings.Contains(err.Error(), "fixture-secret") || strings.Contains(out.String(), "fixture-secret") {
+					t.Fatalf("unavailable tool verification must return redacted error without claiming complete success, err=%v out=%q", err, out.String())
+				}
+				cfg, loadErr := config.Load(path)
+				if loadErr != nil || len(cfg.Projects) != 2 || cfg.Projects[1].FeishuToolProfileForApp("cli_alpha") != "" {
+					t.Fatalf("bot config should be preserved without attaching unverified profile: err=%v projects=%+v", loadErr, cfg.Projects)
+				}
+				return
+			}
+			if err != nil {
 				t.Fatal(err)
 			}
-			if strings.Contains(out.String(), "是否现在安装") || strings.Contains(out.String(), "fixture-secret") {
-				t.Fatal("unexpected prompt or secret in receipt")
-			}
-			if strings.Contains(out.String(), "lark-cli is unavailable") != (tc == "unavailable") {
-				t.Fatal("tool warning must appear only when preparation fails")
+			if strings.Contains(out.String(), "fixture-secret") {
+				t.Fatal("secret leaked in receipt")
 			}
 			cfg, err := config.Load(path)
 			if err != nil {
@@ -692,43 +711,27 @@ append_system_prompt = "Keep this."
 			if old["append_system_prompt"] != "Keep this." || old["env"].(map[string]any)["LARKSUITE_CLI_PROFILE"] != "personal" {
 				t.Fatal("existing options changed")
 			}
-			opts := buildAgentOptions(cfg.DataDir, cfg.Projects[1])
-			if tc == "skipped" {
-				if len(proc.calls) != 0 || opts["env"] != nil {
-					t.Fatal("explicit opt-out ignored")
+			if got := cfg.Projects[1].FeishuToolProfileForApp("cli_alpha"); got != "project" {
+				t.Fatalf("verified per-platform profile = %q, want project", got)
+			}
+			t.Run("rebind drops previous bot profile and verifies new bot", func(t *testing.T) {
+				deps.validateApp = func(_, _, _ string) (string, error) { return "feishu", nil }
+				args := []string{"--project", "alpha", "--app", "cli_new:fixture", "--no-recommended"}
+				if err := executeFeishuSetup(args, feishuSetupModeBind, &out, strings.NewReader(""), deps); err != nil {
+					t.Fatal(err)
 				}
-				return
-			}
-			if len(proc.calls) != 2 || strings.Join(proc.calls[0].args, " ") != "profile list" || strings.Join(proc.calls[1].args, " ") != "--profile project whoami --as bot" {
-				t.Fatal("reuse should only list profiles and verify the selected bot")
-			}
-			if tc == "unavailable" {
-				if opts["env"] != nil || opts["append_system_prompt"] != nil {
-					t.Fatal("attached an unverified profile")
+				rebound, err := config.Load(path)
+				if err != nil {
+					t.Fatal(err)
 				}
-			} else if opts["env"].(map[string]any)["LARKSUITE_CLI_PROFILE"] != "project" || !strings.Contains(opts["append_system_prompt"].(string), "--as bot") {
-				t.Fatal("verified profile missing on the new project")
-			}
-			if tc == "reuse" {
-				t.Run("rebind drops previous bot profile", func(t *testing.T) {
-					deps.validateApp = func(_, _, _ string) (string, error) { return "feishu", nil }
-					args := []string{"--project", "alpha", "--app", "cli_new:fixture", "--no-lark-cli", "--no-recommended"}
-					if err := executeFeishuSetup(args, feishuSetupModeBind, &out, strings.NewReader(""), deps); err != nil {
-						t.Fatal(err)
-					}
-					rebound, err := config.Load(path)
-					if err != nil {
-						t.Fatal(err)
-					}
-					agent := buildAgentOptions(rebound.DataDir, rebound.Projects[1])
-					if rebound.Projects[1].Platforms[0].Options["app_id"] != "cli_new" || agent["env"] != nil || agent["append_system_prompt"] != nil {
-						t.Fatal("new bot inherited the previous bot's automatic tool identity or instructions")
-					}
-					if len(proc.calls) != 2 {
-						t.Fatal("rebinding with --no-lark-cli must not run tools")
-					}
-				})
-			}
+				if rebound.Projects[1].Platforms[0].Options["app_id"] != "cli_new" {
+					t.Fatal("rebind did not update app_id")
+				}
+				gotProfile := rebound.Projects[1].FeishuToolProfileForApp("cli_new")
+				if gotProfile == "" || gotProfile == "project" {
+					t.Fatalf("new bot must have its own verified profile, got %q", gotProfile)
+				}
+			})
 		})
 	}
 }
@@ -738,6 +741,7 @@ func TestFeishuSetup_ResumeInterruptedFirstQR(t *testing.T) {
 	// The second invocation must use the saved binding without registering again.
 	checks, scans, starts := 0, 0, 0
 	deps := feishuSetupDeps{
+		tools: newReadyFakeLarkCLI(),
 		checkCodex: func(string, bool) error {
 			checks++
 			return nil
@@ -761,7 +765,7 @@ func TestFeishuSetup_ResumeInterruptedFirstQR(t *testing.T) {
 	var out bytes.Buffer
 	run := func() error {
 		out.Reset()
-		return executeFeishuSetup([]string{"--no-lark-cli"}, feishuSetupModeAuto, &out, strings.NewReader(""), deps)
+		return executeFeishuSetup(nil, feishuSetupModeAuto, &out, strings.NewReader(""), deps)
 	}
 	if run() == nil || starts != 1 || strings.Contains(out.String(), "/client/bot/open") {
 		t.Fatal("expected an interrupted first start without a link")

@@ -138,6 +138,7 @@ func doctorProjectResults(ctx context.Context, cfg *config.Config, proj config.P
 	defer func() { _ = agent.Stop() }()
 
 	results = append(results, busyMessageSteerCheck(cfg, proj, agent))
+	results = append(results, newProjectLarkCLIRuntime(proj, realLarkCLIProcess{}).LocalDoctorChecks(ctx)...)
 	return append(results, core.RunDoctorChecksWithPlatformResults(ctx, agent, platformResults, core.DoctorCheckOptions{DataDir: cfg.DataDir})...)
 }
 

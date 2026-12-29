@@ -559,6 +559,9 @@ type Engine struct {
 	// knows how to query this deployment's real Agent Capability Manifest.
 	// Set at bootstrap, read-only afterwards.
 	capabilityBrief     string
+	platformTools       PlatformToolRuntime
+	updatePreflight     func(context.Context) error
+	sessionStartMu      sync.Mutex
 	feedbackErrors      map[string]*feedbackError
 	feedbackErrorHintAt map[string]time.Time
 	feedbackPending     map[string]pendingFeedback
@@ -670,6 +673,10 @@ type interactiveState struct {
 	// capabilityBriefSent flips after the capability brief has been
 	// prepended to a prompt for this state (guarded by mu).
 	capabilityBriefSent      bool
+	toolBindingKey           string
+	toolBrief                string
+	toolEnvFingerprint       string
+	resetCapabilityBrief     bool
 	agentSession             AgentSession
 	startError               error              // immutable outcome when backend startup failed
 	contextPreparationCancel context.CancelFunc // cancels history/media preparation before Send
@@ -1348,17 +1355,33 @@ func (e *Engine) SetCapabilityBrief(brief string) {
 // engine session state, so every conversation learns what this deployment
 // can be configured to do without paying the tokens on every turn.
 func (e *Engine) buildCapabilityPrompt(state *interactiveState, content string) string {
-	if e.capabilityBrief == "" || state == nil {
+	if state == nil {
 		return content
 	}
+	brief := strings.TrimRight(e.capabilityBrief, "\n")
 	state.mu.Lock()
+	toolBrief := strings.TrimSpace(state.toolBrief)
+	if brief == "" && toolBrief == "" {
+		state.mu.Unlock()
+		return content
+	}
 	sent := state.capabilityBriefSent
 	state.capabilityBriefSent = true
 	state.mu.Unlock()
 	if sent {
 		return content
 	}
-	return e.capabilityBrief + e.localStateBrief() + "\n\n" + content
+	var parts []string
+	if brief != "" {
+		parts = append(parts, brief)
+		if local := strings.TrimSpace(e.localStateBrief()); local != "" {
+			parts = append(parts, local)
+		}
+	}
+	if toolBrief != "" {
+		parts = append(parts, toolBrief)
+	}
+	return strings.Join(parts, "\n") + "\n\n" + content
 }
 
 // SetAttachmentSendEnabled controls whether side-channel image/file delivery is allowed.
@@ -3628,6 +3651,10 @@ func (e *Engine) trySteerBusyMessage(p Platform, msg *Message, interactiveKey st
 		state.mu.Unlock()
 		return false
 	}
+	if !e.interactiveStateMatchesPlatformBindingLocked(state, p) {
+		state.mu.Unlock()
+		return false
+	}
 	if as != nil {
 		if _, supported := as.(SteerableSession); !supported {
 			state.mu.Unlock()
@@ -3802,8 +3829,12 @@ func (e *Engine) steerQueuedMessagesLocked(state *interactiveState, steerable St
 		state.mu.Lock()
 		var msg *Message
 		var platform Platform
-		for _, queued := range state.pendingMessages {
+		for i, queued := range state.pendingMessages {
 			if queued.pendingSteer != nil {
+				if !e.interactiveStateMatchesPlatformBindingLocked(state, queued.platform) {
+					state.pendingMessages[i].pendingSteer = nil
+					continue
+				}
 				msg, platform = queued.pendingSteer, queued.platform
 				break
 			}
@@ -4029,7 +4060,7 @@ func (e *Engine) queueMessageForBusySession(p Platform, msg *Message, interactiv
 	// A durable startup supplement remains FIFO. Native steering has no
 	// pre-submission receipt here; replaying its separate checkpoint after a
 	// lost steer acknowledgement could execute the same input twice.
-	if msg.steerWhenReady && recovery == nil {
+	if msg.steerWhenReady && recovery == nil && e.interactiveStateMatchesPlatformBindingLocked(state, p) {
 		copy := *msg
 		pendingSteer = &copy
 	}
@@ -4100,6 +4131,7 @@ func (e *Engine) ensureInteractiveStateForQueueing(key string, p Platform, reply
 			platform:         p,
 			replyCtx:         replyCtx,
 			eventsNeedResync: true,
+			toolBindingKey:   platformToolBindingKey(p),
 		}
 	}
 }
@@ -5000,6 +5032,11 @@ func (e *Engine) getOrCreateInteractiveState(sessionKey string, p Platform, repl
 		agent = agentOverride
 	}
 	e.syncModelDefault(agent)
+	// Resolve external platform tool state BEFORE acquiring interactiveMu so
+	// bounded CLI probes never block other sessions (such as /stop or queueing).
+	toolSpec := e.resolvePlatformTools(p)
+	toolBindingKey := platformToolBindingKey(p)
+	toolFingerprint := platformToolEnvFingerprint(toolSpec)
 	for {
 		if !e.awaitSessionClose(sessionKey) {
 			e.markUnsafeResume(sessionKey)
@@ -5058,6 +5095,13 @@ func (e *Engine) getOrCreateInteractiveState(sessionKey string, p Platform, repl
 			}
 			reuseState.sessionModel = next.sessionModel
 			reuseState.sessionModelProvider = next.sessionModelProvider
+			reuseState.platform = next.platform
+			reuseState.toolBindingKey = next.toolBindingKey
+			reuseState.toolBrief = next.toolBrief
+			reuseState.toolEnvFingerprint = next.toolEnvFingerprint
+			if next.resetCapabilityBrief {
+				reuseState.capabilityBriefSent = false
+			}
 			reuseState.eventsNeedResync = true
 			reuseState.restartSessionSecret = next.restartSessionSecret
 			reuseState.restartNoncePath = next.restartNoncePath
@@ -5078,6 +5122,7 @@ func (e *Engine) getOrCreateInteractiveState(sessionKey string, p Platform, repl
 		}
 		state.mu.Unlock()
 	}
+	var bindingChanged, toolChanged bool
 	if ok && state.agentSession != nil && state.agentSession.Alive() {
 		// Verify the running agent session matches the current active session.
 		// After /new or /switch the active session changes, but the old agent
@@ -5099,8 +5144,10 @@ func (e *Engine) getOrCreateInteractiveState(sessionKey string, p Platform, repl
 		}
 		state.mu.Lock()
 		modelChanged := !supportsChatModel(agent) && state.sessionModelProvider == modelProvider(agent) && state.sessionModel != defaultTurnOptions(agent).Model
+		bindingChanged = e.platformTools != nil && !e.interactiveStateMatchesPlatformBindingLocked(state, p)
+		toolChanged = e.platformTools != nil && state.toolEnvFingerprint != toolFingerprint
 		state.mu.Unlock()
-		if !needRecycle && !modelChanged {
+		if !needRecycle && !modelChanged && !bindingChanged && !toolChanged {
 			return state, nil
 		}
 		// Tear down the stale agent so we start one that matches the Session below.
@@ -5108,9 +5155,11 @@ func (e *Engine) getOrCreateInteractiveState(sessionKey string, p Platform, repl
 			"session_key", sessionKey,
 			"want_agent_session", wantID,
 			"have_agent_session", currentID,
+			"binding_changed", bindingChanged,
+			"tool_changed", toolChanged,
 		)
 		e.stopUnsolicitedReader(state)
-		if !needRecycle && modelChanged {
+		if !needRecycle && (modelChanged || (len(expected) > 0 && (bindingChanged || toolChanged))) {
 			reuseState = state
 			state.mu.Lock()
 			state.modelResumeID = wantID
@@ -5148,7 +5197,8 @@ func (e *Engine) getOrCreateInteractiveState(sessionKey string, p Platform, repl
 	// Inject per-session env vars so the agent subprocess can call `cc-connect-next cron add` etc.
 	var restartSessionSecret string
 	var restartNoncePath string
-	if inj, ok := agent.(SessionEnvInjector); ok {
+	var sessionEnvVars []string
+	if _, ok := agent.(SessionEnvInjector); ok {
 		envVars := []string{
 			"CC_PROJECT=" + e.name,
 			"CC_SESSION_KEY=" + ccKey,
@@ -5178,26 +5228,17 @@ func (e *Engine) getOrCreateInteractiveState(sessionKey string, p Platform, repl
 				)
 			}
 		}
+		exeDir := ""
 		if exePath, err := os.Executable(); err == nil {
-			binDir := filepath.Dir(exePath)
-			if curPath := os.Getenv("PATH"); curPath != "" {
-				envVars = append(envVars, "PATH="+binDir+string(filepath.ListSeparator)+curPath)
-			} else {
-				envVars = append(envVars, "PATH="+binDir)
-			}
+			exeDir = filepath.Dir(exePath)
 		}
-		inj.SetSessionEnv(envVars)
-	}
-
-	// Inject platform-specific formatting instructions into the agent's system prompt.
-	// Clear the prompt first so instructions from a previous platform don't leak
-	// into sessions for platforms that don't provide their own instructions.
-	if ppi, ok := agent.(PlatformPromptInjector); ok {
-		prompt := ""
-		if fip, ok := p.(FormattingInstructionProvider); ok {
-			prompt = fip.FormattingInstructions()
+		if mergedPath := mergeSessionPath(exeDir, toolSpec.PathDirs, os.Getenv("PATH")); mergedPath != "" {
+			envVars = append(envVars, "PATH="+mergedPath)
 		}
-		ppi.SetPlatformPrompt(prompt)
+		if len(toolSpec.Env) > 0 {
+			envVars = append(envVars, toolSpec.Env...)
+		}
+		sessionEnvVars = envVars
 	}
 
 	// Check if context is already canceled (e.g. during shutdown/restart)
@@ -5206,7 +5247,7 @@ func (e *Engine) getOrCreateInteractiveState(sessionKey string, p Platform, repl
 		if restartNoncePath != "" {
 			_ = os.Remove(restartNoncePath)
 		}
-		newState := &interactiveState{platform: p, replyCtx: replyCtx, agent: agent, eventsNeedResync: true}
+		newState := &interactiveState{platform: p, replyCtx: replyCtx, agent: agent, eventsNeedResync: true, toolBindingKey: toolBindingKey, toolBrief: toolSpec.PromptBrief, toolEnvFingerprint: toolFingerprint, resetCapabilityBrief: bindingChanged || toolChanged}
 		state = publish(newState)
 		return state, nil
 	}
@@ -5255,9 +5296,24 @@ func (e *Engine) getOrCreateInteractiveState(sessionKey string, p Platform, repl
 	isResume := startSessionID != ""
 	createdFresh := !isResume
 	startModel, startProvider := defaultTurnOptions(agent).Model, modelProvider(agent)
-	startAt := time.Now()
-	agentSession, err := agent.StartSession(e.ctx, startSessionID)
-	startElapsed := time.Since(startAt)
+	startSession := func(id string) (AgentSession, time.Duration, error) {
+		e.sessionStartMu.Lock()
+		defer e.sessionStartMu.Unlock()
+		if inj, ok := agent.(SessionEnvInjector); ok {
+			inj.SetSessionEnv(sessionEnvVars)
+		}
+		if ppi, ok := agent.(PlatformPromptInjector); ok {
+			prompt := ""
+			if fip, ok := p.(FormattingInstructionProvider); ok {
+				prompt = fip.FormattingInstructions()
+			}
+			ppi.SetPlatformPrompt(prompt)
+		}
+		t0 := time.Now()
+		s, err := agent.StartSession(e.ctx, id)
+		return s, time.Since(t0), err
+	}
+	agentSession, startElapsed, err := startSession(startSessionID)
 	if err != nil {
 		// A lost login does not make the saved conversation stale. Preserve its
 		// binding so the user's retry after signing in resumes the same thread.
@@ -5269,9 +5325,7 @@ func (e *Engine) getOrCreateInteractiveState(sessionKey string, p Platform, repl
 			// write the new ID, matching the relay fallback at line 12640.
 			session.SetAgentSessionID("", agent.Name())
 			sessions.Save()
-			startAt = time.Now()
-			agentSession, err = agent.StartSession(e.ctx, "")
-			startElapsed = time.Since(startAt)
+			agentSession, startElapsed, err = startSession("")
 			if err == nil {
 				createdFresh = true
 				slog.Info("fresh session started after resume failure",
@@ -5334,6 +5388,10 @@ func (e *Engine) getOrCreateInteractiveState(sessionKey string, p Platform, repl
 		eventsNeedResync:     true,
 		restartSessionSecret: restartSessionSecret,
 		restartNoncePath:     restartNoncePath,
+		toolBindingKey:       toolBindingKey,
+		toolBrief:            toolSpec.PromptBrief,
+		toolEnvFingerprint:   toolFingerprint,
+		resetCapabilityBrief: bindingChanged || toolChanged,
 	}
 	state = publish(newState)
 
@@ -9457,6 +9515,13 @@ func (e *Engine) cmdPs(p Platform, msg *Message, args []string) {
 		e.reply(p, msg.ReplyCtx, e.i18n.T(MsgPsNoSession))
 		return
 	}
+	state.mu.Lock()
+	bindingMatches := e.interactiveStateMatchesPlatformBindingLocked(state, p)
+	state.mu.Unlock()
+	if !bindingMatches {
+		e.reply(p, msg.ReplyCtx, e.i18n.TForText(MsgPreviousProcessing, msg.Content))
+		return
+	}
 	// /ps is only meaningful as a supplement to a turn already in flight.
 	// When the session is idle, injecting via agentSession.Send bypasses the
 	// session lock and races with concurrent normal messages on the CLI's
@@ -9476,9 +9541,14 @@ func (e *Engine) cmdPs(p Platform, msg *Message, args []string) {
 		defer state.steerMu.Unlock()
 		state.mu.Lock()
 		restartFenced := state.restartAdmissionFenced
+		bindingMatches := e.interactiveStateMatchesPlatformBindingLocked(state, p)
 		state.mu.Unlock()
 		if restartFenced {
 			e.reply(p, msg.ReplyCtx, e.i18n.TForText(MsgRestarting, msg.Content))
+			return
+		}
+		if !bindingMatches {
+			e.reply(p, msg.ReplyCtx, e.i18n.TForText(MsgPreviousProcessing, msg.Content))
 			return
 		}
 		// Rich-card mode: the successor card replying to the /ps message is
@@ -9551,6 +9621,12 @@ func (e *Engine) cmdPs(p Platform, msg *Message, args []string) {
 		state.mu.Unlock()
 		state.steerMu.Unlock()
 		e.reply(p, msg.ReplyCtx, e.i18n.TForText(MsgRestarting, msg.Content))
+		return
+	}
+	if !e.interactiveStateMatchesPlatformBindingLocked(state, p) {
+		state.mu.Unlock()
+		state.steerMu.Unlock()
+		e.reply(p, msg.ReplyCtx, e.i18n.TForText(MsgPreviousProcessing, msg.Content))
 		return
 	}
 	previousUserID := state.currentUserID
@@ -16030,6 +16106,7 @@ func (e *Engine) renderSkillsCard() *Card {
 
 func (e *Engine) renderDoctorCard() *Card {
 	results := RunDoctorChecks(e.ctx, e.agent, e.platforms, DoctorCheckOptions{DataDir: e.dataDir})
+	results = append(results, e.platformToolDoctorChecks(e.ctx, nil)...)
 	report := FormatDoctorResults(results, e.i18n)
 	return NewCard().
 		Title(e.i18n.T(MsgCardTitleDoctor), "orange").
@@ -17468,6 +17545,7 @@ func (e *Engine) renderWhoamiCard(msg *Message) *Card {
 
 func (e *Engine) cmdDoctor(p Platform, msg *Message) {
 	results := RunDoctorChecks(e.ctx, e.agent, e.platforms, DoctorCheckOptions{DataDir: e.dataDir})
+	results = append(results, e.platformToolDoctorChecks(e.ctx, p)...)
 	report := FormatDoctorResults(results, e.i18n)
 	e.reply(p, msg.ReplyCtx, report)
 }
@@ -18161,7 +18239,9 @@ func (e *Engine) HandleRelay(ctx context.Context, fromProject, sourceSessionKey,
 	}
 	session := sessions.GetOrCreateActive(relaySessionKey)
 
-	if inj, ok := agent.(SessionEnvInjector); ok {
+	relayToolSpec := e.resolvePlatformTools(e.uniquePlatformForSessionKey(sourceSessionKey))
+	var relayEnvVars []string
+	if _, ok := agent.(SessionEnvInjector); ok {
 		envVars := []string{
 			"CC_PROJECT=" + e.name,
 			"CC_SESSION_KEY=" + sourceSessionKey,
@@ -18171,13 +18251,17 @@ func (e *Engine) HandleRelay(ctx context.Context, fromProject, sourceSessionKey,
 		if e.dataDir != "" {
 			envVars = append(envVars, "CC_DATA_DIR="+e.dataDir)
 		}
+		exeDir := ""
 		if exePath, err := os.Executable(); err == nil {
-			binDir := filepath.Dir(exePath)
-			if curPath := os.Getenv("PATH"); curPath != "" {
-				envVars = append(envVars, "PATH="+binDir+string(filepath.ListSeparator)+curPath)
-			}
+			exeDir = filepath.Dir(exePath)
 		}
-		inj.SetSessionEnv(envVars)
+		if mergedPath := mergeSessionPath(exeDir, relayToolSpec.PathDirs, os.Getenv("PATH")); mergedPath != "" {
+			envVars = append(envVars, "PATH="+mergedPath)
+		}
+		if len(relayToolSpec.Env) > 0 {
+			envVars = append(envVars, relayToolSpec.Env...)
+		}
+		relayEnvVars = envVars
 	}
 
 	// Use the engine context (not the relay timeout context) so that the
@@ -18185,7 +18269,15 @@ func (e *Engine) HandleRelay(ctx context.Context, fromProject, sourceSessionKey,
 	// timeout only controls how long we *wait* for the response.
 	startSessionID := session.GetAgentSessionID()
 	createdFresh := startSessionID == ""
-	agentSession, err := agent.StartSession(e.ctx, startSessionID)
+	startRelaySession := func(id string) (AgentSession, error) {
+		e.sessionStartMu.Lock()
+		defer e.sessionStartMu.Unlock()
+		if inj, ok := agent.(SessionEnvInjector); ok {
+			inj.SetSessionEnv(relayEnvVars)
+		}
+		return agent.StartSession(e.ctx, id)
+	}
+	agentSession, err := startRelaySession(startSessionID)
 	if err != nil {
 		// Resume failed — fall back to a fresh session so the relay is not
 		// permanently broken by a corrupted/stale session ID.
@@ -18194,7 +18286,7 @@ func (e *Engine) HandleRelay(ctx context.Context, fromProject, sourceSessionKey,
 				"relay_key", relaySessionKey, "error", err)
 			session.SetAgentSessionID("", agent.Name())
 			sessions.Save()
-			agentSession, err = agent.StartSession(e.ctx, "")
+			agentSession, err = startRelaySession("")
 			if err == nil {
 				createdFresh = true
 			}

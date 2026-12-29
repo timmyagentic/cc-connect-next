@@ -20,6 +20,7 @@ import {
   setupFeishuBegin,
   setupFeishuPoll,
   setupFeishuSave,
+  setupFeishuVerifyTools,
   type FeishuSetupSaveMode,
   type FeishuSetupSaveResponse,
   type FeishuAllowFromScope,
@@ -27,8 +28,11 @@ import {
 import { getHealth, restartSystem } from '@/api/status';
 import { cn } from '@/lib/utils';
 import {
+  applyLarkCLIToolsOutcome,
+  evaluateWebOnboardingReadiness,
   isSafeBotOpenUrl,
   saveFeishuWithTimeout,
+  verifyLarkCLIToolsOnce,
   verifyTargetBotOnline,
   type TargetBotStatus,
 } from './onboardingState';
@@ -42,6 +46,7 @@ type Phase =
   | 'saved'
   | 'verifying'
   | 'verify_failed'
+  | 'tools_pending'
   | 'ready'
   | 'expired'
   | 'denied'
@@ -111,6 +116,8 @@ export default function PlatformSetupQR({
   const [verifyStatus, setVerifyStatus] = useState<TargetBotStatus>('service_unreachable');
   const [verifyReason, setVerifyReason] = useState('');
   const [verifyFailure, setVerifyFailure] = useState<VerifyFailureState | null>(null);
+  const [toolsCheckState, setToolsCheckState] = useState<'not_ready' | 'binding_mismatch' | 'unknown'>('not_ready');
+  const [toolsRecheckPending, setToolsRecheckPending] = useState(false);
 
   const cancelledRef = useRef(false);
   const pollingRef = useRef(false);
@@ -265,7 +272,10 @@ export default function PlatformSetupQR({
   }, [pollFeishu, stopPendingOps]);
 
   const runVerification = useCallback(
-    async (saved: FeishuSetupSaveResponse, opts: { initialStatus: TargetBotStatus; timeoutMs: number }) => {
+    async (
+      saved: FeishuSetupSaveResponse,
+      opts: { initialStatus: TargetBotStatus; timeoutMs: number; forceToolsRecheck?: boolean },
+    ) => {
       stopPendingOps();
       const gen = ++flowGenRef.current;
       const ac = new AbortController();
@@ -302,7 +312,50 @@ export default function PlatformSetupQR({
           setPhase('saved');
           return;
         }
-        setPhase('ready');
+        const readiness = evaluateWebOnboardingReadiness(saved);
+        if (readiness.complete && !opts.forceToolsRecheck) {
+          setPhase('ready');
+          return;
+        }
+        // Required official lark-cli was not confirmed ready at save time (or
+        // the user requested an explicit re-check): perform a strictly read-only
+        // check against the exact saved project/platform/binding fingerprint.
+        const toolsOutcome = await verifyLarkCLIToolsOnce({
+          verifyFn: ({ signal } = {}) =>
+            setupFeishuVerifyTools(
+              {
+                project: saved.project,
+                platform_type: saved.platform_type,
+                binding_fingerprint: saved.binding_fingerprint,
+              },
+              { signal },
+            ),
+          target: {
+            project: saved.project,
+            platformType: saved.platform_type,
+            bindingFingerprint: saved.binding_fingerprint,
+          },
+          signal: ac.signal,
+        });
+        if (ac.signal.aborted || cancelledRef.current || flowGenRef.current !== gen) return;
+        if (toolsOutcome.outcome === 'cancelled') return;
+
+        const updatedSaved = applyLarkCLIToolsOutcome(saved, toolsOutcome);
+        setSavedResult(updatedSaved);
+        onSaved?.(updatedSaved);
+
+        if (toolsOutcome.outcome === 'ready' && evaluateWebOnboardingReadiness(updatedSaved).complete) {
+          setPhase('ready');
+          return;
+        }
+        setToolsCheckState(
+          toolsOutcome.outcome === 'binding_mismatch'
+            ? 'binding_mismatch'
+            : toolsOutcome.outcome === 'unknown'
+              ? 'unknown'
+              : 'not_ready',
+        );
+        setPhase('tools_pending');
         return;
       }
       if (result.outcome === 'unavailable') {
@@ -323,7 +376,7 @@ export default function PlatformSetupQR({
         setPhase('verify_failed');
       }
     },
-    [stopPendingOps],
+    [onSaved, stopPendingOps],
   );
 
   const handleRestartAndVerify = useCallback(async () => {
@@ -365,6 +418,22 @@ export default function PlatformSetupQR({
     });
   }, [savedResult, runVerification]);
 
+  const handleRecheckTools = useCallback(async () => {
+    if (!savedResult || toolsRecheckPending) return;
+    setToolsRecheckPending(true);
+    try {
+      await runVerification(savedResult, {
+        initialStatus: 'not_loaded',
+        timeoutMs: 8000,
+        forceToolsRecheck: true,
+      });
+    } finally {
+      if (!cancelledRef.current) {
+        setToolsRecheckPending(false);
+      }
+    }
+  }, [savedResult, toolsRecheckPending, runVerification]);
+
   const handleRetryScan = () => {
     cancelledRef.current = false;
     pollingRef.current = false;
@@ -403,7 +472,8 @@ export default function PlatformSetupQR({
     phase === 'save_uncertain' ||
     phase === 'saved' ||
     phase === 'verifying' ||
-    phase === 'verify_failed'
+    phase === 'verify_failed' ||
+    phase === 'tools_pending'
   ) {
     activeStep = offset + 1;
   } else if (phase === 'ready') {
@@ -687,6 +757,27 @@ export default function PlatformSetupQR({
             </Badge>
           )}
 
+          {savedResult.lark_cli_ready === false && (
+            <div
+              role="alert"
+              className="w-full text-left rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50/90 dark:bg-amber-950/30 p-3 text-xs space-y-1"
+            >
+              <p className="font-semibold text-amber-800 dark:text-amber-300">
+                {t('setup.larkCliNotReadyTitle', 'Required official lark-cli is not ready yet')}
+              </p>
+              {savedResult.lark_cli_reason && (
+                <p className="text-amber-700 dark:text-amber-200/90 break-words">
+                  {savedResult.lark_cli_reason}
+                </p>
+              )}
+              {savedResult.lark_cli_remediation && (
+                <p className="text-gray-700 dark:text-gray-300 break-words">
+                  {savedResult.lark_cli_remediation}
+                </p>
+              )}
+            </div>
+          )}
+
           {restartError && (
             <div
               role="alert"
@@ -830,8 +921,78 @@ export default function PlatformSetupQR({
         </div>
       )}
 
-      {/* VERIFIED READY — UNLOCK DM ENTRY */}
-      {phase === 'ready' && savedResult && (
+      {/* BOT ONLINE, BUT REQUIRED LARK-CLI NOT READY — DO NOT UNLOCK COMPLETE */}
+      {phase === 'tools_pending' && savedResult && (
+        <div className="flex flex-col items-center gap-3 py-2 text-center">
+          <AlertTriangle size={44} className="text-amber-500" aria-hidden />
+          <div className="space-y-1">
+            <p className="text-base font-semibold text-amber-800 dark:text-amber-300">
+              {t('setup.readyPendingLarkCliTitle', 'Bot is online, but official lark-cli still needs setup')}
+            </p>
+            <p className="text-xs text-gray-600 dark:text-gray-400 max-w-sm">
+              {toolsCheckState === 'binding_mismatch'
+                ? t(
+                    'setup.larkCliBindingMismatchHint',
+                    'The saved bot binding changed or no longer matches this project. Refresh the project or inspect bindings locally before continuing.',
+                  )
+                : toolsCheckState === 'unknown'
+                  ? t(
+                      'setup.larkCliUnknownReason',
+                      'Could not confirm official lark-cli readiness yet. Check your local service and try re-checking without scanning again.',
+                    )
+                  : t(
+                      'setup.readySubtitle',
+                      'Project "{{project}}" is connected on {{domain}} as {{bot}}.',
+                      {
+                        project: savedResult.project,
+                        domain: effectiveDomain,
+                        bot: displayBotName,
+                      },
+                    )}
+            </p>
+          </div>
+
+          <div
+            role="alert"
+            className="w-full text-left rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50/90 dark:bg-amber-950/30 p-3 text-xs space-y-1"
+          >
+            <p className="font-semibold text-amber-800 dark:text-amber-300">
+              {t('setup.larkCliNotReadyTitle', 'Required official lark-cli is not ready yet')}
+            </p>
+            {savedResult.lark_cli_reason && (
+              <p className="text-amber-700 dark:text-amber-200/90 break-words">
+                {savedResult.lark_cli_reason}
+              </p>
+            )}
+            {savedResult.lark_cli_remediation && (
+              <p className="text-gray-700 dark:text-gray-300 break-words">
+                {savedResult.lark_cli_remediation}
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-col sm:flex-row flex-wrap justify-center gap-2 w-full pt-1">
+            <Button
+              loading={toolsRecheckPending}
+              onClick={handleRecheckTools}
+              className="w-full sm:w-auto"
+            >
+              <SearchCheck size={14} aria-hidden />
+              {t('setup.recheckLarkCli', 'Re-check Lark CLI')}
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => onComplete({ ready: false, saved: savedResult })}
+              className="w-full sm:w-auto"
+            >
+              {t('setup.restartLater', 'Restart later')}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* VERIFIED READY — UNLOCK DM ENTRY (ONLY WHEN BOTH BOT & LARK-CLI ARE VERIFIED) */}
+      {phase === 'ready' && savedResult && evaluateWebOnboardingReadiness(savedResult).complete && (
         <div className="flex flex-col items-center gap-3 py-2 text-center">
           <CheckCircle2 size={44} className="text-emerald-500" aria-hidden />
           <div className="space-y-1">

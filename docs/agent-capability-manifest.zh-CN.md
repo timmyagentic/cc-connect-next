@@ -77,6 +77,12 @@ Manifest 会保留不支持的运行态能力条目，而不是静默删除。�
 
 `interrupted_chat_recovery` 声明普通聊天恢复的条件，包括原生提交身份、持久会话和可恢复的富回答。Session 的 `interrupted_turn_recovery` 与平台的 `persistent_answer_preview` 暴露实际可选接口。恢复可以继续已授权的 Agent 回合并更新原回答，不授予新权限，也不重放定时任务。见[普通聊天重启恢复](usage.zh-CN.md#普通聊天的重启恢复)。
 
+## Lark CLI 与内置 Skills
+
+`tools` 列出 `lark-cli` 和 `lark-cli-skills`。前者按接收任务的机器人核验 profile，使用 `--as bot`；多机器人项目没有明确会话目标时为条件可用。工具就绪不代表具备任意资源权限。身份未通过核验时应在本机修复对应绑定，不切换到其他账号。
+
+通过 `lark-cli skills list` 与 `lark-cli skills read <name>[/<path>]` 按需读取官方内置说明，不向清单的 `skills` 列表复制正文。读取说明是本地操作；实际调用仍须遵守用户授权及资源权限。
+
 ## 权限与副作用是真实运行契约
 
 `direct_update` 沿用 `/upgrade` 的管理员权限和副作用。项目须明确指定管理员，且只有一个平台支持私聊投递。私聊卡片的「直接更新」仅限收件人使用一次，只能安装卡片所示通道和版本。管理员也可以通过 `/upgrade` 查看并确认。
