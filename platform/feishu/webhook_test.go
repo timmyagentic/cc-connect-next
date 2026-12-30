@@ -65,8 +65,13 @@ func TestWebhook_QueuedMessageLifetime(t *testing.T) {
 			if err := p.Start(func(_ core.Platform, m *core.Message) { received = append(received, m.MessageID) }); err != nil {
 				t.Fatal(err)
 			}
+			stop := func() {
+				if err := p.Stop(); err != nil {
+					t.Errorf("stop webhook platform: %v", err)
+				}
+			}
 			if !tc.stop {
-				defer p.Stop()
+				t.Cleanup(stop)
 			}
 			event := makeSharedTestEvent("om_queued", "oc_group", "group", "ou_sender", true)
 			key := p.makeSessionKey(event.Event.Message, "oc_group", "ou_sender")
@@ -79,7 +84,7 @@ func TestWebhook_QueuedMessageLifetime(t *testing.T) {
 			p.getServer().Handler.ServeHTTP(w, req.WithContext(ctx))
 			cancel()
 			if tc.stop {
-				p.Stop()
+				stop()
 			}
 			done := make(chan struct{})
 			p.enqueueInboundDispatch(key, func() { close(done) })

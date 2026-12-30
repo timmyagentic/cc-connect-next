@@ -7,6 +7,12 @@
 - Restore the original website and preserve language switching and keyboard navigation in the conversation demo.
 
 
+## v0.5.0-beta.11 (2026-12-30)
+
+- Keep queued Feishu/Lark webhook messages alive after the HTTP response. Stopping the service still cancels pending dispatches (#330).
+- Stop `/current` and `/list` from rewriting `codex exec` transcripts and moving old sessions to the top of the list (#330).
+- Keep the User ID in `/whoami` without repeating it as a name, and exclude time spent waiting for a reply from `slow agent send` warnings (#330). See the [release notes](changelogs/v0.5.0-beta.11.md).
+
 ## v0.5.0-beta.10 (2026-12-30)
 
 - **Breaking:** Retire legacy `run_as_user` / `run_as_env` OS-user switching and `doctor user-isolation`. Explicit non-empty values (including `${VAR}` placeholders under `[[projects]]` or `[projects.agent.options]`) now fail closed before startup, `doctor`, `web`, or `migrate`; move projects that require OS isolation to a dedicated OS user account before removing the retired keys (#326).
