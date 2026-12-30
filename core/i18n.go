@@ -792,6 +792,7 @@ const (
 	MsgMacMore             MsgKey = "mac_setup_More"
 	MsgMacBack             MsgKey = "mac_setup_Back"
 	MsgMacDrag             MsgKey = "mac_setup_Drag"
+	MsgMacDrag12           MsgKey = "mac_setup_Drag12"
 	MsgMacOpen             MsgKey = "mac_setup_Open"
 	MsgMacCheck            MsgKey = "mac_setup_Check"
 	MsgMacAlternative      MsgKey = "mac_setup_Alternative"
@@ -5517,11 +5518,18 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Volver",
 	},
 	MsgMacDrag: {
-		LangEnglish:            "Not listed? Drag this file to Settings",
-		LangChinese:            "列表里没有？拖到系统设置",
-		LangTraditionalChinese: "列表裡沒有？拖到系統設定",
-		LangJapanese:           "一覧にない場合は設定へドラッグ",
-		LangSpanish:            "¿No aparece? Arrástralo a Ajustes",
+		LangEnglish:            "Drag this row to System Settings",
+		LangChinese:            "按住图标或文字，拖到系统设置",
+		LangTraditionalChinese: "按住圖示或文字，拖到系統設定",
+		LangJapanese:           "この行をシステム設定にドラッグ",
+		LangSpanish:            "Arrastra esta fila a Ajustes del Sistema",
+	},
+	MsgMacDrag12: {
+		LangEnglish:            "Drag this row to System Preferences",
+		LangChinese:            "按住图标或文字，拖到系统偏好设置",
+		LangTraditionalChinese: "按住圖示或文字，拖到系統偏好設定",
+		LangJapanese:           "この行をシステム環境設定にドラッグ",
+		LangSpanish:            "Arrastra esta fila a Preferencias",
 	},
 	MsgMacOpen: {
 		LangEnglish:            "Open settings",
@@ -5685,18 +5693,18 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Ajustes del Sistema · Ejemplo",
 	},
 	MsgMacSwitch: {
-		LangEnglish:            "Turn on the switch next to this program in Settings.",
-		LangChinese:            "在系统设置中，打开这个程序旁的开关。",
-		LangTraditionalChinese: "在系統設定中，打開此程式旁的開關。",
-		LangJapanese:           "システム設定でこのプログラムのスイッチをオンにします。",
-		LangSpanish:            "Activa el interruptor de este programa en Ajustes.",
+		LangEnglish:            "Already listed? Just turn on the switch.",
+		LangChinese:            "已在列表中？直接打开同名开关即可。",
+		LangTraditionalChinese: "已在列表中？直接打開同名開關即可。",
+		LangJapanese:           "すでに一覧にあれば、スイッチをオンにします。",
+		LangSpanish:            "Si ya aparece en la lista, activa el interruptor.",
 	},
 	MsgMacTick: {
-		LangEnglish:            "Select this checkbox in System Preferences.",
-		LangChinese:            "在系统偏好设置中勾选这一项。",
-		LangTraditionalChinese: "在系統偏好設定中勾選此項。",
-		LangJapanese:           "システム環境設定でこの項目にチェックを入れます。",
-		LangSpanish:            "Marca esta casilla en Preferencias del Sistema.",
+		LangEnglish:            "Already listed? Just select its checkbox.",
+		LangChinese:            "已在列表中？直接勾选同名程序即可。",
+		LangTraditionalChinese: "已在列表中？直接勾選同名程式即可。",
+		LangJapanese:           "すでに一覧にあれば、チェックを入れます。",
+		LangSpanish:            "Si ya aparece en la lista, marca su casilla.",
 	},
 	MsgMacHideOptions: {
 		LangEnglish:            "Hide options",

@@ -244,10 +244,6 @@ typedef NS_ENUM(NSInteger, LarkStyle) { Plain, Outline, Primary, Row };
     [shape fill];
     [[NSColor.controlAccentColor colorWithAlphaComponent:self.hovering ? 0.85 : 0.5] setStroke];
     [shape stroke];
-    [ink(0.42) setFill];
-    for (int y=-1; y<=1; y++) for (int x=0; x<2; x++) {
-        [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(NSMaxX(self.bounds)-27+5*x,NSMidY(self.bounds)-1.4+5*y,2.8,2.8)] fill];
-    }
 }
 - (void)mouseDown:(NSEvent *)event {
     self.start = event.locationInWindow;
@@ -630,12 +626,15 @@ static NSRange choiceRange(LarkStep s) { return s==Apps ? NSMakeRange(3,4) : NSM
     strip.target = self;
     strip.accessibilityElement = YES;
     strip.accessibilityRole = NSAccessibilityButtonRole;
-    strip.accessibilityLabel = [NSString stringWithFormat:@"%@, %@, %@",executable.lastPathComponent,copy[@"Drag"],self.listName];
+    NSString *instruction = copy[self.version<13 ? @"Drag12" : @"Drag"];
+    strip.accessibilityLabel = [NSString stringWithFormat:@"%@, %@, %@",executable.lastPathComponent,instruction,self.listName];
     strip.accessibilityHelp = copy[@"Alternative"];
     strip.toolTip = executable.path;
     icon(strip,NSApp.applicationIconImage,NSMakeRect(12,14,40,40));
     filename(strip,executable.lastPathComponent,NSMakeRect(60,13,width-100,21));
-    label(strip,copy[@"Drag"],NSMakeRect(60,35,width-96,22),12,NSFontWeightRegular,ink(0.76));
+    label(strip,instruction,NSMakeRect(60,35,width-109,22),12,NSFontWeightMedium,NSColor.linkColor);
+    NSImage *hand = symbol(@"hand.draw",21) ?: symbol(@"hand.point.up.left",21);
+    icon(strip,hand,NSMakeRect(width-41,20,27,28)).contentTintColor = NSColor.linkColor;
     [page addSubview:strip];
 }
 

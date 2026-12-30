@@ -133,17 +133,22 @@ static void checkPlacement(void) {
     assert(source && [source acceptsFirstMouse:nil] && ![source mouseDownCanMoveWindow]);
     assert(!panel.isKeyWindow);
     assert(countProgramIcons(page)==1 && countProgramIcons(source)==1);
-    // Hit-test through the whole page, including the icon and filename subviews.
+    // The visible hint, hand, icon and filename must all start the same drag.
+    NSString *instruction = copy[self.version<13 ? @"Drag12" : @"Drag"];
+    BOOL hasCue = NO, hasInstruction = NO, visibleName = NO;
     for (NSView *view in source.subviews) {
+        if (view.hidden) continue;
         NSPoint point = NSMakePoint(NSMidX(view.bounds),NSMidY(view.bounds));
         assert([page hitTest:[view convertPoint:point toView:page.superview]]==source);
+        if ([view isKindOfClass:NSImageView.class] && NSMinX(view.frame)>NSMidX(source.bounds))
+            hasCue = ((NSImageView *)view).image.isValid;
+        if ([view isKindOfClass:NSTextField.class]) {
+            NSString *value = ((NSTextField *)view).stringValue;
+            hasInstruction |= [value isEqual:instruction];
+            visibleName |= [value isEqual:executable.lastPathComponent];
+        }
     }
-    NSPoint grip = NSMakePoint(NSWidth(source.bounds)-24,NSMidY(source.bounds));
-    assert([page hitTest:[source convertPoint:grip toView:page.superview]]==source);
-    BOOL visibleName = NO;
-    for (NSTextField *field in source.subviews)
-        if ([field isKindOfClass:NSTextField.class] && [field.stringValue isEqual:executable.lastPathComponent])
-            visibleName = YES;
+    assert(hasCue && hasInstruction && [source.accessibilityLabel containsString:instruction]);
     assert(visibleName && [source.accessibilityLabel containsString:executable.lastPathComponent]);
     assert([source hitTest:NSMakePoint(NSMidX(source.frame),NSMidY(source.frame))]==source);
     assert(!([source draggingSession:(NSDraggingSession *)source sourceOperationMaskForDraggingContext:NSDraggingContextOutsideApplication] &
