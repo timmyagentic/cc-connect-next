@@ -135,7 +135,6 @@ static NSTextField *label(NSView *parent, NSString *text, NSRect frame, CGFloat 
     if (!mods && [key isEqual:@"\r"]) action = @selector(check:);
     if (mods==NSEventModifierFlagCommand && self.menu) {
         if ([key isEqual:@"/"]) action = @selector(showProgramMenu:);
-        if ([key isEqual:@"c"]) action = @selector(copyPath:);
         if ([self.menu performKeyEquivalent:event]) return YES;
     }
     if (mods==NSEventModifierFlagCommand && [key isEqual:@"w"]) action = @selector(finish:);
@@ -147,16 +146,18 @@ static CGFloat textWidth(NSString *text, NSFont *font) {
     return ceil([text sizeWithAttributes:@{NSFontAttributeName:font}].width);
 }
 
-static CGFloat messageHeight(NSString *text, CGFloat width) {
+static CGFloat messageHeight(NSString *text, CGFloat width, NSFont *font, NSTextAlignment alignment) {
     NSTextField *field = [NSTextField wrappingLabelWithString:text];
-    field.font = [NSFont systemFontOfSize:12];
+    field.font = font;
+    field.alignment = alignment;
     return ceil([field.cell cellSizeForBounds:NSMakeRect(0,0,width,1000)].height);
 }
 
 static void filename(NSView *view, NSString *name, NSRect frame) {
-    NSTextField *field = label(view,name,frame,14,NSFontWeightSemibold,NSColor.labelColor);
+    NSTextField *field = label(view,name,frame,15,NSFontWeightSemibold,NSColor.labelColor);
     field.maximumNumberOfLines = 1;
     field.lineBreakMode = NSLineBreakByTruncatingMiddle;
+    field.alignment = NSTextAlignmentCenter;
     field.toolTip = name;
 }
 
@@ -248,13 +249,9 @@ typedef NS_ENUM(NSInteger, LarkStyle) { Plain, Outline, Primary, Row, Link };
 - (void)mouseEntered:(NSEvent *)event { self.hovering = YES; self.needsDisplay = YES; }
 - (void)mouseExited:(NSEvent *)event { self.hovering = NO; self.needsDisplay = YES; }
 - (void)drawRect:(NSRect)rect {
-    NSBezierPath *shape = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, 0.5, 0.5) xRadius:14 yRadius:14];
-    [surface() setFill];
-    [shape fill];
-    [[NSColor.controlAccentColor colorWithAlphaComponent:self.trackingPress ? 0.18 : self.hovering ? 0.13 : 0.07] setFill];
-    [shape fill];
-    [[NSColor.controlAccentColor colorWithAlphaComponent:self.hovering || NSWorkspace.sharedWorkspace.accessibilityDisplayShouldIncreaseContrast ? 0.85 : 0.12] setStroke];
-    [shape stroke];
+    if (!self.trackingPress && !self.hovering) return;
+    [[NSColor.controlAccentColor colorWithAlphaComponent:self.trackingPress ? 0.12 : 0.05] setFill];
+    [[NSBezierPath bezierPathWithRoundedRect:self.bounds xRadius:12 yRadius:12] fill];
 }
 - (void)mouseDown:(NSEvent *)event {
     self.start = event.locationInWindow;
@@ -426,7 +423,7 @@ static void settingsMoved(AXObserverRef observer, AXUIElementRef window, CFStrin
         panel.collectionBehavior = NSWindowCollectionBehaviorMoveToActiveSpace | NSWindowCollectionBehaviorFullScreenAuxiliary;
         [panel center];
         mainPanel = panel;
-        guidePanel = [[LarkGuidePanel alloc] initWithContentRect:NSMakeRect(0,0,324,128)
+        guidePanel = [[LarkGuidePanel alloc] initWithContentRect:NSMakeRect(0,0,232,240)
             styleMask:NSWindowStyleMaskNonactivatingPanel backing:NSBackingStoreBuffered defer:NO];
         guidePanel.delegate = self;
         guidePanel.releasedWhenClosed = NO;
@@ -459,11 +456,11 @@ static void settingsMoved(AXObserverRef observer, AXUIElementRef window, CFStrin
     if (s==Access && self.version>=27) return copy[@"Access27"];
     return copy[(@[@"Title",@"Access",@"Screen",@"Folders",@"Apps"])[s]];
 }
-- (NSString *)listName {
-    return step==Screen && self.version>=14 ? copy[@"ScreenAudio"] : [self nameFor:step];
+- (NSString *)listNameFor:(LarkStep)target {
+    return target==Screen && self.version>=14 ? copy[@"ScreenAudio"] : [self nameFor:target];
 }
 - (NSString *)errorHint {
-    return [NSString stringWithFormat:@"%@  %@ › %@",copy[@"Failed"],self.privacy,self.listName];
+    return [NSString stringWithFormat:@"%@  %@ › %@",copy[@"Failed"],self.privacy,[self listNameFor:step]];
 }
 
 - (void)beginPage:(LarkStep)next width:(CGFloat)width height:(CGFloat)height {
@@ -517,7 +514,7 @@ static void settingsMoved(AXObserverRef observer, AXUIElementRef window, CFStrin
         b.keyEquivalentModifierMask = 0;
     } else {
         NSString *shortcut = (@{@"Open":@",", @"More":@",",
-            @"CopyPath":@"c", @"Allow":@"\r"})[key];
+            @"Allow":@"\r"})[key];
         if (shortcut) {
             b.keyEquivalent = shortcut;
             b.keyEquivalentModifierMask = NSEventModifierFlagCommand;
@@ -727,52 +724,61 @@ static void settingsMoved(AXObserverRef observer, AXUIElementRef window, CFStrin
     }
 }
 
-- (NSString *)dragInstruction {
-    return [copy[@"Drag"] stringByReplacingOccurrencesOfString:@"{list}" withString:self.listName];
-}
-
-- (void)dragSource {
-    CGFloat width = NSWidth(page.bounds)-16;
-    LarkDragStrip *strip = [[[LarkDragStrip alloc] initWithFrame:NSMakeRect(8,8,width,78)] autorelease];
+// Name the destination in the guide. A window frame alone cannot tell us
+// where the corresponding system control is.
+- (LarkDragStrip *)dragSourceFor:(LarkStep)target width:(CGFloat)width checking:(BOOL)checking {
+    NSString *list = [self listNameFor:target];
+    NSFont *font = [NSFont systemFontOfSize:13 weight:NSFontWeightSemibold];
+    CGFloat textArea = MIN(width-46,textWidth(list,font)+16);
+    CGFloat listY = checking ? 143 : 173;
+    CGFloat listHeight = MAX(18,messageHeight(list,textArea,font,NSTextAlignmentCenter));
+    CGFloat height = listY+listHeight+2;
+    CGFloat mid = width/2;
+    LarkDragStrip *strip = [[[LarkDragStrip alloc] initWithFrame:NSMakeRect(8,8,width,height)] autorelease];
     strip.file = executable;
     strip.target = self;
     strip.accessibilityElement = YES;
     strip.accessibilityRole = NSAccessibilityButtonRole;
-    strip.accessibilityLabel = [NSString stringWithFormat:@"%@, %@",executable.lastPathComponent,self.dragInstruction];
+    strip.accessibilityLabel = [NSString stringWithFormat:@"%@, %@ %@",executable.lastPathComponent,copy[@"Drag"],list];
     strip.accessibilityHelp = copy[@"Alternative"];
-    strip.menu = page.menu;
-    strip.toolTip = executable.path;
-    NSImageView *bird = icon(strip,NSApp.applicationIconImage,NSMakeRect(7,12,54,54));
-    CGFloat textArea = width-108;
-    BOOL wraps = textWidth(self.dragInstruction,[NSFont systemFontOfSize:12 weight:NSFontWeightMedium])>textArea-5;
-    filename(strip,executable.lastPathComponent,NSMakeRect(68,wraps ? 11 : 18,textArea,21));
-    label(strip,self.dragInstruction,NSMakeRect(68,wraps ? 32 : 40,textArea,36),
-        12,NSFontWeightMedium,NSColor.linkColor);
-    NSImage *hand = symbol(@"hand.draw",19) ?: symbol(@"hand.point.up.left",19);
-    NSImageView *cue = icon(strip,hand,NSMakeRect(width-35,26,24,26));
-    cue.contentTintColor = NSColor.linkColor;
-    [page addSubview:strip];
-
-    // Demonstrate a lift inside the source only. Never aim at guessed screen coordinates.
-    if (panel.visible && !notice && !failed &&
-        !NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) {
-        [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
-            context.duration = 0.32;
-            [[bird animator] setFrameOrigin:NSMakePoint(7,7)];
-            [[cue animator] setFrameOrigin:NSMakePoint(width-39,19)];
-        } completionHandler:^{
-            if (!strip.window) return;
-            [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
-                context.duration = 0.28;
-                [[bird animator] setFrameOrigin:NSMakePoint(7,12)];
-                [[cue animator] setFrameOrigin:NSMakePoint(width-35,26)];
-            } completionHandler:nil];
-        }];
+    strip.toolTip = strip.accessibilityHelp;
+    filename(strip,executable.lastPathComponent,NSMakeRect(24,9,width-48,21));
+    NSImageView *bird = icon(strip,NSApp.applicationIconImage,NSMakeRect(mid-48,36,96,96));
+    NSImageView *hand = nil;
+    if (!checking) {
+        hand = icon(strip,NSCursor.openHandCursor.image,NSMakeRect(mid+12,99,27,27));
+        label(strip,copy[@"Drag"],NSMakeRect(4,141,width-8,21),13,NSFontWeightMedium,NSColor.labelColor).alignment = NSTextAlignmentCenter;
     }
+    CGFloat x = floor(mid-(textArea+19)/2);
+    icon(strip,symbol(@"list.bullet.rectangle",16),NSMakeRect(x,listY+floor((listHeight-18)/2),20,18)).contentTintColor = NSColor.linkColor;
+    label(strip,list,NSMakeRect(x+19,listY,textArea,listHeight),
+        13,NSFontWeightSemibold,NSColor.linkColor).alignment = NSTextAlignmentCenter;
+    if (panel.visible && !notice && !failed) {
+        // Let the guide settle beside Settings before demonstrating the grip.
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 500*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
+            if (!strip.window.visible || strip.trackingPress || strip.hovering ||
+                NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) return;
+            [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+                context.duration = 0.35;
+                hand.image = NSCursor.closedHandCursor.image;
+                [[bird animator] setFrameOrigin:NSMakePoint(mid-48,45)];
+                [[hand animator] setFrameOrigin:NSMakePoint(mid+12,108)];
+            } completionHandler:^{
+                if (!strip.window) return;
+                hand.image = NSCursor.openHandCursor.image;
+                [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+                    context.duration = 0.26;
+                    [[bird animator] setFrameOrigin:NSMakePoint(mid-48,36)];
+                    [[hand animator] setFrameOrigin:NSMakePoint(mid+12,99)];
+                } completionHandler:nil];
+            }];
+        });
+    }
+    return strip;
 }
 
 - (void)confirmedGuide:(LarkStep)target {
-    CGFloat h = messageHeight(copy[@"AllowedDetail"],292);
+    CGFloat h = messageHeight(copy[@"AllowedDetail"],292,[NSFont systemFontOfSize:12],NSTextAlignmentLeft);
     [self beginPage:target width:324 height:100+h];
     icon(page,symbol(@"checkmark.circle.fill",19),NSMakeRect(15,18,23,23)).contentTintColor = success();
     NSString *title = [NSString stringWithFormat:@"%@ · %@",[self nameFor:target],copy[@"Granted"]];
@@ -791,7 +797,7 @@ static void settingsMoved(AXObserverRef observer, AXUIElementRef window, CFStrin
     return menu;
 }
 - (void)showProgramMenu:(id)sender {
-    [page.menu popUpMenuPositioningItem:nil atLocation:NSMakePoint(12,86) inView:page];
+    [page.menu popUpMenuPositioningItem:nil atLocation:NSMakePoint(16,128) inView:page];
 }
 
 - (void)guide:(LarkStep)target {
@@ -801,30 +807,32 @@ static void settingsMoved(AXObserverRef observer, AXUIElementRef window, CFStrin
         [self confirmedGuide:target];
         return;
     }
-    // One contextual action. Keep the drag row in place across status changes.
-    CGFloat width = 324;
+    const CGFloat width = 232, content = width-28;
     BOOL checking = [notice isEqual:@"Confirm"] || [notice isEqual:@"Pending"];
-    NSString *key = failed ? @"Open" : checking ? @"Check" : [notice isEqual:@"Fallback"] ? @"Copied" : @"CopyPath";
-    SEL action = failed ? @selector(openSettings:) : checking ? @selector(check:) : @selector(copyPath:);
-    NSFont *font = [NSFont systemFontOfSize:12 weight:NSFontWeightMedium];
-    CGFloat hintWidth = width-68-textWidth(copy[key],font)-(failed ? 20 : 0);
     NSString *hint = failed ? self.errorHint : copy[notice ?: (self.version<13 ? @"Tick" : @"Switch")];
-    CGFloat h = messageHeight(hint,hintWidth);
-    if ([notice isEqual:@"Confirm"]) h = MAX(h,messageHeight(copy[@"Pending"],hintWidth));
-    CGFloat footer = MAX(42,16+h);
-    [self beginPage:target width:width height:86+footer];
+    NSFont *font = [NSFont systemFontOfSize:12];
+    CGFloat h = messageHeight(hint,content,font,NSTextAlignmentCenter);
+    if ([notice isEqual:@"Confirm"]) h = MAX(h,messageHeight(copy[@"Pending"],content,font,NSTextAlignmentCenter));
+    LarkDragStrip *strip = [self dragSourceFor:target width:width-16 checking:checking];
+    CGFloat y = NSMaxY(strip.frame)+10;
+    [self beginPage:target width:width height:y+h+(failed || checking ? 48 : 20)];
     page.menu = self.programMenu;
-    [self dragSource];
-    CGFloat center = 86+round(footer/2);
+    strip.menu = page.menu;
+    [page addSubview:strip];
     NSButton *back = [NSButton buttonWithImage:symbol(@"chevron.left",12) target:self action:@selector(overview:)];
     back.bordered = NO;
     back.title = copy[@"Back"];
     back.imagePosition = NSImageOnly;
     back.accessibilityLabel = back.toolTip = back.title;
-    back.frame = NSMakeRect(6,center-14,28,28);
+    back.frame = NSMakeRect(4,12,28,28);
     [page addSubview:back];
-    pageHint = label(page,hint,NSMakeRect(36,center-round(h/2),hintWidth,h),12,NSFontWeightRegular,ink(0.72));
-    [self button:key style:Link x:-12 y:center-17 action:action];
+    pageHint = label(page,hint,NSMakeRect(14,y,content,h),12,NSFontWeightRegular,ink(0.72));
+    pageHint.alignment = NSTextAlignmentCenter;
+    if (failed || checking) {
+        LarkButton *retry = [self button:failed ? @"Open" : @"Check" style:Link x:0 y:y+h+4
+            action:failed ? @selector(openSettings:) : @selector(check:)];
+        [retry setFrameOrigin:NSMakePoint(round((width-NSWidth(retry.frame))/2),y+h+4)];
+    }
 }
 
 - (void)unavailable:(id)sender {
@@ -848,12 +856,6 @@ static void settingsMoved(AXObserverRef observer, AXUIElementRef window, CFStrin
         sender.image = symbol(@"checkmark",13);
         sender.accessibilityLabel = sender.toolTip = copy[@"Copied"];
     }
-}
-- (void)copyPath:(id)sender {
-    if (![self copyText:executable.path]) { NSBeep(); return; }
-    failed = NO;
-    notice = @"Fallback";
-    [self guide:step];
 }
 - (void)promptFor:(LarkStep)target {
     if (target==Access) AXIsProcessTrustedWithOptions((CFDictionaryRef)@{(NSString *)kAXTrustedCheckOptionPrompt:@YES});

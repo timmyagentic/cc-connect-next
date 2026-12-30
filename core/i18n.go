@@ -797,7 +797,6 @@ const (
 	MsgMacAlternative      MsgKey = "mac_setup_Alternative"
 	MsgMacPrompt           MsgKey = "mac_setup_Prompt"
 	MsgMacReveal           MsgKey = "mac_setup_Reveal"
-	MsgMacFallback         MsgKey = "mac_setup_Fallback"
 	MsgMacPending          MsgKey = "mac_setup_Pending"
 	MsgMacFailed           MsgKey = "mac_setup_Failed"
 	MsgMacFolderHelp       MsgKey = "mac_setup_FolderHelp"
@@ -815,7 +814,6 @@ const (
 	MsgMacScreenAudio      MsgKey = "mac_setup_ScreenAudio"
 	MsgMacSwitch           MsgKey = "mac_setup_Switch"
 	MsgMacTick             MsgKey = "mac_setup_Tick"
-	MsgMacCopyPath         MsgKey = "mac_setup_CopyPath"
 	MsgMacCopied           MsgKey = "mac_setup_Copied"
 	MsgMacConfirm          MsgKey = "mac_setup_Confirm"
 	MsgMacCancelled        MsgKey = "mac_setup_Cancelled"
@@ -5513,11 +5511,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Volver",
 	},
 	MsgMacDrag: {
-		LangEnglish:            "Drag this row to “{list}”",
-		LangChinese:            "按住这行，拖入「{list}」",
-		LangTraditionalChinese: "按住這一列，拖到「{list}」",
-		LangJapanese:           "この行を「{list}」にドラッグ",
-		LangSpanish:            "Arrastra esta fila a «{list}»",
+		LangEnglish:            "Drag the icon into this list",
+		LangChinese:            "将图标拖入系统设置中的列表",
+		LangTraditionalChinese: "將圖示拖入系統設定中的列表",
+		LangJapanese:           "アイコンをドラッグ",
+		LangSpanish:            "Arrastra el icono a esta lista",
 	},
 	MsgMacOpen: {
 		LangEnglish:            "Open settings",
@@ -5534,11 +5532,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Comprobar",
 	},
 	MsgMacAlternative: {
-		LangEnglish:            "Right-click for more options",
-		LangChinese:            "右键查看更多操作",
-		LangTraditionalChinese: "按右鍵查看更多操作",
-		LangJapanese:           "右クリックで操作を表示",
-		LangSpanish:            "Clic derecho para ver opciones",
+		LangEnglish:            "Right-click or press ⌘/ to request access without dragging.",
+		LangChinese:            "右键或按 ⌘/ 可免拖动请求授权。",
+		LangTraditionalChinese: "按右鍵或 ⌘/ 可直接要求授權。",
+		LangJapanese:           "右クリックまたは ⌘/ で権限をリクエストできます。",
+		LangSpanish:            "Clic derecho o ⌘/ para solicitar acceso sin arrastrar.",
 	},
 	MsgMacPrompt: {
 		LangEnglish:            "Request access",
@@ -5553,13 +5551,6 @@ var messages = map[MsgKey]map[Language]string{
 		LangTraditionalChinese: "在 Finder 中顯示",
 		LangJapanese:           "Finder に表示",
 		LangSpanish:            "Mostrar en Finder",
-	},
-	MsgMacFallback: {
-		LangEnglish:            "Click +, press ⇧⌘G, then paste.",
-		LangChinese:            "点列表下的「+」→ ⇧⌘G → ⌘V",
-		LangTraditionalChinese: "按列表下的「+」→ ⇧⌘G → ⌘V",
-		LangJapanese:           "「+」をクリック → ⇧⌘G → ⌘V",
-		LangSpanish:            "Pulsa +, luego ⇧⌘G y pega la ruta.",
 	},
 	MsgMacPending: {
 		LangEnglish:            "Not confirmed. Check the switch. If a restart is required, let tasks finish first.",
@@ -5680,13 +5671,6 @@ var messages = map[MsgKey]map[Language]string{
 		LangJapanese:           "一覧にあればチェックを入れます。",
 		LangSpanish:            "Si ya aparece, marca su casilla.",
 	},
-	MsgMacCopyPath: {
-		LangEnglish:            "Copy path",
-		LangChinese:            "复制路径",
-		LangTraditionalChinese: "拷貝路徑",
-		LangJapanese:           "パスをコピー",
-		LangSpanish:            "Copiar ruta",
-	},
 	MsgMacCopied: {
 		LangEnglish:            "Copied",
 		LangChinese:            "已复制",
@@ -5702,11 +5686,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Activa la entrada y confirma el aviso de macOS.",
 	},
 	MsgMacCancelled: {
-		LangEnglish:            "Drag again or copy the path.",
-		LangChinese:            "拖放取消，可重拖或复制路径。",
-		LangTraditionalChinese: "拖放取消，可重拖或拷貝路徑。",
-		LangJapanese:           "再度ドラッグするか、パスをコピーします。",
-		LangSpanish:            "Vuelve a arrastrar o copia la ruta.",
+		LangEnglish:            "Drag cancelled. Try again.",
+		LangChinese:            "拖放未完成，可重新拖动。",
+		LangTraditionalChinese: "拖放未完成，可重新拖曳。",
+		LangJapanese:           "もう一度ドラッグしてください。",
+		LangSpanish:            "Arrastre cancelado. Inténtalo de nuevo.",
 	},
 	MsgMacMissingFile: {
 		LangEnglish:            "File unavailable. Reopen setup from your installation.",
