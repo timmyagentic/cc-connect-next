@@ -27,10 +27,10 @@ not enable capture of the screen. On macOS 13 and earlier, look for
 [Screen Recording](https://support.apple.com/guide/mac-help/mchld6aa7d23/13.0/mac/13.0).
 
 1. If the program is listed, enable it in Settings. The assistant cannot detect whether a disabled entry exists.
-2. If missing, drag the icon, filename or the list label in the guide directly into the named list in Settings. Enable the matching row there. The drag exports the installed executable’s file URL.
+2. If missing, drag any part of the program row, including the icon or filename, directly into the named list in Settings. Enable the matching row there. The drag exports the installed executable’s file URL.
 3. Respond to macOS if prompted. Return to the floating panel to check again. Press Return or choose **Check again** when it appears. After cancelling or refusing a request, you can retry in Settings. **Not confirmed** means the current process could not verify access. If macOS asks for a restart, finish running tasks first, restart the service and reopen the assistant.
 
-To continue without dragging, right-click the icon or press ⌘/ and choose
+To continue without dragging, right-click the program row or press ⌘/ and choose
 **Request access** (⌘R). If macOS does not prompt again, enable the program
 in Settings. The menu also lets you reopen Settings or show the file in Finder.
 The back arrow or Esc returns to the overview.

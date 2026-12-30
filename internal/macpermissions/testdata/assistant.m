@@ -54,7 +54,7 @@ static void checkPlacement(void) {
             assert(NSContainsRect(safe,positioned) && !NSIntersectsRect(positioned,settings));
         }
         NSRect main = NSMakeRect(NSMinX(safe)+60,NSMinY(safe)+50,720,710);
-        NSRect small = NSMakeRect(NSMinX(safe),NSMinY(safe),232,240);
+        NSRect small = NSMakeRect(NSMinX(safe),NSMinY(safe),324,128);
         NSRect docked = besideSettings(small,safe,main);
         assert(NSMinX(docked)==NSMaxX(main)+12 && NSMaxY(docked)==NSMaxY(main)-100);
         main.origin.x = NSMaxX(safe)-NSWidth(main)-50;
@@ -143,9 +143,10 @@ static void checkPlacement(void) {
     assert(!panel.isKeyWindow);
     assert(countProgramIcons(page)==1 && countProgramIcons(source)==1);
     // The visible hint, hand, icon and filename must all start the same drag.
-    NSString *instruction = copy[@"Drag"];
+    NSString *instruction = self.dragInstruction;
+    assert([instruction containsString:[self listNameFor:step]] && ![instruction containsString:@"{list}"]);
     assert([source.accessibilityLabel containsString:[self listNameFor:step]]);
-    BOOL hasCue = NO, hasInstruction = NO, visibleName = NO, visibleList = NO;
+    BOOL hasCue = NO, hasInstruction = NO, visibleName = NO;
     for (NSView *view in source.subviews) {
         if (view.hidden) continue;
         NSPoint point = NSMakePoint(NSMidX(view.bounds),NSMidY(view.bounds));
@@ -153,17 +154,16 @@ static void checkPlacement(void) {
         if ([view isKindOfClass:NSImageView.class]) {
             NSImage *image = ((NSImageView *)view).image;
             if (image==NSApp.applicationIconImage) {
-                assert(NSWidth(view.frame)>=84 && NSMidX(view.frame)==NSMidX(source.bounds));
+                assert(NSWidth(view.frame)<=60 && NSMaxX(view.frame)<NSMidX(source.bounds));
             } else if (image.isValid && NSMinX(view.frame)>NSMidX(source.bounds)) hasCue = YES;
         }
         if ([view isKindOfClass:NSTextField.class]) {
             NSString *value = ((NSTextField *)view).stringValue;
             hasInstruction |= [value isEqual:instruction];
-            visibleList |= [value isEqual:[self listNameFor:step]];
             visibleName |= [value isEqual:executable.lastPathComponent];
         }
     }
-    assert(visibleList && hasCue && hasInstruction && [source.accessibilityLabel containsString:instruction]);
+    assert(hasCue && hasInstruction && [source.accessibilityLabel containsString:instruction]);
     assert(visibleName && [source.accessibilityLabel containsString:executable.lastPathComponent]);
     assert([source hitTest:NSMakePoint(NSMidX(source.frame),NSMidY(source.frame))]==source);
     assert(!([source draggingSession:(NSDraggingSession *)source sourceOperationMaskForDraggingContext:NSDraggingContextOutsideApplication] &
@@ -184,7 +184,7 @@ static void checkPlacement(void) {
 - (void)exerciseGuide:(LarkStep)target {
     [self enter:target];
     assert(panel.isFloatingPanel && !panel.hidesOnDeactivate);
-    assert(NSWidth(page.bounds)<=236 && NSHeight(page.bounds)<=336 && NSHeight(page.bounds)>NSWidth(page.bounds));
+    assert(NSWidth(page.bounds)<=360 && NSHeight(page.bounds)<=150 && NSWidth(page.bounds)>=2*NSHeight(page.bounds));
     assert(![self actionButton:@selector(check:)] && [self actionButton:@selector(overview:)]);
     assert(self.destination==target && self.source && "The first visible program must be draggable without expanding anything");
     [self press:@"," flags:NSEventModifierFlagCommand];
@@ -217,6 +217,9 @@ static void checkPlacement(void) {
     [self save:@"cancelled"];
     [self didDrop:@(NSDragOperationCopy)];
     assert([notice isEqual:@"Confirm"] && self.source && !(observed & target));
+    assert(NSWidth(page.bounds)>NSHeight(page.bounds));
+    for (NSView *v in self.source.subviews)
+        if ([v isKindOfClass:NSTextField.class]) assert(![[(NSTextField *)v stringValue] isEqual:self.dragInstruction]);
     [self save:@"authenticate"];
     [self windowDidBecomeKey:[NSNotification notificationWithName:NSWindowDidBecomeKeyNotification object:panel]];
     assert([pageHint.stringValue isEqual:copy[@"Pending"]]);

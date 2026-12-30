@@ -5511,11 +5511,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Volver",
 	},
 	MsgMacDrag: {
-		LangEnglish:            "Drag the icon into this list",
-		LangChinese:            "将图标拖入系统设置中的列表",
-		LangTraditionalChinese: "將圖示拖入系統設定中的列表",
-		LangJapanese:           "アイコンをドラッグ",
-		LangSpanish:            "Arrastra el icono a esta lista",
+		LangEnglish:            "Drag this row to “{list}”",
+		LangChinese:            "按住这行，拖入「{list}」",
+		LangTraditionalChinese: "按住這一列，拖到「{list}」",
+		LangJapanese:           "この行を「{list}」にドラッグ",
+		LangSpanish:            "Arrastra esta fila a «{list}»",
 	},
 	MsgMacOpen: {
 		LangEnglish:            "Open settings",
