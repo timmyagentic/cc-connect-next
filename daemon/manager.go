@@ -42,10 +42,11 @@ type Config struct {
 }
 
 type Status struct {
-	Installed bool
-	Running   bool
-	PID       int
-	Platform  string // "systemd", "launchd", "schtasks"
+	LegacyRegistration bool `json:"-"` // service registered under the old name
+	Installed          bool
+	Running            bool
+	PID                int
+	Platform           string // "systemd", "launchd", "schtasks"
 }
 
 type Manager interface {

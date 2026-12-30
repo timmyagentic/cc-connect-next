@@ -177,7 +177,7 @@ func (m *systemdManager) Restart() error {
 }
 
 func (m *systemdManager) Status() (*Status, error) {
-	st := &Status{Platform: m.Platform()}
+	st := &Status{LegacyRegistration: m.unitName() != systemdServiceName, Platform: m.Platform()}
 
 	unitPath := m.unitPath()
 	unitFileExists := false

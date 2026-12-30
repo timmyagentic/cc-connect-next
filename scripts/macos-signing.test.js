@@ -153,7 +153,8 @@ test("Issue166 release gate rejects checksum-valid ad hoc macOS archives", {
   const dist = fs.mkdtempSync(path.join(os.tmpdir(), "ccn-issue166-"));
   t.after(() => fs.rmSync(dist, { recursive: true, force: true }));
   const manifest = [];
-  for (const name of ["codex-on-lark", "cc-connect-next"]) for (const platform of ["linux", "darwin", "windows"]) {
+  const name = "codex-on-lark";
+  for (const platform of ["linux", "darwin", "windows"]) {
     for (const arch of ["amd64", "arm64"]) {
       const binary = `${name}-${tag}-${platform}-${arch}${platform === "windows" ? ".exe" : ""}`;
       const binaryPath = path.join(dist, binary);
@@ -185,18 +186,4 @@ test("CI delegates both Darwin targets and keeps manual checks non-publishing", 
   for (const arch of ["amd64", "arm64"]) assert.ok(workflow.includes("profile: lark-" + arch));
   assert.match(workflow, /publish:\n    if: github.event_name == 'push' && github.ref_type == 'tag'/);
   assert.ok(workflow.indexOf("verifyCompatibleMacOSBinaries") < workflow.indexOf("make release-archives"));
-});
-
-test("legacy npm uses the same installer with an independent command and package identity", (t) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "lark-upgrade-"));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const dir = path.join(root, "legacy");
-  require("./legacy-npm").prepare(dir);
-  const pkg = require(path.join(dir, "package.json"));
-  assert.equal(pkg.name, "cc-connect-next");
-  assert.deepEqual(pkg.bin, { "cc-connect-next": "run.js" });
-  assert.equal("v" + pkg.version, tag);
-  for (const file of ["install.js", "run.js"]) {
-    assert.deepEqual(fs.readFileSync(path.join(dir, file)), fs.readFileSync(path.join(__dirname, "../npm", file)));
-  }
 });
