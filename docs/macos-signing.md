@@ -113,3 +113,19 @@ read TCC, request permissions, or publish local paths in the public Manifest.
 - [Apple TN3127: code signing requirements](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements)
 - [Apple: creating distribution-signed code for macOS](https://developer.apple.com/documentation/xcode/creating-distribution-signed-code-for-the-mac/)
 - [GitHub: installing an Apple certificate on macOS runners](https://docs.github.com/en/actions/how-tos/deploy/deploy-to-third-party-platforms/sign-xcode-applications)
+
+## npm authorization
+
+The npm trusted publisher for `codex-on-lark` must allow both `npm publish`
+and `npm dist-tag` for `timmyagentic/codex-on-lark`, workflow `release.yml`.
+Both jobs use GitHub OIDC and npm 11.21.3 without a registry secret.
+Run Release manually on main and select an operation.
+
+- `build` checks signing as before. This is the default.
+- `verify-oidc` adds and removes a unique temporary tag on the current
+  version to check write access. It leaves `latest` and `beta` in place.
+- `repair-latest` replaces the former Registry Maintenance workflow.
+  It advances a missing or prerelease `latest` and preserves a stable one.
+
+Only a version tag push can publish a package. Review the matching
+`release.yml` digest in the signing service whenever this workflow changes.
