@@ -2,6 +2,12 @@ name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      operation:
+        description: Manual operation on main (never publishes a version)
+        type: choice
+        options: [build, verify-oidc, repair-latest]
+        default: build
   push:
     tags:
       - 'v*'
@@ -88,7 +94,7 @@ jobs:
   build-assets:
     if: |
       !cancelled() && ((github.event_name == 'push' && needs.validate.result == 'success') ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.operation == 'build'))
     environment: request-signing
     runs-on: macos-latest
     needs: validate
@@ -200,10 +206,10 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: '22'
-          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
 
-      - name: Use a provenance-capable npm client
-        run: npm install --global npm@11
+      - name: Install npm with OIDC dist-tag support
+        run: npm install --global npm@11.21.3
 
       - name: Download verified build output
         uses: actions/download-artifact@v8
@@ -285,7 +291,6 @@ jobs:
       - name: Publish npm package idempotently
         working-directory: npm
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_DIST_TAG: ${{ steps.release_policy.outputs.npm_tag }}
         run: |
           set -euo pipefail
@@ -352,23 +357,15 @@ jobs:
           # npm pins latest to the first-ever publish and never moves it on
           # --tag publishes. Until a stable release exists, keep latest on the
           # newest prerelease; once a stable owns latest, never move it back.
-          # Publishing authenticates through npm trusted publishing (OIDC),
-          # which covers only npm publish; dist-tag writes need the NPM_TOKEN
-          # secret and are skipped without it rather than failing the release.
-          if [ "${{ steps.release_policy.outputs.prerelease }}" = "true" ] && [ -z "${NODE_AUTH_TOKEN:-}" ]; then
-            echo "::warning::NPM_TOKEN is not configured; the latest dist-tag was not reconciled. Configure a granular npm automation token as the NPM_TOKEN repository secret, then dispatch the Registry Maintenance workflow."
-          elif [ "${{ steps.release_policy.outputs.prerelease }}" = "true" ]; then
-            current_latest="$(npm view "${package}@latest" version --registry=https://registry.npmjs.org 2>/dev/null || true)"
+          if [ "${{ steps.release_policy.outputs.prerelease }}" = "true" ]; then
+            # A failed read must never be interpreted as a missing stable tag.
+            current_latest="$(npm view "$package" dist-tags --json --registry=https://registry.npmjs.org |
+              node -e 'process.stdout.write(JSON.parse(require("node:fs").readFileSync(0, "utf8")).latest || "")')"
             case "$current_latest" in
               ""|*-*)
                 latest_relation="$(node ../scripts/release-channel-policy.js --relation "$version" "$current_latest")"
                 if [ "$latest_relation" = "newer" ] || [ "$latest_relation" = "missing" ]; then
-                  # Best-effort: a token that authenticates reads can still be
-                  # OTP-challenged on writes (2FA-gated publish tokens). The
-                  # release itself must not fail over the convenience tag.
-                  if ! retry_npm npm dist-tag add "${package}@${version}" latest --registry=https://registry.npmjs.org; then
-                    echo "::warning::Could not move the latest dist-tag to ${version} (token rejected or OTP-gated). Use an automation token that bypasses 2FA as NPM_TOKEN, then dispatch the Registry Maintenance workflow."
-                  fi
+                  retry_npm npm dist-tag add "${package}@${version}" latest --registry=https://registry.npmjs.org
                 fi
                 ;;
               *)
@@ -406,3 +403,89 @@ jobs:
           done
           echo "npm registry did not converge: want ${version}, ${npm_tag} is at ${tagged:-missing}" >&2
           exit 1
+
+  # npm binds the trusted publisher to this workflow filename.
+  registry-maintenance:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      (inputs.operation == 'verify-oidc' || inputs.operation == 'repair-latest')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-channel-publication
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Install npm with OIDC dist-tag support
+        run: npm install --global npm@11.21.3
+
+      - name: Verify OIDC tag writes on the existing version
+        if: inputs.operation == 'verify-oidc'
+        run: |
+          set -euo pipefail
+          package=codex-on-lark
+          tag="oidc-check-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          version="$(npm view "$package@latest" version)"
+          test -n "$version"
+          read_probe() {
+            npm dist-tag ls "$package" | awk -v key="$tag:" '$1 == key { print $2 }'
+          }
+          # A public read alone cannot prove write permission. Use a distinct
+          # tag per attempt and never modify the public channels.
+          existing="$(read_probe)"
+          test -z "$existing"
+          npm dist-tag add "$package@$version" "$tag"
+          trap 'npm dist-tag rm "$package" "$tag"' EXIT
+          observed="$(read_probe)"
+          test "$observed" = "$version"
+          npm dist-tag rm "$package" "$tag"
+          trap - EXIT
+          remaining="$(read_probe)"
+          test -z "$remaining"
+
+      - name: Reconcile latest without replacing a stable tag
+        if: inputs.operation == 'repair-latest'
+        env:
+          PACKAGE: codex-on-lark
+        run: |
+          set -euo pipefail
+          retry_npm() {
+            local attempt
+            for attempt in 1 2 3 4 5 6 7 8; do
+              if "$@"; then
+                return 0
+              fi
+              echo "attempt ${attempt}/8 failed: $*; retrying in 15s" >&2
+              sleep 15
+            done
+            return 1
+          }
+          newest="$(npm view "$PACKAGE" versions --json --registry=https://registry.npmjs.org |
+            node -e 'const fs = require("node:fs"); const parsed = JSON.parse(fs.readFileSync(0, "utf8")); const list = Array.isArray(parsed) ? parsed : [parsed]; process.stdout.write(list.join("\n"));' |
+            node scripts/release-channel-policy.js --max)"
+          current_latest="$(npm view "$PACKAGE" dist-tags --json --registry=https://registry.npmjs.org |
+            node -e 'process.stdout.write(JSON.parse(require("node:fs").readFileSync(0, "utf8")).latest || "")')"
+          echo "newest published: ${newest}; latest currently: ${current_latest:-missing}"
+          case "$current_latest" in
+            ""|*-*)
+              relation="$(node scripts/release-channel-policy.js --relation "$newest" "$current_latest")"
+              if [ "$relation" = "newer" ] || [ "$relation" = "missing" ]; then
+                retry_npm npm dist-tag add "$PACKAGE@${newest}" latest --registry=https://registry.npmjs.org
+              else
+                echo "latest already current; nothing to do"
+              fi
+              ;;
+            *)
+              echo "Stable ${current_latest} owns latest; nothing to do"
+              ;;
+          esac
+          resolved="$(npm view "$PACKAGE@latest" version --registry=https://registry.npmjs.org)"
+          echo "latest now resolves to ${resolved}"

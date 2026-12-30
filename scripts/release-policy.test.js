@@ -116,6 +116,8 @@ function runNpmPublication({
   channel = "1.0.13-beta.4",
   converged = channel,
   staging = false,
+  latest = "0.3.6",
+  denyTag = false,
 } = {}) {
   const step = workflow
     .split("      - name: Publish npm package idempotently\n")[1]
@@ -139,15 +141,14 @@ function runNpmPublication({
         "view:$package@$RELEASE_VERSION") [ "$EXISTING" = true ] ;;
         "view:$package@beta")
           if [ "$waited" = true ]; then echo "$CONVERGED"; else echo "$CHANNEL"; fi ;;
-        "view:$package@latest") echo 0.3.6 ;;
         "view:$package")
           if [ "$STAGING" = true ]; then
-            printf '{"release-1-0-13-beta-5-42":"1.0.13-beta.5"}'
+            printf '{"latest":"%s","release-1-0-13-beta-5-42":"1.0.13-beta.5"}' "$LATEST"
           else
-            echo '{}'
+            printf '{"latest":"%s"}' "$LATEST"
           fi ;;
         publish:*) echo "$package npm $*" ;;
-        dist-tag:add|dist-tag:rm) echo "$*" ;;
+        dist-tag:add|dist-tag:rm) echo "$*"; [ "$DENY_TAG" = false ] ;;
         *) echo "unexpected npm command: $*" >&2; return 2 ;;
       esac
     }
@@ -159,7 +160,8 @@ function runNpmPublication({
       PATH: process.env.PATH,
       NPM_DIST_TAG: "beta",
       RELEASE_VERSION: version,
-      NODE_AUTH_TOKEN: "fixture",
+      LATEST: latest,
+      DENY_TAG: String(denyTag),
       GITHUB_RUN_ID: "42",
       EXISTING: String(existing),
       CHANNEL: channel,
@@ -204,9 +206,65 @@ test("publishing an older beta uses a staging tag and preserves the newer channe
 });
 
 test("release and registry maintenance only target codex-on-lark", () => {
-  for (const file of [".github/workflows/release.yml", ".github/workflows/registry-maintenance.yml", "Makefile", "scripts/check-release-assets.js"]) {
+  for (const file of [".github/workflows/release.yml", "Makefile", "scripts/check-release-assets.js"]) {
     const source = fs.readFileSync(path.join(__dirname, "..", file), "utf8");
     assert.doesNotMatch(source, /cc-connect-next|legacy-npm|npm-legacy/, file);
   }
   assert.equal(require("../npm/package.json").name, "codex-on-lark");
+});
+
+test("OIDC manages prerelease latest without a static credential and surfaces denied writes", () => {
+  const latest = "1.0.13-beta.4";
+  const result = runNpmPublication({ latest });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /dist-tag add codex-on-lark@1\.0\.13-beta\.5 latest/);
+  assert.notEqual(runNpmPublication({ latest, denyTag: true }).status, 0);
+  const newer = runNpmPublication({ latest: "1.0.13-beta.6" });
+  assert.equal(newer.status, 0, newer.stderr);
+  assert.doesNotMatch(newer.stdout, /dist-tag add/);
+});
+
+test("only the release workflow manages npm via OIDC, including manual maintenance on main", () => {
+  assert.doesNotMatch(workflow, /NPM_TOKEN|NODE_AUTH_TOKEN/);
+  for (const job of ["publish", "registry-maintenance"]) {
+    const body = workflow.split("\n  " + job + ":\n")[1].split(/\n  [a-z-]+:\n/)[0];
+    assert.match(body, /id-token: write/);
+    assert.match(body, /npm install --global npm@11\.21\.3/);
+    assert.match(body, /group: release-channel-publication/);
+    if (job === "registry-maintenance") {
+      assert.match(body, /github.event_name == 'workflow_dispatch' && github.ref == 'refs\/heads\/main'/);
+      assert.doesNotMatch(body, /npm publish|contents: write/);
+      assert.match(body, /if: inputs.operation == 'repair-latest'/);
+    }
+  }
+});
+
+test("the manual OIDC check touches only its own tag and cleans up after failed readback", () => {
+  const step = workflow.split("if: inputs.operation == 'verify-oidc'\n")[1]
+    .split("        run: |\n")[1].split("\n      - name:")[0].replaceAll(/^ {10}/gm, "");
+  for (const failRead of [false, true]) {
+    const result = spawnSync("bash", ["-c", `
+      added=false
+      npm() {
+        case "$*" in
+          "view codex-on-lark@latest version") echo 0.5.0-beta.11 ;;
+          "dist-tag ls codex-on-lark")
+            echo "latest: 0.5.0-beta.11"
+            if [ "$added" = true ]; then
+              if [ "$FAIL_READ" = true ]; then return 1; fi
+              echo "oidc-check-42-1: 0.5.0-beta.11"
+            fi ;;
+          "dist-tag add codex-on-lark@0.5.0-beta.11 oidc-check-42-1") added=true; echo added ;;
+          "dist-tag rm codex-on-lark oidc-check-42-1") added=false; echo removed ;;
+          *) exit 99 ;;
+        esac
+      }
+      ${step}
+    `], {
+      env: { PATH: process.env.PATH, GITHUB_RUN_ID: "42", GITHUB_RUN_ATTEMPT: "1", FAIL_READ: String(failRead) },
+      encoding: "utf8",
+    });
+    assert.equal(result.status, failRead ? 1 : 0, result.stderr);
+    assert.equal(result.stdout, "added\nremoved\n");
+  }
 });
