@@ -76,10 +76,12 @@ static void checkPlacement(void) {
 @property BOOL unavailablePane;
 @property BOOL finished;
 @property NSInteger prompts;
+@property NSInteger menuOpens;
 @end
 
 @implementation Fixture
 - (NSPasteboard *)clipboard { return testBoard; }
+- (void)showProgramMenu:(id)sender { assert(page.menu.numberOfItems==3); self.menuOpens++; }
 - (pid_t)settingsPID { return 0; }
 - (NSInteger)status { return self.mask; }
 - (NSInteger)version { return self.major; }
@@ -178,14 +180,14 @@ static void checkPlacement(void) {
     [self enter:target];
     assert(panel.isFloatingPanel && !panel.hidesOnDeactivate);
     assert(NSWidth(page.bounds)<=360 && NSHeight(page.bounds)<=174);
-    assert(![self actionButton:@selector(check:)] && ![self actionButton:@selector(overview:)]);
+    assert(![self actionButton:@selector(check:)] && [self actionButton:@selector(overview:)]);
     assert(self.destination==target && self.source && "The first visible program must be draggable without expanding anything");
     assert(![self.dragInstruction containsString:@"{list}"] && [self.dragInstruction containsString:self.listName]);
     [self press:@"," flags:NSEventModifierFlagCommand];
     assert(self.destination==target && self.source);
     assert([pane(target) isEqual:target==Access ? @"Privacy_Accessibility" : @"Privacy_ScreenCapture"]);
     assert([self.listName isEqual:copy[target==Access ? @"Access27" : @"ScreenAudio"]]);
-    assert(![self actionButton:@selector(openSettings:)] && [self actionButton:@selector(alternative:)]);
+    assert([self actionButton:@selector(copyPath:)] && "Copy path should be one click from the compact guide");
     assert(panel.styleMask & NSWindowStyleMaskNonactivatingPanel);
     assert(!countProgramIcons(mainPanel.contentView));
     [self save:target==Access ? @"access" : @"screen"];
@@ -193,6 +195,18 @@ static void checkPlacement(void) {
     LarkDragStrip *first = self.source;
     [self windowDidBecomeKey:[NSNotification notificationWithName:NSWindowDidBecomeKeyNotification object:panel]];
     assert(self.source==first && [pageHint.stringValue isEqual:copy[@"Switch"]]);
+    assert(![self actionButton:@selector(openSettings:)] && ![self actionButton:@selector(request:)] && ![self actionButton:@selector(reveal:)]);
+    NSInteger previousPrompts = self.prompts;
+    testBoard = [NSPasteboard pasteboardWithUniqueName];
+    NSSize compact = page.bounds.size;
+    [[self actionButton:@selector(copyPath:)] performClick:nil];
+    assert([[testBoard stringForType:NSPasteboardTypeString] isEqual:executable.path]);
+    assert([pageHint.stringValue isEqual:copy[@"Fallback"]] && self.source && self.prompts==previousPrompts);
+    assert([[[self actionButton:@selector(copyPath:)] title] isEqual:copy[@"Copied"]]);
+    assert(NSEqualSizes(page.bounds.size,compact));
+    [self save:target==Access ? @"access-copied" : @"screen-copied"];
+    [testBoard releaseGlobally];
+    testBoard = nil;
     self.settingsFrame = NSOffsetRect(panel.frame,1600,0);
     [self beginDrag:self.source];
     assert(panel.alphaValue==1 && !panel.ignoresMouseEvents);
@@ -215,14 +229,11 @@ static void checkPlacement(void) {
     [self check:nil];
     assert(!(observed & target) && ![self actionButton:@selector(finish:)]);
     [self save:@"pending"];
-    assert([self.source accessibilityPerformPress]);
-    assert(showAlternatives && self.source);
-    assert([self actionButton:@selector(openSettings:)] && [self actionButton:@selector(check:)] && [self actionButton:@selector(overview:)]);
-    assert([self actionButton:@selector(request:)] && [self actionButton:@selector(copyPath:)] && [self actionButton:@selector(reveal:)]);
-    [self save:@"alternative"];
+    assert([self actionButton:@selector(check:)] && ![self actionButton:@selector(copyPath:)]);
+    NSInteger menus = self.menuOpens;
+    assert([self.source accessibilityPerformPress] && self.menuOpens==menus+1);
     [self press:@"/" flags:NSEventModifierFlagCommand];
-    assert(!showAlternatives && self.source);
-    [self press:@"/" flags:NSEventModifierFlagCommand];
+    assert(self.menuOpens==menus+2);
     NSInteger before = self.prompts;
     [self request:nil];
     assert(self.prompts==before+1 && !(observed & target));
@@ -330,12 +341,9 @@ static void checkPlacement(void) {
     }
     [self press:@"1" flags:NSEventModifierFlagCommand];
     assert(step==Access && self.source && !self.prompts);
-    [self press:@"/" flags:NSEventModifierFlagCommand];
-    assert(showAlternatives && self.source);
-    assert([self actionButton:@selector(openSettings:)] && [self actionButton:@selector(check:)] && [self actionButton:@selector(overview:)]);
+    [testBoard clearContents];
     [self press:@"c" flags:NSEventModifierFlagCommand];
     assert([[testBoard stringForType:NSPasteboardTypeString] isEqual:executable.path]);
-    [self save:@"copied"];
     [self press:@"r" flags:NSEventModifierFlagCommand];
     assert(self.prompts==1 && !(observed & Access));
     [self press:@"\r" flags:0];
@@ -378,7 +386,7 @@ static void checkPlacement(void) {
     [self exerciseKeyboard:known];
     self.unavailablePane = YES;
     [self enter:Access];
-    assert(failed);
+    assert(failed && [self actionButton:@selector(openSettings:)]);
     [self save:@"open-failed"];
     self.unavailablePane = NO;
     [self openSettings:self];

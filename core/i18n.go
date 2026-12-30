@@ -815,7 +815,6 @@ const (
 	MsgMacScreenAudio      MsgKey = "mac_setup_ScreenAudio"
 	MsgMacSwitch           MsgKey = "mac_setup_Switch"
 	MsgMacTick             MsgKey = "mac_setup_Tick"
-	MsgMacHideOptions      MsgKey = "mac_setup_HideOptions"
 	MsgMacCopyPath         MsgKey = "mac_setup_CopyPath"
 	MsgMacCopied           MsgKey = "mac_setup_Copied"
 	MsgMacConfirm          MsgKey = "mac_setup_Confirm"
@@ -5535,11 +5534,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Comprobar",
 	},
 	MsgMacAlternative: {
-		LangEnglish:            "Other options",
-		LangChinese:            "其他方式",
-		LangTraditionalChinese: "其他方式",
-		LangJapanese:           "ほかの方法",
-		LangSpanish:            "Otras opciones",
+		LangEnglish:            "Right-click for more options",
+		LangChinese:            "右键查看更多操作",
+		LangTraditionalChinese: "按右鍵查看更多操作",
+		LangJapanese:           "右クリックで操作を表示",
+		LangSpanish:            "Clic derecho para ver opciones",
 	},
 	MsgMacPrompt: {
 		LangEnglish:            "Request access",
@@ -5556,11 +5555,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Mostrar en Finder",
 	},
 	MsgMacFallback: {
-		LangEnglish:            "Use the prompt or click + in this list, press ⇧⌘G and paste the file path.",
-		LangChinese:            "可用系统提示申请，或点列表下的「+」，按 ⇧⌘G 粘贴程序路径。",
-		LangTraditionalChinese: "可用系統提示申請，或按列表下的「+」，按 ⇧⌘G 貼上程式路徑。",
-		LangJapanese:           "許可を求めるか、一覧の「+」で ⇧⌘G を押してパスを貼り付けます。",
-		LangSpanish:            "Usa la solicitud o pulsa + en la lista, después ⇧⌘G y pega la ruta del archivo.",
+		LangEnglish:            "Click +, press ⇧⌘G, then paste.",
+		LangChinese:            "点列表下的「+」→ ⇧⌘G → ⌘V",
+		LangTraditionalChinese: "按列表下的「+」→ ⇧⌘G → ⌘V",
+		LangJapanese:           "「+」をクリック → ⇧⌘G → ⌘V",
+		LangSpanish:            "Pulsa +, luego ⇧⌘G y pega la ruta.",
 	},
 	MsgMacPending: {
 		LangEnglish:            "Not confirmed. Check the switch. If a restart is required, let tasks finish first.",
@@ -5668,11 +5667,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Grabación de pantalla y del audio del sistema",
 	},
 	MsgMacSwitch: {
-		LangEnglish:            "Already listed? Turn on its switch.",
-		LangChinese:            "已在列表里？直接打开同名开关。",
-		LangTraditionalChinese: "已在列表裡？打開同名開關。",
+		LangEnglish:            "Already listed? Turn it on.",
+		LangChinese:            "已有这项？直接打开开关。",
+		LangTraditionalChinese: "已有此項？直接打開開關。",
 		LangJapanese:           "一覧にあればオンにします。",
-		LangSpanish:            "Si ya aparece, activa el interruptor.",
+		LangSpanish:            "Si ya aparece, actívalo.",
 	},
 	MsgMacTick: {
 		LangEnglish:            "Already listed? Check its box.",
@@ -5680,13 +5679,6 @@ var messages = map[MsgKey]map[Language]string{
 		LangTraditionalChinese: "已在列表裡？勾選同名程式。",
 		LangJapanese:           "一覧にあればチェックを入れます。",
 		LangSpanish:            "Si ya aparece, marca su casilla.",
-	},
-	MsgMacHideOptions: {
-		LangEnglish:            "Hide options",
-		LangChinese:            "收起其他方式",
-		LangTraditionalChinese: "收起其他方式",
-		LangJapanese:           "オプションを隠す",
-		LangSpanish:            "Ocultar opciones",
 	},
 	MsgMacCopyPath: {
 		LangEnglish:            "Copy path",
@@ -5710,11 +5702,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Activa la entrada y confirma el aviso de macOS.",
 	},
 	MsgMacCancelled: {
-		LangEnglish:            "Drag cancelled. Try again or use Other options.",
-		LangChinese:            "拖放未完成。可重试或选择其他方式。",
-		LangTraditionalChinese: "拖放未完成。可重試或選擇其他方式。",
-		LangJapanese:           "追加できませんでした。再試行するか、ほかの方法を選びます。",
-		LangSpanish:            "Se canceló el arrastre. Reinténtalo o usa Otras opciones.",
+		LangEnglish:            "Drag again or copy the path.",
+		LangChinese:            "拖放取消，可重拖或复制路径。",
+		LangTraditionalChinese: "拖放取消，可重拖或拷貝路徑。",
+		LangJapanese:           "再度ドラッグするか、パスをコピーします。",
+		LangSpanish:            "Vuelve a arrastrar o copia la ruta.",
 	},
 	MsgMacMissingFile: {
 		LangEnglish:            "File unavailable. Reopen setup from your installation.",

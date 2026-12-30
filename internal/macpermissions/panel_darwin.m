@@ -133,7 +133,11 @@ static NSTextField *label(NSView *parent, NSString *text, NSRect frame, CGFloat 
     SEL action = NULL;
     if (!mods && [key isEqual:@"\033"]) action = @selector(overview:);
     if (!mods && [key isEqual:@"\r"]) action = @selector(check:);
-    if (mods==NSEventModifierFlagCommand && [key isEqual:@","]) action = @selector(openSettings:);
+    if (mods==NSEventModifierFlagCommand && self.menu) {
+        if ([key isEqual:@"/"]) action = @selector(showProgramMenu:);
+        if ([key isEqual:@"c"]) action = @selector(copyPath:);
+        if ([self.menu performKeyEquivalent:event]) return YES;
+    }
     if (mods==NSEventModifierFlagCommand && [key isEqual:@"w"]) action = @selector(finish:);
     return action && [NSApp sendAction:action to:self.guideTarget from:self];
 }
@@ -296,7 +300,7 @@ typedef NS_ENUM(NSInteger, LarkStyle) { Plain, Outline, Primary, Row, Link };
     [self.target performSelector:@selector(didDrop:) withObject:@(operation) afterDelay:0];
 }
 - (BOOL)accessibilityPerformPress {
-    return [NSApp sendAction:@selector(alternative:) to:self.target from:self];
+    return [NSApp sendAction:@selector(showProgramMenu:) to:self.target from:self];
 }
 - (void)dealloc { [_file release]; [super dealloc]; }
 @end
@@ -384,7 +388,6 @@ static NSRange choiceRange(LarkStep s) { return s==Apps ? NSMakeRange(3,4) : NSM
     NSInteger observed;
     AXObserverRef geometryObserver;
     pid_t observedSettingsPID;
-    BOOL showAlternatives;
     NSString *notice;
     BOOL failed, userMoved, dragging, recheckChoices;
     NSMutableIndexSet *chosen, *batch;
@@ -513,7 +516,7 @@ static void settingsMoved(AXObserverRef observer, AXUIElementRef window, CFStrin
         b.keyEquivalent = @"\r";
         b.keyEquivalentModifierMask = 0;
     } else {
-        NSString *shortcut = (@{@"Open":@",", @"More":@",", @"Alternative":@"/", @"HideOptions":@"/", @"Prompt":@"r", @"Reveal":@"f",
+        NSString *shortcut = (@{@"Open":@",", @"More":@",",
             @"CopyPath":@"c", @"Allow":@"\r"})[key];
         if (shortcut) {
             b.keyEquivalent = shortcut;
@@ -628,7 +631,6 @@ static void settingsMoved(AXObserverRef observer, AXUIElementRef window, CFStrin
 - (void)selectStep:(NSButton *)sender {
     if (batch || step!=Overview) return;
     failed = NO;
-    showAlternatives = NO;
     notice = nil;
     LarkStep next = sender.tag;
     if (isGuide(next)) {
@@ -713,6 +715,7 @@ static void settingsMoved(AXObserverRef observer, AXUIElementRef window, CFStrin
 - (void)openSettings:(id)sender {
     if (batch) return;
     failed = ![self openPane:step];
+    if (!failed && isGuide(step)) notice = nil;
     if (isGuide(step)) {
         if (failed || sender) [self guide:step];
         if (!failed) { userMoved = NO; [self schedulePlacement]; }
@@ -737,6 +740,7 @@ static void settingsMoved(AXObserverRef observer, AXUIElementRef window, CFStrin
     strip.accessibilityRole = NSAccessibilityButtonRole;
     strip.accessibilityLabel = [NSString stringWithFormat:@"%@, %@",executable.lastPathComponent,self.dragInstruction];
     strip.accessibilityHelp = copy[@"Alternative"];
+    strip.menu = page.menu;
     strip.toolTip = executable.path;
     NSImageView *bird = icon(strip,NSApp.applicationIconImage,NSMakeRect(7,12,54,54));
     CGFloat textArea = width-108;
@@ -750,7 +754,7 @@ static void settingsMoved(AXObserverRef observer, AXUIElementRef window, CFStrin
     [page addSubview:strip];
 
     // Demonstrate a lift inside the source only. Never aim at guessed screen coordinates.
-    if (panel.visible && !notice && !failed && !showAlternatives &&
+    if (panel.visible && !notice && !failed &&
         !NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) {
         [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
             context.duration = 0.32;
@@ -778,6 +782,18 @@ static void settingsMoved(AXObserverRef observer, AXUIElementRef window, CFStrin
     [self button:@"Done" style:Primary x:-15 y:54+h action:@selector(finish:)];
 }
 
+// Keep occasional file actions in the native context menu, off the main path.
+- (NSMenu *)programMenu {
+    NSMenu *menu = [[[NSMenu alloc] initWithTitle:executable.lastPathComponent] autorelease];
+    [menu addItemWithTitle:copy[@"Open"] action:@selector(openSettings:) keyEquivalent:@","].target = self;
+    [menu addItemWithTitle:copy[@"Reveal"] action:@selector(reveal:) keyEquivalent:@"f"].target = self;
+    [menu addItemWithTitle:copy[@"Prompt"] action:@selector(request:) keyEquivalent:@"r"].target = self;
+    return menu;
+}
+- (void)showProgramMenu:(id)sender {
+    [page.menu popUpMenuPositioningItem:nil atLocation:NSMakePoint(12,86) inView:page];
+}
+
 - (void)guide:(LarkStep)target {
     observed = [self status];
     if (observed & target) {
@@ -785,43 +801,33 @@ static void settingsMoved(AXObserverRef observer, AXUIElementRef window, CFStrin
         [self confirmedGuide:target];
         return;
     }
-    // Size from the message, so an unconfirmed result can give recovery advice
-    // without moving the drag handle when Settings returns focus.
+    // One contextual action. Keep the drag row in place across status changes.
     CGFloat width = 324;
+    BOOL checking = [notice isEqual:@"Confirm"] || [notice isEqual:@"Pending"];
+    NSString *key = failed ? @"Open" : checking ? @"Check" : [notice isEqual:@"Fallback"] ? @"Copied" : @"CopyPath";
+    SEL action = failed ? @selector(openSettings:) : checking ? @selector(check:) : @selector(copyPath:);
     NSFont *font = [NSFont systemFontOfSize:12 weight:NSFontWeightMedium];
-    NSString *option = showAlternatives ? @"HideOptions" : @"Alternative";
-    CGFloat hintWidth = width-46-textWidth(copy[option],font);
+    CGFloat hintWidth = width-68-textWidth(copy[key],font)-(failed ? 20 : 0);
     NSString *hint = failed ? self.errorHint : copy[notice ?: (self.version<13 ? @"Tick" : @"Switch")];
     CGFloat h = messageHeight(hint,hintWidth);
     if ([notice isEqual:@"Confirm"]) h = MAX(h,messageHeight(copy[@"Pending"],hintWidth));
-    CGFloat footer = MAX(42,20+h);
-    CGFloat body = 86+footer;
-    [self beginPage:target width:width height:body+(showAlternatives ? 178 : 0)];
+    CGFloat footer = MAX(42,16+h);
+    [self beginPage:target width:width height:86+footer];
+    page.menu = self.programMenu;
     [self dragSource];
-    pageHint = label(page,hint,NSMakeRect(15,86+round((footer-h)/2),hintWidth,h),
-        12,NSFontWeightRegular,ink(0.72));
-    LarkButton *more = [self button:option style:Link x:-12 y:86+round((footer-34)/2) action:@selector(alternative:)];
-    more.accessibilityExpanded = showAlternatives;
-    if (showAlternatives) {
-        [self divider:body inset:16];
-        label(page,copy[@"Fallback"],NSMakeRect(15,body+11,width-30,48),12,NSFontWeightRegular,ink(0.76));
-        [self button:@"Reveal" style:Outline x:16 y:body+61 action:@selector(reveal:)];
-        [self button:@"CopyPath" style:Outline x:-16 y:body+61 action:@selector(copyPath:)];
-        [self button:@"Open" style:Plain x:12 y:body+96 action:@selector(openSettings:)];
-        [self button:@"Prompt" style:Outline x:-16 y:body+98 action:@selector(request:)];
-        [self button:@"Back" style:Plain x:12 y:body+134 action:@selector(overview:)];
-        [self button:@"Check" style:Primary x:-16 y:body+134 action:@selector(check:)];
-    }
+    CGFloat center = 86+round(footer/2);
+    NSButton *back = [NSButton buttonWithImage:symbol(@"chevron.left",12) target:self action:@selector(overview:)];
+    back.bordered = NO;
+    back.title = copy[@"Back"];
+    back.imagePosition = NSImageOnly;
+    back.accessibilityLabel = back.toolTip = back.title;
+    back.frame = NSMakeRect(6,center-14,28,28);
+    [page addSubview:back];
+    pageHint = label(page,hint,NSMakeRect(36,center-round(h/2),hintWidth,h),12,NSFontWeightRegular,ink(0.72));
+    [self button:key style:Link x:-12 y:center-17 action:action];
 }
 
-- (void)alternative:(id)sender {
-    showAlternatives = [sender isKindOfClass:LarkDragStrip.class] || !showAlternatives;
-    failed = NO;
-    notice = nil;
-    [self guide:step];
-}
 - (void)unavailable:(id)sender {
-    showAlternatives = YES;
     failed = NO;
     notice = @"MissingFile";
     [self guide:step];
@@ -843,11 +849,11 @@ static void settingsMoved(AXObserverRef observer, AXUIElementRef window, CFStrin
         sender.accessibilityLabel = sender.toolTip = copy[@"Copied"];
     }
 }
-- (void)copyPath:(LarkButton *)sender {
-    if ([self copyText:executable.path]) {
-        sender.title = copy[@"Copied"];
-        sender.accessibilityLabel = sender.title;
-    }
+- (void)copyPath:(id)sender {
+    if (![self copyText:executable.path]) { NSBeep(); return; }
+    failed = NO;
+    notice = @"Fallback";
+    [self guide:step];
 }
 - (void)promptFor:(LarkStep)target {
     if (target==Access) AXIsProcessTrustedWithOptions((CFDictionaryRef)@{(NSString *)kAXTrustedCheckOptionPrompt:@YES});
@@ -858,7 +864,6 @@ static void settingsMoved(AXObserverRef observer, AXUIElementRef window, CFStrin
     // AX prompts are asynchronous. Only the separate preflight can confirm.
     failed = NO;
     [self promptFor:step];
-    showAlternatives = NO;
     notice = @"Confirm";
     [self guide:step];
 }
@@ -882,7 +887,6 @@ static void settingsMoved(AXObserverRef observer, AXUIElementRef window, CFStrin
     if (operation.integerValue==NSDragOperationNone) {
         notice = @"Cancelled";
     } else {
-        showAlternatives = NO;
         notice = @"Confirm";
     }
     [self guide:step];
@@ -910,7 +914,6 @@ static void settingsMoved(AXObserverRef observer, AXUIElementRef window, CFStrin
         if (changed || observed != [self status]) [self overview:nil];
     } else if (isGuide(step)) {
         if ((observed ^ [self status]) & step) {
-            showAlternatives = NO;
             notice = nil;
             [self guide:step];
         } else if (!(observed & step) && [notice isEqual:@"Confirm"] && !failed) {
