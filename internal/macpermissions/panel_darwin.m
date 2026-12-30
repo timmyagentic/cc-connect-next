@@ -162,7 +162,7 @@ static void filename(NSView *view, NSString *name, NSRect frame) {
 }
 @end
 
-typedef NS_ENUM(NSInteger, LarkStyle) { Plain, Outline, Primary, Row, Link };
+typedef NS_ENUM(NSInteger, LarkStyle) { Plain, Outline, Primary, Row };
 @interface LarkButton : NSButton
 @property LarkStyle style;
 @end
@@ -201,11 +201,10 @@ typedef NS_ENUM(NSInteger, LarkStyle) { Plain, Outline, Primary, Row, Link };
         [path stroke];
     }
     NSColor *color = primary ? surface() : ink(self.style == Plain ? 0.67 : 0.93);
-    if (self.style == Link) color = NSColor.linkColor;
     if (!self.enabled) color = ink(0.46);
     NSDictionary *attrs = @{NSFontAttributeName:self.font, NSForegroundColorAttributeName:color};
     NSSize size = [self.title sizeWithAttributes:attrs];
-    CGFloat x = self.style==Link ? 24 : round((NSWidth(self.bounds)-size.width)/2);
+    CGFloat x = round((NSWidth(self.bounds)-size.width)/2);
     [self.title drawAtPoint:NSMakePoint(x,round((h-size.height)/2)) withAttributes:attrs];
 }
 @end
@@ -356,7 +355,6 @@ static NSRect besideSettings(NSRect frame, NSRect safe, NSRect settings) {
     return NSWidth(NSIntersectionRect(left,settings)) <= NSWidth(NSIntersectionRect(right,settings)) ? left : right;
 }
 
-typedef NS_ENUM(NSInteger, GuideMode) { FindRow, AddFile, WithoutDrag };
 static BOOL isGuide(LarkStep s) { return s==Access || s==Screen; }
 static NSRange choiceRange(LarkStep s) { return s==Apps ? NSMakeRange(3,4) : NSMakeRange(0,3); }
 
@@ -368,7 +366,7 @@ static NSRange choiceRange(LarkStep s) { return s==Apps ? NSMakeRange(3,4) : NSM
     NSTextField *pageHint;
     LarkStep step;
     NSInteger observed;
-    GuideMode mode;
+    BOOL showAlternatives;
     NSString *notice;
     BOOL failed, userMoved, dragging, recheckChoices;
     NSMutableIndexSet *chosen, *batch;
@@ -468,8 +466,8 @@ static NSRange choiceRange(LarkStep s) { return s==Apps ? NSMakeRange(3,4) : NSM
         b.keyEquivalent = @"\r";
         b.keyEquivalentModifierMask = 0;
     } else {
-        NSString *shortcut = (@{@"Open":@",", @"More":@",", @"Alternative":@"/", @"Prompt":@"r", @"Reveal":@"f",
-            @"Missing":@"d", @"Listed":@"d", @"CopyPath":@"c", @"Allow":@"\r"})[key];
+        NSString *shortcut = (@{@"Open":@",", @"More":@",", @"Alternative":@"/", @"HideOptions":@"/", @"Prompt":@"r", @"Reveal":@"f",
+            @"CopyPath":@"c", @"Allow":@"\r"})[key];
         if (shortcut) {
             b.keyEquivalent = shortcut;
             b.keyEquivalentModifierMask = NSEventModifierFlagCommand;
@@ -583,7 +581,7 @@ static NSRange choiceRange(LarkStep s) { return s==Apps ? NSMakeRange(3,4) : NSM
 - (void)selectStep:(NSButton *)sender {
     if (batch || step!=Overview) return;
     failed = NO;
-    mode = FindRow;
+    showAlternatives = NO;
     notice = nil;
     LarkStep next = sender.tag;
     if (isGuide(next)) {
@@ -623,55 +621,46 @@ static NSRange choiceRange(LarkStep s) { return s==Apps ? NSMakeRange(3,4) : NSM
     }
 }
 
-// The user's observation determines which instructions to show. The public
-// preflight calls say nothing about whether a disabled row already exists.
-- (void)exampleAt:(CGFloat)y {
-    BOOL split = step==Screen && self.version>=14;
-    CGFloat width = NSWidth(page.bounds)-48;
-    LarkPlate *example = [[[LarkPlate alloc] initWithFrame:NSMakeRect(24,y,width,split ? 123 : 91)] autorelease];
-    [page addSubview:example];
-    icon(example,symbol(@"gearshape.fill",14),NSMakeRect(13,11,17,17)).contentTintColor = ink(0.68);
-    label(example,self.listName,NSMakeRect(36,11,width-102,20),13,NSFontWeightSemibold,NSColor.labelColor);
-    label(example,copy[@"Example"],NSMakeRect(width-65,12,53,18),11,NSFontWeightMedium,ink(0.64)).alignment = NSTextAlignmentRight;
-
-    LarkPlate *row = [[[LarkPlate alloc] initWithFrame:NSMakeRect(9,36,width-18,45)] autorelease];
-    row.accent = YES;
-    [example addSubview:row];
-    icon(row,NSApp.applicationIconImage,NSMakeRect(10,8,29,29));
-    filename(row,executable.lastPathComponent,NSMakeRect(45,13,width-159,21));
-    icon(row,symbol(@"arrow.right",17),NSMakeRect(width-106,11,24,23)).contentTintColor = NSColor.controlAccentColor;
-    LarkExample *control = [[[LarkExample alloc] initWithFrame:NSMakeRect(width-68,11,38,24)] autorelease];
-    control.checkbox = self.version<13;
-    [row addSubview:control];
-    if (split) {
-        icon(example,symbol(@"nosign",13),NSMakeRect(13,92,17,17)).contentTintColor = ink(0.62);
-        label(example,copy[@"AudioOnly"],NSMakeRect(36,92,width-49,22),12,NSFontWeightRegular,ink(0.64));
-    }
-    example.accessibilityElement = YES;
-    example.accessibilityRole = NSAccessibilityImageRole;
-    example.accessibilityLabel = [NSString stringWithFormat:@"%@, %@, %@, %@",copy[@"Example"],self.listName,
-        executable.lastPathComponent,copy[self.version<13 ? @"Tick" : @"Switch"]];
-}
-
+// Only the actual drag source displays the program. The diagram below
+// identifies the destination in Settings without duplicating that icon.
 - (void)dragSourceAt:(CGFloat)y {
     CGFloat width = NSWidth(page.bounds)-48;
-    NSString *drag = [NSString stringWithFormat:@"%@ › %@",copy[self.version<13 ? @"Settings12" : @"Drag"],self.listName];
-    LarkDragStrip *strip = [[[LarkDragStrip alloc] initWithFrame:NSMakeRect(24,y,width,76)] autorelease];
+    LarkDragStrip *strip = [[[LarkDragStrip alloc] initWithFrame:NSMakeRect(24,y,width,68)] autorelease];
     strip.file = executable;
     strip.target = self;
     strip.accessibilityElement = YES;
     strip.accessibilityRole = NSAccessibilityButtonRole;
-    strip.accessibilityLabel = [NSString stringWithFormat:@"%@, %@",executable.lastPathComponent,drag];
+    strip.accessibilityLabel = [NSString stringWithFormat:@"%@, %@, %@",executable.lastPathComponent,copy[@"Drag"],self.listName];
     strip.accessibilityHelp = copy[@"Alternative"];
     strip.toolTip = executable.path;
-    icon(strip,NSApp.applicationIconImage,NSMakeRect(12,18,39,39));
-    NSTextField *destination = label(strip,drag,NSMakeRect(59,36,width-94,34),12,NSFontWeightRegular,ink(0.76));
-    BOOL wraps = textWidth(drag,destination.font)>width-100;
-    if (!wraps) [destination setFrameOrigin:NSMakePoint(59,41)];
-    filename(strip,executable.lastPathComponent,NSMakeRect(59,wraps ? 12 : 18,width-100,20));
+    icon(strip,NSApp.applicationIconImage,NSMakeRect(12,14,40,40));
+    filename(strip,executable.lastPathComponent,NSMakeRect(60,13,width-100,21));
+    label(strip,copy[@"Drag"],NSMakeRect(60,35,width-96,22),12,NSFontWeightRegular,ink(0.76));
     [page addSubview:strip];
-    icon(page,symbol(@"arrow.down",15),NSMakeRect(44,y+84,20,20)).contentTintColor = NSColor.controlAccentColor;
-    label(page,copy[@"Then"],NSMakeRect(72,y+86,width-48,20),12,NSFontWeightMedium,ink(0.78));
+}
+
+- (void)exampleAt:(CGFloat)y {
+    CGFloat width = NSWidth(page.bounds)-48;
+    BOOL split = step==Screen && self.version>=14;
+    NSString *caption = copy[self.version<13 ? @"Settings12" : @"Example"];
+    icon(page,symbol(@"arrow.down",15),NSMakeRect(46,y+9,20,20)).contentTintColor = NSColor.controlAccentColor;
+    label(page,caption,NSMakeRect(84,y+11,width-60,20),12,NSFontWeightMedium,ink(0.68));
+
+    LarkPlate *example = [[[LarkPlate alloc] initWithFrame:NSMakeRect(24,y+38,width,split ? 85 : 52)] autorelease];
+    [page addSubview:example];
+    icon(example,symbol(@"gearshape.fill",16),NSMakeRect(21,15,22,22)).contentTintColor = ink(0.72);
+    label(example,self.listName,NSMakeRect(60,17,width-150,21),13,NSFontWeightSemibold,NSColor.labelColor);
+    icon(example,symbol(@"arrow.right",16),NSMakeRect(width-82,15,23,22)).contentTintColor = NSColor.controlAccentColor;
+    LarkExample *control = [[[LarkExample alloc] initWithFrame:NSMakeRect(width-52,14,38,24)] autorelease];
+    control.checkbox = self.version<13;
+    [example addSubview:control];
+    if (split) {
+        icon(example,symbol(@"nosign",13),NSMakeRect(23,52,18,18)).contentTintColor = ink(0.62);
+        label(example,copy[@"AudioOnly"],NSMakeRect(60,52,width-73,22),12,NSFontWeightRegular,ink(0.64));
+    }
+    example.accessibilityElement = YES;
+    example.accessibilityRole = NSAccessibilityImageRole;
+    example.accessibilityLabel = [NSString stringWithFormat:@"%@, %@, %@",caption,self.listName,copy[self.version<13 ? @"Tick" : @"Switch"]];
 }
 
 - (void)guide:(LarkStep)target {
@@ -679,16 +668,15 @@ static NSRange choiceRange(LarkStep s) { return s==Apps ? NSMakeRange(3,4) : NSM
     BOOL granted = (observed & target)!=0;
     BOOL split = target==Screen && self.version>=14;
     CGFloat width = 390;
-    if (split) width = MAX(width,158+textWidth(copy[@"ScreenAudio"],[NSFont systemFontOfSize:13 weight:NSFontWeightSemibold]));
-    if (mode==WithoutDrag && !granted) {
+    if (split) width = MAX(width,208+textWidth(copy[@"ScreenAudio"],[NSFont systemFontOfSize:13 weight:NSFontWeightSemibold]));
+    if (showAlternatives && !granted) {
         NSFont *font = [NSFont systemFontOfSize:13 weight:NSFontWeightMedium];
         width = MAX(width,134+textWidth(copy[@"Prompt"],font)+textWidth(copy[@"Reveal"],font)+textWidth(copy[@"CopyPath"],font));
     }
-    BOOL extra = failed || notice || mode!=AddFile;
-    CGFloat y = extra ? 144 : 106;
-    CGFloat diagramHeight = split ? 123 : 91;
-    CGFloat body = y + diagramHeight + (mode==AddFile ? 111 : 0);
-    CGFloat height = granted ? 211 : body+(mode==WithoutDrag ? 150 : 107);
+    CGFloat sourceY = 143;
+    CGFloat exampleY = sourceY+68;
+    CGFloat body = exampleY+38+(split ? 85 : 52);
+    CGFloat height = granted ? 211 : body+(showAlternatives ? 119 : 76);
     [self beginPage:target width:width height:height];
     [self button:@"Back" style:Plain x:19 y:27 action:@selector(overview:)];
     if (!granted) [self button:@"Open" style:Plain x:-19 y:27 action:@selector(openSettings:)];
@@ -702,43 +690,30 @@ static NSRange choiceRange(LarkStep s) { return s==Apps ? NSMakeRange(3,4) : NSM
         [self button:@"Done" style:Primary x:-24 y:height-56 action:@selector(finish:)];
         return;
     }
-    if (extra) {
-        NSString *hint = failed ? self.errorHint : copy[notice ?: (mode==WithoutDrag ? @"Fallback" : self.version<13 ? @"Tick" : @"Switch")];
-        pageHint = label(page,hint,NSMakeRect(23,101,width-46,41),13,NSFontWeightRegular,ink(0.80));
-    }
-    if (mode==AddFile) {
-        [self dragSourceAt:y];
-        y += 111;
-    }
-    [self exampleAt:y];
-    if (mode==WithoutDrag) {
+    NSString *instruction = showAlternatives ? @"Fallback" : self.version<13 ? @"Tick" : @"Switch";
+    pageHint = label(page,failed ? self.errorHint : copy[notice ?: instruction],
+        NSMakeRect(23,101,width-46,41),13,NSFontWeightRegular,ink(0.80));
+    [self dragSourceAt:sourceY];
+    [self exampleAt:exampleY];
+    if (showAlternatives) {
         LarkButton *prompt = [self button:@"Prompt" style:Outline x:24 y:body+13 action:@selector(request:)];
         [self button:@"Reveal" style:Outline x:NSMaxX(prompt.frame)+7 y:body+13 action:@selector(reveal:)];
         [self button:@"CopyPath" style:Outline x:-24 y:body+13 action:@selector(copyPath:)];
         body += 43;
     }
-    LarkButton *disclosure = [self button:mode==AddFile ? @"Listed" : @"Missing" style:Link x:20 y:body+4 action:@selector(changeMode:)];
-    [disclosure setFrameSize:NSMakeSize(width-40,34)];
-    disclosure.accessibilityExpanded = mode==AddFile;
-    icon(disclosure,symbol(mode==AddFile ? @"chevron.up" : @"chevron.down",11),NSMakeRect(5,10,14,14)).contentTintColor = NSColor.linkColor;
-    [self divider:body+43 inset:24];
-    if (mode!=WithoutDrag) [self button:@"Alternative" style:Plain x:19 y:height-53 action:@selector(alternative:)];
-    [self button:@"Check" style:Primary x:-24 y:height-53 action:@selector(check:)];
+    [self divider:body+13 inset:24];
+    [self button:showAlternatives ? @"HideOptions" : @"Alternative" style:Plain x:19 y:height-49 action:@selector(alternative:)];
+    [self button:@"Check" style:Primary x:-24 y:height-49 action:@selector(check:)];
 }
 
-- (void)changeMode:(id)sender {
-    mode = mode==AddFile ? FindRow : AddFile;
-    notice = nil;
-    [self guide:step];
-}
 - (void)alternative:(id)sender {
-    mode = WithoutDrag;
+    showAlternatives = [sender isKindOfClass:LarkDragStrip.class] || !showAlternatives;
     failed = NO;
     notice = nil;
     [self guide:step];
 }
 - (void)unavailable:(id)sender {
-    mode = WithoutDrag;
+    showAlternatives = YES;
     failed = NO;
     notice = @"MissingFile";
     [self guide:step];
@@ -775,7 +750,7 @@ static NSRange choiceRange(LarkStep s) { return s==Apps ? NSMakeRange(3,4) : NSM
     // AX prompts are asynchronous. Only the separate preflight can confirm.
     failed = NO;
     [self promptFor:step];
-    mode = FindRow;
+    showAlternatives = NO;
     notice = @"Confirm";
     [self guide:step];
 }
@@ -799,7 +774,7 @@ static NSRange choiceRange(LarkStep s) { return s==Apps ? NSMakeRange(3,4) : NSM
     if (operation.integerValue==NSDragOperationNone) {
         notice = @"Cancelled";
     } else {
-        mode = FindRow;
+        showAlternatives = NO;
         notice = @"Confirm";
     }
     [self guide:step];
@@ -827,10 +802,10 @@ static NSRange choiceRange(LarkStep s) { return s==Apps ? NSMakeRange(3,4) : NSM
         if (changed || observed != [self status]) [self overview:nil];
     } else if (isGuide(step)) {
         if ((observed ^ [self status]) & step) {
-            mode = FindRow;
+            showAlternatives = NO;
             notice = nil;
             [self guide:step];
-        } else if (!(observed & step) && mode==FindRow && !failed) {
+        } else if (!(observed & step) && [notice isEqual:@"Confirm"] && !failed) {
             notice = @"Pending";
             pageHint.stringValue = copy[notice];
         }

@@ -817,9 +817,7 @@ const (
 	MsgMacExample          MsgKey = "mac_setup_Example"
 	MsgMacSwitch           MsgKey = "mac_setup_Switch"
 	MsgMacTick             MsgKey = "mac_setup_Tick"
-	MsgMacMissing          MsgKey = "mac_setup_Missing"
-	MsgMacListed           MsgKey = "mac_setup_Listed"
-	MsgMacThen             MsgKey = "mac_setup_Then"
+	MsgMacHideOptions      MsgKey = "mac_setup_HideOptions"
 	MsgMacCopyPath         MsgKey = "mac_setup_CopyPath"
 	MsgMacCopied           MsgKey = "mac_setup_Copied"
 	MsgMacConfirm          MsgKey = "mac_setup_Confirm"
@@ -5519,11 +5517,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Volver",
 	},
 	MsgMacDrag: {
-		LangEnglish:            "Drag to System Settings",
-		LangChinese:            "拖入系统设置",
-		LangTraditionalChinese: "拖到系統設定",
-		LangJapanese:           "システム設定へドラッグ",
-		LangSpanish:            "Arrastra a Ajustes",
+		LangEnglish:            "Not listed? Drag this file to Settings",
+		LangChinese:            "列表里没有？拖到系统设置",
+		LangTraditionalChinese: "列表裡沒有？拖到系統設定",
+		LangJapanese:           "一覧にない場合は設定へドラッグ",
+		LangSpanish:            "¿No aparece? Arrástralo a Ajustes",
 	},
 	MsgMacOpen: {
 		LangEnglish:            "Open settings",
@@ -5680,18 +5678,18 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Solo grabación del audio del sistema",
 	},
 	MsgMacExample: {
-		LangEnglish:            "Example",
-		LangChinese:            "示意",
-		LangTraditionalChinese: "示意",
-		LangJapanese:           "例",
-		LangSpanish:            "Ejemplo",
+		LangEnglish:            "System Settings · Example",
+		LangChinese:            "系统设置示意",
+		LangTraditionalChinese: "系統設定範例",
+		LangJapanese:           "システム設定の例",
+		LangSpanish:            "Ajustes del Sistema · Ejemplo",
 	},
 	MsgMacSwitch: {
-		LangEnglish:            "Turn on this switch in System Settings.",
-		LangChinese:            "在系统设置中，打开这一行的开关。",
-		LangTraditionalChinese: "在系統設定中，打開這一列的開關。",
-		LangJapanese:           "システム設定でこの行のスイッチをオンにします。",
-		LangSpanish:            "Activa este interruptor en Ajustes del Sistema.",
+		LangEnglish:            "Turn on the switch next to this program in Settings.",
+		LangChinese:            "在系统设置中，打开这个程序旁的开关。",
+		LangTraditionalChinese: "在系統設定中，打開此程式旁的開關。",
+		LangJapanese:           "システム設定でこのプログラムのスイッチをオンにします。",
+		LangSpanish:            "Activa el interruptor de este programa en Ajustes.",
 	},
 	MsgMacTick: {
 		LangEnglish:            "Select this checkbox in System Preferences.",
@@ -5700,26 +5698,12 @@ var messages = map[MsgKey]map[Language]string{
 		LangJapanese:           "システム環境設定でこの項目にチェックを入れます。",
 		LangSpanish:            "Marca esta casilla en Preferencias del Sistema.",
 	},
-	MsgMacMissing: {
-		LangEnglish:            "Not listed? Show drag card",
-		LangChinese:            "列表里没有？显示拖拽卡片",
-		LangTraditionalChinese: "列表裡沒有？顯示拖移卡片",
-		LangJapanese:           "一覧にない場合はドラッグ用カードを表示",
-		LangSpanish:            "¿No aparece? Ver ficha para arrastrar",
-	},
-	MsgMacListed: {
-		LangEnglish:            "Hide drag card",
-		LangChinese:            "收起拖拽卡片",
-		LangTraditionalChinese: "收起拖移卡片",
-		LangJapanese:           "ドラッグ用カードを隠す",
-		LangSpanish:            "Ocultar ficha",
-	},
-	MsgMacThen: {
-		LangEnglish:            "Then enable this item",
-		LangChinese:            "再开启同名项",
-		LangTraditionalChinese: "再開啟同名項目",
-		LangJapanese:           "追加した項目をオンにする",
-		LangSpanish:            "Activa esta opción",
+	MsgMacHideOptions: {
+		LangEnglish:            "Hide options",
+		LangChinese:            "收起其他方式",
+		LangTraditionalChinese: "收起其他方式",
+		LangJapanese:           "オプションを隠す",
+		LangSpanish:            "Ocultar opciones",
 	},
 	MsgMacCopyPath: {
 		LangEnglish:            "Copy path",
@@ -5827,11 +5811,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Copiar comando",
 	},
 	MsgMacSettings12: {
-		LangEnglish:            "Drag to System Preferences",
-		LangChinese:            "拖入系统偏好设置",
-		LangTraditionalChinese: "拖到系統偏好設定",
-		LangJapanese:           "システム環境設定へドラッグ",
-		LangSpanish:            "Arrastra a Preferencias",
+		LangEnglish:            "System Preferences · Example",
+		LangChinese:            "系统偏好设置示意",
+		LangTraditionalChinese: "系統偏好設定範例",
+		LangJapanese:           "システム環境設定の例",
+		LangSpanish:            "Preferencias del Sistema · Ejemplo",
 	},
 	MsgMacRecheck: {
 		LangEnglish:            "Select items to check again after changing Settings.",

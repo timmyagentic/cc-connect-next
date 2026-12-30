@@ -25,8 +25,8 @@ Use the list that includes the screen. **System Audio Recording Only** does
 not enable capture of the screen. On macOS 13 and earlier, look for
 [Screen Recording](https://support.apple.com/guide/mac-help/mchld6aa7d23/13.0/mac/13.0).
 
-1. If the program is listed, enable it in Settings. The assistant illustrates the row because it cannot detect whether a disabled entry exists.
-2. If missing, choose **Show drag card** (⌘D). Drag the card into the named list in Settings, then enable the matching row. The card exports the actual installed file URL. For keyboard setup, choose **Other options** (⌘/) and request a macOS prompt or use **Copy path**. In the list’s **+** dialog, press ⇧⌘G, then paste the path. **Show in Finder** locates the same file.
+1. If the program is listed, enable it in Settings. The diagram identifies the target list and switch. The assistant cannot detect whether a disabled entry exists.
+2. If missing, drag the icon, filename or any part of the program row directly into the named list in Settings. Enable the matching row there. The drag exports the installed executable’s file URL. For keyboard setup, choose **Other options** (⌘/) and request a macOS prompt or use **Copy path**. In the list’s **+** dialog, press ⇧⌘G, then paste the path. **Show in Finder** locates the same file.
 3. Respond to macOS if prompted. Return to the assistant or press Return to check again. After cancelling or refusing a request, you can retry in Settings. **Not confirmed** means the current process could not verify access. If macOS asks for a restart, finish running tasks first, restart the service and reopen the assistant.
 
 ### Per-folder and per-app access
