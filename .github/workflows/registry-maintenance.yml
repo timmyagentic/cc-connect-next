@@ -1,64 +1,42 @@
 name: Registry Maintenance
-
 on:
   workflow_dispatch:
-
 permissions:
   contents: read
-
+concurrency: release-channel-publication
 jobs:
-  reconcile-latest-dist-tag:
+  retire-legacy-betas:
+    if: github.repository == 'timmyagentic/codex-on-lark' && github.actor == 'timmyagentic' && github.ref == 'refs/heads/codex/col-single' && github.run_attempt == 1
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: '24'
           registry-url: https://registry.npmjs.org
-
-      - name: Point latest at the newest published version
+      - name: Retire the eleven CC Connect Next 0.5 prereleases only
         env:
-          PACKAGE: codex-on-lark
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           set -euo pipefail
-          # Same policy as the release publish job: while no stable release
-          # exists, latest follows the newest published version; a latest
-          # owned by a stable release is never moved.
-          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
-            echo "::error::NPM_TOKEN is not configured. npm trusted publishing (OIDC) authenticates only npm publish; dist-tag writes need a granular npm automation token stored as the NPM_TOKEN repository secret."
+          npm whoami >/dev/null
+          pkg=cc-connect-next
+          test "$(npm view "$pkg@latest" version)" = 0.4.1
+          beta=$(npm view "$pkg" dist-tags --json | jq -r '.beta // ""')
+          if [[ "$beta" == 0.5.0-beta.11 ]]; then
+            npm dist-tag rm "$pkg" beta
+          elif [[ -n "$beta" ]]; then
             exit 1
           fi
-          retry_npm() {
-            local attempt
-            for attempt in 1 2 3 4 5 6 7 8; do
-              if "$@"; then
-                return 0
-              fi
-              echo "attempt ${attempt}/8 failed: $*; retrying in 15s" >&2
-              sleep 15
-            done
-            return 1
-          }
-          newest="$(npm view "$PACKAGE" versions --json --registry=https://registry.npmjs.org |
-            node -e 'const fs = require("node:fs"); const parsed = JSON.parse(fs.readFileSync(0, "utf8")); const list = Array.isArray(parsed) ? parsed : [parsed]; process.stdout.write(list.join("\n"));' |
-            node scripts/release-channel-policy.js --max)"
-          current_latest="$(npm view "$PACKAGE@latest" version --registry=https://registry.npmjs.org 2>/dev/null || true)"
-          echo "newest published: ${newest}; latest currently: ${current_latest:-missing}"
-          case "$current_latest" in
-            ""|*-*)
-              relation="$(node scripts/release-channel-policy.js --relation "$newest" "$current_latest")"
-              if [ "$relation" = "newer" ] || [ "$relation" = "missing" ]; then
-                retry_npm npm dist-tag add "$PACKAGE@${newest}" latest --registry=https://registry.npmjs.org
-              else
-                echo "latest already current; nothing to do"
-              fi
-              ;;
-            *)
-              echo "Stable ${current_latest} owns latest; nothing to do"
-              ;;
-          esac
-          resolved="$(npm view "$PACKAGE@latest" version --registry=https://registry.npmjs.org)"
-          echo "latest now resolves to ${resolved}"
+          for i in {1..11}; do
+            version="0.5.0-beta.$i"
+            spec="$pkg@$version"
+            if ! npm view "$pkg" versions --json | jq -e --arg v "$version" 'index($v) != null' >/dev/null; then
+              echo "$spec already absent"
+              continue
+            fi
+            if ! npm unpublish "$spec"; then
+              npm deprecate "$spec" "This preview was retired. Install codex-on-lark instead. CC Connect Next ends at 0.4.1."
+            fi
+          done
+          test "$(npm view "$pkg@latest" version)" = 0.4.1
