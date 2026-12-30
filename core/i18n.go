@@ -792,7 +792,6 @@ const (
 	MsgMacMore             MsgKey = "mac_setup_More"
 	MsgMacBack             MsgKey = "mac_setup_Back"
 	MsgMacDrag             MsgKey = "mac_setup_Drag"
-	MsgMacDrag12           MsgKey = "mac_setup_Drag12"
 	MsgMacOpen             MsgKey = "mac_setup_Open"
 	MsgMacCheck            MsgKey = "mac_setup_Check"
 	MsgMacAlternative      MsgKey = "mac_setup_Alternative"
@@ -814,8 +813,6 @@ const (
 	MsgMacPrivacy27        MsgKey = "mac_setup_Privacy27"
 	MsgMacPrivacy12        MsgKey = "mac_setup_Privacy12"
 	MsgMacScreenAudio      MsgKey = "mac_setup_ScreenAudio"
-	MsgMacAudioOnly        MsgKey = "mac_setup_AudioOnly"
-	MsgMacExample          MsgKey = "mac_setup_Example"
 	MsgMacSwitch           MsgKey = "mac_setup_Switch"
 	MsgMacTick             MsgKey = "mac_setup_Tick"
 	MsgMacHideOptions      MsgKey = "mac_setup_HideOptions"
@@ -834,7 +831,6 @@ const (
 	MsgMacAvailable        MsgKey = "mac_setup_Available"
 	MsgMacSelected         MsgKey = "mac_setup_Selected"
 	MsgMacCopyCommand      MsgKey = "mac_setup_CopyCommand"
-	MsgMacSettings12       MsgKey = "mac_setup_Settings12"
 	MsgMacRecheck          MsgKey = "mac_setup_Recheck"
 
 	MsgBuiltinCmdPermissions MsgKey = "permissions"
@@ -5518,18 +5514,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Volver",
 	},
 	MsgMacDrag: {
-		LangEnglish:            "Drag this row to System Settings",
-		LangChinese:            "按住图标或文字，拖到系统设置",
-		LangTraditionalChinese: "按住圖示或文字，拖到系統設定",
-		LangJapanese:           "この行をシステム設定にドラッグ",
-		LangSpanish:            "Arrastra esta fila a Ajustes del Sistema",
-	},
-	MsgMacDrag12: {
-		LangEnglish:            "Drag this row to System Preferences",
-		LangChinese:            "按住图标或文字，拖到系统偏好设置",
-		LangTraditionalChinese: "按住圖示或文字，拖到系統偏好設定",
-		LangJapanese:           "この行をシステム環境設定にドラッグ",
-		LangSpanish:            "Arrastra esta fila a Preferencias",
+		LangEnglish:            "Drag this row to “{list}”",
+		LangChinese:            "按住这行，拖入「{list}」",
+		LangTraditionalChinese: "按住這一列，拖到「{list}」",
+		LangJapanese:           "この行を「{list}」にドラッグ",
+		LangSpanish:            "Arrastra esta fila a «{list}»",
 	},
 	MsgMacOpen: {
 		LangEnglish:            "Open settings",
@@ -5574,11 +5563,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Usa la solicitud o pulsa + en la lista, después ⇧⌘G y pega la ruta del archivo.",
 	},
 	MsgMacPending: {
-		LangEnglish:            "Check this item and any macOS prompt. If asked to restart, wait for tasks to finish.",
-		LangChinese:            "请核对开关和系统提示。若需重启服务，请先等任务结束。",
-		LangTraditionalChinese: "請核對開關和系統提示。若需重新啟動服務，請先等工作完成。",
-		LangJapanese:           "設定と認証を確認してください。再起動が必要な場合はタスクの終了を待ちます。",
-		LangSpanish:            "Revisa el ajuste y los avisos de macOS. Si pide reiniciar, espera a que terminen las tareas.",
+		LangEnglish:            "Not confirmed. Check the switch. If a restart is required, let tasks finish first.",
+		LangChinese:            "尚未确认，请核对开关。若需重启，请先等任务结束。",
+		LangTraditionalChinese: "尚未確認，請檢查開關。若需重新啟動，請先等工作完成。",
+		LangJapanese:           "未確認です。設定を確認し、再起動が必要な場合はタスクの終了を待ちます。",
+		LangSpanish:            "Sin confirmar. Revisa el ajuste. Si necesitas reiniciar, espera a que terminen las tareas.",
 	},
 	MsgMacFailed: {
 		LangEnglish:            "Couldn’t open Settings. Open manually",
@@ -5678,33 +5667,19 @@ var messages = map[MsgKey]map[Language]string{
 		LangJapanese:           "画面収録とシステムオーディオ録音",
 		LangSpanish:            "Grabación de pantalla y del audio del sistema",
 	},
-	MsgMacAudioOnly: {
-		LangEnglish:            "System Audio Recording Only",
-		LangChinese:            "仅系统录音",
-		LangTraditionalChinese: "僅限系統錄音",
-		LangJapanese:           "システムオーディオ録音のみ",
-		LangSpanish:            "Solo grabación del audio del sistema",
-	},
-	MsgMacExample: {
-		LangEnglish:            "System Settings · Example",
-		LangChinese:            "系统设置示意",
-		LangTraditionalChinese: "系統設定範例",
-		LangJapanese:           "システム設定の例",
-		LangSpanish:            "Ajustes del Sistema · Ejemplo",
-	},
 	MsgMacSwitch: {
-		LangEnglish:            "Already listed? Just turn on the switch.",
-		LangChinese:            "已在列表中？直接打开同名开关即可。",
-		LangTraditionalChinese: "已在列表中？直接打開同名開關即可。",
-		LangJapanese:           "すでに一覧にあれば、スイッチをオンにします。",
-		LangSpanish:            "Si ya aparece en la lista, activa el interruptor.",
+		LangEnglish:            "Already listed? Turn on its switch.",
+		LangChinese:            "已在列表里？直接打开同名开关。",
+		LangTraditionalChinese: "已在列表裡？打開同名開關。",
+		LangJapanese:           "一覧にあればオンにします。",
+		LangSpanish:            "Si ya aparece, activa el interruptor.",
 	},
 	MsgMacTick: {
-		LangEnglish:            "Already listed? Just select its checkbox.",
-		LangChinese:            "已在列表中？直接勾选同名程序即可。",
-		LangTraditionalChinese: "已在列表中？直接勾選同名程式即可。",
-		LangJapanese:           "すでに一覧にあれば、チェックを入れます。",
-		LangSpanish:            "Si ya aparece en la lista, marca su casilla.",
+		LangEnglish:            "Already listed? Check its box.",
+		LangChinese:            "已在列表里？勾选同名程序。",
+		LangTraditionalChinese: "已在列表裡？勾選同名程式。",
+		LangJapanese:           "一覧にあればチェックを入れます。",
+		LangSpanish:            "Si ya aparece, marca su casilla.",
 	},
 	MsgMacHideOptions: {
 		LangEnglish:            "Hide options",
@@ -5728,11 +5703,11 @@ var messages = map[MsgKey]map[Language]string{
 		LangSpanish:            "Copiado",
 	},
 	MsgMacConfirm: {
-		LangEnglish:            "If prompted, authenticate in macOS and enable this item.",
-		LangChinese:            "如有系统提示，请在 macOS 中验证身份并开启此项。",
-		LangTraditionalChinese: "如有系統提示，請在 macOS 中驗證身分並開啟此項。",
-		LangJapanese:           "求められたら macOS で認証し、この項目をオンにします。",
-		LangSpanish:            "Si macOS lo solicita, autentícate y activa esta opción.",
+		LangEnglish:            "Turn on the matching entry and confirm any macOS prompt.",
+		LangChinese:            "请开启同名项，并按系统提示确认。",
+		LangTraditionalChinese: "請開啟同名項目並依系統提示確認。",
+		LangJapanese:           "同名の項目をオンにし、macOS の案内に従います。",
+		LangSpanish:            "Activa la entrada y confirma el aviso de macOS.",
 	},
 	MsgMacCancelled: {
 		LangEnglish:            "Drag cancelled. Try again or use Other options.",
@@ -5817,13 +5792,6 @@ var messages = map[MsgKey]map[Language]string{
 		LangTraditionalChinese: "拷貝指令",
 		LangJapanese:           "コマンドをコピー",
 		LangSpanish:            "Copiar comando",
-	},
-	MsgMacSettings12: {
-		LangEnglish:            "System Preferences · Example",
-		LangChinese:            "系统偏好设置示意",
-		LangTraditionalChinese: "系統偏好設定範例",
-		LangJapanese:           "システム環境設定の例",
-		LangSpanish:            "Preferencias del Sistema · Ejemplo",
 	},
 	MsgMacRecheck: {
 		LangEnglish:            "Select items to check again after changing Settings.",

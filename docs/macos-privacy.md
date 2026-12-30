@@ -18,16 +18,21 @@ The signed CLI launches the same executable as a one-time per-user GUI LaunchAge
 
 ### Accessibility and screen recording
 
-Open the relevant row (⌘1 or ⌘2). Look for the displayed executable in
+Open the relevant row (⌘1 or ⌘2). A small floating panel shows the installed
+executable and the name of the list to use. Look for that executable in
 [Accessibility](https://support.apple.com/guide/mac-help/mh43185/mac) or
 [Screen & System Audio Recording](https://support.apple.com/guide/mac-help/mchld6aa7d23/mac).
 Use the list that includes the screen. **System Audio Recording Only** does
 not enable capture of the screen. On macOS 13 and earlier, look for
 [Screen Recording](https://support.apple.com/guide/mac-help/mchld6aa7d23/13.0/mac/13.0).
 
-1. If the program is listed, enable it in Settings. The diagram identifies the target list and switch. The assistant cannot detect whether a disabled entry exists.
+1. If the program is listed, enable it in Settings. The assistant cannot detect whether a disabled entry exists.
 2. If missing, drag the icon, filename or any part of the program row directly into the named list in Settings. Enable the matching row there. The drag exports the installed executable’s file URL. For keyboard setup, choose **Other options** (⌘/) and request a macOS prompt or use **Copy path**. In the list’s **+** dialog, press ⇧⌘G, then paste the path. **Show in Finder** locates the same file.
-3. Respond to macOS if prompted. Return to the assistant or press Return to check again. After cancelling or refusing a request, you can retry in Settings. **Not confirmed** means the current process could not verify access. If macOS asks for a restart, finish running tasks first, restart the service and reopen the assistant.
+3. Respond to macOS if prompted. Return to the floating panel to check again. Press Return or choose **Other options** → **Check again**. After cancelling or refusing a request, you can retry in Settings. **Not confirmed** means the current process could not verify access. If macOS asks for a restart, finish running tasks first, restart the service and reopen the assistant.
+
+Use **Other options** to reopen Settings or return to the overview (Esc).
+The panel uses window bounds to fit beside Settings where possible. It never
+highlights a guessed row or draws over the system permission switches.
 
 ### Per-folder and per-app access
 
