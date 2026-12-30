@@ -104,18 +104,52 @@ static NSTextField *label(NSView *parent, NSString *text, NSRect frame, CGFloat 
     return field;
 }
 
+// The guide can take keyboard focus without activating the CLI over Settings.
+@interface LarkGuidePanel : NSPanel
+@end
+@implementation LarkGuidePanel
+- (BOOL)canBecomeKeyWindow { return YES; }
+@end
+
 @interface LarkPage : NSView
+@property(assign) id guideTarget;
 @end
 @implementation LarkPage
 - (BOOL)isFlipped { return YES; }
 - (void)drawRect:(NSRect)rect {
     [surface() setFill];
-    NSRectFill(rect);
+    if (self.guideTarget) {
+        [[NSBezierPath bezierPathWithRoundedRect:self.bounds xRadius:17 yRadius:17] fill];
+    } else {
+        NSRectFill(rect);
+    }
+}
+- (BOOL)performKeyEquivalent:(NSEvent *)event {
+    if ([super performKeyEquivalent:event]) return YES;
+    if (!self.guideTarget) return NO;
+    NSString *key = event.charactersIgnoringModifiers;
+    NSEventModifierFlags mods = event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagOption |
+        NSEventModifierFlagControl | NSEventModifierFlagShift);
+    SEL action = NULL;
+    if (!mods && [key isEqual:@"\033"]) action = @selector(overview:);
+    if (!mods && [key isEqual:@"\r"]) action = @selector(check:);
+    if (mods==NSEventModifierFlagCommand && self.menu) {
+        if ([key isEqual:@"/"]) action = @selector(showProgramMenu:);
+        if ([self.menu performKeyEquivalent:event]) return YES;
+    }
+    if (mods==NSEventModifierFlagCommand && [key isEqual:@"w"]) action = @selector(finish:);
+    return action && [NSApp sendAction:action to:self.guideTarget from:self];
 }
 @end
 
 static CGFloat textWidth(NSString *text, NSFont *font) {
     return ceil([text sizeWithAttributes:@{NSFontAttributeName:font}].width);
+}
+
+static CGFloat messageHeight(NSString *text, CGFloat width) {
+    NSTextField *field = [NSTextField wrappingLabelWithString:text];
+    field.font = [NSFont systemFontOfSize:12];
+    return ceil([field.cell cellSizeForBounds:NSMakeRect(0,0,width,1000)].height);
 }
 
 static void filename(NSView *view, NSString *name, NSRect frame) {
@@ -134,31 +168,6 @@ static void filename(NSView *view, NSString *name, NSRect frame) {
     NSBezierPath *shape = [NSBezierPath bezierPathWithRoundedRect:self.bounds xRadius:11 yRadius:11];
     [(self.accent ? [NSColor.controlAccentColor colorWithAlphaComponent:0.11] : ink(0.045)) setFill];
     [shape fill];
-}
-@end
-
-// This is a drawing, never an interactive switch or a local drop destination.
-// Its arrow and target share one coordinate system even if either window moves.
-@interface LarkExample : NSView
-@property BOOL checkbox;
-@end
-@implementation LarkExample
-- (void)drawRect:(NSRect)rect {
-    [NSColor.controlAccentColor setFill];
-    if (self.checkbox) {
-        [[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(12,3,18,18) xRadius:4 yRadius:4] fill];
-        [NSColor.whiteColor setStroke];
-        NSBezierPath *mark = [NSBezierPath bezierPath];
-        mark.lineWidth = 2;
-        [mark moveToPoint:NSMakePoint(16,12)];
-        [mark lineToPoint:NSMakePoint(20,8)];
-        [mark lineToPoint:NSMakePoint(26,16)];
-        [mark stroke];
-    } else {
-        [[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(1,2,36,20) xRadius:10 yRadius:10] fill];
-        [NSColor.whiteColor setFill];
-        [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(19,4,16,16)] fill];
-    }
 }
 @end
 
@@ -201,11 +210,11 @@ typedef NS_ENUM(NSInteger, LarkStyle) { Plain, Outline, Primary, Row, Link };
         [path stroke];
     }
     NSColor *color = primary ? surface() : ink(self.style == Plain ? 0.67 : 0.93);
-    if (self.style == Link) color = NSColor.linkColor;
+    if (self.style==Link) color = NSColor.linkColor;
     if (!self.enabled) color = ink(0.46);
     NSDictionary *attrs = @{NSFontAttributeName:self.font, NSForegroundColorAttributeName:color};
     NSSize size = [self.title sizeWithAttributes:attrs];
-    CGFloat x = self.style==Link ? 24 : round((NSWidth(self.bounds)-size.width)/2);
+    CGFloat x = round((NSWidth(self.bounds)-size.width)/2);
     [self.title drawAtPoint:NSMakePoint(x,round((h-size.height)/2)) withAttributes:attrs];
 }
 @end
@@ -243,12 +252,8 @@ typedef NS_ENUM(NSInteger, LarkStyle) { Plain, Outline, Primary, Row, Link };
     [shape fill];
     [[NSColor.controlAccentColor colorWithAlphaComponent:self.trackingPress ? 0.18 : self.hovering ? 0.13 : 0.07] setFill];
     [shape fill];
-    [[NSColor.controlAccentColor colorWithAlphaComponent:self.hovering ? 0.85 : 0.5] setStroke];
+    [[NSColor.controlAccentColor colorWithAlphaComponent:self.hovering || NSWorkspace.sharedWorkspace.accessibilityDisplayShouldIncreaseContrast ? 0.85 : 0.12] setStroke];
     [shape stroke];
-    [ink(0.42) setFill];
-    for (int y=-1; y<=1; y++) for (int x=0; x<2; x++) {
-        [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(NSMaxX(self.bounds)-27+5*x,NSMidY(self.bounds)-1.4+5*y,2.8,2.8)] fill];
-    }
 }
 - (void)mouseDown:(NSEvent *)event {
     self.start = event.locationInWindow;
@@ -294,7 +299,7 @@ typedef NS_ENUM(NSInteger, LarkStyle) { Plain, Outline, Primary, Row, Link };
     [self.target performSelector:@selector(didDrop:) withObject:@(operation) afterDelay:0];
 }
 - (BOOL)accessibilityPerformPress {
-    return [NSApp sendAction:@selector(alternative:) to:self.target from:self];
+    return [NSApp sendAction:@selector(showProgramMenu:) to:self.target from:self];
 }
 - (void)dealloc { [_file release]; [super dealloc]; }
 @end
@@ -312,13 +317,12 @@ static NSString *pane(LarkStep step) {
 
 // Window bounds are for placement only. They reveal neither list membership
 // nor the position of a control. No AX inspection, screenshots or TCC reads.
-static NSRect settingsBounds(void) {
-    NSRunningApplication *app = [NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.apple.systempreferences"].firstObject;
-    if (!app || !NSScreen.screens.count) return NSZeroRect;
+static NSRect settingsBounds(pid_t pid) {
+    if (pid<=0 || !NSScreen.screens.count) return NSZeroRect;
     CFArrayRef windows = CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID);
     NSRect bounds = NSZeroRect;
     for (NSDictionary *window in (NSArray *)windows) {
-        if ([window[(NSString *)kCGWindowOwnerPID] intValue] != app.processIdentifier ||
+        if ([window[(NSString *)kCGWindowOwnerPID] intValue] != pid ||
             [window[(NSString *)kCGWindowLayer] intValue] != 0) continue;
         CGRect rect;
         NSDictionary *geometry = window[(NSString *)kCGWindowBounds];
@@ -338,37 +342,51 @@ static NSRect fitFrame(NSRect frame, NSRect safe) {
 }
 
 static NSRect besideSettings(NSRect frame, NSRect safe, NSRect settings) {
-    NSRect left = fitFrame(frame,safe);
-    if (NSIsEmptyRect(settings) || !NSIntersectsRect(left,settings)) return left;
-    NSRect right = left;
-    left.origin.x = NSMinX(safe)+12;
-    right.origin.x = NSMaxX(safe)-NSWidth(frame)-12;
-    left = fitFrame(left,safe);
-    right = fitFrame(right,safe);
-    if (!NSIntersectsRect(left,settings)) return left;
-    if (!NSIntersectsRect(right,settings)) return right;
-    NSRect above = fitFrame(NSMakeRect(left.origin.x,NSMaxY(safe)-NSHeight(frame)-12,NSWidth(frame),NSHeight(frame)),safe);
-    if (!NSIntersectsRect(above,settings)) return above;
-    NSRect below = fitFrame(NSMakeRect(left.origin.x,NSMinY(safe)+12,NSWidth(frame),NSHeight(frame)),safe);
-    if (!NSIntersectsRect(below,settings)) return below;
-    // No room. Keep the title bar reachable, behind Settings, and hide the
-    // source window for the duration of a drag if the windows still overlap.
-    return NSWidth(NSIntersectionRect(left,settings)) <= NSWidth(NSIntersectionRect(right,settings)) ? left : right;
+    if (NSIsEmptyRect(settings) || !NSIntersectsRect(settings,safe)) return fitFrame(frame,safe);
+    // Window bounds tell us where there is free space, never which row is visible.
+    const CGFloat gap = 12;
+    CGFloat y = NSMaxY(settings)-100-NSHeight(frame);
+    CGFloat x = NSMaxX(settings)-NSWidth(frame);
+    NSPoint origins[] = {
+        NSMakePoint(NSMaxX(settings)+gap,y),
+        NSMakePoint(NSMinX(settings)-gap-NSWidth(frame),y),
+        NSMakePoint(x,NSMinY(settings)-gap-NSHeight(frame)),
+        NSMakePoint(x,NSMaxY(settings)+gap)
+    };
+    for (NSUInteger i=0; i<4; i++) {
+        frame.origin = origins[i];
+        NSRect candidate = fitFrame(frame,safe);
+        if (!NSIntersectsRect(candidate,settings)) return candidate;
+    }
+    // Leave the largest exposed edge reachable behind Settings on narrow screens.
+    BOOL left = NSMinX(settings)-NSMinX(safe) >= NSMaxX(safe)-NSMaxX(settings);
+    frame.origin = NSMakePoint(left ? NSMinX(safe) : NSMaxX(safe)-NSWidth(frame), y);
+    return fitFrame(frame,safe);
 }
 
-typedef NS_ENUM(NSInteger, GuideMode) { FindRow, AddFile, WithoutDrag };
+static NSScreen *settingsScreen(NSRect settings, NSScreen *fallback) {
+    CGFloat area = 0;
+    for (NSScreen *screen in NSScreen.screens) {
+        NSRect piece = NSIntersectionRect(screen.frame,settings);
+        CGFloat overlap = NSWidth(piece)*NSHeight(piece);
+        if (overlap>area) { fallback = screen; area = overlap; }
+    }
+    return fallback;
+}
+
 static BOOL isGuide(LarkStep s) { return s==Access || s==Screen; }
 static NSRange choiceRange(LarkStep s) { return s==Apps ? NSMakeRange(3,4) : NSMakeRange(0,3); }
 
 @interface LarkAssistant : NSObject <NSWindowDelegate> {
     NSDictionary *copy;
     NSURL *executable;
-    NSPanel *panel;
+    NSPanel *panel, *mainPanel, *guidePanel;
     LarkPage *page;
     NSTextField *pageHint;
     LarkStep step;
     NSInteger observed;
-    GuideMode mode;
+    AXObserverRef geometryObserver;
+    pid_t observedSettingsPID;
     NSString *notice;
     BOOL failed, userMoved, dragging, recheckChoices;
     NSMutableIndexSet *chosen, *batch;
@@ -380,7 +398,12 @@ static NSRange choiceRange(LarkStep s) { return s==Apps ? NSMakeRange(3,4) : NSM
 - (void)overview:(id)sender;
 - (void)guide:(LarkStep)target;
 - (void)choices:(LarkStep)target;
+- (void)placeGuide;
 @end
+
+static void settingsMoved(AXObserverRef observer, AXUIElementRef window, CFStringRef notification, void *context) {
+    [(LarkAssistant *)context placeGuide];
+}
 
 @implementation LarkAssistant
 - (instancetype)initWithURL:(NSURL *)url labels:(NSDictionary *)labels {
@@ -401,13 +424,27 @@ static NSRange choiceRange(LarkStep s) { return s==Apps ? NSMakeRange(3,4) : NSM
         panel.movableByWindowBackground = YES;
         panel.collectionBehavior = NSWindowCollectionBehaviorMoveToActiveSpace | NSWindowCollectionBehaviorFullScreenAuxiliary;
         [panel center];
+        mainPanel = panel;
+        guidePanel = [[LarkGuidePanel alloc] initWithContentRect:NSMakeRect(0,0,324,128)
+            styleMask:NSWindowStyleMaskNonactivatingPanel backing:NSBackingStoreBuffered defer:NO];
+        guidePanel.delegate = self;
+        guidePanel.releasedWhenClosed = NO;
+        guidePanel.floatingPanel = YES;
+        guidePanel.hidesOnDeactivate = NO;
+        guidePanel.movableByWindowBackground = YES;
+        guidePanel.collectionBehavior = panel.collectionBehavior;
+        guidePanel.opaque = NO;
+        guidePanel.backgroundColor = NSColor.clearColor;
+        guidePanel.hasShadow = YES;
     }
     return self;
 }
 
 - (void)dealloc {
-    panel.delegate = nil;
-    [panel release];
+    [self stopPlacement];
+    mainPanel.delegate = guidePanel.delegate = nil;
+    [mainPanel release];
+    [guidePanel release];
     [copy release];
     [executable release];
     [chosen release];
@@ -421,11 +458,11 @@ static NSRange choiceRange(LarkStep s) { return s==Apps ? NSMakeRange(3,4) : NSM
     if (s==Access && self.version>=27) return copy[@"Access27"];
     return copy[(@[@"Title",@"Access",@"Screen",@"Folders",@"Apps"])[s]];
 }
-- (NSString *)listName {
-    return step==Screen && self.version>=14 ? copy[@"ScreenAudio"] : [self nameFor:step];
+- (NSString *)listNameFor:(LarkStep)target {
+    return target==Screen && self.version>=14 ? copy[@"ScreenAudio"] : [self nameFor:target];
 }
 - (NSString *)errorHint {
-    return [NSString stringWithFormat:@"%@  %@ › %@",copy[@"Failed"],self.privacy,self.listName];
+    return [NSString stringWithFormat:@"%@  %@ › %@",copy[@"Failed"],self.privacy,[self listNameFor:step]];
 }
 
 - (void)beginPage:(LarkStep)next width:(CGFloat)width height:(CGFloat)height {
@@ -439,14 +476,24 @@ static NSRange choiceRange(LarkStep s) { return s==Apps ? NSMakeRange(3,4) : NSM
     } else if (isGuide(step)) {
         frame.origin = NSMakePoint(NSMidX(safe)-width/2,NSMidY(safe)-height/2);
     }
+    NSPanel *old = panel;
+    panel = isGuide(next) ? guidePanel : mainPanel;
+    BOOL switchWindow = old!=panel && old.visible;
+    if (panel!=old) {
+        if (old==guidePanel) [self stopPlacement];
+        [old orderOut:nil];
+        old.contentView = nil;
+    }
     step = next;
-    // A floating guide could obscure authentication, the drop or a switch.
+    // Let a system window slide over the guide instead of obscuring controls.
     panel.level = NSNormalWindowLevel;
     [panel setFrame:fitFrame(frame,safe) display:NO];
     pageHint = nil;
     submit = nil;
     page = [[[LarkPage alloc] initWithFrame:NSMakeRect(0,0,width,height)] autorelease];
+    if (isGuide(next)) page.guideTarget = self;
     panel.contentView = page;
+    if (switchWindow) [panel makeKeyAndOrderFront:nil];
 }
 
 - (LarkButton *)button:(NSString *)key style:(LarkStyle)style x:(CGFloat)x y:(CGFloat)y action:(SEL)action {
@@ -468,15 +515,15 @@ static NSRange choiceRange(LarkStep s) { return s==Apps ? NSMakeRange(3,4) : NSM
         b.keyEquivalent = @"\r";
         b.keyEquivalentModifierMask = 0;
     } else {
-        NSString *shortcut = (@{@"Open":@",", @"More":@",", @"Alternative":@"/", @"Prompt":@"r", @"Reveal":@"f",
-            @"Missing":@"d", @"Listed":@"d", @"CopyPath":@"c", @"Allow":@"\r"})[key];
+        NSString *shortcut = (@{@"Open":@",", @"More":@",",
+            @"Allow":@"\r"})[key];
         if (shortcut) {
             b.keyEquivalent = shortcut;
             b.keyEquivalentModifierMask = NSEventModifierFlagCommand;
             b.toolTip = [@"⌘" stringByAppendingString:shortcut.uppercaseString];
         }
     }
-    b.font = [NSFont systemFontOfSize:13 weight:style == Plain ? NSFontWeightRegular : NSFontWeightMedium];
+    b.font = [NSFont systemFontOfSize:style==Link ? 12 : 13 weight:style == Plain ? NSFontWeightRegular : NSFontWeightMedium];
     CGFloat width = textWidth(b.title,b.font) + (style == Primary ? 30 : style == Outline ? 22 : 8);
     b.frame = NSMakeRect(x<0 ? NSWidth(page.bounds)+x-width : x, y, width, style == Outline ? 30 : 34);
     [page addSubview:b];
@@ -583,12 +630,14 @@ static NSRange choiceRange(LarkStep s) { return s==Apps ? NSMakeRange(3,4) : NSM
 - (void)selectStep:(NSButton *)sender {
     if (batch || step!=Overview) return;
     failed = NO;
-    mode = FindRow;
     notice = nil;
     LarkStep next = sender.tag;
     if (isGuide(next)) {
         [self guide:next];
-        if (!(observed & next)) [self openSettings:nil];
+        if (!(observed & next)) {
+            [self startPlacement];
+            [self openSettings:nil];
+        }
     } else {
         [self choices:next];
     }
@@ -599,22 +648,76 @@ static NSRange choiceRange(LarkStep s) { return s==Apps ? NSMakeRange(3,4) : NSM
     return [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:url]];
 }
 
-- (NSRect)settingsFrame { return settingsBounds(); }
+- (pid_t)settingsPID {
+    return [NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.apple.systempreferences"].firstObject.processIdentifier;
+}
+- (NSRect)settingsFrame { return settingsBounds(self.settingsPID); }
+
+// Observe only geometry notifications and only with existing Accessibility
+// access. No UI tree, list membership, additional prompt or polling.
+- (void)observeGeometry:(pid_t)pid {
+    if (geometryObserver && observedSettingsPID==pid) return;
+    if (geometryObserver) {
+        CFRunLoopRemoveSource(CFRunLoopGetMain(),AXObserverGetRunLoopSource(geometryObserver),kCFRunLoopCommonModes);
+        CFRelease(geometryObserver);
+        geometryObserver = NULL;
+    }
+    if (pid<=0 || !(observed & Access) || !AXIsProcessTrusted()) return;
+    AXObserverRef observer = NULL;
+    if (AXObserverCreate(pid,settingsMoved,&observer)!=kAXErrorSuccess) return;
+    AXUIElementRef app = AXUIElementCreateApplication(pid);
+    if (!app) { CFRelease(observer); return; }
+    AXUIElementSetMessagingTimeout(app,0.1);
+    AXError move = AXObserverAddNotification(observer,app,kAXWindowMovedNotification,self);
+    AXError resize = AXObserverAddNotification(observer,app,kAXWindowResizedNotification,self);
+    CFRelease(app);
+    if (move!=kAXErrorSuccess && resize!=kAXErrorSuccess) { CFRelease(observer); return; }
+    geometryObserver = observer;
+    observedSettingsPID = pid;
+    CFRunLoopAddSource(CFRunLoopGetMain(),AXObserverGetRunLoopSource(observer),kCFRunLoopCommonModes);
+}
 - (void)windowWillMove:(NSNotification *)note { userMoved = YES; }
+- (void)startPlacement {
+    NSNotificationCenter *workspace = NSWorkspace.sharedWorkspace.notificationCenter;
+    [workspace addObserver:self selector:@selector(settingsChanged:) name:NSWorkspaceDidActivateApplicationNotification object:nil];
+    [workspace addObserver:self selector:@selector(settingsChanged:) name:NSWorkspaceActiveSpaceDidChangeNotification object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(settingsChanged:)
+        name:NSApplicationDidChangeScreenParametersNotification object:nil];
+}
+- (void)stopPlacement {
+    [self observeGeometry:0];
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(placeGuide) object:nil];
+    [NSWorkspace.sharedWorkspace.notificationCenter removeObserver:self];
+    [NSNotificationCenter.defaultCenter removeObserver:self name:NSApplicationDidChangeScreenParametersNotification object:nil];
+}
+- (void)settingsChanged:(NSNotification *)note {
+    if (![NSWorkspace.sharedWorkspace.frontmostApplication.bundleIdentifier isEqual:@"com.apple.systempreferences"]) return;
+    [self schedulePlacement];
+}
+- (void)schedulePlacement {
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(placeGuide) object:nil];
+    [self performSelector:@selector(placeGuide) withObject:nil afterDelay:0.4];
+}
 - (void)placeGuide {
-    if (!isGuide(step) || userMoved || dragging || !panel.visible || panel.keyWindow) return;
-    NSRect safe = (panel.screen ?: NSScreen.mainScreen).visibleFrame;
-    [panel setFrame:besideSettings(panel.frame,safe,self.settingsFrame) display:YES];
+    if (!isGuide(step) || userMoved || dragging || !panel.visible || (observed & step)) return;
+    [self observeGeometry:self.settingsPID];
+    NSRect settings = self.settingsFrame;
+    if (NSIsEmptyRect(settings)) return;
+    NSRect safe = settingsScreen(settings,panel.screen ?: NSScreen.mainScreen).visibleFrame;
+    NSRect next = besideSettings(panel.frame,safe,settings);
+    [panel setFrame:next display:YES];
+    if (!NSIntersectsRect(settings,next) &&
+        [NSWorkspace.sharedWorkspace.frontmostApplication.bundleIdentifier isEqual:@"com.apple.systempreferences"])
+        [panel orderFrontRegardless];
 }
 
 - (void)openSettings:(id)sender {
     if (batch) return;
     failed = ![self openPane:step];
+    if (!failed && isGuide(step)) notice = nil;
     if (isGuide(step)) {
         if (failed || sender) [self guide:step];
-        // A single placement after the handoff. Never chase a moving window.
-        [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(placeGuide) object:nil];
-        if (!failed) [self performSelector:@selector(placeGuide) withObject:nil afterDelay:0.45];
+        if (!failed) { userMoved = NO; [self schedulePlacement]; }
     } else if (step==Overview) {
         pageHint.stringValue = failed ? [NSString stringWithFormat:@"%@  %@",copy[@"Failed"],self.privacy]
             : copy[[executable.lastPathComponent isEqual:@"cc-connect-next"] ? @"LegacyIntro" : @"Intro"];
@@ -623,122 +726,112 @@ static NSRange choiceRange(LarkStep s) { return s==Apps ? NSMakeRange(3,4) : NSM
     }
 }
 
-// The user's observation determines which instructions to show. The public
-// preflight calls say nothing about whether a disabled row already exists.
-- (void)exampleAt:(CGFloat)y {
-    BOOL split = step==Screen && self.version>=14;
-    CGFloat width = NSWidth(page.bounds)-48;
-    LarkPlate *example = [[[LarkPlate alloc] initWithFrame:NSMakeRect(24,y,width,split ? 123 : 91)] autorelease];
-    [page addSubview:example];
-    icon(example,symbol(@"gearshape.fill",14),NSMakeRect(13,11,17,17)).contentTintColor = ink(0.68);
-    label(example,self.listName,NSMakeRect(36,11,width-102,20),13,NSFontWeightSemibold,NSColor.labelColor);
-    label(example,copy[@"Example"],NSMakeRect(width-65,12,53,18),11,NSFontWeightMedium,ink(0.64)).alignment = NSTextAlignmentRight;
-
-    LarkPlate *row = [[[LarkPlate alloc] initWithFrame:NSMakeRect(9,36,width-18,45)] autorelease];
-    row.accent = YES;
-    [example addSubview:row];
-    icon(row,NSApp.applicationIconImage,NSMakeRect(10,8,29,29));
-    filename(row,executable.lastPathComponent,NSMakeRect(45,13,width-159,21));
-    icon(row,symbol(@"arrow.right",17),NSMakeRect(width-106,11,24,23)).contentTintColor = NSColor.controlAccentColor;
-    LarkExample *control = [[[LarkExample alloc] initWithFrame:NSMakeRect(width-68,11,38,24)] autorelease];
-    control.checkbox = self.version<13;
-    [row addSubview:control];
-    if (split) {
-        icon(example,symbol(@"nosign",13),NSMakeRect(13,92,17,17)).contentTintColor = ink(0.62);
-        label(example,copy[@"AudioOnly"],NSMakeRect(36,92,width-49,22),12,NSFontWeightRegular,ink(0.64));
-    }
-    example.accessibilityElement = YES;
-    example.accessibilityRole = NSAccessibilityImageRole;
-    example.accessibilityLabel = [NSString stringWithFormat:@"%@, %@, %@, %@",copy[@"Example"],self.listName,
-        executable.lastPathComponent,copy[self.version<13 ? @"Tick" : @"Switch"]];
+- (NSString *)dragInstruction {
+    return [copy[@"Drag"] stringByReplacingOccurrencesOfString:@"{list}" withString:[self listNameFor:step]];
 }
 
-- (void)dragSourceAt:(CGFloat)y {
-    CGFloat width = NSWidth(page.bounds)-48;
-    NSString *drag = [NSString stringWithFormat:@"%@ › %@",copy[self.version<13 ? @"Settings12" : @"Drag"],self.listName];
-    LarkDragStrip *strip = [[[LarkDragStrip alloc] initWithFrame:NSMakeRect(24,y,width,76)] autorelease];
+- (void)dragSourceChecking:(BOOL)checking {
+    CGFloat width = NSWidth(page.bounds)-16;
+    LarkDragStrip *strip = [[[LarkDragStrip alloc] initWithFrame:NSMakeRect(8,8,width,78)] autorelease];
     strip.file = executable;
     strip.target = self;
     strip.accessibilityElement = YES;
     strip.accessibilityRole = NSAccessibilityButtonRole;
-    strip.accessibilityLabel = [NSString stringWithFormat:@"%@, %@",executable.lastPathComponent,drag];
+    NSString *instruction = checking ? [self listNameFor:step] : self.dragInstruction;
+    strip.accessibilityLabel = [NSString stringWithFormat:@"%@, %@",executable.lastPathComponent,instruction];
     strip.accessibilityHelp = copy[@"Alternative"];
-    strip.toolTip = executable.path;
-    icon(strip,NSApp.applicationIconImage,NSMakeRect(12,18,39,39));
-    NSTextField *destination = label(strip,drag,NSMakeRect(59,36,width-94,34),12,NSFontWeightRegular,ink(0.76));
-    BOOL wraps = textWidth(drag,destination.font)>width-100;
-    if (!wraps) [destination setFrameOrigin:NSMakePoint(59,41)];
-    filename(strip,executable.lastPathComponent,NSMakeRect(59,wraps ? 12 : 18,width-100,20));
+    strip.menu = page.menu;
+    strip.toolTip = strip.accessibilityHelp;
+    NSImageView *bird = icon(strip,NSApp.applicationIconImage,NSMakeRect(7,12,54,54));
+    CGFloat textArea = width-108;
+    BOOL wraps = textWidth(instruction,[NSFont systemFontOfSize:12 weight:NSFontWeightMedium])>textArea-5;
+    filename(strip,executable.lastPathComponent,NSMakeRect(68,wraps ? 11 : 18,textArea,21));
+    label(strip,instruction,NSMakeRect(68,wraps ? 32 : 40,textArea,36),
+        12,NSFontWeightMedium,NSColor.linkColor);
+    NSImage *marker = checking ? symbol(@"list.bullet.rectangle",19) : (symbol(@"hand.draw",19) ?: symbol(@"hand.point.up.left",19));
+    NSImageView *cue = icon(strip,marker,NSMakeRect(width-35,26,24,26));
+    cue.contentTintColor = NSColor.linkColor;
     [page addSubview:strip];
-    icon(page,symbol(@"arrow.down",15),NSMakeRect(44,y+84,20,20)).contentTintColor = NSColor.controlAccentColor;
-    label(page,copy[@"Then"],NSMakeRect(72,y+86,width-48,20),12,NSFontWeightMedium,ink(0.78));
+
+    // Demonstrate a lift inside the source only. Never aim at guessed screen coordinates.
+    if (panel.visible && !notice && !failed) {
+        // Let the guide settle beside Settings before demonstrating the grip.
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 500*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
+            if (!strip.window.visible || strip.trackingPress || strip.hovering ||
+                NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) return;
+            [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+                context.duration = 0.35;
+                [[bird animator] setFrameOrigin:NSMakePoint(7,7)];
+                [[cue animator] setFrameOrigin:NSMakePoint(width-39,19)];
+            } completionHandler:^{
+                if (!strip.window) return;
+                [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+                    context.duration = 0.26;
+                    [[bird animator] setFrameOrigin:NSMakePoint(7,12)];
+                    [[cue animator] setFrameOrigin:NSMakePoint(width-35,26)];
+                } completionHandler:nil];
+            }];
+        });
+    }
+}
+
+- (void)confirmedGuide:(LarkStep)target {
+    CGFloat h = messageHeight(copy[@"AllowedDetail"],292);
+    [self beginPage:target width:324 height:100+h];
+    icon(page,symbol(@"checkmark.circle.fill",19),NSMakeRect(15,18,23,23)).contentTintColor = success();
+    NSString *title = [NSString stringWithFormat:@"%@ · %@",[self nameFor:target],copy[@"Granted"]];
+    label(page,title,NSMakeRect(44,20,262,24),14,NSFontWeightSemibold,NSColor.labelColor);
+    label(page,copy[@"AllowedDetail"],NSMakeRect(15,46,292,h),12,NSFontWeightRegular,ink(0.72));
+    [self button:@"Back" style:Plain x:12 y:54+h action:@selector(overview:)];
+    [self button:@"Done" style:Primary x:-15 y:54+h action:@selector(finish:)];
+}
+
+// Keep occasional file actions in the native context menu, off the main path.
+- (NSMenu *)programMenu {
+    NSMenu *menu = [[[NSMenu alloc] initWithTitle:executable.lastPathComponent] autorelease];
+    [menu addItemWithTitle:copy[@"Open"] action:@selector(openSettings:) keyEquivalent:@","].target = self;
+    [menu addItemWithTitle:copy[@"Reveal"] action:@selector(reveal:) keyEquivalent:@"f"].target = self;
+    [menu addItemWithTitle:copy[@"Prompt"] action:@selector(request:) keyEquivalent:@"r"].target = self;
+    return menu;
+}
+- (void)showProgramMenu:(id)sender {
+    [page.menu popUpMenuPositioningItem:nil atLocation:NSMakePoint(12,86) inView:page];
 }
 
 - (void)guide:(LarkStep)target {
     observed = [self status];
-    BOOL granted = (observed & target)!=0;
-    BOOL split = target==Screen && self.version>=14;
-    CGFloat width = 390;
-    if (split) width = MAX(width,158+textWidth(copy[@"ScreenAudio"],[NSFont systemFontOfSize:13 weight:NSFontWeightSemibold]));
-    if (mode==WithoutDrag && !granted) {
-        NSFont *font = [NSFont systemFontOfSize:13 weight:NSFontWeightMedium];
-        width = MAX(width,134+textWidth(copy[@"Prompt"],font)+textWidth(copy[@"Reveal"],font)+textWidth(copy[@"CopyPath"],font));
-    }
-    BOOL extra = failed || notice || mode!=AddFile;
-    CGFloat y = extra ? 144 : 106;
-    CGFloat diagramHeight = split ? 123 : 91;
-    CGFloat body = y + diagramHeight + (mode==AddFile ? 111 : 0);
-    CGFloat height = granted ? 211 : body+(mode==WithoutDrag ? 150 : 107);
-    [self beginPage:target width:width height:height];
-    [self button:@"Back" style:Plain x:19 y:27 action:@selector(overview:)];
-    if (!granted) [self button:@"Open" style:Plain x:-19 y:27 action:@selector(openSettings:)];
-    label(page,[self nameFor:step],NSMakeRect(23,66,width-152,30),20,NSFontWeightSemibold,NSColor.labelColor);
-    NSString *status = copy[granted ? @"Granted" : @"Unconfirmed"];
-    label(page,status,NSMakeRect(width-136,72,112,21),13,NSFontWeightMedium,
-        granted ? success() : ink(0.7)).alignment = NSTextAlignmentRight;
-    if (granted) {
-        icon(page,symbol(@"checkmark.circle.fill",16),NSMakeRect(width-49-textWidth(status,[NSFont systemFontOfSize:13 weight:NSFontWeightMedium]),72,18,18)).contentTintColor = success();
-        label(page,copy[@"AllowedDetail"],NSMakeRect(23,102,width-46,44),13,NSFontWeightRegular,ink(0.74));
-        [self button:@"Done" style:Primary x:-24 y:height-56 action:@selector(finish:)];
+    if (observed & target) {
+        [self observeGeometry:0];
+        [self confirmedGuide:target];
         return;
     }
-    if (extra) {
-        NSString *hint = failed ? self.errorHint : copy[notice ?: (mode==WithoutDrag ? @"Fallback" : self.version<13 ? @"Tick" : @"Switch")];
-        pageHint = label(page,hint,NSMakeRect(23,101,width-46,41),13,NSFontWeightRegular,ink(0.80));
-    }
-    if (mode==AddFile) {
-        [self dragSourceAt:y];
-        y += 111;
-    }
-    [self exampleAt:y];
-    if (mode==WithoutDrag) {
-        LarkButton *prompt = [self button:@"Prompt" style:Outline x:24 y:body+13 action:@selector(request:)];
-        [self button:@"Reveal" style:Outline x:NSMaxX(prompt.frame)+7 y:body+13 action:@selector(reveal:)];
-        [self button:@"CopyPath" style:Outline x:-24 y:body+13 action:@selector(copyPath:)];
-        body += 43;
-    }
-    LarkButton *disclosure = [self button:mode==AddFile ? @"Listed" : @"Missing" style:Link x:20 y:body+4 action:@selector(changeMode:)];
-    [disclosure setFrameSize:NSMakeSize(width-40,34)];
-    disclosure.accessibilityExpanded = mode==AddFile;
-    icon(disclosure,symbol(mode==AddFile ? @"chevron.up" : @"chevron.down",11),NSMakeRect(5,10,14,14)).contentTintColor = NSColor.linkColor;
-    [self divider:body+43 inset:24];
-    if (mode!=WithoutDrag) [self button:@"Alternative" style:Plain x:19 y:height-53 action:@selector(alternative:)];
-    [self button:@"Check" style:Primary x:-24 y:height-53 action:@selector(check:)];
+    // Only show a secondary action when Settings needs a retry or a check.
+    CGFloat width = 324;
+    BOOL checking = [notice isEqual:@"Confirm"] || [notice isEqual:@"Pending"];
+    NSString *key = failed ? @"Open" : checking ? @"Check" : nil;
+    NSFont *font = [NSFont systemFontOfSize:12 weight:NSFontWeightMedium];
+    CGFloat hintWidth = width-52;
+    if (key) hintWidth -= 16+textWidth(copy[key],font)+(failed ? 20 : 0);
+    NSString *hint = failed ? self.errorHint : copy[notice ?: (self.version<13 ? @"Tick" : @"Switch")];
+    CGFloat h = messageHeight(hint,hintWidth);
+    if ([notice isEqual:@"Confirm"]) h = MAX(h,messageHeight(copy[@"Pending"],hintWidth));
+    CGFloat footer = MAX(42,16+h);
+    [self beginPage:target width:width height:86+footer];
+    page.menu = self.programMenu;
+    [self dragSourceChecking:checking];
+    CGFloat center = 86+round(footer/2);
+    NSButton *back = [NSButton buttonWithImage:symbol(@"chevron.left",12) target:self action:@selector(overview:)];
+    back.bordered = NO;
+    back.title = copy[@"Back"];
+    back.imagePosition = NSImageOnly;
+    back.accessibilityLabel = back.toolTip = back.title;
+    back.frame = NSMakeRect(6,center-14,28,28);
+    [page addSubview:back];
+    pageHint = label(page,hint,NSMakeRect(36,center-round(h/2),hintWidth,h),12,NSFontWeightRegular,ink(0.72));
+    if (key) [self button:key style:Link x:-12 y:center-17 action:failed ? @selector(openSettings:) : @selector(check:)];
 }
 
-- (void)changeMode:(id)sender {
-    mode = mode==AddFile ? FindRow : AddFile;
-    notice = nil;
-    [self guide:step];
-}
-- (void)alternative:(id)sender {
-    mode = WithoutDrag;
-    failed = NO;
-    notice = nil;
-    [self guide:step];
-}
 - (void)unavailable:(id)sender {
-    mode = WithoutDrag;
     failed = NO;
     notice = @"MissingFile";
     [self guide:step];
@@ -760,12 +853,6 @@ static NSRange choiceRange(LarkStep s) { return s==Apps ? NSMakeRange(3,4) : NSM
         sender.accessibilityLabel = sender.toolTip = copy[@"Copied"];
     }
 }
-- (void)copyPath:(LarkButton *)sender {
-    if ([self copyText:executable.path]) {
-        sender.title = copy[@"Copied"];
-        sender.accessibilityLabel = sender.title;
-    }
-}
 - (void)promptFor:(LarkStep)target {
     if (target==Access) AXIsProcessTrustedWithOptions((CFDictionaryRef)@{(NSString *)kAXTrustedCheckOptionPrompt:@YES});
     if (target==Screen) CGRequestScreenCaptureAccess();
@@ -775,7 +862,6 @@ static NSRange choiceRange(LarkStep s) { return s==Apps ? NSMakeRange(3,4) : NSM
     // AX prompts are asynchronous. Only the separate preflight can confirm.
     failed = NO;
     [self promptFor:step];
-    mode = FindRow;
     notice = @"Confirm";
     [self guide:step];
 }
@@ -799,7 +885,6 @@ static NSRange choiceRange(LarkStep s) { return s==Apps ? NSMakeRange(3,4) : NSM
     if (operation.integerValue==NSDragOperationNone) {
         notice = @"Cancelled";
     } else {
-        mode = FindRow;
         notice = @"Confirm";
     }
     [self guide:step];
@@ -808,11 +893,11 @@ static NSRange choiceRange(LarkStep s) { return s==Apps ? NSMakeRange(3,4) : NSM
 - (void)windowDidResignKey:(NSNotification *)note {
     // A user may have changed Settings independently. Don't replay any
     // protected operation on activation, or discard a request in flight.
-    if (!batch && !isGuide(step)) recheckChoices = YES;
+    if (!batch && !isGuide(step) && note.object==panel) recheckChoices = YES;
 }
 
 - (void)windowDidBecomeKey:(NSNotification *)note {
-    if (!page || dragging || batch) return;
+    if (note.object!=panel || !page || dragging || batch) return;
     BOOL changed = NO;
     if (recheckChoices) {
         recheckChoices = NO;
@@ -827,10 +912,9 @@ static NSRange choiceRange(LarkStep s) { return s==Apps ? NSMakeRange(3,4) : NSM
         if (changed || observed != [self status]) [self overview:nil];
     } else if (isGuide(step)) {
         if ((observed ^ [self status]) & step) {
-            mode = FindRow;
             notice = nil;
             [self guide:step];
-        } else if (!(observed & step) && mode==FindRow && !failed) {
+        } else if (!(observed & step) && [notice isEqual:@"Confirm"] && !failed) {
             notice = @"Pending";
             pageHint.stringValue = copy[notice];
         }
@@ -1013,6 +1097,7 @@ static NSRange choiceRange(LarkStep s) { return s==Apps ? NSMakeRange(3,4) : NSM
 
 - (void)finish:(id)sender { [panel close]; }
 - (void)windowWillClose:(NSNotification *)note {
+    [self stopPlacement];
     [NSObject cancelPreviousPerformRequestsWithTarget:self];
     [batch release];
     batch = nil;

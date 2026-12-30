@@ -34,6 +34,15 @@ static void checkLayout(NSView *parent) {
     }
 }
 
+static NSUInteger countProgramIcons(NSView *parent) {
+    NSUInteger count = 0;
+    for (NSView *child in parent.subviews) {
+        if ([child isKindOfClass:NSImageView.class] && [(NSImageView *)child image]==NSApp.applicationIconImage) count++;
+        else count += countProgramIcons(child);
+    }
+    return count;
+}
+
 static void checkPlacement(void) {
     for (NSValue *value in @[[NSValue valueWithRect:NSMakeRect(0,32,1728,1030)],
             [NSValue valueWithRect:NSMakeRect(-1440,-155,1440,880)]]) {
@@ -44,6 +53,12 @@ static void checkPlacement(void) {
             NSRect positioned = besideSettings(guide,safe,settings);
             assert(NSContainsRect(safe,positioned) && !NSIntersectsRect(positioned,settings));
         }
+        NSRect main = NSMakeRect(NSMinX(safe)+60,NSMinY(safe)+50,720,710);
+        NSRect small = NSMakeRect(NSMinX(safe),NSMinY(safe),324,128);
+        NSRect docked = besideSettings(small,safe,main);
+        assert(NSMinX(docked)==NSMaxX(main)+12 && NSMaxY(docked)==NSMaxY(main)-100);
+        main.origin.x = NSMaxX(safe)-NSWidth(main)-50;
+        assert(NSMaxX(besideSettings(small,safe,main))==NSMinX(main)-12);
         assert(NSEqualRects(guide,besideSettings(guide,safe,NSZeroRect)));
         assert(NSContainsRect(safe,besideSettings(NSOffsetRect(guide,2400,-980),safe,safe)));
     }
@@ -61,10 +76,13 @@ static void checkPlacement(void) {
 @property BOOL unavailablePane;
 @property BOOL finished;
 @property NSInteger prompts;
+@property NSInteger menuOpens;
 @end
 
 @implementation Fixture
 - (NSPasteboard *)clipboard { return testBoard; }
+- (void)showProgramMenu:(id)sender { assert(page.menu.numberOfItems==3); self.menuOpens++; }
+- (pid_t)settingsPID { return 0; }
 - (NSInteger)status { return self.mask; }
 - (NSInteger)version { return self.major; }
 - (BOOL)openPane:(LarkStep)target { self.destination = target; return !self.unavailablePane; }
@@ -121,11 +139,31 @@ static void checkPlacement(void) {
 
 - (void)verifyDrag {
     LarkDragStrip *source = self.source;
-    assert(source && [source acceptsFirstMouse:nil]);
-    BOOL visibleName = NO;
-    for (NSTextField *field in source.subviews)
-        if ([field isKindOfClass:NSTextField.class] && [field.stringValue isEqual:executable.lastPathComponent])
-            visibleName = YES;
+    assert(source && [source acceptsFirstMouse:nil] && ![source mouseDownCanMoveWindow]);
+    assert(!panel.isKeyWindow);
+    assert(countProgramIcons(page)==1 && countProgramIcons(source)==1);
+    // The visible hint, hand, icon and filename must all start the same drag.
+    NSString *instruction = self.dragInstruction;
+    assert([instruction containsString:[self listNameFor:step]] && ![instruction containsString:@"{list}"]);
+    assert([source.accessibilityLabel containsString:[self listNameFor:step]]);
+    BOOL hasCue = NO, hasInstruction = NO, visibleName = NO;
+    for (NSView *view in source.subviews) {
+        if (view.hidden) continue;
+        NSPoint point = NSMakePoint(NSMidX(view.bounds),NSMidY(view.bounds));
+        assert([page hitTest:[view convertPoint:point toView:page.superview]]==source);
+        if ([view isKindOfClass:NSImageView.class]) {
+            NSImage *image = ((NSImageView *)view).image;
+            if (image==NSApp.applicationIconImage) {
+                assert(NSWidth(view.frame)<=60 && NSMaxX(view.frame)<NSMidX(source.bounds));
+            } else if (image.isValid && NSMinX(view.frame)>NSMidX(source.bounds)) hasCue = YES;
+        }
+        if ([view isKindOfClass:NSTextField.class]) {
+            NSString *value = ((NSTextField *)view).stringValue;
+            hasInstruction |= [value isEqual:instruction];
+            visibleName |= [value isEqual:executable.lastPathComponent];
+        }
+    }
+    assert(hasCue && hasInstruction && [source.accessibilityLabel containsString:instruction]);
     assert(visibleName && [source.accessibilityLabel containsString:executable.lastPathComponent]);
     assert([source hitTest:NSMakePoint(NSMidX(source.frame),NSMidY(source.frame))]==source);
     assert(!([source draggingSession:(NSDraggingSession *)source sourceOperationMaskForDraggingContext:NSDraggingContextOutsideApplication] &
@@ -145,16 +183,24 @@ static void checkPlacement(void) {
 
 - (void)exerciseGuide:(LarkStep)target {
     [self enter:target];
-    assert(panel.level==NSNormalWindowLevel && !panel.hidesOnDeactivate);
-    assert(self.destination==target && !self.source);
+    assert(panel.isFloatingPanel && !panel.hidesOnDeactivate);
+    assert(NSWidth(page.bounds)<=360 && NSHeight(page.bounds)<=150 && NSWidth(page.bounds)>=2*NSHeight(page.bounds));
+    assert(![self actionButton:@selector(check:)] && [self actionButton:@selector(overview:)]);
+    assert(self.destination==target && self.source && "The first visible program must be draggable without expanding anything");
+    [self press:@"," flags:NSEventModifierFlagCommand];
+    assert(self.destination==target && self.source);
     assert([pane(target) isEqual:target==Access ? @"Privacy_Accessibility" : @"Privacy_ScreenCapture"]);
-    assert([self.listName isEqual:copy[target==Access ? @"Access27" : @"ScreenAudio"]]);
-    assert([[self actionButton:@selector(overview:)].keyEquivalent isEqual:@"\033"]);
-    assert([[self actionButton:@selector(check:)].keyEquivalent isEqual:@"\r"]);
+    assert([[self listNameFor:step] isEqual:copy[target==Access ? @"Access27" : @"ScreenAudio"]]);
+    assert(panel.styleMask & NSWindowStyleMaskNonactivatingPanel);
+    assert(!countProgramIcons(mainPanel.contentView));
     [self save:target==Access ? @"access" : @"screen"];
-    [self changeMode:nil];
-    [self save:target==Access ? @"drag" : @"screen-drag"];
     [self verifyDrag];
+    LarkDragStrip *first = self.source;
+    [self windowDidBecomeKey:[NSNotification notificationWithName:NSWindowDidBecomeKeyNotification object:panel]];
+    assert(self.source==first && [pageHint.stringValue isEqual:copy[@"Switch"]]);
+    assert(![self actionButton:@selector(openSettings:)] && ![self actionButton:@selector(request:)] && ![self actionButton:@selector(reveal:)]);
+    for (NSView *view in page.subviews)
+        if ([view isKindOfClass:NSButton.class]) assert(view==[self actionButton:@selector(overview:)]);
     self.settingsFrame = NSOffsetRect(panel.frame,1600,0);
     [self beginDrag:self.source];
     assert(panel.alphaValue==1 && !panel.ignoresMouseEvents);
@@ -170,17 +216,21 @@ static void checkPlacement(void) {
     assert([notice isEqual:@"Cancelled"] && self.source && !(observed & target));
     [self save:@"cancelled"];
     [self didDrop:@(NSDragOperationCopy)];
-    assert([notice isEqual:@"Confirm"] && !self.source && !(observed & target));
+    assert([notice isEqual:@"Confirm"] && self.source && !(observed & target));
+    assert(NSWidth(page.bounds)>NSHeight(page.bounds));
+    for (NSView *v in self.source.subviews)
+        if ([v isKindOfClass:NSTextField.class]) assert(![[(NSTextField *)v stringValue] isEqual:self.dragInstruction]);
     [self save:@"authenticate"];
     [self windowDidBecomeKey:[NSNotification notificationWithName:NSWindowDidBecomeKeyNotification object:panel]];
     assert([pageHint.stringValue isEqual:copy[@"Pending"]]);
     [self check:nil];
     assert(!(observed & target) && ![self actionButton:@selector(finish:)]);
     [self save:@"pending"];
-    [self changeMode:nil];
-    assert([self.source accessibilityPerformPress]);
-    assert([self actionButton:@selector(request:)] && [self actionButton:@selector(copyPath:)] && [self actionButton:@selector(reveal:)]);
-    [self save:@"alternative"];
+    assert([self actionButton:@selector(check:)]);
+    NSInteger menus = self.menuOpens;
+    assert([self.source accessibilityPerformPress] && self.menuOpens==menus+1);
+    [self press:@"/" flags:NSEventModifierFlagCommand];
+    assert(self.menuOpens==menus+2);
     NSInteger before = self.prompts;
     [self request:nil];
     assert(self.prompts==before+1 && !(observed & target));
@@ -189,7 +239,7 @@ static void checkPlacement(void) {
     [self enter:target];
     self.mask |= target;
     [self windowDidBecomeKey:[NSNotification notificationWithName:NSWindowDidBecomeKeyNotification object:panel]];
-    assert(observed & target);
+    assert((observed & target) && !self.source && NSHeight(page.bounds)<160);
     [self save:target==Access ? @"access-granted" : @"granted"];
     NSButton *done = [self actionButton:@selector(finish:)];
     assert([done.title isEqual:copy[@"Done"]]);
@@ -202,7 +252,7 @@ static void checkPlacement(void) {
     assert(self.destination==Overview && !self.source);
     self.mask &= ~target;
     [self windowDidBecomeKey:[NSNotification notificationWithName:NSWindowDidBecomeKeyNotification object:panel]];
-    assert(!(observed & target) && [self actionButton:@selector(changeMode:)]);
+    assert(!(observed & target) && self.source);
     self.mask |= target;
     [self check:nil];
     assert([self actionButton:@selector(finish:)]);
@@ -287,12 +337,12 @@ static void checkPlacement(void) {
         assert([[testBoard stringForType:NSPasteboardTypeString] isEqual:[executable.lastPathComponent stringByAppendingString:@" permissions setup"]]);
     }
     [self press:@"1" flags:NSEventModifierFlagCommand];
-    assert(step==Access && !self.source && !self.prompts);
-    [self press:@"/" flags:NSEventModifierFlagCommand];
-    assert(mode==WithoutDrag);
-    [self press:@"c" flags:NSEventModifierFlagCommand];
-    assert([[testBoard stringForType:NSPasteboardTypeString] isEqual:executable.path]);
-    [self save:@"copied"];
+    assert(step==Access && self.source && !self.prompts);
+    [testBoard clearContents];
+    NSEvent *copyKey = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:NSEventModifierFlagCommand
+        timestamp:0 windowNumber:panel.windowNumber context:nil characters:@"c" charactersIgnoringModifiers:@"c" isARepeat:NO keyCode:8];
+    assert(![page performKeyEquivalent:copyKey]);
+    assert(![testBoard stringForType:NSPasteboardTypeString]);
     [self press:@"r" flags:NSEventModifierFlagCommand];
     assert(self.prompts==1 && !(observed & Access));
     [self press:@"\r" flags:0];
@@ -335,7 +385,7 @@ static void checkPlacement(void) {
     [self exerciseKeyboard:known];
     self.unavailablePane = YES;
     [self enter:Access];
-    assert(failed);
+    assert(failed && [self actionButton:@selector(openSettings:)]);
     [self save:@"open-failed"];
     self.unavailablePane = NO;
     [self openSettings:self];
@@ -344,7 +394,8 @@ static void checkPlacement(void) {
     for (NSNumber *version in @[@12,@13,@14,@15,@26,@27]) {
         self.major = version.integerValue;
         [self enter:Screen];
-        assert([self.listName isEqual:copy[self.major<14 ? @"Screen" : @"ScreenAudio"]]);
+        assert(self.source);
+        assert([[self listNameFor:step] isEqual:copy[self.major<14 ? @"Screen" : @"ScreenAudio"]]);
         assert([pageHint.stringValue isEqual:copy[self.major<13 ? @"Tick" : @"Switch"]]);
         [self save:[@"mac-" stringByAppendingString:version.stringValue]];
         [self overview:nil];
