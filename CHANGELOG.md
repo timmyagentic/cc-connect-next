@@ -7,6 +7,11 @@
 - Restore the original website and preserve language switching and keyboard navigation in the conversation demo.
 
 
+## v0.5.0-beta.12 (2026-12-31)
+
+- Drag the program row directly into the macOS Accessibility or Screen Recording list. The guide checks access separately after a drop (#333).
+- Publish new builds under `codex-on-lark` only and guard upgrades from CC Connect Next (#334, #335). See the [release notes](changelogs/v0.5.0-beta.12.md).
+
 ## v0.5.0-beta.11 (2026-12-30)
 
 - Keep queued Feishu/Lark webhook messages alive after the HTTP response. Stopping the service still cancels pending dispatches (#330).
