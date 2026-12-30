@@ -8,9 +8,6 @@ permissions:
 
 jobs:
   reconcile-latest-dist-tag:
-    strategy:
-      matrix:
-        package: [codex-on-lark, cc-connect-next]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -23,7 +20,7 @@ jobs:
 
       - name: Point latest at the newest published version
         env:
-          PACKAGE: ${{ matrix.package }}
+          PACKAGE: codex-on-lark
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           set -euo pipefail

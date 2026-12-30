@@ -181,7 +181,7 @@ func (*launchdManager) Restart() error {
 }
 
 func (*launchdManager) Status() (*Status, error) {
-	st := &Status{Platform: "launchd"}
+	st := &Status{LegacyRegistration: installedLabel() == legacyLabel, Platform: "launchd"}
 
 	plistPath := launchdPlistPath()
 	if _, err := os.Stat(plistPath); err == nil {

@@ -131,7 +131,7 @@ func (*schtasksManager) Restart() error {
 }
 
 func (*schtasksManager) Status() (*Status, error) {
-	st := &Status{Platform: "schtasks"}
+	st := &Status{LegacyRegistration: taskName() != windowsTaskName, Platform: "schtasks"}
 
 	out, err := runPowerShell(windowsTaskLookupScript() + fmt.Sprintf(`
 if ($null -eq $task) { Write-Output %s; exit 0 }

@@ -126,8 +126,6 @@ function runNpmPublication({
 
   return spawnSync("bash", ["-c", `
     waited=false
-    # Both fixture packages have the same version and policy script.
-    cd() { [ "$1" = "../npm-legacy" ] && [ "$package" = "cc-connect-next" ]; }
     sleep() { waited=true; }
     node() {
       if [ "$1" = "-p" ]; then
@@ -174,9 +172,9 @@ function runNpmPublication({
 test("fresh npm publish leaves channel propagation to the public readback", () => {
   const result = runNpmPublication();
   assert.equal(result.status, 0, result.stderr);
-  for (const pkg of ["cc-connect-next", "codex-on-lark"]) {
-    assert.ok(result.stdout.includes(`${pkg} npm publish --access public --tag beta --provenance`));
-  }
+  assert.deepEqual(result.stdout.match(/^.* npm publish .*$/gm), [
+    "codex-on-lark npm publish --access public --tag beta --provenance",
+  ]);
   assert.doesNotMatch(result.stdout, /dist-tag add/);
 });
 
@@ -203,4 +201,12 @@ test("publishing an older beta uses a staging tag and preserves the newer channe
   assert.match(result.stdout, /npm publish --access public --tag release-1-0-13-beta-5-42/);
   assert.match(result.stdout, /dist-tag rm codex-on-lark release-1-0-13-beta-5-42/);
   assert.doesNotMatch(result.stdout, /dist-tag add/);
+});
+
+test("release and registry maintenance only target codex-on-lark", () => {
+  for (const file of [".github/workflows/release.yml", ".github/workflows/registry-maintenance.yml", "Makefile", "scripts/check-release-assets.js"]) {
+    const source = fs.readFileSync(path.join(__dirname, "..", file), "utf8");
+    assert.doesNotMatch(source, /cc-connect-next|legacy-npm|npm-legacy/, file);
+  }
+  assert.equal(require("../npm/package.json").name, "codex-on-lark");
 });

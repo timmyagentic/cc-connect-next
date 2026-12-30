@@ -34,7 +34,7 @@
 
 ## 快速开始
 
-**从 CC Connect Next 升级**　稳定通道用 `cc-connect-next update`，Beta 通道用 `cc-connect-next update beta`。等任务结束后运行 `cc-connect-next daemon restart`。无需重复扫码或迁移机器人。Mac 首次运行会集中介绍可选权限，普通聊天可以跳过。[查看升级和授权说明](docs/getting-started.zh-CN.md#macos-权限与旧版升级)
+**从 CC Connect Next 升级**　旧包止于 0.4.1。请[安装新包并切换服务](docs/getting-started.zh-CN.md#macos-权限与旧版升级)，沿用原机器人、配置和历史会话。切换前等任务结束，避免两个服务同时连接。
 
 在 Mac 上，先打开 **Codex 客户端或 ChatGPT 中的 Codex** 并登录。兼容的客户端自带 Codex，**无需另装 Codex CLI**。Linux 和 Windows 用户请安装并登录 Codex CLI。
 

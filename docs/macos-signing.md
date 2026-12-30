@@ -23,7 +23,7 @@ run on hosted macOS runners so every publication path can use Apple's verifier:
 2. Sign Darwin amd64 and arm64 with a secure timestamp and Hardened Runtime.
 3. Verify the Apple Developer ID certificate chain, pinned team/identifier,
    timestamp/runtime flags, and mutually compatible DRs.
-4. Package identical signed bytes under both new and legacy archive names, then generate
+4. Package only the six `codex-on-lark` archives, then generate
    `checksums.txt` from the final archives.
 5. Extract and verify the archive signatures before artifact upload, after
    download, when reusing an immutable Release, and after public download.

@@ -65,6 +65,10 @@ codex-on-lark feishu setup
 - **文件与文件夹、自动化**　点「选择」，勾选任务需要的目录或应用，再点「申请所选权限」。先打开要控制的应用。macOS 可能会逐项询问。
 - 局域网、App 管理和媒体库等权限由实际任务触发。点「隐私与安全性」可以打开系统设置。无需默认开启完全磁盘访问。
 
-**从 CC Connect Next 升级**　稳定通道运行 `cc-connect-next update`，Beta 通道运行 `cc-connect-next update beta`。等任务结束再运行 `cc-connect-next daemon restart`。旧安装继续使用 `cc-connect-next` 命令。无需重新扫码或运行 `migrate --switch`。新签名可能需要重新授权。首次启动会为同一路径展示一次向导，不阻塞后台收消息。新旧路径指向同一份存储，保留两个目录入口。旧数据的常规文件会备份到 `~/.cc-connect-next-backup-*`。外部数据目录继续沿用，需另行备份。若发现两份独立目录，程序会停止，避免覆盖。
+**从 CC Connect Next 升级**　旧包止于 0.4.1。旧版更新按钮和命令不能跨包升级。所有项目均使用 Codex 和飞书或 Lark 时，才适合切换。独立安装新包，保留旧程序和配置，无需重新扫码。原版 CC Connect 的 `migrate --switch` 不适用于这里。
+
+1. 备份配置和数据，记录旧服务的配置路径、工作目录、环境变量设置和安装参数。运行 `npm install -g codex-on-lark@beta` 安装测试版，检查 `codex-on-lark --version` 和 `codex-on-lark lark-cli doctor`。如发现两份独立数据目录，先停下核对。
+2. 等任务结束。后台服务用户运行 `cc-connect-next daemon stop`，确认旧进程退出后，执行 `codex-on-lark daemon install --force --config "原配置文件绝对路径" --work-dir "原工作目录绝对路径"`，沿用原日志和环境选项。前台用户退出旧程序后，在原工作目录用新命令和原配置启动。
+3. 检查 `codex-on-lark daemon status` 并给每个机器人发消息验证。若切换失败，确认新进程已停止，用原命令和原参数重新安装服务或启动前台进程。[回退步骤](../INSTALL.md#upgrading-from-cc-connect-next)。保留两处目录入口，别用旧备份覆盖新增会话。
 
 **稍后补授权**　可以从窗口底部复制命令。在 Mac 上运行 `codex-on-lark permissions setup`，旧安装用 `cc-connect-next permissions setup`。运行 `permissions check` 或由管理员私聊发送 `/permissions` 可以只读查看辅助功能和录屏状态。未知不代表拒绝。系统要求重启时，先等现有任务结束。系统授权和 [Codex 文件访问规则](macos-privacy.md) 分别生效。仍受限时先检查工作目录和允许的范围。

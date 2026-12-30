@@ -50,6 +50,42 @@ func runDaemon(args []string) {
 
 // ── install ─────────────────────────────────────────────────
 
+// A stopped CC Connect Next service can be rebound to this binary with
+// daemon install --force. Check the original store before replacing the job.
+func checkLegacyService(cfg daemon.Config, st *daemon.Status, probe func(context.Context) error) error {
+	if !st.LegacyRegistration || !st.Installed {
+		return nil
+	}
+	meta, err := daemon.LoadMeta()
+	if err != nil {
+		return fmt.Errorf("cannot inspect existing CC Connect Next daemon metadata: %w", err)
+	}
+	if strings.TrimSuffix(filepath.Base(meta.BinaryPath), ".exe") == identity.Name {
+		return nil // already switched, retained the registration name
+	}
+	if st.Running {
+		return fmt.Errorf("wait for tasks to finish and stop CC Connect Next before switching the service")
+	}
+	same := func(a, b string) bool {
+		x, err := os.Stat(a)
+		y, other := os.Stat(b)
+		return err == nil && other == nil && os.SameFile(x, y)
+	}
+	if !same(cfg.ConfigPath, meta.ConfigPath) || !same(cfg.WorkDir, meta.WorkDir) {
+		return fmt.Errorf("use the original CC Connect Next --config and --work-dir to switch the service")
+	}
+	loaded, err := config.Load(cfg.ConfigPath)
+	if err != nil {
+		return err
+	}
+	if err := validateMigrationProjectPlugins(loaded); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	return probe(ctx)
+}
+
 func daemonInstall(args []string) {
 	cfg, force, err := parseDaemonInstallArgs(args)
 	if err != nil {
@@ -74,12 +110,20 @@ func daemonInstall(args []string) {
 		os.Exit(1)
 	}
 
-	st, _ := mgr.Status()
-	if st != nil && st.Installed && !force {
+	st, err := mgr.Status()
+	if err != nil || st == nil {
+		fmt.Fprintln(os.Stderr, "Cannot verify existing service status. Check daemon status before installing.")
+		os.Exit(1)
+	}
+	if st.Installed && !force {
 		fmt.Fprintf(os.Stderr, "Service already installed. Use --force to reinstall.\n")
 		os.Exit(1)
 	}
 
+	if err := checkLegacyService(cfg, st, larkCLIUpdatePreflight(nil)); err != nil {
+		fmt.Fprintf(os.Stderr, "Service unchanged: %v\n", err)
+		os.Exit(1)
+	}
 	if err := mgr.Install(cfg); err != nil {
 		fmt.Fprintf(os.Stderr, "Install failed: %v\n", err)
 		os.Exit(1)

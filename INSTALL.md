@@ -25,11 +25,23 @@ Do not modify official CC Connect during inspection, installation, or copy-only 
 
 ## Upgrading from CC Connect Next
 
-Use `cc-connect-next update` for stable or `cc-connect-next update beta` to opt into beta, in the existing npm prefix or standalone location. Once tasks finish, run `cc-connect-next daemon restart` for a managed service. The old package continues to own that command. Replace `codex-on-lark` with `cc-connect-next` in examples when using it. Avoid two concurrent services. The migration command is for original CC Connect installations.
+CC Connect Next ends at 0.4.1. Its update command and update cards cannot switch packages. This also applies to installations of retired 0.5 betas under the old name. Keep the old executable for rollback. The `migrate` command is for the original CC Connect.
+
+1. Check **every** project for Codex and Feishu/Lark compatibility. Stay on 0.4.1 if you need other adapters. Record the exact config file, runtime working directory, environment and service flags from the existing installation. Back up the configuration, state and any external data. If two independent stores exist, reconcile them before switching.
+2. Install `npm install -g codex-on-lark@beta` for the preview, or use the matching standalone download. Verify `codex-on-lark --version` and `codex-on-lark lark-cli doctor`. Keep the original service running until ready. Wait for tasks to finish.
+3. For a managed service, stop it with `cc-connect-next daemon stop` and verify it has exited. Set `CONFIG` and `WORKDIR` to the original absolute paths. Reapply the same logging and environment options (including `--no-capture-secrets` if previously used).
+
+   ```bash
+   codex-on-lark daemon install --force --config "${CONFIG:?}" --work-dir "${WORKDIR:?}"
+   codex-on-lark daemon status
+   ```
+
+   For a foreground process, quit the original and run `codex-on-lark --config "${CONFIG:?}"` in the same working directory. Never start two instances for the same bots.
+4. Check each bot in chat and verify its existing conversations. If you need to roll back, stop the new process first. If the registration was replaced, run `cc-connect-next daemon install --force --config "${CONFIG:?}" --work-dir "${WORKDIR:?}"` with the original options. If unchanged, use `cc-connect-next daemon start`. For foreground use, restart the old executable with the same configuration. Verify the old service and bots before removing anything.
 
 On macOS and Linux, first startup with an existing `~/.cc-connect-next` backs up regular files into a private `~/.cc-connect-next-backup-*` directory, then links `~/.codex-on-lark` to the existing store. Keep both paths. Old absolute paths, configuration, active threads, history, bindings and scheduled tasks continue to reference the same data. Existing service registrations keep their installed name. Windows uses the original directory directly when it exists. Explicit config and data paths remain in effect. Back up external data directories separately. The snapshot skips links, sockets and devices. Protect it like the original configuration.
 
-If both directories already exist independently, startup stops without merging or overwriting files. Stop both services and back up each directory before reconciling. To roll back an ordinary upgrade, stop the service, restore the old executable in place and use the original path. Do not overwrite newer conversations with the initial snapshot. Never reset macOS permissions to recover data.
+If both directories already exist independently, startup stops without merging or overwriting files. Stop both services and back up each directory before reconciling. Do not overwrite newer conversations with the initial snapshot. Never reset macOS permissions to recover data.
 
 ## 2. Install
 
@@ -51,7 +63,7 @@ requirement still applies.
 
 Choose the channel that matches your environment (see [GitHub Releases](https://github.com/timmyagentic/codex-on-lark/releases) for exact current tags):
 
-- **Stable v0.4.0** retains legacy adapters. Use the [original package and matching instructions](https://github.com/timmyagentic/codex-on-lark/blob/v0.4.0/INSTALL.md) for `cc-connect-next@0.4.0`.
+- **CC Connect Next v0.4.1** retains legacy adapters. Use the [original package and matching instructions](https://github.com/timmyagentic/codex-on-lark/blob/v0.4.1/INSTALL.md) for `cc-connect-next@0.4.1`.
 - **Beta (`@beta`)**: explicit prerelease channel. Starting with v0.5, builds focus exclusively on **Codex** (`app_server` / `exec`) and **Feishu / Lark** (domestic and international), with reduced dependencies and stricter config/multi-bot boundaries.
 
 ```bash
@@ -65,14 +77,7 @@ npm install -g codex-on-lark@beta
 
 The npm installer downloads the same-version native asset from the GitHub release. Supported targets are macOS, Linux, and Windows on amd64 or arm64.
 
-**Rolling back an existing `cc-connect-next` installation from a v0.5 beta to an earlier stable release (e.g. `v0.4.0`):** `/upgrade stable` does not downgrade from a higher beta version. Wait for active tasks to finish, install the pinned release version explicitly, and restart the daemon:
-
-```bash
-npm install -g cc-connect-next@0.4.0
-cc-connect-next daemon restart
-```
-
-Do not install the old package alongside a new `codex-on-lark` service. For standalone binary installs, replace the binary with the matching GitHub Release archive before restarting the daemon.
+If the old command itself is a retired beta, restore it with `npm install -g cc-connect-next@0.4.1` after stopping that service. For standalone installs, use the matching 0.4.1 GitHub archive. Follow the service rollback steps above.
 
 ### Update a published installation
 

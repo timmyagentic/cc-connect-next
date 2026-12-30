@@ -1,9 +1,14 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"github.com/timmyagentic/codex-on-lark/daemon"
 )
 
 func TestParseDaemonInstallArgs_ConfigSetsWorkDir(t *testing.T) {
@@ -162,5 +167,58 @@ func TestParseDaemonInstallArgs_WorkDirOverridesConfig(t *testing.T) {
 	}
 	if cfg.ConfigPath != filepath.Clean("/tmp/example/config.toml") {
 		t.Fatalf("cfg.ConfigPath = %q, want config independent from work dir", cfg.ConfigPath)
+	}
+}
+
+func TestLegacyServiceSwitchChecksOriginalStoreAndAllProjects(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	cfg := daemon.Config{ConfigPath: filepath.Join(home, "config.toml"), WorkDir: home}
+	meta := &daemon.Meta{BinaryPath: filepath.Join(home, "cc-connect-next"), ConfigPath: cfg.ConfigPath, WorkDir: home}
+	if err := daemon.SaveMeta(meta); err != nil {
+		t.Fatal(err)
+	}
+	const project = `[[projects]]
+name = "first"
+[projects.agent]
+type = "codex"
+[[projects.platforms]]
+type = "feishu"
+[projects.platforms.options]
+app_id = "cli_fixture"
+app_secret = "fixture"
+`
+	st := &daemon.Status{Installed: true, LegacyRegistration: true}
+	blocked := errors.New("missing lark-cli")
+	for _, tc := range []struct {
+		name, extra, work string
+		running           bool
+		probeErr          error
+		want              string
+	}{
+		{"running", "", "", true, nil, "stop CC Connect Next"},
+		{"wrong directory", "", t.TempDir(), false, nil, "--work-dir"},
+		{"unsupported second project", strings.NewReplacer("first", "second", "codex", "unknown", "cli_fixture", "cli_other").Replace(project), "", false, nil, "unknown"},
+		{"missing skills", "", "", false, blocked, "missing lark-cli"},
+		{"compatible", "", "", false, nil, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := os.WriteFile(cfg.ConfigPath, []byte(project+tc.extra), 0600); err != nil {
+				t.Fatal(err)
+			}
+			c := cfg
+			if tc.work != "" {
+				c.WorkDir = tc.work
+			}
+			st.Running = tc.running
+			err := checkLegacyService(c, st, func(context.Context) error { return tc.probeErr })
+			if (tc.want == "" && err != nil) || (tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want))) {
+				t.Fatalf("got %v, want %q", err, tc.want)
+			}
+			if original, err := daemon.LoadMeta(); err != nil || *original != *meta {
+				t.Fatalf("modified registration: %v", err)
+			}
+		})
 	}
 }

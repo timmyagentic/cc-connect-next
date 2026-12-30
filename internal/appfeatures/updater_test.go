@@ -625,7 +625,7 @@ func TestUpdateService_OperationObserverDoesNotLeakIntoLaterChecks(t *testing.T)
 	}
 }
 
-func TestLegacyGlobalPackageUpdatesInPlace(t *testing.T) {
+func TestLegacyGlobalPackageRequiresExplicitSwitch(t *testing.T) {
 	prefix := t.TempDir()
 	dir := filepath.Join(prefix, "lib", "node_modules", "cc-connect-next")
 	exe := filepath.Join(dir, "bin", "cc-connect-next")
@@ -636,7 +636,14 @@ func TestLegacyGlobalPackageUpdatesInPlace(t *testing.T) {
 		t.Fatal(err)
 	}
 	inst, err := DetectUpdateInstallation(exe)
-	if err != nil || inst.Kind != InstallNPM || inst.NPMPrefix != prefix || inst.npmName() != "cc-connect-next" {
+	if err != nil || inst.Kind != InstallNPM || inst.NPMPrefix != prefix || inst.PackageDir != dir {
 		t.Fatal(inst, err)
+	}
+	service, err := NewUpdateService(UpdateConfig{ExecutablePath: exe, CurrentVersion: "0.4.1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Prepare(t.Context()); err == nil || !strings.Contains(err.Error(), "npm install -g codex-on-lark") {
+		t.Fatalf("expected cross-package instructions before release lookup, got %v", err)
 	}
 }

@@ -137,9 +137,6 @@ release-binaries: web clean
 release-archives:
 	@echo "Packaging archives..."
 	@set -e; cd $(DIST); for f in $(APP)-*; do \
-		case "$$f" in *.tar.gz|*.zip) continue ;; esac; \
-		cp "$$f" "cc-connect-next-$${f#$(APP)-}"; \
-	done; for f in $(APP)-* cc-connect-next-*; do \
 		case "$$f" in \
 			*.tar.gz|*.zip) continue ;; \
 			*.exe) zip "$${f%.exe}.zip" "$$f" ;; \

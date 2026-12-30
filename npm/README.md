@@ -1,6 +1,6 @@
 # Codex on Lark
 
-Formerly CC Connect Next. New installations use `codex-on-lark`. Existing users can run `cc-connect-next update` (stable) or `cc-connect-next update beta` (beta) and keep their bot, settings and history. This is an independent community project, not affiliated with or endorsed by OpenAI or Lark / Feishu.
+Formerly CC Connect Next. The old package ends at 0.4.1. [Switch to codex-on-lark](https://github.com/timmyagentic/codex-on-lark/blob/main/INSTALL.md#upgrading-from-cc-connect-next) to keep your bots, settings and history. This is an independent community project, unaffiliated with OpenAI or Lark / Feishu.
 
 Use local Codex from Feishu or Lark with live progress cards, per-thread sessions, mid-task steering, and interactive approvals.
 

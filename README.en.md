@@ -34,7 +34,7 @@
 
 ## Quick start
 
-**Upgrading from CC Connect Next?** Update in place with `cc-connect-next update` (stable) or `cc-connect-next update beta` (beta). Wait for tasks to finish before restarting the existing service. No new QR scan is needed. [Upgrade and macOS permissions](docs/getting-started.md#macos-permissions-and-upgrades)
+**Upgrading from CC Connect Next?** The old package ends at 0.4.1. [Install the new package and switch the service](INSTALL.md#upgrading-from-cc-connect-next) to keep your bots, configuration and history. Wait for running tasks to finish first.
 
 On macOS, sign in to **the Codex app or Codex in ChatGPT**. With a compatible desktop app, **no separate Codex CLI installation is needed**. On Linux and Windows, install and sign in to Codex CLI.
 

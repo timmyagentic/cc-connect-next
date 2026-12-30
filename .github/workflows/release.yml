@@ -49,8 +49,6 @@ jobs:
           node --check npm/install.js
           node --check npm/run.js
           (cd npm && npm pack --dry-run)
-          node scripts/legacy-npm.js npm-legacy
-          (cd npm-legacy && npm pack --dry-run)
 
       - name: Build web assets
         working-directory: web
@@ -284,9 +282,6 @@ jobs:
           done
           node scripts/check-release-assets.js "$verify_dir"
 
-      - name: Prepare compatibility package
-        run: node scripts/legacy-npm.js npm-legacy
-
       - name: Publish npm package idempotently
         working-directory: npm
         env:
@@ -294,124 +289,120 @@ jobs:
           NPM_DIST_TAG: ${{ steps.release_policy.outputs.npm_tag }}
         run: |
           set -euo pipefail
-          for package in cc-connect-next codex-on-lark; do (
-            if [ "$package" = "cc-connect-next" ]; then cd ../npm-legacy; fi
-            # The npm registry is eventually consistent: reads and dist-tag writes
-            # issued right after a publish can fail on stale replicas.
-            retry_npm() {
-              local attempt
-              for attempt in 1 2 3 4 5 6 7 8 9 10; do
-                if "$@"; then
-                  return 0
+          package=codex-on-lark
+          # The npm registry is eventually consistent: reads and dist-tag writes
+          # issued right after a publish can fail on stale replicas.
+          retry_npm() {
+            local attempt
+            for attempt in 1 2 3 4 5 6 7 8 9 10; do
+              if "$@"; then
+                return 0
+              fi
+              echo "attempt ${attempt}/10 failed: $*" >&2
+              if [ "$attempt" -lt 10 ]; then
+                sleep 15
+              fi
+            done
+            return 1
+          }
+          version="$(node -p "require('./package.json').version")"
+          npm_tag="${NPM_DIST_TAG}"
+          channel_relation() {
+            local current_tagged
+            current_tagged="$(npm view "${package}@${npm_tag}" version --registry=https://registry.npmjs.org 2>/dev/null || true)"
+            node ../scripts/release-channel-policy.js --npm-relation "$npm_tag" "$version" "$current_tagged"
+          }
+          # Invoked indirectly via retry_npm.
+          # shellcheck disable=SC2329
+          channel_is_current() {
+            local relation
+            relation="$(channel_relation)"
+            [ "$relation" = "equal" ] || [ "$relation" = "older" ]
+          }
+          safe_version="$(printf '%s' "$version" | tr -c '[:alnum:]-' '-')"
+          staging_tag="release-${safe_version}-${GITHUB_RUN_ID}"
+          tag_relation="$(channel_relation)"
+          publish_tag="$npm_tag"
+          if [ "$tag_relation" = "older" ]; then
+            publish_tag="$staging_tag"
+          fi
+          if npm view "${package}@${version}" version --registry=https://registry.npmjs.org >/dev/null 2>&1; then
+            echo "${package}@${version} is already published"
+            # A rerun can see the version before the channel has propagated.
+            case "$tag_relation" in
+              newer|missing)
+                if ! retry_npm channel_is_current; then
+                  retry_npm npm dist-tag add "${package}@${version}" "$npm_tag" --registry=https://registry.npmjs.org
                 fi
-                echo "attempt ${attempt}/10 failed: $*" >&2
-                if [ "$attempt" -lt 10 ]; then
-                  sleep 15
+                ;;
+            esac
+          else
+            # npm publish sets publish_tag. Poll the public registry in the
+            # verification step to allow that write to propagate.
+            npm publish --access public --tag "$publish_tag" --provenance
+          fi
+          staging_tagged="$(
+            npm view "${package}" dist-tags --json --registry=https://registry.npmjs.org |
+              node -e 'const fs = require("node:fs"); const tags = JSON.parse(fs.readFileSync(0, "utf8")); process.stdout.write(tags[process.argv[1]] || "");' "$staging_tag"
+          )"
+          if [ -n "$staging_tagged" ]; then
+            test "$staging_tagged" = "$version"
+            npm dist-tag rm "${package}" "$staging_tag" --registry=https://registry.npmjs.org
+          fi
+          # npm pins latest to the first-ever publish and never moves it on
+          # --tag publishes. Until a stable release exists, keep latest on the
+          # newest prerelease; once a stable owns latest, never move it back.
+          # Publishing authenticates through npm trusted publishing (OIDC),
+          # which covers only npm publish; dist-tag writes need the NPM_TOKEN
+          # secret and are skipped without it rather than failing the release.
+          if [ "${{ steps.release_policy.outputs.prerelease }}" = "true" ] && [ -z "${NODE_AUTH_TOKEN:-}" ]; then
+            echo "::warning::NPM_TOKEN is not configured; the latest dist-tag was not reconciled. Configure a granular npm automation token as the NPM_TOKEN repository secret, then dispatch the Registry Maintenance workflow."
+          elif [ "${{ steps.release_policy.outputs.prerelease }}" = "true" ]; then
+            current_latest="$(npm view "${package}@latest" version --registry=https://registry.npmjs.org 2>/dev/null || true)"
+            case "$current_latest" in
+              ""|*-*)
+                latest_relation="$(node ../scripts/release-channel-policy.js --relation "$version" "$current_latest")"
+                if [ "$latest_relation" = "newer" ] || [ "$latest_relation" = "missing" ]; then
+                  # Best-effort: a token that authenticates reads can still be
+                  # OTP-challenged on writes (2FA-gated publish tokens). The
+                  # release itself must not fail over the convenience tag.
+                  if ! retry_npm npm dist-tag add "${package}@${version}" latest --registry=https://registry.npmjs.org; then
+                    echo "::warning::Could not move the latest dist-tag to ${version} (token rejected or OTP-gated). Use an automation token that bypasses 2FA as NPM_TOKEN, then dispatch the Registry Maintenance workflow."
+                  fi
                 fi
-              done
-              return 1
-            }
-            version="$(node -p "require('./package.json').version")"
-            npm_tag="${NPM_DIST_TAG}"
-            channel_relation() {
-              local current_tagged
-              current_tagged="$(npm view "${package}@${npm_tag}" version --registry=https://registry.npmjs.org 2>/dev/null || true)"
-              node ../scripts/release-channel-policy.js --npm-relation "$npm_tag" "$version" "$current_tagged"
-            }
-            # Invoked indirectly via retry_npm.
-            # shellcheck disable=SC2329
-            channel_is_current() {
-              local relation
-              relation="$(channel_relation)"
-              [ "$relation" = "equal" ] || [ "$relation" = "older" ]
-            }
-            safe_version="$(printf '%s' "$version" | tr -c '[:alnum:]-' '-')"
-            staging_tag="release-${safe_version}-${GITHUB_RUN_ID}"
-            tag_relation="$(channel_relation)"
-            publish_tag="$npm_tag"
-            if [ "$tag_relation" = "older" ]; then
-              publish_tag="$staging_tag"
-            fi
-            if npm view "${package}@${version}" version --registry=https://registry.npmjs.org >/dev/null 2>&1; then
-              echo "${package}@${version} is already published"
-              # A rerun can see the version before the channel has propagated.
-              case "$tag_relation" in
-                newer|missing)
-                  if ! retry_npm channel_is_current; then
-                    retry_npm npm dist-tag add "${package}@${version}" "$npm_tag" --registry=https://registry.npmjs.org
-                  fi
-                  ;;
-              esac
-            else
-              # npm publish sets publish_tag. Poll the public registry in the
-              # verification step to allow that write to propagate.
-              npm publish --access public --tag "$publish_tag" --provenance
-            fi
-            staging_tagged="$(
-              npm view "${package}" dist-tags --json --registry=https://registry.npmjs.org |
-                node -e 'const fs = require("node:fs"); const tags = JSON.parse(fs.readFileSync(0, "utf8")); process.stdout.write(tags[process.argv[1]] || "");' "$staging_tag"
-            )"
-            if [ -n "$staging_tagged" ]; then
-              test "$staging_tagged" = "$version"
-              npm dist-tag rm "${package}" "$staging_tag" --registry=https://registry.npmjs.org
-            fi
-            # npm pins latest to the first-ever publish and never moves it on
-            # --tag publishes. Until a stable release exists, keep latest on the
-            # newest prerelease; once a stable owns latest, never move it back.
-            # Publishing authenticates through npm trusted publishing (OIDC),
-            # which covers only npm publish; dist-tag writes need the NPM_TOKEN
-            # secret and are skipped without it rather than failing the release.
-            if [ "${{ steps.release_policy.outputs.prerelease }}" = "true" ] && [ -z "${NODE_AUTH_TOKEN:-}" ]; then
-              echo "::warning::NPM_TOKEN is not configured; the latest dist-tag was not reconciled. Configure a granular npm automation token as the NPM_TOKEN repository secret, then dispatch the Registry Maintenance workflow."
-            elif [ "${{ steps.release_policy.outputs.prerelease }}" = "true" ]; then
-              current_latest="$(npm view "${package}@latest" version --registry=https://registry.npmjs.org 2>/dev/null || true)"
-              case "$current_latest" in
-                ""|*-*)
-                  latest_relation="$(node ../scripts/release-channel-policy.js --relation "$version" "$current_latest")"
-                  if [ "$latest_relation" = "newer" ] || [ "$latest_relation" = "missing" ]; then
-                    # Best-effort: a token that authenticates reads can still be
-                    # OTP-challenged on writes (2FA-gated publish tokens). The
-                    # release itself must not fail over the convenience tag.
-                    if ! retry_npm npm dist-tag add "${package}@${version}" latest --registry=https://registry.npmjs.org; then
-                      echo "::warning::Could not move the latest dist-tag to ${version} (token rejected or OTP-gated). Use an automation token that bypasses 2FA as NPM_TOKEN, then dispatch the Registry Maintenance workflow."
-                    fi
-                  fi
-                  ;;
-                *)
-                  echo "Stable ${current_latest} owns latest; not moving it to a prerelease"
-                  ;;
-              esac
-            fi
-          ); done
+                ;;
+              *)
+                echo "Stable ${current_latest} owns latest; not moving it to a prerelease"
+                ;;
+            esac
+          fi
 
       - name: Verify the public npm registry
         working-directory: npm
         run: |
           set -euo pipefail
-          for package in cc-connect-next codex-on-lark; do (
-            if [ "$package" = "cc-connect-next" ]; then cd ../npm-legacy; fi
-            version="$(node -p "require('./package.json').version")"
-            npm_tag="${{ steps.release_policy.outputs.npm_tag }}"
-            # Registry read replicas can lag the publish by minutes; poll instead
-            # of failing on the first stale read.
-            tagged=""
-            for attempt in 1 2 3 4 5 6 7 8 9 10; do
-              published="$(npm view "${package}@${version}" version --registry=https://registry.npmjs.org 2>/dev/null || true)"
-              tagged="$(npm view "${package}@${npm_tag}" version --registry=https://registry.npmjs.org 2>/dev/null || true)"
-              if [ "$published" = "$version" ]; then
-                tag_relation="$(node ../scripts/release-channel-policy.js --npm-relation "$npm_tag" "$version" "$tagged")"
-                case "$tag_relation" in
-                  equal|older)
-                    echo "npm registry serves ${version}; ${npm_tag} is at ${tagged}"
-                    exit 0
-                    ;;
-                esac
-              fi
-              echo "attempt ${attempt}/10: version=${published:-missing} ${npm_tag}=${tagged:-missing}; retrying in 15s" >&2
-              if [ "$attempt" -lt 10 ]; then
-                sleep 15
-              fi
-            done
-            echo "npm registry did not converge: want ${version}, ${npm_tag} is at ${tagged:-missing}" >&2
-            exit 1
-          ); done
+          package=codex-on-lark
+          version="$(node -p "require('./package.json').version")"
+          npm_tag="${{ steps.release_policy.outputs.npm_tag }}"
+          # Registry read replicas can lag the publish by minutes; poll instead
+          # of failing on the first stale read.
+          tagged=""
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            published="$(npm view "${package}@${version}" version --registry=https://registry.npmjs.org 2>/dev/null || true)"
+            tagged="$(npm view "${package}@${npm_tag}" version --registry=https://registry.npmjs.org 2>/dev/null || true)"
+            if [ "$published" = "$version" ]; then
+              tag_relation="$(node ../scripts/release-channel-policy.js --npm-relation "$npm_tag" "$version" "$tagged")"
+              case "$tag_relation" in
+                equal|older)
+                  echo "npm registry serves ${version}; ${npm_tag} is at ${tagged}"
+                  exit 0
+                  ;;
+              esac
+            fi
+            echo "attempt ${attempt}/10: version=${published:-missing} ${npm_tag}=${tagged:-missing}; retrying in 15s" >&2
+            if [ "$attempt" -lt 10 ]; then
+              sleep 15
+            fi
+          done
+          echo "npm registry did not converge: want ${version}, ${npm_tag} is at ${tagged:-missing}" >&2
+          exit 1

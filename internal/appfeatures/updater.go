@@ -61,13 +61,6 @@ const (
 	InstallNPM        InstallKind = "npm"
 )
 
-func (install Installation) npmName() string {
-	if filepath.Base(install.PackageDir) == identity.Legacy {
-		return identity.Legacy
-	}
-	return ProductName
-}
-
 type Installation struct {
 	Kind           InstallKind
 	ExecutablePath string
@@ -218,6 +211,9 @@ func (service *UpdateService) Prepare(ctx context.Context) (UpdatePlan, error) {
 	if service == nil {
 		return UpdatePlan{}, fmt.Errorf("update service is nil")
 	}
+	if service.installation.Kind == InstallNPM && filepath.Base(service.installation.PackageDir) == identity.Legacy {
+		return UpdatePlan{}, fmt.Errorf("CC Connect Next ended at 0.4.1. Run npm install -g codex-on-lark and follow https://github.com/timmyagentic/codex-on-lark/blob/main/INSTALL.md#upgrading-from-cc-connect-next")
+	}
 	if !service.operation.TryLock() {
 		return UpdatePlan{}, featureupdater.ErrUpdateInProgress
 	}
@@ -249,7 +245,7 @@ func (service *UpdateService) Prepare(ctx context.Context) (UpdatePlan, error) {
 		state.available = available
 		state.release = cloneUpdateRelease(release)
 		if available && service.installation.Kind == InstallNPM {
-			state.asset = featureupdater.Asset{Name: service.installation.npmName() + "@" + strings.TrimPrefix(release.Tag, "v")}
+			state.asset = featureupdater.Asset{Name: ProductName + "@" + strings.TrimPrefix(release.Tag, "v")}
 		}
 		if available && service.installation.Kind == InstallStandalone {
 			archiveName := releaseArchiveName(release.Tag, service.platformOS, service.platformArch)
@@ -397,7 +393,7 @@ func (service *UpdateService) applyNPM(ctx context.Context, tag string) error {
 		return fmt.Errorf("invalid npm installation metadata")
 	}
 	targetVersion := strings.TrimPrefix(tag, "v")
-	packageSpec := installation.npmName() + "@" + targetVersion
+	packageSpec := ProductName + "@" + targetVersion
 	args, err := service.npmInstallArgs(ctx, installation.NPMPrefix, packageSpec)
 	if err != nil {
 		return err
@@ -415,7 +411,7 @@ func (service *UpdateService) applyNPM(ctx context.Context, tag string) error {
 	if err != nil {
 		return verificationFailed(fmt.Errorf("verify updated npm package: %w", err))
 	}
-	if metadata.Name != installation.npmName() || strings.TrimPrefix(metadata.Version, "v") != targetVersion {
+	if metadata.Name != ProductName || strings.TrimPrefix(metadata.Version, "v") != targetVersion {
 		return verificationFailed(fmt.Errorf("npm package metadata did not update to %s", targetVersion))
 	}
 	if err := service.verifier.Verify(ctx, installation.ExecutablePath, tag); err != nil {
