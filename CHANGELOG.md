@@ -7,13 +7,17 @@
 - Restore the original website and preserve language switching and keyboard navigation in the conversation demo.
 
 
-## v0.5.0-beta.14 (2027-01-01)
+## v0.5.0-beta.15 (2027-01-01)
 
 - Introduce a signed, notarized universal macOS installer for new installations with a native Codex and Lark desktop-inspired onboarding flow (#337–#341).
 - Share the same install coordinator with Agent-led setup: verify matching runtime bytes, detect existing installations, require explicit setup consent and distinguish runtime installation, bot readiness and a verified reply.
-- Improve light/dark appearance, compact windows, accessible controls and actionable setup errors. Existing configurations are preserved; follow the upgrade guide rather than creating a duplicate service. See the [release notes](changelogs/v0.5.0-beta.14.md).
+- Improve light/dark appearance, compact windows, accessible controls and actionable setup errors. Existing configurations are preserved; follow the upgrade guide rather than creating a duplicate service. See the [release notes](changelogs/v0.5.0-beta.15.md).
 
-- Update the feedback relay's WebSocket development dependency to patched `ws@8.23.4`; keep the full security audit gate. The beta.13 tag was not published.
+- Update the feedback relay's WebSocket development dependency to patched `ws@8.23.4`; keep the full security audit gate. Keep the feedback relay source-subtree aligned to its CI-verified Foundation commit. The beta.13 and beta.14 tags were not published.
+
+## v0.5.0-beta.14 (unpublished)
+
+- The patched dependency passed security audit, but release validation stopped on the upstream source-subtree provenance check. No release or npm package was published.
 
 ## v0.5.0-beta.13 (unpublished)
 

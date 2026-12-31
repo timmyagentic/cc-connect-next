@@ -2,11 +2,12 @@
 
 [English](agent-app-features.md)
 
-Codex on Lark 固定使用
-`github.com/timmyagentic/awesome-agent-app-features v0.1.3`，对应源码提交
-`c8650a6886031ac722b4e7dd6bf25279ff8c93bf`。没有本地 `replace`、Git
-submodule 或浮动 `main` 依赖。正式发布的 v0.1.3 tag 及其已通过 CI 的源码提交均不可变；
-Feedback 和 Updater 使用同一模块版本。
+Codex on Lark 固定使用不可变的 Go 模块
+`github.com/timmyagentic/awesome-agent-app-features v0.1.3`。
+Relay 子树通过接入锁单独固定到已通过 CI 的 Foundation 提交
+`53dfa9e5d4f2f05b29eca9371d2ba050477c5b2d`，其中仅修复开发依赖，不改变 Go 模块契约。
+没有本地 replace、Git submodule 或浮动 main 依赖；Feedback 和 Updater
+继续使用同一模块版本。
 
 ## Feedback
 
@@ -100,10 +101,10 @@ Foundation Relay；旧 CC Connect schema-1 请求会先被精确识别和转换�
 
 ```bash
 GOWORK=off go run \
-  github.com/timmyagentic/awesome-agent-app-features/cmd/feature-lock@c8650a6886031ac722b4e7dd6bf25279ff8c93bf \
+  github.com/timmyagentic/awesome-agent-app-features/cmd/feature-lock@53dfa9e5d4f2f05b29eca9371d2ba050477c5b2d \
   validate \
   --source "$EXACT_SOURCE_ROOT" \
-  --source-commit c8650a6886031ac722b4e7dd6bf25279ff8c93bf \
+  --source-commit 53dfa9e5d4f2f05b29eca9371d2ba050477c5b2d \
   --host "$CODEX_ON_LARK_ROOT" \
   --lock "$CODEX_ON_LARK_ROOT/agent-app-features.lock.json"
 ```
