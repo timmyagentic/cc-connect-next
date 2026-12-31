@@ -425,7 +425,7 @@ import AppKit
 
     private func primary(_ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(label).fontWeight(.semibold).frame(minWidth: 126)
+            Text(label).fontWeight(.semibold).fixedSize(horizontal: true, vertical: false).frame(minWidth: 126)
         }
         .buttonStyle(RelayPrimaryButtonStyle()).keyboardShortcut(.defaultAction)
         .accessibilityLabel(label)

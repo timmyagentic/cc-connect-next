@@ -100,6 +100,7 @@ struct RelayPrimaryButtonStyle: ButtonStyle {
                 .accessibilityHidden(true)
         }
         .font(.system(size: 14, weight: .semibold))
+        .fixedSize(horizontal: true, vertical: false)
         .foregroundStyle(enabled ? Color.white : Color.secondary)
         .padding(.horizontal, 16).padding(.vertical, 12)
         .background(
