@@ -47,7 +47,11 @@ import CoreImage.CIFilterBuiltins
         model = m
     }
     var body: some Scene {
-        WindowGroup("Codex on Lark — design preview") { ContentView(model: model).allowsHitTesting(false) }
+        WindowGroup("Codex on Lark — design preview") {
+            ContentView(model: model)
+                .preferredColorScheme(ProcessInfo.processInfo.environment["COL_UI_THEME"] == "dark" ? .dark : nil)
+                .allowsHitTesting(false)
+        }
             .windowResizability(.contentMinSize)
             .defaultSize(width: 780, height: 600)
     }

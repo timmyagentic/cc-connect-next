@@ -47,7 +47,7 @@ import AppKit
                     .frame(maxWidth: 540)
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, 36)
-                    .padding(.vertical, 26)
+                    .padding(.vertical, 16)
             }
             footer
         }
@@ -180,7 +180,7 @@ import AppKit
                                subtitle: t("安装同版签名程序并校验完整性。不会覆盖已有配置或对话记录。", "Install the matching signed runtime and verify its integrity. Existing configuration and history are not overwritten."))
             InstallerCard {
                 installRow("arrow.down.circle", t("获取运行程序", "Get the runtime"), completed: ["verify", "installed"].contains(event?.stage ?? ""), running: model.busy && event?.stage != "verify")
-                Divider().padding(.vertical, 12)
+                Divider().padding(.vertical, 8)
                 installRow("checkmark.shield", t("验证签名与完整性", "Verify signature and integrity"), completed: event?.reason == "runtime_verified", running: model.busy && event?.stage == "verify")
             }
             if model.busy {
@@ -211,7 +211,7 @@ import AppKit
     }
 
     private var connectionPage: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 12) {
             InstallerStatusPill(title: t("运行程序已验证", "Runtime verified"), symbol: "checkmark.shield.fill", color: .green)
             InstallerPageTitle(title: t("连接你的项目", "Connect your project"),
                                subtitle: t("选择 Codex 的工作目录，确认访问方式，然后使用飞书扫码。", "Choose Codex’s working folder, confirm its access, then scan with Feishu or Lark."))
@@ -234,8 +234,9 @@ import AppKit
                     Button(model.project == nil ? t("选择…", "Choose…") : t("更改…", "Change…")) { model.chooseProject() }
                         .disabled(model.busy)
                         .accessibilityLabel(t("选择项目文件夹", "Choose project folder"))
+                        .accessibilityIdentifier("choose-project-folder")
                 }
-                Divider().padding(.vertical, 14)
+                Divider().padding(.vertical, 8)
                 Toggle(isOn: $model.confirmFullAccess) {
                     VStack(alignment: .leading, spacing: 5) {
                         Text(t("新项目使用 Full Access", "Use Full Access for a new project"))
@@ -245,7 +246,10 @@ import AppKit
                     }
                 }
                 .toggleStyle(.checkbox).disabled(model.busy)
-                Divider().padding(.vertical, 12)
+                .accessibilityLabel(t("新项目使用 Full Access", "Use Full Access for a new project"))
+                .accessibilityHint(t("无需逐步审批，Codex 可按系统权限执行命令、联网并访问项目外文件。", "Codex may run commands, access the network and files outside the project within macOS permissions, without per-step approval."))
+                .accessibilityIdentifier("confirm-full-access")
+                Divider().padding(.vertical, 8)
                 Toggle(isOn: $model.consentLarkCLI) {
                     VStack(alignment: .leading, spacing: 5) {
                         Text(t("需要时安装官方 Lark CLI", "Install official Lark CLI if needed"))
@@ -255,12 +259,17 @@ import AppKit
                     }
                 }
                 .toggleStyle(.checkbox).disabled(model.busy)
+                .accessibilityLabel(t("需要时安装官方 Lark CLI", "Install official Lark CLI if needed"))
+                .accessibilityHint(t("允许通过 npm 安装或升级；已有兼容版本将直接复用。", "Allow installation or upgrade via npm; reuse an existing compatible version."))
+                .accessibilityIdentifier("consent-lark-cli")
                 if event?.reason == "previous_scan_unconfirmed" {
-                    Divider().padding(.vertical, 12)
+                    Divider().padding(.vertical, 8)
                     Toggle(isOn: $model.confirmNewScan) {
                         Text(t("我已确认之前扫码未保存，允许重新扫码。", "I checked that the previous scan was not saved; allow a new scan."))
                             .fixedSize(horizontal: false, vertical: true)
                     }.toggleStyle(.checkbox).disabled(model.busy)
+                        .accessibilityLabel(t("已确认之前扫码未保存，允许重新扫码", "I checked that the previous scan was not saved; allow a new scan"))
+                        .accessibilityIdentifier("confirm-new-scan")
                 }
             }
         }
@@ -298,13 +307,13 @@ import AppKit
     }
 
     private var readyPage: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 14) {
             ZStack {
-                Circle().fill(InstallerDesign.accent.opacity(0.08)).frame(width: 108, height: 108)
-                InstallerBrandIcon(size: 78)
+                Circle().fill(InstallerDesign.accent.opacity(0.08)).frame(width: 92, height: 92)
+                InstallerBrandIcon(size: 66)
                 Image(systemName: "checkmark.circle.fill").font(.system(size: 26))
                     .foregroundStyle(.green).background(InstallerDesign.surface, in: Circle())
-                    .offset(x: 35, y: 35)
+                    .offset(x: 30, y: 30)
             }
             InstallerPageTitle(title: t("连接完成，开始工作", "Connected. Ready to work."),
                                subtitle: t("机器人已验证在线。请在飞书发送一次只读任务，确认收到真正的回复。", "Your bot is confirmed online. Send a read-only task in chat to verify a real reply."))
@@ -394,11 +403,14 @@ import AppKit
                     Label(t("技术详情", "Details"), systemImage: showDetails ? "chevron.up" : "info.circle")
                         .font(.system(size: 12))
                 }.buttonStyle(.plain).foregroundStyle(.secondary)
+                    .accessibilityLabel(t("技术详情", "Technical details"))
+                    .accessibilityIdentifier("technical-details")
                 Spacer()
                 if model.busy {
                     ProgressView().controlSize(.small)
                     Text(t("处理中…", "Working…")).font(.caption).foregroundStyle(.secondary)
                     Button(t("取消", "Cancel")) { model.cancel() }
+                        .accessibilityLabel(t("取消", "Cancel"))
                 } else {
                     footerActions
                 }
@@ -411,32 +423,40 @@ import AppKit
     @ViewBuilder private var footerActions: some View {
         if blockedExisting && model.connected == nil {
             Button(t("重新检查", "Check again")) { model.run("inspect") }
+                .accessibilityLabel(t("重新检查", "Check again"))
             Link(t("升级指南", "Upgrade guide"), destination: URL(string:"https://github.com/timmyagentic/codex-on-lark/blob/main/INSTALL.md#upgrading-from-cc-connect-next")!)
                 .buttonStyle(.borderedProminent).controlSize(.large)
         } else {
             switch step {
             case .preflight:
                 Button(t("重新检查", "Check again")) { model.run("inspect") }
-                primary(t("开始安装", "Get started")) { model.run("install") }
+                    .accessibilityLabel(t("重新检查", "Check again"))
+                primary(t("开始安装", "Install & continue")) { model.run("install") }
                     .disabled(event?.reason != "fresh_install")
             case .install:
                 Button(t("重新检查", "Check again")) { model.run("inspect") }
+                    .accessibilityLabel(t("重新检查", "Check again"))
                 primary(t("重试安装", "Retry installation")) { model.run("install") }
             case .connect:
                 Button(t("重新检查", "Check again")) { model.run("inspect") }
+                    .accessibilityLabel(t("重新检查", "Check again"))
                 primary(t("连接飞书", "Connect Feishu / Lark")) { model.run("connect") }
                     .disabled(!canConnect)
             case .permissions:
                 Button(t("稍后再说", "Maybe later")) { model.permissionsDeferred = true }
+                    .accessibilityLabel(t("稍后再说", "Maybe later"))
                 primary(t("查看权限", "Review permissions")) { model.run("permissions") }
             case .getStarted:
                 Button(t("查看 Mac 权限", "Review Mac permissions")) { model.run("permissions") }
+                    .accessibilityLabel(t("查看 Mac 权限", "Review Mac permissions"))
                 if let url = model.connected?.chat_url.flatMap(URL.init(string:)), url.scheme == "https" {
                     Link(t("打开飞书", "Open chat"), destination: url)
                         .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.defaultAction)
+                        .accessibilityLabel(t("打开飞书", "Open chat"))
                 } else {
                     Button(t("完成", "Done")) { NSApp.keyWindow?.performClose(nil) }
                         .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.defaultAction)
+                        .accessibilityLabel(t("完成", "Done"))
                 }
             }
         }
@@ -447,6 +467,8 @@ import AppKit
             Text(label).fontWeight(.semibold).frame(minWidth: 126)
         }
         .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.defaultAction)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier("primary-action")
     }
 
     private func statusBanner(_ message: String, color: Color, symbol: String) -> some View {
