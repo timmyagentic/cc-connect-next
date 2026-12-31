@@ -2,11 +2,13 @@
 
 [中文](agent-app-features.zh-CN.md)
 
-Codex on Lark consumes `github.com/timmyagentic/awesome-agent-app-features`
-at immutable version `v0.1.3` and source commit
-`c8650a6886031ac722b4e7dd6bf25279ff8c93bf`. There is no local `replace`,
-submodule, or floating `main` dependency. The published v0.1.3 tag and its CI-verified source commit are immutable.
-Feedback and Updater use the same module.
+Codex on Lark consumes the immutable Go module
+`github.com/timmyagentic/awesome-agent-app-features v0.1.3`. The extracted
+Relay source subtree is pinned separately by the integration lock to the
+CI-verified Foundation commit `53dfa9e5d4f2f05b29eca9371d2ba050477c5b2d`,
+which includes the patched development dependency without changing the Go
+module contract. No local replace, submodule, or floating main dependency is
+used; Feedback and Updater still use the same module version.
 
 ## Feedback
 
@@ -126,10 +128,10 @@ Validate it against a temporary full extraction of the same source commit:
 
 ```bash
 GOWORK=off go run \
-  github.com/timmyagentic/awesome-agent-app-features/cmd/feature-lock@c8650a6886031ac722b4e7dd6bf25279ff8c93bf \
+  github.com/timmyagentic/awesome-agent-app-features/cmd/feature-lock@53dfa9e5d4f2f05b29eca9371d2ba050477c5b2d \
   validate \
   --source "$EXACT_SOURCE_ROOT" \
-  --source-commit c8650a6886031ac722b4e7dd6bf25279ff8c93bf \
+  --source-commit 53dfa9e5d4f2f05b29eca9371d2ba050477c5b2d \
   --host "$CODEX_ON_LARK_ROOT" \
   --lock "$CODEX_ON_LARK_ROOT/agent-app-features.lock.json"
 ```
