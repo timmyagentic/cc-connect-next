@@ -38,7 +38,7 @@ struct RelayHero: View {
                 .frame(width: 680, height: 252)
                 .scaleEffect(scale)
                 Text(t("连接场景示意", "Illustration"))
-                    .font(.system(size: 9, weight: .medium)).foregroundStyle(.secondary)
+                    .font(.system(size: 10, weight: .medium)).foregroundStyle(InstallerDesign.muted)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                     .padding(.bottom, 12)
             }
