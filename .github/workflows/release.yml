@@ -175,6 +175,31 @@ jobs:
           node scripts/check-release-assets.js dist --require-macos-signatures
           CCN_TEST_MACOS_RELEASE_DIR="$PWD/dist" node --test scripts/macos-signing.test.js
 
+      - name: Build universal native installer with pinned runtime digests
+        run: |
+          set -euo pipefail
+          tag=$(node scripts/check-release-version.js)
+          installer/macos/build.sh "$tag" "$RUNNER_TEMP/installer-app" dist/checksums.txt
+
+      - uses: ./.github/actions/central-sign
+        id: installer
+        with:
+          profile: lark-installer
+          product: ${{ runner.temp }}/installer-app/Codex on Lark Installer.app
+          client-id: ${{ secrets.DISPATCH_CLIENT_ID }}
+          private-key: ${{ secrets.DISPATCH_PRIVATE_KEY }}
+
+      - name: Verify notarized installer and isolated signed runtime acquisition
+        env:
+          SIGNED_DMG: ${{ steps.installer.outputs.file }}
+        run: |
+          set -euo pipefail
+          tag=$(node scripts/check-release-version.js)
+          name="codex-on-lark-$tag-macos-installer.dmg"
+          cp "$SIGNED_DMG" "dist/$name"
+          (cd dist && shasum -a 256 "$name" > installer-checksum.txt)
+          installer/macos/verify-dmg.sh "dist/$name" dist "$tag"
+
       - name: Upload verified release archives
         uses: actions/upload-artifact@v7
         with:
@@ -185,6 +210,8 @@ jobs:
             dist/*.tar.gz
             dist/*.zip
             dist/checksums.txt
+            dist/*-macos-installer.dmg
+            dist/installer-checksum.txt
 
   publish:
     if: github.event_name == 'push' && github.ref_type == 'tag'
@@ -222,6 +249,8 @@ jobs:
           set -euo pipefail
           node scripts/check-release-version.js "${GITHUB_REF_NAME}"
           node scripts/check-release-assets.js dist
+          (cd dist && shasum -a 256 -c installer-checksum.txt)
+          installer/macos/verify-dmg.sh "dist/codex-on-lark-${GITHUB_REF_NAME}-macos-installer.dmg" dist "$GITHUB_REF_NAME"
 
       - name: Select release channels
         id: release_policy
@@ -253,13 +282,15 @@ jobs:
             trap 'rm -rf "$published_dir"' EXIT
             gh release download "$tag" --dir "$published_dir"
             node scripts/check-release-assets.js "$published_dir"
+            (cd "$published_dir" && shasum -a 256 -c installer-checksum.txt)
+            installer/macos/verify-dmg.sh "$published_dir/codex-on-lark-$tag-macos-installer.dmg" "$published_dir" "$tag"
             gh release edit "$tag" \
               --title "codex-on-lark ${tag}" \
               --notes-file "$notes" \
               --prerelease="$prerelease" \
               "$latest_flag"
           else
-            gh release create "$tag" dist/*.tar.gz dist/*.zip dist/checksums.txt \
+            gh release create "$tag" dist/*.tar.gz dist/*.zip dist/checksums.txt dist/*-macos-installer.dmg dist/installer-checksum.txt \
               --verify-tag \
               --title "codex-on-lark ${tag}" \
               --notes-file "$notes" \
@@ -280,13 +311,15 @@ jobs:
           set -euo pipefail
           verify_dir="$(mktemp -d)"
           trap 'rm -rf "$verify_dir"' EXIT
-          for asset in dist/*.tar.gz dist/*.zip dist/checksums.txt; do
+          for asset in dist/*.tar.gz dist/*.zip dist/checksums.txt dist/*-macos-installer.dmg dist/installer-checksum.txt; do
             filename="$(basename "$asset")"
             curl --fail --location --retry 6 --retry-delay 5 \
               "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/${filename}" \
               --output "${verify_dir}/${filename}"
           done
           node scripts/check-release-assets.js "$verify_dir"
+          (cd "$verify_dir" && shasum -a 256 -c installer-checksum.txt)
+          installer/macos/verify-dmg.sh "$verify_dir/codex-on-lark-${GITHUB_REF_NAME}-macos-installer.dmg" "$verify_dir" "$GITHUB_REF_NAME"
 
       - name: Publish npm package idempotently
         working-directory: npm

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -154,6 +155,7 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 	appSecret := fs.String("app-secret", "", "existing bot app_secret")
 	timeout := fs.Int("timeout", 600, "QR onboarding timeout in seconds")
 	qrImage := fs.String("qr-image", "", "save QR code as PNG image to this path (e.g. qr.png)")
+	setupReport := fs.String("setup-report", "", "write a private JSON setup result or required action")
 	setAllowFromEmpty := fs.Bool("set-allow-from-empty", false, "merge owner open_id into allow_from when onboarding returns it (preserves *)")
 	recommended := fs.Bool("recommended", false, "apply the recommended Feishu configuration without asking")
 	noRecommended := fs.Bool("no-recommended", false, "skip the recommended Feishu configuration without asking")
@@ -167,6 +169,15 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 		return fmt.Errorf("unexpected setup argument %q", fs.Arg(0))
 	}
 
+	if *setupReport != "" {
+		if requestedMode != feishuSetupModeAuto || !filepath.IsAbs(*setupReport) {
+			return errors.New("--setup-report requires an absolute file path and feishu setup")
+		}
+		if _, err := os.Lstat(*setupReport); !os.IsNotExist(err) {
+			return errors.New("--setup-report must not already exist")
+		}
+		out = setupReportWriter{Writer: out, path: *setupReport}
+	}
 	visitedFlags := make(map[string]bool)
 	fs.Visit(func(f *flag.Flag) {
 		visitedFlags[f.Name] = true
@@ -289,7 +300,13 @@ func executeFeishuSetup(args []string, requestedMode string, out io.Writer, in i
 		}
 		if err := deps.checkCodex(target.workDir, target.privacy); err != nil {
 			if errors.Is(err, core.ErrAuthenticationRequired) {
+				if reportErr := reportSetupAction(out, "codex_login_required"); reportErr != nil {
+					return reportErr
+				}
 				return errors.New(i18n.Tf(core.MsgSetupDesktopCodex, identity.Command()))
+			}
+			if reportErr := reportSetupAction(out, "codex_check_failed"); reportErr != nil {
+				return reportErr
 			}
 			return fmt.Errorf("%s (%w)", setupCodexNextStep(target.lang), err)
 		}
@@ -784,6 +801,7 @@ Options:
   --app-secret <secret>       Existing app_secret
   --timeout <seconds>         QR onboarding timeout (default: 600)
   --qr-image <path>           Save QR code as PNG image file (e.g. --qr-image qr.png)
+  --setup-report <path>       Write a new private JSON setup result or required action
   --set-allow-from-empty      Merge owner open_id into allow_from when available (default: false)
   --recommended               Apply the recommended Feishu configuration without asking
   --no-recommended            Skip the recommended Feishu configuration without asking
