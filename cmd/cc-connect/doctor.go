@@ -28,7 +28,7 @@ func runDoctor(args []string) {
 
 func dispatchDoctor(args []string, stdout, stderr io.Writer, runHealthCheck func(configFlag, projectFilter string) int) int {
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
-		fmt.Fprintf(stderr, "unknown doctor subcommand %q\n\n", args[0])
+		_, _ = fmt.Fprintf(stderr, "unknown doctor subcommand %q\n\n", args[0])
 		printDoctorUsage(stderr)
 		return 2
 	}
@@ -43,12 +43,12 @@ func dispatchDoctor(args []string, stdout, stderr io.Writer, runHealthCheck func
 			printDoctorUsage(stdout)
 			return 0
 		}
-		fmt.Fprintln(stderr)
+		_, _ = fmt.Fprintln(stderr)
 		printDoctorUsage(stderr)
 		return 2
 	}
 	if fs.NArg() > 0 {
-		fmt.Fprintf(stderr, "unknown doctor subcommand %q\n\n", fs.Arg(0))
+		_, _ = fmt.Fprintf(stderr, "unknown doctor subcommand %q\n\n", fs.Arg(0))
 		printDoctorUsage(stderr)
 		return 2
 	}
