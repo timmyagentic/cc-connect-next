@@ -7,6 +7,7 @@ import Foundation
     @Published var connected: InstallEvent?
     @Published var runtimeReady = false
     @Published var busy = false
+    @Published private(set) var activeAction: String?
     @Published var failure: String?
     @Published var project: URL?
     @Published var consentLarkCLI = false
@@ -48,7 +49,7 @@ import Foundation
         p.standardOutput = pipe
         p.standardError = FileHandle.nullDevice
         p.standardInput = FileHandle.nullDevice
-        output = pipe; process = p; busy = true; failure = nil; pending = Data(); didReadEOF = false; exitStatus = nil
+        output = pipe; process = p; activeAction = action; busy = true; failure = nil; pending = Data(); didReadEOF = false; exitStatus = nil
         if action == "connect" { connected = nil }
         pipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let bytes = handle.availableData
@@ -62,7 +63,7 @@ import Foundation
                 self.finishIfReady()
             }
         }
-        do { try p.run() } catch { busy = false; failure = "无法启动安装器。 / Could not start installer."; process = nil; pipe.fileHandleForReading.readabilityHandler = nil }
+        do { try p.run() } catch { busy = false; activeAction = nil; failure = "无法启动安装器。 / Could not start installer."; process = nil; pipe.fileHandleForReading.readabilityHandler = nil }
     }
 
     private func receive(_ bytes: Data, token: UUID) {
@@ -74,7 +75,7 @@ import Foundation
             if let decoded = try? JSONDecoder().decode(InstallEvent.self, from: line), decoded.schema_version == 1 {
                 event = decoded
                 if decoded.reason == "runtime_verified" { runtimeReady = true }
-                if decoded.reason == "existing_installation" || decoded.reason == "existing_runtime_needs_review" { runtimeReady = false }
+                if decoded.reason == "fresh_install" || decoded.reason == "existing_installation" || decoded.reason == "existing_runtime_needs_review" { runtimeReady = false; connected = nil }
                 if decoded.stage == "connected" && decoded.service_ready { connected = decoded }
             }
         }
@@ -82,7 +83,7 @@ import Foundation
 
     private func finishIfReady() {
         guard didReadEOF, let status = exitStatus else { return }
-        busy = false; process = nil; output = nil
+        busy = false; activeAction = nil; process = nil; output = nil
         if status != 0 && event?.status != "blocked" {
             failure = "安装步骤未完成，可重新检查后继续。 / Step did not finish. Check and resume."
         }
