@@ -2,12 +2,16 @@
 
 ## Unreleased
 
-- Add a native macOS installer and shared Agent-facing install coordinator with signed runtime verification, existing-install detection, QR setup and structured readiness receipts.
-
 - Move official website maintenance and deployment to the shared websites repository.
 
 - Restore the original website and preserve language switching and keyboard navigation in the conversation demo.
 
+
+## v0.5.0-beta.13 (2027-01-01)
+
+- Introduce a signed, notarized universal macOS installer for new installations with a native Codex and Lark desktop-inspired onboarding flow (#337–#341).
+- Share the same install coordinator with Agent-led setup: verify matching runtime bytes, detect existing installations, require explicit setup consent and distinguish runtime installation, bot readiness and a verified reply.
+- Improve light/dark appearance, compact windows, accessible controls and actionable setup errors. Existing configurations are preserved; follow the upgrade guide rather than creating a duplicate service. See the [release notes](changelogs/v0.5.0-beta.13.md).
 
 ## v0.5.0-beta.12 (2026-12-31)
 
