@@ -29,6 +29,7 @@ import AppKit
         [t("欢迎", "Welcome"), t("安装", "Install"), t("连接", "Connect"),
          t("可选权限", "Permissions"), t("开始", "Ready")]
     }
+    private var welcome: Bool { step == .preflight && !blockedExisting }
     private var qr: NSImage? {
         guard model.busy, let path = event?.qr_image else { return nil }
         return NSImage(contentsOfFile: path)
@@ -41,13 +42,16 @@ import AppKit
     var body: some View {
         VStack(spacing: 0) {
             header
-            Divider().opacity(0.65)
             ScrollView {
-                page
-                    .frame(maxWidth: 540)
-                    .frame(maxWidth: .infinity)
-                    .padding(.horizontal, 36)
-                    .padding(.vertical, 16)
+                if welcome {
+                    welcomePage
+                } else {
+                    page
+                        .frame(maxWidth: 560)
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 36)
+                        .padding(.vertical, 18)
+                }
             }
             footer
         }
@@ -59,49 +63,22 @@ import AppKit
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 15) {
-            HStack {
-                InstallerBrandIcon(size: 34)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Codex on Lark").font(.system(size: 14, weight: .semibold))
-                    Text(t("本机安装器", "Mac setup")).font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer()
-                Text(t("步骤 \(step.rawValue + 1) / 5", "Step \(step.rawValue + 1) of 5"))
-                    .font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
-                    .monospacedDigit()
+        HStack(spacing: 10) {
+            InstallerBrandIcon(size: 39)
+            Text("Codex on Lark").font(.system(size: 19, weight: .semibold))
+            Spacer()
+            if !welcome {
+                Text(phaseNames[step.rawValue])
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.secondary)
             }
-            HStack(spacing: 8) {
-                ForEach(phaseNames.indices, id: \.self) { index in
-                    VStack(alignment: .leading, spacing: 5) {
-                        Capsule()
-                            .fill(index <= step.rawValue ? InstallerDesign.accent : Color.primary.opacity(0.10))
-                            .frame(height: 3)
-                        HStack(spacing: 4) {
-                            if index < step.rawValue {
-                                Image(systemName: index == InstallerStep.permissions.rawValue && model.permissionsDeferred ? "minus" : "checkmark").font(.system(size: 9, weight: .semibold))
-                            }
-                            Text(phaseNames[index]).font(.system(size: 11, weight: index == step.rawValue ? .semibold : .regular))
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .foregroundStyle(index == step.rawValue ? InstallerDesign.accent : Color.secondary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityLabel(phaseAccessibilityLabel(index))
-                }
-            }
+            Text(String(format: "%02d / 05", step.rawValue + 1))
+                .font(.system(size: 12, weight: .medium, design: .monospaced))
+                .foregroundStyle(.secondary)
+                .accessibilityLabel(t("步骤 \(step.rawValue + 1) / 5", "Step \(step.rawValue + 1) of 5"))
         }
-        .padding(.horizontal, 28).padding(.top, 16).padding(.bottom, 13)
-    }
-
-    private func phaseAccessibilityLabel(_ index: Int) -> String {
-        let suffix: String
-        if index < step.rawValue {
-            suffix = index == InstallerStep.permissions.rawValue && model.permissionsDeferred ? t("，已跳过", ", skipped") : t("，已完成", ", complete")
-        } else {
-            suffix = index == step.rawValue ? t("，当前步骤", ", current step") : ""
-        }
-        return phaseNames[index] + suffix
+        .padding(.horizontal, 32).padding(.top, 13).padding(.bottom, 12)
+        .background(welcome ? InstallerDesign.heroTop(colorScheme) : InstallerDesign.surface)
     }
 
     @ViewBuilder private var page: some View {
@@ -119,63 +96,43 @@ import AppKit
         }
     }
 
-    private var hero: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 24)
-                .fill(LinearGradient(colors: [
-                    InstallerDesign.accent.opacity(colorScheme == .dark ? 0.23 : 0.11),
-                    InstallerDesign.violet.opacity(colorScheme == .dark ? 0.20 : 0.07),
-                    Color(nsColor: .controlBackgroundColor).opacity(0.4)
-                ], startPoint: .topLeading, endPoint: .bottomTrailing))
-            Circles()
-            HStack(spacing: 22) {
-                heroEndpoint("desktopcomputer", t("本机 Codex", "Local Codex"))
-                VStack(spacing: 5) {
-                    Image(systemName: "arrow.left.arrow.right")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(InstallerDesign.accent)
-                    InstallerBrandIcon(size: 82)
-                        .shadow(color: InstallerDesign.violet.opacity(0.16), radius: 13, y: 5)
-                }
-                heroEndpoint("bubble.left.and.bubble.right.fill", t("飞书 / Lark", "Feishu / Lark"))
-            }
-            .padding(.horizontal, 16)
-        }
-        .frame(height: 154)
-        .clipShape(RoundedRectangle(cornerRadius: 24))
-        .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(InstallerDesign.stroke))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(t("通过 Codex on Lark 连接本机 Codex 和飞书", "Connect local Codex to Feishu through Codex on Lark"))
-    }
-
-    private func heroEndpoint(_ symbol: String, _ label: String) -> some View {
-        VStack(spacing: 9) {
-            Image(systemName: symbol)
-                .font(.system(size: 29, weight: .medium))
-                .foregroundStyle(InstallerDesign.accent)
-                .frame(width: 60, height: 54)
-                .background(InstallerDesign.card.opacity(0.83), in: RoundedRectangle(cornerRadius: 16))
-                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(InstallerDesign.stroke))
-            Text(label).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-    }
-
     private var welcomePage: some View {
-        VStack(spacing: 20) {
-            hero
-            InstallerPageTitle(title: t("在飞书里，继续你的 Codex 工作", "Your Codex, now in Lark"),
-                               subtitle: t("连接你的 Mac 与飞书，在聊天中发起任务、查看进度并继续工作。", "Connect your Mac to Lark so you can start tasks, follow progress and keep working from chat."))
-            VStack(alignment: .leading, spacing: 12) {
-                featureRow("laptopcomputer", t("任务仍在本机运行", "Runs on your Mac"), t("复用已登录的 Codex，工作区与配置留在本机。", "Reuse your signed-in Codex; workspace and configuration stay on this Mac."))
-                featureRow("lock.shield", t("授权始终由你决定", "You stay in control"), t("登录、扫码和系统权限均由你确认。", "You confirm sign-in, QR registration and system permissions."))
+        VStack(alignment: .leading, spacing: 15) {
+            RelayHero(zh: zh)
+            HStack(alignment: .bottom, spacing: 20) {
+                VStack(alignment: .leading, spacing: 11) {
+                    Text(t("让飞书成为\nCodex 的工作界面", "Make Lark your\nCodex workspace"))
+                        .font(.system(size: 36, weight: .bold)).tracking(-1)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(t("从飞书发起任务，Codex 始终在你的 Mac 上工作。", "Start tasks in Lark. Codex keeps working on your Mac."))
+                        .font(.system(size: 14))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Label(t("本机运行 · 由你授权", "Runs locally · You authorize access"), systemImage: "checkmark.shield")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(InstallerDesign.accent)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                if !model.busy {
+                    VStack(alignment: .trailing, spacing: 9) {
+                        primary(t("开始安装", "Start installation")) { model.run("install") }
+                            .disabled(event?.reason != "fresh_install")
+                        Button(t("重新检查", "Check again")) { model.run("inspect") }
+                            .buttonStyle(.plain).foregroundStyle(.secondary).font(.caption)
+                            .accessibilityLabel(t("重新检查", "Check again"))
+                    }
+                }
             }
+            .padding(.horizontal, 32)
+            .padding(.bottom, 8)
         }
     }
 
     private var installationPage: some View {
-        VStack(spacing: 20) {
-            InstallerBrandIcon(size: 80)
+        VStack(alignment: .leading, spacing: 18) {
+            InstallerBrandIcon(size: 64)
             InstallerPageTitle(title: t("正在准备运行程序", "Preparing your runtime"),
                                subtitle: t("安装同版签名程序并校验完整性。不会覆盖已有配置或对话记录。", "Install the matching signed runtime and verify its integrity. Existing configuration and history are not overwritten."))
             InstallerCard {
@@ -211,7 +168,7 @@ import AppKit
     }
 
     private var connectionPage: some View {
-        VStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 12) {
             InstallerStatusPill(title: t("运行程序已验证", "Runtime verified"), symbol: "checkmark.shield.fill", color: .green)
             InstallerPageTitle(title: t("连接你的项目", "Connect your project"),
                                subtitle: t("选择 Codex 的工作目录，确认访问方式，然后使用飞书扫码。", "Choose Codex’s working folder, confirm its access, then scan with Feishu or Lark."))
@@ -292,7 +249,7 @@ import AppKit
     }
 
     private var permissionPage: some View {
-        VStack(spacing: 17) {
+        VStack(alignment: .leading, spacing: 17) {
             InstallerStatusPill(title: t("机器人已验证在线", "Bot confirmed online"), symbol: "checkmark.circle.fill", color: .green)
             InstallerPageTitle(title: t("按需开启 Mac 权限", "Enable permissions if needed"),
                                subtitle: t("仅聊天无需额外权限。需要 Codex 操作界面时再开启对应能力，你也可以稍后设置。", "Chat works without extra permissions. Enable only what you need for desktop tasks, or set them up later."))
@@ -307,7 +264,7 @@ import AppKit
     }
 
     private var readyPage: some View {
-        VStack(spacing: 14) {
+        VStack(alignment: .leading, spacing: 14) {
             ZStack {
                 Circle().fill(InstallerDesign.accent.opacity(0.08)).frame(width: 92, height: 92)
                 InstallerBrandIcon(size: 66)
@@ -376,7 +333,7 @@ import AppKit
 
     private var footer: some View {
         VStack(alignment: .leading, spacing: 11) {
-            Divider().opacity(0.65)
+            if !welcome || showDetails || model.failure != nil { Divider().opacity(0.65) }
             if let failure = model.failure {
                 statusBanner(failure, color: .red, symbol: "exclamationmark.circle")
             }
@@ -405,13 +362,17 @@ import AppKit
                 }.buttonStyle(.plain).foregroundStyle(.secondary)
                     .accessibilityLabel(t("技术详情", "Technical details"))
                     .accessibilityIdentifier("technical-details")
+                if welcome {
+                    Text(t("独立社区项目", "Independent community project"))
+                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                }
                 Spacer()
                 if model.busy {
                     ProgressView().controlSize(.small)
                     Text(t("处理中…", "Working…")).font(.caption).foregroundStyle(.secondary)
                     Button(t("取消", "Cancel")) { model.cancel() }
                         .accessibilityLabel(t("取消", "Cancel"))
-                } else {
+                } else if !welcome {
                     footerActions
                 }
             }
@@ -425,7 +386,7 @@ import AppKit
             Button(t("重新检查", "Check again")) { model.run("inspect") }
                 .accessibilityLabel(t("重新检查", "Check again"))
             Link(t("升级指南", "Upgrade guide"), destination: URL(string:"https://github.com/timmyagentic/codex-on-lark/blob/main/INSTALL.md#upgrading-from-cc-connect-next")!)
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .buttonStyle(RelayPrimaryButtonStyle())
         } else {
             switch step {
             case .preflight:
@@ -451,11 +412,11 @@ import AppKit
                     .accessibilityLabel(t("查看 Mac 权限", "Review Mac permissions"))
                 if let url = model.connected?.chat_url.flatMap(URL.init(string:)), url.scheme == "https" {
                     Link(t("打开飞书", "Open chat"), destination: url)
-                        .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.defaultAction)
+                        .buttonStyle(RelayPrimaryButtonStyle()).keyboardShortcut(.defaultAction)
                         .accessibilityLabel(t("打开飞书", "Open chat"))
                 } else {
                     Button(t("完成", "Done")) { NSApp.keyWindow?.performClose(nil) }
-                        .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.defaultAction)
+                        .buttonStyle(RelayPrimaryButtonStyle()).keyboardShortcut(.defaultAction)
                         .accessibilityLabel(t("完成", "Done"))
                 }
             }
@@ -466,7 +427,7 @@ import AppKit
         Button(action: action) {
             Text(label).fontWeight(.semibold).frame(minWidth: 126)
         }
-        .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.defaultAction)
+        .buttonStyle(RelayPrimaryButtonStyle()).keyboardShortcut(.defaultAction)
         .accessibilityLabel(label)
         .accessibilityIdentifier("primary-action")
     }
@@ -500,15 +461,5 @@ import AppKit
             return t("安全验证未通过。安装已停止，请从可信发布入口获取正确版本后重试。", "Security verification failed. Installation stopped. Get the correct version from a trusted release and retry.")
         default: return t("当前步骤未完成，可重新检查后继续。", "This step did not finish. Check again and resume.")
         }
-    }
-}
-
-// Subtle geometric treatment, no external assets or extra dependencies.
-private struct Circles: View {
-    var body: some View {
-        ZStack {
-            Circle().strokeBorder(InstallerDesign.accent.opacity(0.10), lineWidth: 1).frame(width: 160, height: 160)
-            Circle().strokeBorder(InstallerDesign.accent.opacity(0.07), lineWidth: 1).frame(width: 230, height: 230)
-        }.clipped().accessibilityHidden(true)
     }
 }

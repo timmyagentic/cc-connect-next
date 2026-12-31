@@ -10,6 +10,10 @@ enum InstallerDesign {
     static let surface = Color(nsColor: .windowBackgroundColor)
     static let card = Color(nsColor: .controlBackgroundColor)
     static let stroke = Color.primary.opacity(0.09)
+    static func heroTop(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(red: 0.18, green: 0.15, blue: 0.30)
+                        : Color(red: 0.90, green: 0.88, blue: 0.98)
+    }
 }
 
 struct InstallerBrandIcon: View {
@@ -59,9 +63,9 @@ struct InstallerPageTitle: View {
     var title: String
     var subtitle: String
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 8) {
             Text(title)
-                .font(.system(size: 30, weight: .semibold, design: .default))
+                .font(.system(size: 32, weight: .bold)).tracking(-0.6)
                 .foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true)
             Text(subtitle)
@@ -69,8 +73,30 @@ struct InstallerPageTitle: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityAddTraits(.isHeader)
+    }
+}
+
+// Native Button keeps keyboard, focus and accessibility semantics.
+struct RelayPrimaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 12) {
+            configuration.label
+            Image(systemName: "arrow.right").font(.system(size: 13, weight: .semibold))
+                .accessibilityHidden(true)
+        }
+        .font(.system(size: 14, weight: .semibold))
+        .foregroundStyle(enabled ? Color.white : Color.secondary)
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .background(
+            LinearGradient(colors: enabled
+                           ? [InstallerDesign.accent, Color(red: 0.13, green: 0.19, blue: 0.72)]
+                           : [Color.primary.opacity(0.08), Color.primary.opacity(0.08)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing),
+            in: RoundedRectangle(cornerRadius: 12))
+        .opacity(configuration.isPressed ? 0.82 : 1)
     }
 }
