@@ -5,7 +5,18 @@ import AppKit
 // entire installer a web-like gradient: colour is reserved for the hero,
 // current phase, and the one primary action.
 enum InstallerDesign {
-    static let accent = Color(red: 0.28, green: 0.33, blue: 0.87)
+    private static func adaptive(light: NSColor, dark: NSColor) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
+        })
+    }
+    static let buttonBlue = Color(red: 0.28, green: 0.33, blue: 0.87)
+    static let accent = adaptive(light: NSColor(srgbRed: 0.28, green: 0.33, blue: 0.87, alpha: 1),
+                                 dark: NSColor(srgbRed: 0.66, green: 0.70, blue: 1, alpha: 1))
+    static let success = adaptive(light: NSColor(srgbRed: 0.08, green: 0.43, blue: 0.24, alpha: 1),
+                                  dark: NSColor(srgbRed: 0.43, green: 0.89, blue: 0.61, alpha: 1))
+    static let muted = adaptive(light: NSColor(srgbRed: 0.34, green: 0.34, blue: 0.39, alpha: 1),
+                                dark: NSColor(srgbRed: 0.73, green: 0.74, blue: 0.79, alpha: 1))
     static let violet = Color(red: 0.49, green: 0.33, blue: 0.85)
     static let surface = Color(nsColor: .windowBackgroundColor)
     static let card = Color(nsColor: .controlBackgroundColor)
@@ -40,7 +51,7 @@ struct InstallerCard<Content: View>: View {
         VStack(alignment: .leading, spacing: 0) { content }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(InstallerDesign.card, in: RoundedRectangle(cornerRadius: 14))
+            .background(InstallerDesign.accent.opacity(0.035), in: RoundedRectangle(cornerRadius: 14))
             .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(InstallerDesign.stroke))
     }
 }
@@ -70,7 +81,7 @@ struct InstallerPageTitle: View {
                 .fixedSize(horizontal: false, vertical: true)
             Text(subtitle)
                 .font(.system(size: 14))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(InstallerDesign.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .multilineTextAlignment(.leading)
@@ -93,7 +104,7 @@ struct RelayPrimaryButtonStyle: ButtonStyle {
         .padding(.horizontal, 16).padding(.vertical, 12)
         .background(
             LinearGradient(colors: enabled
-                           ? [InstallerDesign.accent, Color(red: 0.13, green: 0.19, blue: 0.72)]
+                           ? [InstallerDesign.buttonBlue, Color(red: 0.13, green: 0.19, blue: 0.72)]
                            : [Color.primary.opacity(0.08), Color.primary.opacity(0.08)],
                            startPoint: .topLeading, endPoint: .bottomTrailing),
             in: RoundedRectangle(cornerRadius: 12))

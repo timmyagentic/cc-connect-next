@@ -70,15 +70,15 @@ import AppKit
             if !welcome {
                 Text(phaseNames[step.rawValue])
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(InstallerDesign.muted)
             }
             Text(String(format: "%02d / 05", step.rawValue + 1))
                 .font(.system(size: 12, weight: .medium, design: .monospaced))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(InstallerDesign.muted)
                 .accessibilityLabel(t("步骤 \(step.rawValue + 1) / 5", "Step \(step.rawValue + 1) of 5"))
         }
         .padding(.horizontal, 32).padding(.top, 13).padding(.bottom, 12)
-        .background(welcome ? InstallerDesign.heroTop(colorScheme) : InstallerDesign.surface)
+        .background(welcome ? InstallerDesign.heroTop(colorScheme) : InstallerDesign.accent.opacity(0.045))
     }
 
     @ViewBuilder private var page: some View {
@@ -107,7 +107,7 @@ import AppKit
                         .accessibilityAddTraits(.isHeader)
                     Text(t("从飞书发起任务，Codex 始终在你的 Mac 上工作。", "Start tasks in Lark. Codex keeps working on your Mac."))
                         .font(.system(size: 14))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(InstallerDesign.muted)
                         .fixedSize(horizontal: false, vertical: true)
                     Label(t("本机运行 · 由你授权", "Runs locally · You authorize access"), systemImage: "checkmark.shield")
                         .font(.system(size: 13, weight: .semibold))
@@ -120,7 +120,7 @@ import AppKit
                         primary(t("开始安装", "Start installation")) { model.run("install") }
                             .disabled(event?.reason != "fresh_install")
                         Button(t("重新检查", "Check again")) { model.run("inspect") }
-                            .buttonStyle(.plain).foregroundStyle(.secondary).font(.caption)
+                            .buttonStyle(.plain).foregroundStyle(InstallerDesign.muted).font(.caption)
                             .accessibilityLabel(t("重新检查", "Check again"))
                     }
                 }
@@ -142,7 +142,7 @@ import AppKit
             }
             if model.busy {
                 Text(t("请保持安装器打开；你可以取消并稍后继续。", "Keep this window open. You can cancel and resume later."))
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.callout).foregroundStyle(InstallerDesign.muted).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -169,7 +169,7 @@ import AppKit
 
     private var connectionPage: some View {
         VStack(alignment: .leading, spacing: 12) {
-            InstallerStatusPill(title: t("运行程序已验证", "Runtime verified"), symbol: "checkmark.shield.fill", color: .green)
+            InstallerStatusPill(title: t("运行程序已验证", "Runtime verified"), symbol: "checkmark.shield.fill", color: InstallerDesign.success)
             InstallerPageTitle(title: t("连接你的项目", "Connect your project"),
                                subtitle: t("选择 Codex 的工作目录，确认访问方式，然后使用飞书扫码。", "Choose Codex’s working folder, confirm its access, then scan with Feishu or Lark."))
             InstallerCard {
@@ -180,11 +180,11 @@ import AppKit
                         Text(t("项目文件夹", "Project folder")).font(.system(size: 14, weight: .semibold))
                         if let project = model.project {
                             Text(project.lastPathComponent).font(.system(size: 13, weight: .medium))
-                            Text(project.path).font(.caption.monospaced()).foregroundStyle(.secondary)
+                            Text(project.path).font(.caption.monospaced()).foregroundStyle(InstallerDesign.muted)
                                 .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                         } else {
                             Text(t("选择一个项目供 Codex 工作。", "Choose a folder for Codex to work in."))
-                                .font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                .font(.system(size: 13)).foregroundStyle(InstallerDesign.muted).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     Spacer(minLength: 10)
@@ -199,7 +199,7 @@ import AppKit
                         Text(t("新项目使用 Full Access", "Use Full Access for a new project"))
                             .font(.system(size: 14, weight: .medium)).fixedSize(horizontal: false, vertical: true)
                         Text(t("无需逐步审批，Codex 可按系统权限执行命令、联网并访问项目外文件。", "Codex may run commands, access the network and files outside the project within macOS permissions, without per-step approval."))
-                            .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            .font(.system(size: 12)).foregroundStyle(InstallerDesign.muted).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .toggleStyle(.checkbox).disabled(model.busy)
@@ -212,7 +212,7 @@ import AppKit
                         Text(t("需要时安装官方 Lark CLI", "Install official Lark CLI if needed"))
                             .font(.system(size: 14, weight: .medium)).fixedSize(horizontal: false, vertical: true)
                         Text(t("允许通过 npm 安装或升级；已有兼容版本将直接复用。", "Allow installation or upgrade via npm; reuse an existing compatible version."))
-                            .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            .font(.system(size: 12)).foregroundStyle(InstallerDesign.muted).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .toggleStyle(.checkbox).disabled(model.busy)
@@ -243,14 +243,14 @@ import AppKit
                 .accessibilityLabel(t("飞书绑定二维码", "Feishu registration QR code"))
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text(t("等待扫码确认", "Waiting for scan confirmation")).font(.callout).foregroundStyle(.secondary)
+                Text(t("等待扫码确认", "Waiting for scan confirmation")).font(.callout).foregroundStyle(InstallerDesign.muted)
             }
         }
     }
 
     private var permissionPage: some View {
         VStack(alignment: .leading, spacing: 17) {
-            InstallerStatusPill(title: t("机器人已验证在线", "Bot confirmed online"), symbol: "checkmark.circle.fill", color: .green)
+            InstallerStatusPill(title: t("机器人已验证在线", "Bot confirmed online"), symbol: "checkmark.circle.fill", color: InstallerDesign.success)
             InstallerPageTitle(title: t("按需开启 Mac 权限", "Enable permissions if needed"),
                                subtitle: t("仅聊天无需额外权限。需要 Codex 操作界面时再开启对应能力，你也可以稍后设置。", "Chat works without extra permissions. Enable only what you need for desktop tasks, or set them up later."))
             InstallerCard {
@@ -269,7 +269,7 @@ import AppKit
                 Circle().fill(InstallerDesign.accent.opacity(0.08)).frame(width: 92, height: 92)
                 InstallerBrandIcon(size: 66)
                 Image(systemName: "checkmark.circle.fill").font(.system(size: 26))
-                    .foregroundStyle(.green).background(InstallerDesign.surface, in: Circle())
+                    .foregroundStyle(InstallerDesign.success).background(InstallerDesign.surface, in: Circle())
                     .offset(x: 30, y: 30)
             }
             InstallerPageTitle(title: t("连接完成，开始工作", "Connected. Ready to work."),
@@ -284,7 +284,7 @@ import AppKit
                 }
             }
             Text(t("你可以随时按需设置 Mac 权限。", "You can review optional Mac permissions at any time."))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(InstallerDesign.muted)
         }
     }
 
@@ -294,7 +294,7 @@ import AppKit
                 .foregroundStyle(InstallerDesign.accent).frame(width: 32, height: 30)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.system(size: 14, weight: .semibold))
-                Text(detail).font(.system(size: 13)).foregroundStyle(.secondary)
+                Text(detail).font(.system(size: 13)).foregroundStyle(InstallerDesign.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
@@ -308,10 +308,10 @@ import AppKit
                 .background(InstallerDesign.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 9))
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.system(size: 14, weight: .medium))
-                Text(detail).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(detail).font(.system(size: 12)).foregroundStyle(InstallerDesign.muted).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
-            Text(t("可选", "Optional")).font(.caption).foregroundStyle(.secondary)
+            Text(t("可选", "Optional")).font(.caption).foregroundStyle(InstallerDesign.muted)
         }
     }
 
@@ -321,12 +321,12 @@ import AppKit
             Text(title).font(.system(size: 14, weight: .medium))
             Spacer()
             if completed {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(InstallerDesign.success)
                     .accessibilityLabel(t("已完成", "Complete"))
             } else if running {
                 ProgressView().controlSize(.small)
             } else {
-                Text(t("等待", "Pending")).font(.caption).foregroundStyle(.secondary)
+                Text(t("等待", "Pending")).font(.caption).foregroundStyle(InstallerDesign.muted)
             }
         }
     }
@@ -349,7 +349,7 @@ import AppKit
                     Text("\(t("阶段", "Stage")): \(stage) · \(status)")
                     if let reason = event?.reason { Text(t("状态码", "Status code") + ": " + reason) }
                 }
-                .font(.caption.monospaced()).foregroundStyle(.secondary)
+                .font(.caption.monospaced()).foregroundStyle(InstallerDesign.muted)
                 .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                 .padding(10).background(InstallerDesign.card, in: RoundedRectangle(cornerRadius: 9))
             }
@@ -359,17 +359,17 @@ import AppKit
                 } label: {
                     Label(t("技术详情", "Details"), systemImage: showDetails ? "chevron.up" : "info.circle")
                         .font(.system(size: 12))
-                }.buttonStyle(.plain).foregroundStyle(.secondary)
+                }.buttonStyle(.plain).foregroundStyle(InstallerDesign.muted)
                     .accessibilityLabel(t("技术详情", "Technical details"))
                     .accessibilityIdentifier("technical-details")
                 if welcome {
                     Text(t("独立社区项目", "Independent community project"))
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                        .font(.system(size: 11)).foregroundStyle(InstallerDesign.muted)
                 }
                 Spacer()
                 if model.busy {
                     ProgressView().controlSize(.small)
-                    Text(t("处理中…", "Working…")).font(.caption).foregroundStyle(.secondary)
+                    Text(t("处理中…", "Working…")).font(.caption).foregroundStyle(InstallerDesign.muted)
                     Button(t("取消", "Cancel")) { model.cancel() }
                         .accessibilityLabel(t("取消", "Cancel"))
                 } else if !welcome {
