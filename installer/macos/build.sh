@@ -12,6 +12,7 @@ if [[ -n "$MANIFEST" ]]; then
 fi
 if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc)\.[0-9]+)?$ ]]; then echo 'Invalid release tag' >&2; exit 2; fi
 if [[ -e "$OUT/Codex on Lark Installer.app" ]]; then echo 'Output app already exists' >&2; exit 2; fi
+installer/macos/test-presentation.sh
 mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"
 APP="$OUT/Codex on Lark Installer.app"
