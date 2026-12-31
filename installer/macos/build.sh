@@ -48,6 +48,8 @@ for size in 16 32 128 256 512; do
 done
 /usr/bin/iconutil -c icns "$TMP/AppIcon.iconset" -o "$APP/Contents/Resources/AppIcon.icns"
 /usr/bin/plutil -lint "$APP/Contents/Info.plist"
+/usr/bin/lipo "$APP/Contents/MacOS/Installer" -verify_arch arm64 x86_64
 /usr/bin/lipo -archs "$APP/Contents/MacOS/Installer"
+/usr/bin/lipo "$APP/Contents/Helpers/col-installer" -verify_arch arm64 x86_64
 /usr/bin/lipo -archs "$APP/Contents/Helpers/col-installer"
 printf 'Built unsigned development app: %s\n' "$APP"

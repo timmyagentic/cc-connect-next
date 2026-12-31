@@ -19,8 +19,8 @@ HELPER="$APP/Contents/Helpers/col-installer"
 /usr/bin/codesign --verify --strict --all-architectures -R="anchor apple generic and $TEAM" "$HELPER"
 /usr/bin/xcrun stapler validate "$APP"
 /usr/sbin/spctl --assess --type execute "$APP"
-/usr/bin/lipo -verify_arch arm64 x86_64 "$APP/Contents/MacOS/Installer"
-/usr/bin/lipo -verify_arch arm64 x86_64 "$HELPER"
+/usr/bin/lipo "$APP/Contents/MacOS/Installer" -verify_arch arm64 x86_64
+/usr/bin/lipo "$HELPER" -verify_arch arm64 x86_64
 # Verify the signed helper matches the exact signed bridge archive from the
 # candidate before publication, without needing the public release to exist yet.
 env -u NVM_BIN -u NPM_CONFIG_PREFIX HOME="$TMP/home" PATH=/usr/bin:/bin:/usr/sbin:/sbin "$HELPER" --action install --asset-dir "$DIST" > "$TMP/events.jsonl"
