@@ -8,8 +8,8 @@ import (
 )
 
 type ConnectOptions struct {
-	ProjectDir                             string
-	InstallLarkCLI, ConfirmNewScan, OpenQR bool
+	ProjectDir                                                string
+	InstallLarkCLI, ConfirmNewScan, ConfirmFullAccess, OpenQR bool
 }
 
 func (i Installer) Connect(context.Context, ConnectOptions, func(State)) (State, error) {

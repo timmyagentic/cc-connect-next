@@ -24,6 +24,7 @@ func run() int {
 	mode := flag.String("action", "inspect", "inspect, install, connect or permissions")
 	project := flag.String("project-dir", "", "absolute project directory for first setup")
 	installLark := flag.Bool("install-lark-cli", false, "allow installing or upgrading official Lark CLI through npm")
+	fullAccess := flag.Bool("confirm-full-access", false, "confirm new project's Full Access execution mode (no per-step approval)")
 	newScan := flag.Bool("confirm-new-scan", false, "explicitly confirm a new scan after an uncertain unsaved scan")
 	assetDir := flag.String("asset-dir", "", "optional local release archive directory; checked against embedded digest")
 	openQR := flag.Bool("open-qr", false, "open the private QR locally for the user")
@@ -63,7 +64,7 @@ func run() int {
 	case "install":
 		s, err = i.Install(ctx, emit)
 	case "connect":
-		s, err = i.Connect(ctx, macinstaller.ConnectOptions{ProjectDir: *project, InstallLarkCLI: *installLark, ConfirmNewScan: *newScan, OpenQR: *openQR}, emit)
+		s, err = i.Connect(ctx, macinstaller.ConnectOptions{ProjectDir: *project, InstallLarkCLI: *installLark, ConfirmNewScan: *newScan, ConfirmFullAccess: *fullAccess, OpenQR: *openQR}, emit)
 	case "permissions":
 		s, err = i.Permissions(ctx)
 	}

@@ -7,11 +7,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/timmyagentic/codex-on-lark/daemon"
-	"github.com/timmyagentic/codex-on-lark/internal/larkcli"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/daemon"
+	"github.com/timmyagentic/codex-on-lark/internal/larkcli"
 )
 
 func connectedFixture(t *testing.T, script string) (Installer, ConnectOptions, connectDeps) {
@@ -45,12 +47,26 @@ func connectedFixture(t *testing.T, script string) (Installer, ConnectOptions, c
 	}, npm: func() (string, error) { return "", errors.New("no npm") }, loadMeta: func() (*daemon.Meta, error) {
 		return &daemon.Meta{BinaryPath: i.RuntimePath(), ConfigPath: filepath.Join(home, ".codex-on-lark", "config.toml")}, nil
 	}}
-	return i, ConnectOptions{ProjectDir: project}, deps
+	return i, ConnectOptions{ProjectDir: project, ConfirmFullAccess: true}, deps
 }
 func TestConnect_SafeReadyReceiptAndResume(t *testing.T) {
 	script := `while [ "$#" -gt 0 ]; do
 case "$1" in --config) shift; config="$1";; --setup-report) shift; report="$1";; --qr-image) shift; qr="$1";; esac; shift; done
-if [ ! -e "$config" ]; then mkdir -p "$(dirname "$config")"; printf saved > "$config"; printf fakeqr102030 > "$qr"; sleep 0.5; fi
+if [ ! -e "$config" ]; then mkdir -p "$(dirname "$config")"; cat > "$config" <<CONFIG
+[[projects]]
+name = "test"
+[projects.agent]
+type = "codex"
+[projects.agent.options]
+work_dir = "$PWD"
+[[projects.platforms]]
+type = "feishu"
+[projects.platforms.options]
+app_id = "cli_fixture"
+app_secret = "fixture-only"
+allow_from = "ou_fixture"
+CONFIG
+printf fakeqr102030 > "$qr"; sleep 0.5; fi
 printf '{"schema_version":1,"project":"test","bot_name":"fixture","service_ready":true,"reply_verified":false}' > "$report"
 `
 	i, o, d := connectedFixture(t, script)
@@ -107,5 +123,61 @@ func TestConnect_ExistingForeignInstallationBlocked(t *testing.T) {
 	s, e := i.connect(context.Background(), o, nil, d)
 	if e == nil || s.Reason != "existing_installation" {
 		t.Fatal(fmt.Sprint(s, e))
+	}
+}
+
+func TestConnect_StarterDoesNotProvePreviousScanSaved(t *testing.T) {
+	i, o, d := connectedFixture(t, "exit 99\n")
+	if e := writeAttempt(filepath.Join(i.root(), "setup.json"), setupAttempt{ProjectDir: o.ProjectDir, QRUncertain: true}); e != nil {
+		t.Fatal(e)
+	}
+	path := filepath.Join(i.Home, ".codex-on-lark", "config.toml")
+	if e := os.MkdirAll(filepath.Dir(path), 0700); e != nil {
+		t.Fatal(e)
+	}
+	if e := os.WriteFile(path, []byte(config.StarterConfigTOML()), 0600); e != nil {
+		t.Fatal(e)
+	}
+	s, e := i.connect(context.Background(), o, nil, d)
+	if e == nil || s.Reason != "previous_scan_unconfirmed" {
+		t.Fatalf("%+v %v", s, e)
+	}
+}
+func TestConnect_NoReceiptAfterFailureKeepsUncertainScan(t *testing.T) {
+	i, o, d := connectedFixture(t, "exit 42\n")
+	s, e := i.connect(context.Background(), o, nil, d)
+	if e == nil || s.Reason != "setup_incomplete" {
+		t.Fatalf("%+v %v", s, e)
+	}
+	s, e = i.connect(context.Background(), o, nil, d)
+	if e == nil || s.Reason != "previous_scan_unconfirmed" {
+		t.Fatalf("%+v %v", s, e)
+	}
+}
+func TestConnect_ChangedConfigIsNotAdoptedEvenWithScanConfirmation(t *testing.T) {
+	i, o, d := connectedFixture(t, "exit 99\n")
+	if e := writeAttempt(filepath.Join(i.root(), "setup.json"), setupAttempt{ProjectDir: o.ProjectDir, QRUncertain: true}); e != nil {
+		t.Fatal(e)
+	}
+	path := filepath.Join(i.Home, ".codex-on-lark", "config.toml")
+	if e := os.MkdirAll(filepath.Dir(path), 0700); e != nil {
+		t.Fatal(e)
+	}
+	if e := os.WriteFile(path, []byte("[[projects]]\nname = 'other'\n"), 0600); e != nil {
+		t.Fatal(e)
+	}
+	o.ConfirmNewScan = true
+	s, e := i.connect(context.Background(), o, nil, d)
+	if e == nil || s.Reason != "existing_config_needs_review" {
+		t.Fatalf("%+v %v", s, e)
+	}
+}
+
+func TestConnect_AgentRequiresExplicitFullAccessForNewProject(t *testing.T) {
+	i, o, d := connectedFixture(t, "exit 99\n")
+	o.ConfirmFullAccess = false
+	s, e := i.connect(context.Background(), o, nil, d)
+	if e == nil || s.Reason != "full_access_confirmation_required" {
+		t.Fatalf("%+v %v", s, e)
 	}
 }

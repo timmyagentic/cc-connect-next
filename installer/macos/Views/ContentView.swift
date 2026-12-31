@@ -49,9 +49,10 @@ struct ContentView: View {
                     Label(t("运行程序已验证","Runtime verified"),systemImage:"checkmark.shield.fill").foregroundStyle(.green)
                     Button { model.chooseProject() } label: { Label(model.project?.lastPathComponent ?? t("选择项目文件夹","Choose project folder"),systemImage:"folder") }.disabled(model.busy)
                     if let project=model.project { Text(project.path).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled) }
+                    Toggle(t("新项目使用 Full Access：无需逐步审批，Codex 可按系统权限执行命令、联网并访问项目外文件。", "Use Full Access for a new project: Codex may run commands, access the network and files outside the project within macOS permissions, without per-step approval."),isOn:$model.confirmFullAccess).disabled(model.busy)
                     Toggle(t("如有需要，允许安装或升级官方 Lark CLI（需 npm）","Install or upgrade official Lark CLI if needed (requires npm)"),isOn:$model.consentLarkCLI).disabled(model.busy)
                     if event?.reason == "previous_scan_unconfirmed" { Toggle(t("已确认之前扫码未保存，允许重新扫码","I checked that the previous scan was not saved; allow a new scan"),isOn:$model.confirmNewScan) }
-                    Button(t("连接飞书","Connect Feishu / Lark")) { model.run("connect") }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction).disabled(model.busy || model.project == nil || (event?.reason == "previous_scan_unconfirmed" && !model.confirmNewScan))
+                    Button(t("连接飞书","Connect Feishu / Lark")) { model.run("connect") }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction).disabled(model.busy || model.project == nil || !model.confirmFullAccess || (event?.reason == "previous_scan_unconfirmed" && !model.confirmNewScan))
                 } else {
                     Label(t("安装同版签名的本机运行程序","Install the matching signed runtime"), systemImage:"shippingbox").font(.headline)
                     Text(t("无需单独安装 Codex CLI（若兼容桌面版已登录）。连接飞书仍需要官方 Lark CLI。","A compatible signed-in Codex desktop app can be reused. Feishu connection still requires official Lark CLI.")).fixedSize(horizontal:false,vertical:true)
@@ -65,10 +66,12 @@ struct ContentView: View {
                     else { Spacer(); Button(t("重新检查","Check again")) { model.run("inspect") } }
                 }
             }.padding(28).frame(minWidth:470,maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
-        }.frame(minWidth:700,minHeight:470).task { if model.event == nil { model.run("inspect") } }
+        }.frame(minWidth:700,minHeight:470).task { if model.event == nil { model.run("inspect") } }.onDisappear { model.cancel() }
     }
     private func statusMessage(_ reason:String)->String {
         switch reason {
+        case "full_access_confirmation_required": return t("新项目的 Full Access 需要明确确认。","Confirm Full Access before creating a new project.")
+        case "existing_config_needs_review": return t("现有配置不是可安全恢复的同项目绑定；不会覆盖或重新扫码。","The existing configuration cannot be safely resumed; it will not be overwritten or rescanned.")
         case "npm_required": return t("尚未安装 npm。请通过官方渠道安装 Node.js，再继续。","npm was not found. Install Node.js using an official method and resume.")
         case "codex_login_required": return t("打开 Codex 或 ChatGPT 桌面 App 登录，再继续。","Open Codex or ChatGPT desktop and sign in, then resume.")
         case "codex_check_failed": return t("Codex 环境检测失败，请检查或更新桌面 App 再继续。","Codex preflight failed. Check or update the desktop app and resume.")

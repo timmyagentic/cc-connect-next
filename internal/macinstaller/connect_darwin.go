@@ -6,20 +6,26 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/timmyagentic/codex-on-lark/daemon"
-	"github.com/timmyagentic/codex-on-lark/internal/larkcli"
-	"github.com/timmyagentic/codex-on-lark/internal/processgroup"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"time"
+
+	"github.com/BurntSushi/toml"
+	"github.com/timmyagentic/codex-on-lark/config"
+	"github.com/timmyagentic/codex-on-lark/daemon"
+	"github.com/timmyagentic/codex-on-lark/internal/larkcli"
+	"github.com/timmyagentic/codex-on-lark/internal/processgroup"
 )
 
 type ConnectOptions struct {
-	ProjectDir     string
-	InstallLarkCLI bool
-	ConfirmNewScan bool
-	OpenQR         bool
+	ProjectDir        string
+	InstallLarkCLI    bool
+	ConfirmNewScan    bool
+	ConfirmFullAccess bool
+	OpenQR            bool
 }
 type setupAttempt struct {
 	ProjectDir  string `json:"project_dir"`
@@ -53,6 +59,46 @@ func writeAttempt(path string, v setupAttempt) error {
 		return e
 	}
 	return os.Rename(f.Name(), path)
+}
+
+var savedAppID = regexp.MustCompile(`^cli_[A-Za-z0-9]+$`)
+
+// Inspect only the fields used by the original first-use setup. A plain file
+// (including an untouched starter) is not evidence a previous scan succeeded.
+// A pending owner sentinel is safe to resume: feishu setup explicitly verifies
+// its saved registration before making any changes, and never rescans a bound app.
+func savedSetupBinding(path, dir string) (saved bool, err error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return false, err
+	}
+	if config.IsUnusedFeishuStarter(string(raw)) {
+		return false, nil
+	}
+	var c config.Config
+	if err := toml.Unmarshal(raw, &c); err != nil {
+		return false, errors.New("invalid saved configuration")
+	}
+	if len(c.Projects) != 1 {
+		return false, errors.New("saved configuration is not a single first-use project")
+	}
+	p := c.Projects[0]
+	if p.Name == "" || p.Agent.Type != config.StarterAgentType || len(p.Platforms) != 1 {
+		return false, errors.New("saved configuration is not a matching first-use project")
+	}
+	wd, _ := p.Agent.Options["work_dir"].(string)
+	resolved, e := filepath.EvalSymlinks(wd)
+	if e != nil || !filepath.IsAbs(resolved) || resolved != dir {
+		return false, errors.New("saved project directory mismatch")
+	}
+	b := p.Platforms[0]
+	app, _ := b.Options["app_id"].(string)
+	secret, _ := b.Options["app_secret"].(string)
+	owner, _ := b.Options["allow_from"].(string)
+	if (b.Type != "feishu" && b.Type != "lark") || !savedAppID.MatchString(app) || strings.TrimSpace(secret) == "" || secret == config.PlaceholderFeishuAppSecret || (owner != "*" && owner != config.PlaceholderFeishuAllowFrom && !config.IsFeishuOwner(owner)) {
+		return false, errors.New("saved binding is not a complete first-use bot")
+	}
+	return true, nil
 }
 
 // Connect performs only first-time setup of an installer-owned runtime. The
@@ -136,8 +182,21 @@ func (i Installer) connect(ctx context.Context, o ConnectOptions, emit func(Stat
 	if e != nil {
 		return blocked("existing_config_needs_review")
 	}
-	if attempt.QRUncertain && !hasConfig && !o.ConfirmNewScan {
+	savedBinding := false
+	if hasConfig {
+		if !existing {
+			return blocked("existing_config_needs_review")
+		}
+		savedBinding, e = savedSetupBinding(configPath, dir)
+		if e != nil {
+			return blocked("existing_config_needs_review")
+		}
+	}
+	if attempt.QRUncertain && !savedBinding && !o.ConfirmNewScan {
 		return blocked("previous_scan_unconfirmed")
+	}
+	if !savedBinding && !o.ConfirmFullAccess {
+		return blocked("full_access_confirmation_required")
 	}
 	if emit != nil {
 		emit(i.state("dependencies", "running", ""))
@@ -174,6 +233,7 @@ func (i Installer) connect(ctx context.Context, o ConnectOptions, emit func(Stat
 	// Do not forward potentially sensitive CLI diagnostic or QR URL text into an
 	// Agent transcript. The private PNG and typed successful receipt are enough.
 	if e = cmd.Start(); e != nil {
+		_ = writeAttempt(attemptPath, attempt)
 		return blocked("setup_start_failed")
 	}
 	done := make(chan error, 1)
@@ -193,14 +253,16 @@ func (i Installer) connect(ctx context.Context, o ConnectOptions, emit func(Stat
 				}
 			}
 			if e != nil {
-				if !shown && ctx.Err() == nil {
-					_ = writeAttempt(attemptPath, setupAttempt{ProjectDir: dir})
-				}
 				if b, err := os.ReadFile(report); err == nil {
 					var r readyReport
 					if json.Unmarshal(b, &r) == nil && r.SchemaVersion == 1 && !r.ServiceReady {
 						switch r.Reason {
 						case "codex_login_required", "codex_check_failed":
+							// A typed preflight failure is emitted before the QR flow.
+							// Preserve a previously uncertain attempt rather than clearing it.
+							if !shown && ctx.Err() == nil {
+								_ = writeAttempt(attemptPath, attempt)
+							}
 							return blocked(r.Reason)
 						}
 					}

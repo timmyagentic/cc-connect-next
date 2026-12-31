@@ -10,11 +10,14 @@ import Foundation
     @Published var failure: String?
     @Published var project: URL?
     @Published var consentLarkCLI = false
+    @Published var confirmFullAccess = false
     @Published var confirmNewScan = false
     private var process: Process?
     private var output: Pipe?
     private var pending = Data()
     private var generation = UUID()
+    private var didReadEOF = false
+    private var exitStatus: Int32?
 
     func chooseProject() {
         let panel = NSOpenPanel()
@@ -33,6 +36,7 @@ import Foundation
             guard let project else { return }
             args += ["--project-dir", project.path]
             if consentLarkCLI { args += ["--install-lark-cli"] }
+            if confirmFullAccess { args += ["--confirm-full-access"] }
             if confirmNewScan { args += ["--confirm-new-scan"] }
             confirmNewScan = false
         }
@@ -44,7 +48,7 @@ import Foundation
         p.standardOutput = pipe
         p.standardError = FileHandle.nullDevice
         p.standardInput = FileHandle.nullDevice
-        output = pipe; process = p; busy = true; failure = nil; pending = Data()
+        output = pipe; process = p; busy = true; failure = nil; pending = Data(); didReadEOF = false; exitStatus = nil
         if action == "connect" { connected = nil }
         pipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let bytes = handle.availableData
@@ -54,11 +58,8 @@ import Foundation
         p.terminationHandler = { [weak self] finished in
             DispatchQueue.main.async {
                 guard let self, self.generation == token else { return }
-                self.busy = false
-                self.process = nil
-                if finished.terminationStatus != 0 && self.event?.status != "blocked" {
-                    self.failure = "安装步骤未完成，可重新检查后继续。 / Step did not finish. Check and resume."
-                }
+                self.exitStatus = finished.terminationStatus
+                self.finishIfReady()
             }
         }
         do { try p.run() } catch { busy = false; failure = "无法启动安装器。 / Could not start installer."; process = nil; pipe.fileHandleForReading.readabilityHandler = nil }
@@ -66,6 +67,7 @@ import Foundation
 
     private func receive(_ bytes: Data, token: UUID) {
         guard token == generation else { return }
+        if bytes.isEmpty { didReadEOF = true; finishIfReady(); return }
         pending.append(bytes)
         while let newline = pending.firstIndex(of: 10) {
             let line = Data(pending[..<newline]); pending.removeSubrange(...newline)
@@ -78,5 +80,13 @@ import Foundation
         }
     }
 
-    func cancel() { process?.terminate() }
+    private func finishIfReady() {
+        guard didReadEOF, let status = exitStatus else { return }
+        busy = false; process = nil; output = nil
+        if status != 0 && event?.status != "blocked" {
+            failure = "安装步骤未完成，可重新检查后继续。 / Step did not finish. Check and resume."
+        }
+    }
+
+    func cancel() { if process?.isRunning == true { process?.terminate() } }
 }

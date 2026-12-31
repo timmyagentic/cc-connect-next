@@ -62,8 +62,13 @@ Agents can invoke the same bundled coordinator without driving the wizard:
 helper="/Volumes/Codex on Lark Installer/Codex on Lark Installer.app/Contents/Helpers/col-installer"
 "$helper" --action inspect
 "$helper" --action install
-"$helper" --action connect --project-dir "$PWD" --open-qr
+"$helper" --action connect --project-dir "$PWD" --confirm-full-access --open-qr
 ```
+
+Confirm the user wants the product's new-project Full Access mode (no per-step
+approval; command execution, network and file access subject to macOS permissions)
+before passing `--confirm-full-access`. Existing saved bindings are resumed rather
+than reconfigured.
 
 The helper emits versioned JSON lines with distinct download, verification,
 install and connect states. `service_ready` only means the exact configured bot
