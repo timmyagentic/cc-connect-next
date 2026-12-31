@@ -13,6 +13,7 @@ import Foundation
     @Published var consentLarkCLI = false
     @Published var confirmFullAccess = false
     @Published var confirmNewScan = false
+    @Published var permissionsDeferred = false
     private var process: Process?
     private var output: Pipe?
     private var pending = Data()
@@ -25,7 +26,15 @@ import Foundation
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
-        if panel.runModal() == .OK { project = panel.url }
+        if panel.runModal() == .OK, let selected = panel.url {
+            // Full Access consent applies to the selected project, not a
+            // different folder chosen later.
+            if project?.standardizedFileURL != selected.standardizedFileURL {
+                confirmFullAccess = false
+                confirmNewScan = false
+            }
+            project = selected
+        }
     }
 
     func run(_ action: String) {
@@ -50,7 +59,8 @@ import Foundation
         p.standardError = FileHandle.nullDevice
         p.standardInput = FileHandle.nullDevice
         output = pipe; process = p; activeAction = action; busy = true; failure = nil; pending = Data(); didReadEOF = false; exitStatus = nil
-        if action == "connect" { connected = nil }
+        if action == "connect" { connected = nil; permissionsDeferred = false }
+        if action == "permissions" { permissionsDeferred = false }
         pipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let bytes = handle.availableData
             if bytes.isEmpty { handle.readabilityHandler = nil }
@@ -75,7 +85,7 @@ import Foundation
             if let decoded = try? JSONDecoder().decode(InstallEvent.self, from: line), decoded.schema_version == 1 {
                 event = decoded
                 if decoded.reason == "runtime_verified" { runtimeReady = true }
-                if decoded.reason == "fresh_install" || decoded.reason == "existing_installation" || decoded.reason == "existing_runtime_needs_review" { runtimeReady = false; connected = nil }
+                if decoded.reason == "fresh_install" || decoded.reason == "existing_installation" || decoded.reason == "existing_runtime_needs_review" { runtimeReady = false; connected = nil; permissionsDeferred = false }
                 if decoded.stage == "connected" && decoded.service_ready { connected = decoded }
             }
         }

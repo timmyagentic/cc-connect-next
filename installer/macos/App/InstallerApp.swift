@@ -4,6 +4,6 @@ import SwiftUI
     var body: some Scene {
         WindowGroup("Codex on Lark Installer") { ContentView() }
             .windowResizability(.contentMinSize)
-            .defaultSize(width: 760, height: 500)
+            .defaultSize(width: 780, height: 600)
     }
 }
