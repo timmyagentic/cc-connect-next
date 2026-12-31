@@ -45,6 +45,46 @@ If both directories already exist independently, startup stops without merging o
 
 ## 2. Install
 
+### macOS installer (new installations)
+
+For a release that includes `codex-on-lark-<version>-macos-installer.dmg`, download
+that exact DMG from [GitHub Releases](https://github.com/timmyagentic/codex-on-lark/releases),
+verify `installer-checksum.txt`, and open **Codex on Lark Installer**. The installer
+uses the same signed, version-pinned runtime archive as standalone installation.
+It guides project selection, dependency checks, QR binding, and optional native
+permissions. An existing npm, standalone or legacy installation is detected and
+left unchanged; use its existing update or explicit migration guide instead.
+
+Agents can invoke the same bundled coordinator without driving the wizard:
+
+```sh
+# From the mounted, verified installer app; use its real mounted path.
+helper="/Volumes/Codex on Lark Installer/Codex on Lark Installer.app/Contents/Helpers/col-installer"
+"$helper" --action inspect
+"$helper" --action install
+"$helper" --action connect --project-dir "$PWD" --open-qr
+```
+
+The helper emits versioned JSON lines with distinct download, verification,
+install and connect states. `service_ready` only means the exact configured bot
+is online; `reply_verified` remains false until a real conversation is confirmed.
+The QR is a private, short-lived local file, not a credential to post in chat.
+If a previous scan is unconfirmed, check whether the bot was created before
+explicitly allowing `--confirm-new-scan`; resume with the same project directory.
+For a missing or outdated official Lark CLI, authorize its npm install/upgrade
+with `--install-lark-cli` only when needed. Although bridge acquisition itself
+does not depend on npm, a clean host may still need Node/npm for official Lark CLI.
+`--action permissions` invokes the optional permission assistant from the actual
+installed runtime, after connection. Chat requires neither Accessibility nor
+screen recording. No password, token or QR content is written to Agent stdout.
+
+The signed bundle pins the exact archives' digests; a disconnected download can
+be retried or supplied explicitly with `--asset-dir /absolute/archive/directory`.
+The latter does not bypass signature or digest verification and does not make
+Feishu authentication offline. A DMG is only offered for releases that actually
+ship and pass the installer gate. Existing stable and npm instructions below remain valid.
+
+
 On macOS, sign in to **the Codex app or Codex in ChatGPT**. With a compatible desktop app, **no separate Codex CLI installation is needed**. On Linux and Windows, install and sign in to Codex CLI.
 
 This source version prefers the Mac app. v0.4.0 and v0.5.0-beta.1 through beta.4 check `PATH` first, then look in `/Applications`.

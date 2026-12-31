@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -581,6 +582,60 @@ func (t feishuSetupTarget) startAndReport(deps feishuSetupDeps, out io.Writer, p
 	return t.chatReady(out, path, name)
 }
 
+// setupReportWriter is used only by the local first-install command. The
+// machine report has no app secret, owner ID, configuration or raw logs.
+type setupReportWriter struct {
+	io.Writer
+	path string
+}
+
+func (w setupReportWriter) ready(t feishuSetupTarget, name string) error {
+	link := ""
+	if !t.groupOnly {
+		link = botAppLink(t.appID, t.platform)
+	}
+	report := struct {
+		SchemaVersion int    `json:"schema_version"`
+		Project       string `json:"project"`
+		Platform      string `json:"platform"`
+		BotName       string `json:"bot_name"`
+		ChatURL       string `json:"chat_url,omitempty"`
+		ServiceReady  bool   `json:"service_ready"`
+		ReplyVerified bool   `json:"reply_verified"`
+	}{1, t.project, t.platform, name, link, true, false}
+	return w.write(report)
+}
+func (w setupReportWriter) write(report any) error {
+	f, err := os.OpenFile(w.path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return fmt.Errorf("write setup report: %w", err)
+	}
+	err = json.NewEncoder(f).Encode(report)
+	closeErr := f.Close()
+	if err != nil || closeErr != nil {
+		_ = os.Remove(w.path)
+		return errors.Join(err, closeErr)
+	}
+	return nil
+}
+func reportSetupAction(out io.Writer, reason string) error {
+	if w, ok := out.(setupReportWriter); ok {
+		return w.write(struct {
+			SchemaVersion int    `json:"schema_version"`
+			Reason        string `json:"reason"`
+			ServiceReady  bool   `json:"service_ready"`
+			ReplyVerified bool   `json:"reply_verified"`
+		}{1, reason, false, false})
+	}
+	return nil
+}
+func reportReady(out io.Writer, t feishuSetupTarget, name string) error {
+	if w, ok := out.(setupReportWriter); ok {
+		return w.ready(t, name)
+	}
+	return nil
+}
+
 func (t feishuSetupTarget) chatReady(out io.Writer, path, name string) error {
 	name = sanitizeBotName(name)
 	if name == "" {
@@ -595,7 +650,7 @@ func (t feishuSetupTarget) chatReady(out io.Writer, path, name string) error {
 		if _, err := fmt.Fprintln(out, receipt); err != nil {
 			return fmt.Errorf("write Feishu setup receipt: %w", err)
 		}
-		return nil
+		return reportReady(out, t, name)
 	}
 	i18n := core.NewI18n(t.lang)
 	receipt := i18n.Tf(core.MsgSetupChatReady, name, botAppLink(t.appID, t.platform))
@@ -606,7 +661,7 @@ func (t feishuSetupTarget) chatReady(out io.Writer, path, name string) error {
 	if _, err := fmt.Fprintln(out, receipt); err != nil {
 		return fmt.Errorf("write Feishu setup receipt: %w", err)
 	}
-	return nil
+	return reportReady(out, t, name)
 }
 
 func printFeishuSetupReceipt(dest io.Writer, configPath, project, appID, platform string, bot setupBot, allowFrom, savedNotice string, rebound bool) error {

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a native macOS installer and shared Agent-facing install coordinator with signed runtime verification, existing-install detection, QR setup and structured readiness receipts.
+
 - Move official website maintenance and deployment to the shared websites repository.
 
 - Restore the original website and preserve language switching and keyboard navigation in the conversation demo.
